@@ -613,7 +613,7 @@ Evidencia de cierre: `npm run build` limpio, `npm test` **202 archivos / 1877 te
 
 **Verificación**: audit verde; suite completa; e2e `test_f113_carrusel` y `test_supplements_seed` **ALL OK**. Los e2e `test_f101_tour`, `test_f104` y `test_f103_smoke` siguen fallando por drift previo (labels con descripción, `/perfil` sin VolumeChart, precondición de reset), no por esta fase.
 
-**Cierre**: detalle, specs, decisiones y log en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` y `odd/tasks/fase-144-0-linea-base-funcional.md`. Sin push.
+**Cierre**: detalle, specs, decisiones y log en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` y `odd/tasks/fase-144-0-linea-base-funcional.md`; handoff de la sesión en `odd/tasks/sesion-2026-11-07-f144.md`. Sin push.
 
 
 ## Handoff de F91 · rendimiento (sesión 2026-09-11, histórico)
