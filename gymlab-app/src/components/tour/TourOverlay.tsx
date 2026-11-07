@@ -5,15 +5,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { useCloseOnEscape } from '@/hooks/useCloseOnEscape'
-import { metaRepo } from '@/data/repositories'
-import {
-  markSectionsSeen,
-  SECTION_TIPS_SEEN_META_KEY,
-  TOUR_COVERED_SECTIONS,
-  TOUR_DONE_META_KEY,
-  TOUR_PENDING_META_KEY,
-  type SectionTipsSeen,
-} from '@/domain/tour'
+import { useTourMetaActions } from '@/hooks/useTourMeta'
+import { TOUR_COVERED_SECTIONS } from '@/domain/tour'
 import { TOUR_STEPS } from '@/i18n/tour'
 import { useTourStore } from '@/store/tourStore'
 import { useTourAnchor } from './useTourAnchor'
@@ -29,6 +22,7 @@ export const TourOverlay = () => {
   const navigate = useNavigate()
   const source = useTourStore((s) => s.source)
   const close = useTourStore((s) => s.close)
+  const { markTourDone, markSections } = useTourMetaActions()
   const [stepIndex, setStepIndex] = useState(0)
   const bubbleRef = useRef<HTMLDivElement>(null)
   const restoreRef = useRef<HTMLElement | null>(null)
@@ -64,13 +58,11 @@ export const TourOverlay = () => {
   // Cerrar es terminal: marcado visto y el pendiente se apaga (idempotente en replay).
   // Saltar no marca secciones cubiertas; terminar el recorrido sí.
   const endTour = async (markCovered: boolean) => {
-    await metaRepo.setJson(TOUR_DONE_META_KEY, true)
-    await metaRepo.setJson(TOUR_PENDING_META_KEY, false)
+    await markTourDone()
     if (markCovered) {
       // Merge con lo ÚLTIMO persistido: un tip pudo marcar una sección entre el render y
       // el cierre, y un snapshot viejo pisaría las marcas (carrera destapada por el e2e).
-      const current = await metaRepo.getJson<SectionTipsSeen>(SECTION_TIPS_SEEN_META_KEY, {})
-      await metaRepo.setJson(SECTION_TIPS_SEEN_META_KEY, markSectionsSeen(current, TOUR_COVERED_SECTIONS))
+      await markSections([...TOUR_COVERED_SECTIONS])
     }
     close()
   }

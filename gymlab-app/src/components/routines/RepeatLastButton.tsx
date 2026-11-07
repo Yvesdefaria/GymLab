@@ -3,7 +3,8 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Repeat } from 'lucide-react'
-import { exerciseRepo } from '@/data/repositories'
+import { useMemo } from 'react'
+import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
 import { useLastWorkout } from '@/hooks/useLastWorkout'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { buildRepeatItems } from '@/domain/workoutRepeat'
@@ -19,15 +20,17 @@ export const RepeatLastButton = ({ routineId, dayId, disabled }: RepeatLastButto
   const navigate = useNavigate()
   const loadRoutineDay = useActiveWorkoutStore((s) => s.loadRoutineDay)
   const { lastWorkout, lastSets } = useLastWorkout(dayId)
+  const exerciseIds = useMemo(
+    () => [...new Set(lastSets.map((s) => s.exerciseId))],
+    [lastSets],
+  )
+  const { exercises } = useExercisesByIds(exerciseIds)
 
   if (!lastWorkout || lastSets.length === 0 || dayId === null) return null
 
   // Repite la última sesión exacta (mismos pesos/reps) para el día seleccionado.
   const handleRepeat = async () => {
-    // Obtener nombres de ejercicios del catálogo.
-    const exerciseIds = [...new Set(lastSets.map((s) => s.exerciseId))]
-    const exercises = await Promise.all(exerciseIds.map((id) => exerciseRepo.getById(id)))
-    const nameMap = new Map(exercises.filter(Boolean).map((e) => [e!.id, e!.name]))
+    const nameMap = new Map(exercises.map((e) => [e.id, e.name]))
     const items = buildRepeatItems(lastSets, (id) => nameMap.get(id))
     loadRoutineDay(items, routineId, dayId)
     navigate('/entrenamiento/active')

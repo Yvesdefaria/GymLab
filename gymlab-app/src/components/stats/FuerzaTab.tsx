@@ -9,7 +9,6 @@ import { StatsStatRow } from '@/components/charts/StatsStatRow'
 import { useBenchmarkResults } from '@/hooks/useBenchmarkResults'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
 import { useSettings } from '@/hooks/useSettings'
-import { benchmarkRepo } from '@/data/repositories'
 import { getLatest } from '@/domain/benchmark'
 import { formatWeight } from '@/domain/settings'
 import {
@@ -33,7 +32,7 @@ export const FuerzaTab = () => {
   const { t } = useTranslation()
   const { settings } = useSettings()
   const { bodySex } = useBodyProfile()
-  const { results: benchmarkResults } = useBenchmarkResults()
+  const { results: benchmarkResults, addResult } = useBenchmarkResults()
 
   const latest = useMemo(
     () =>
@@ -109,7 +108,7 @@ export const FuerzaTab = () => {
 
       <BenchmarkTests
         results={benchmarkResults}
-        onAdd={(result) => benchmarkRepo.add(result)}
+        onAdd={(result) => addResult(result)}
       />
       {benchmarkResults.length > 0 && (
         <BenchmarkEvolutionChart results={benchmarkResults} />

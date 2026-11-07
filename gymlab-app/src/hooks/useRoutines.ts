@@ -40,6 +40,12 @@ export const useRoutines = () => {
   return { routines }
 }
 
+// Rutinas por ids (F144.6): la comparativa de sesiones resuelve solo las suyas.
+export const useRoutinesByIds = (ids: number[]) => {
+  const routines = useLiveList(() => Promise.all(ids.map((id) => routineRepo.getById(id))), [ids])
+  return { routines }
+}
+
 // Devuelve solo los slugs de rutina (p. ej. para sitemaps o navegación).
 export const useRoutineSlugs = () => {
   const slugs = useLiveList(() => routineRepo.getAll().then((rs) => rs.map((r) => r.slug)))

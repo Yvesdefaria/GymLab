@@ -39,8 +39,8 @@ import { groupSetsByExercise } from "@/domain/setStats";
 import { buildVolumeByWorkout } from "@/domain/volume";
 import { JournalInsightCard } from "@/components/insights/JournalInsightCard";
 import { computeJournalInsight } from "@/domain/journalInsights";
-import { useLiveList } from "@/hooks/useLiveList";
-import { sessionJournalRepo, stepRepo } from "@/data/repositories";
+import { useSessionJournals } from "@/hooks/useSessionJournal";
+import { useAchievementsData } from "@/hooks/useAchievementsData";
 import { RecoveryScoreCard } from "@/components/home/RecoveryScoreCard";
 import { QuickTemplates } from "@/components/quick/QuickTemplates";
 import { DeloadBanner } from "@/components/deload/DeloadBanner";
@@ -142,7 +142,7 @@ export const EntrenarPage = () => {
   );
   // Señales de los retos nuevos (F109.2): pasos vivos y mapas del catálogo
   // para cardio (categoría) y volumen por grupo muscular.
-  const stepDays = useLiveList(() => stepRepo.getAll());
+  const { stepDays } = useAchievementsData()
   const exerciseMuscles = useMemo(() => {
     const map = new Map<number, MuscleGroup>();
     for (const exercise of catalogExercises) {
@@ -209,7 +209,7 @@ export const EntrenarPage = () => {
   // Progreso de la sesión en curso (series hechas sobre total) para el anillo de progreso.
   const sessionPct = sessionProgressPct(sessionCompleted, sessionTotal);
 
-  const journals = useLiveList(() => sessionJournalRepo.getAll());
+  const journals = useSessionJournals();
   const journalInsight = useMemo(
     () => computeJournalInsight(journals, workouts, volumes),
     [journals, workouts, volumes],

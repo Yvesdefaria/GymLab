@@ -2,16 +2,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
-import { metaRepo } from '@/data/repositories'
-import { useTourMeta } from '@/hooks/useTourMeta'
+import { useTourMeta, useTourMetaActions } from '@/hooks/useTourMeta'
 import { useSettings } from '@/hooks/useSettings'
 import {
-  markSectionsSeen,
   sectionForPath,
-  SECTION_TIPS_SEEN_META_KEY,
   shouldAutoStartTour,
   type SectionId,
-  type SectionTipsSeen,
 } from '@/domain/tour'
 import { SECTION_TIPS } from '@/i18n/tour'
 import { useTourStore } from '@/store/tourStore'
@@ -22,6 +18,7 @@ export const SectionTipHost = () => {
   const { settings, loaded } = useSettings()
   // Meta del tour en una sola suscripción (F120/T2), compartida con TourHost.
   const { onboardingDone, tourPending, tourDone, tipsSeen } = useTourMeta()
+  const { getSectionsSeen, markSections } = useTourMetaActions()
   const tourOpen = useTourStore((s) => s.source !== null)
   const [activeTip, setActiveTip] = useState<SectionId | null>(null)
 
@@ -60,10 +57,10 @@ export const SectionTipHost = () => {
     void (async () => {
       // Merge con lo ÚLTIMO persistido: el tour pudo marcar las secciones cubiertas en
       // este mismo ciclo y un snapshot de render las pisaría (carrera destapada por el e2e).
-      const latest = await metaRepo.getJson<SectionTipsSeen>(SECTION_TIPS_SEEN_META_KEY, {})
+      const latest = await getSectionsSeen()
       if (!alive || latest[section]) return
       setActiveTip(section)
-      await metaRepo.setJson(SECTION_TIPS_SEEN_META_KEY, markSectionsSeen(latest, [section]))
+      await markSections([section])
     })()
     return () => {
       alive = false

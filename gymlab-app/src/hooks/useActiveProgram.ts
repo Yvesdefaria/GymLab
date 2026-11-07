@@ -1,4 +1,5 @@
 // Hook que expone el programa de entrenamiento activo y su rutina asociada.
+import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { activeProgramRepo, routineRepo } from '@/data/repositories'
 
@@ -9,5 +10,14 @@ export const useActiveProgram = () => {
     () => (program ? routineRepo.getById(program.routineId) : undefined),
     [program]
   )
-  return { program, routine }
+  // Acciones (F144.6): la UI no importa activeProgramRepo.
+  const setProgram = useCallback(
+    (next: Parameters<typeof activeProgramRepo.set>[0]) => activeProgramRepo.set(next),
+    [],
+  )
+  const setDeload = useCallback(
+    (active: boolean, until: string | null = null) => activeProgramRepo.setDeload(active, until),
+    [],
+  )
+  return { program, routine, setProgram, setDeload }
 }

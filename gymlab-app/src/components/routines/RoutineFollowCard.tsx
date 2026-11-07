@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookmarkPlus, Check } from 'lucide-react'
-import { activeProgramRepo } from '@/data/repositories'
+import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { toLocalDateStr } from '@/domain/dates'
 import type { Routine } from '@/domain/types'
 
@@ -38,6 +38,7 @@ interface RoutineFollowCardProps {
 
 export const RoutineFollowCard = ({ routine, isActiveRoutine, initialWeekdays }: RoutineFollowCardProps) => {
   const { t } = useTranslation()
+  const { setProgram } = useActiveProgram()
   const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5])
   const [following, setFollowing] = useState(false)
 
@@ -62,7 +63,7 @@ export const RoutineFollowCard = ({ routine, isActiveRoutine, initialWeekdays }:
   const handleFollow = async () => {
     if (weekdays.length < routine.daysCount) return
     setFollowing(true)
-    await activeProgramRepo.set({
+    await setProgram({
       routineId: routine.id,
       startDate: toLocalDateStr(),
       weekdays,

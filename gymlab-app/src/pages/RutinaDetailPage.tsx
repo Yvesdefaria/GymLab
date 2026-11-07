@@ -7,12 +7,12 @@ import { useTranslation } from 'react-i18next'
 import { Pencil, Play, Trash2 } from 'lucide-react'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { SHELL_MAX_W } from '@/components/layout/shellWidth'
-import { routineRepo } from '@/data/repositories'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useStartSession } from '@/hooks/useStartSession'
-import { urlNumber, useUrlState } from '@/hooks/useUrlState'
+import { useUrlState, urlNumber } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { useRoutineDetail, useRoutineSlugs, useRoutines } from '@/hooks/useRoutines'
+import { useRoutineActions } from '@/hooks/useRoutineActions'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { useRoutineFavorites } from '@/hooks/useRoutineFavorites'
 import { cloneRoutineDraft, uniqueSlug } from '@/domain/routines'
@@ -38,6 +38,7 @@ export const RutinaDetailPage = () => {
   const lang = i18n.language as AppLanguage
   const { slug } = useParams()
   const navigate = useNavigate()
+  const { deleteRoutine, getDays, getItems, createRoutine } = useRoutineActions()
   const [url, setUrl] = useUrlState(ROUTINE_DETAIL_URL)
   const selectedDay = url.day
   const setSelectedDay = (value: number) => setUrl({ day: value })
@@ -120,7 +121,7 @@ export const RutinaDetailPage = () => {
 
   // Borra una rutina propia; la confirmación previa la gestiona el sheet.
   const handleDelete = async () => {
-    await routineRepo.deleteRoutine(routine.id)
+    await deleteRoutine(routine.id)
     navigate('/rutinas')
   }
 
@@ -129,16 +130,16 @@ export const RutinaDetailPage = () => {
     if (cloning) return
     setCloning(true)
     try {
-      const rDays = await routineRepo.getDays(routine.id)
+      const rDays = await getDays(routine.id)
       // Items de los días en paralelo; Promise.all conserva el orden de días y de items por día.
-      const rItems = (await Promise.all(rDays.map((day) => routineRepo.getItems(day.id)))).flat()
+      const rItems = (await Promise.all(rDays.map((day) => getItems(day.id)))).flat()
       const draft = cloneRoutineDraft(
         localizeRoutine(routine, lang),
         rDays.map((day) => localizeRoutineDay(day, lang)),
         rItems,
       )
       draft.slug = uniqueSlug(draft.title, allSlugs)
-      await routineRepo.createRoutine(draft)
+      await createRoutine(draft)
       navigate(`/rutinas/${draft.slug}/editar`)
     } finally {
       setCloning(false)

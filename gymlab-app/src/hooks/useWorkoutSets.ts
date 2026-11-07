@@ -7,3 +7,10 @@ export const useWorkoutSets = () => {
   const sets = useLiveList(() => workoutSetRepo.getAll())
   return { sets }
 }
+
+// Series de los workouts indicados (F144.6): para comparativas y deload sin que
+// el componente importe el repositorio.
+export const useWorkoutSetsByIds = (ids: number[]) => {
+  const sets = useLiveList(() => workoutSetRepo.getByWorkoutIds(ids), [ids])
+  return { sets }
+}

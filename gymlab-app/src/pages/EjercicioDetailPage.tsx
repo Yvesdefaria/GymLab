@@ -4,7 +4,6 @@
 import { useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from 'lucide-react'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
@@ -26,7 +25,7 @@ import { buildZoneAdvisories } from '@/domain/zoneAdvisory'
 import { useExerciseRecents } from '@/hooks/useExerciseFavorites'
 import { useExerciseNote } from '@/hooks/useExerciseNote'
 import { useSettings } from '@/hooks/useSettings'
-import { prRepo } from '@/data/repositories'
+import { usePRsForExercise } from '@/hooks/usePRs'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { formatDate, formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/domain/onboarding'
@@ -62,10 +61,7 @@ export const EjercicioDetailPage = () => {
   const { add, pending, chooseDay, closeSheet } = useCatalogAdd()
 
   // PR del ejercicio consultado por índice (exerciseId), sin leer el resto de la tabla.
-  const pr = useLiveQuery(
-    () => (exercise ? prRepo.getByExercise(exercise.id) : undefined),
-    [exercise?.id]
-  )
+  const { pr } = usePRsForExercise(exercise?.id)
   const hasHistory = exercise ? lastSets.has(exercise.id) : false
   const sessions = useMemo(
     () => new Set(exerciseSets.map((set) => set.workoutId)).size,

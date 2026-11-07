@@ -13,22 +13,22 @@ import {
 } from '@/domain/periodization'
 import { usePeriodization } from '@/hooks/usePeriodization'
 import { useAchievementsData } from '@/hooks/useAchievementsData'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { workoutRepo, exerciseRepo } from '@/data/repositories'
+import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
+import { useWorkouts } from '@/hooks/useWorkouts'
 import { PeriodizationView } from './PeriodizationView'
 import { StatsHero } from '@/components/charts/StatsHero'
 import { StatsStatRow } from '@/components/charts/StatsStatRow'
 
 export const PeriodizationSection = () => {
   const { t } = useTranslation()
-  const { plans, activePlan, periodizationRepo } = usePeriodization()
+  const { plans, activePlan, createPlan, updatePlan, deletePlan, setActivePlan } = usePeriodization()
   const [generating, setGenerating] = useState(false)
 
-  const workouts = useLiveQuery(() => workoutRepo.getAll(), []) ?? []
+  const { workouts } = useWorkouts()
   // F91/L3a: las series salen de la capa única (solo completadas, scan único
   // compartido, F103/T6) en vez de una lectura propia de workoutSets.
   const { completedSets: sets } = useAchievementsData()
-  const exercises = useLiveQuery(() => exerciseRepo.getAll(), []) ?? []
+  const { exercises } = useExerciseCatalog()
 
   const handleGenerate = async () => {
     setGenerating(true)
@@ -44,13 +44,13 @@ export const PeriodizationSection = () => {
         ...meso,
         name: t(`stats.phaseNames.${meso.type}` as any),
       }))
-      const id = await periodizationRepo.create({
+      const id = await createPlan({
         name: plan.name,
         startDate: plan.startDate,
         mesocycles,
         isActive: true,
       })
-      await periodizationRepo.setActive(id)
+      await setActivePlan(id)
     } finally {
       setGenerating(false)
     }
@@ -58,29 +58,29 @@ export const PeriodizationSection = () => {
 
   const handleCreateEmpty = async () => {
     const plan = createEmptyPlan(new Date().toISOString())
-    const id = await periodizationRepo.create({
+    const id = await createPlan({
       name: t('stats.emptyPlanName'),
       startDate: plan.startDate,
       mesocycles: [],
       isActive: true,
     })
-    await periodizationRepo.setActive(id)
+    await setActivePlan(id)
   }
 
   const handleSave = async (mesocycles: Mesocycle[]) => {
     if (!activePlan) return
-    await periodizationRepo.update(activePlan.id, {
+    await updatePlan(activePlan.id, {
       mesocycles,
       name: `Plan ${calculateTotalWeeks(mesocycles)} ${t('periodization.weeksShort')}`,
     })
   }
 
   const handleDelete = async (id: number) => {
-    await periodizationRepo.delete(id)
+    await deletePlan(id)
   }
 
   const handleSetActive = async (id: number) => {
-    await periodizationRepo.setActive(id)
+    await setActivePlan(id)
   }
 
   if (activePlan) {

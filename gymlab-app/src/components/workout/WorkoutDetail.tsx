@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Share2, Trash2, Trophy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
@@ -15,7 +14,8 @@ import { WorkoutNotePanel } from '@/components/workout/WorkoutNotePanel'
 import { useWorkout } from '@/hooks/useWorkouts'
 import { useSettings } from '@/hooks/useSettings'
 import { useSessionPhotoData } from '@/hooks/useSessionPhotoData'
-import { exerciseRepo, prRepo } from '@/data/repositories'
+import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
+import { usePRs } from '@/hooks/usePRs'
 import { deleteWorkoutSession } from '@/data/workoutDeletion'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { workoutDurationMin } from '@/domain/workouts'
@@ -24,15 +24,10 @@ import { isCardioCategory } from '@/domain/exerciseCategory'
 import { haptics } from '@/lib/haptics'
 import { formatDate } from '@/lib/intl'
 import type { AppLanguage } from '@/domain/onboarding'
-import type { Exercise, PRRecord } from '@/domain/types'
 
 type WorkoutDetailProps = {
   workoutId: number
 }
-
-// Mapas vacíos con identidad estable mientras cargan las consultas acotadas.
-const EMPTY_EXERCISE_BY_ID = new Map<number, Exercise>()
-const EMPTY_PR_MAP = new Map<number, PRRecord>()
 
 export const WorkoutDetail = ({ workoutId }: WorkoutDetailProps) => {
   const { t, i18n } = useTranslation()
@@ -57,26 +52,9 @@ export const WorkoutDetail = ({ workoutId }: WorkoutDetailProps) => {
   }
   // Consultas acotadas a los ejercicios de esta sesión, sin leer tablas completas.
   const exerciseIds = useMemo(() => Array.from(new Set(sets.map((s) => s.exerciseId))), [sets])
-  const exerciseById =
-    useLiveQuery(
-      async () => {
-        const exs = await exerciseRepo.getByIds(exerciseIds)
-        return new Map(exs.map((e) => [e.id, e]))
-      },
-      [exerciseIds]
-    ) ?? EMPTY_EXERCISE_BY_ID
-  const prMap =
-    useLiveQuery(
-      async () => {
-        const prs = await Promise.all(exerciseIds.map((id) => prRepo.getByExercise(id)))
-        const map = new Map<number, PRRecord>()
-        for (const pr of prs) {
-          if (pr) map.set(pr.exerciseId, pr)
-        }
-        return map
-      },
-      [exerciseIds]
-    ) ?? EMPTY_PR_MAP
+  const { exercises } = useExercisesByIds(exerciseIds)
+  const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
+  const { prMap } = usePRs()
   // Foto de la sesión: PRs derivados por ventana temporal desde la misma fuente
   // que el resumen post-guardado (sin prCount hardcodeado). Reusa el workout/sets
   // ya leídos arriba: una sola suscripción por detalle (F120/S1).

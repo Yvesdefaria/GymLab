@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTodayMeals } from '@/hooks/useTodayMeals'
 import { useProfileAge } from '@/hooks/useProfileAge'
 import { useMetaValue } from '@/hooks/useMetaValue'
-import { mealRepo, bodyWeightRepo } from '@/data/repositories'
+import { useMealActions } from '@/hooks/useMeals'
+import { useBodyWeightForDate } from '@/hooks/useBodyWeight'
 import { toLocalDateStr } from '@/domain/dates'
 import { HEIGHT_KEY, BODY_SEX_KEY } from '@/domain/profileMeta'
 import { calcTDEE } from '@/domain/calculators/tdee'
@@ -12,9 +12,9 @@ import { NutritionPage } from './NutritionPage'
 export const NutritionRoute = () => {
   const meals = useTodayMeals()
   const { age } = useProfileAge()
-  // Peso de hoy en vivo: consulta indexada por localDate (bodyWeightRepo.getByDate)
-  // en vez de barrer getAll() en memoria; el TDEE solo consume el día actual.
-  const weightEntry = useLiveQuery(() => bodyWeightRepo.getByDate(toLocalDateStr()), [])
+  const { addMeal, deleteMeal } = useMealActions()
+  // Peso de hoy en vivo: consulta indexada por localDate; el TDEE solo consume el día actual.
+  const weightEntry = useBodyWeightForDate(toLocalDateStr())
   const heightCm = useMetaValue<number>(HEIGHT_KEY, 0)
   const bodySex = useMetaValue<string>(BODY_SEX_KEY, 'male')
 
@@ -31,8 +31,8 @@ export const NutritionRoute = () => {
   return (
     <NutritionPage
       meals={meals}
-      onAddMeal={(meal) => mealRepo.add(meal)}
-      onDeleteMeal={(id) => mealRepo.delete(id)}
+      onAddMeal={addMeal}
+      onDeleteMeal={deleteMeal}
       tdee={tdee}
     />
   )

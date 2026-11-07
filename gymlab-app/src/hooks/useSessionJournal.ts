@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { sessionJournalRepo } from '@/data/repositories'
 import { track } from '@/lib/telemetry'
+import { useLiveList } from './useLiveList'
 
 // Consulta la entrada del journal para un workout concreto y expone guardar/eliminar.
 export const useSessionJournal = (workoutId: number | null) => {
@@ -32,3 +33,7 @@ export const useSessionJournal = (workoutId: number | null) => {
 
   return { entry, save, remove }
 }
+
+// Todas las entradas del journal (F144.6): la home y el tab Entreno las consumen
+// sin importar sessionJournalRepo.
+export const useSessionJournals = () => useLiveList(() => sessionJournalRepo.getAll())

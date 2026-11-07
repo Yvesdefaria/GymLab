@@ -13,8 +13,9 @@ import { Chip } from '@/components/ui/Chip'
 import { EquipmentFilter } from '@/components/equipment/EquipmentFilter'
 import { PlanCoverageNote } from '@/components/routines/PlanCoverageNote'
 import { PlanPreview } from '@/components/routines/PlanPreview'
-import { metaRepo, routineRepo } from '@/data/repositories'
-import { persistPlanAsRoutine, planToRoutineDraft } from '@/data/routinePersistence'
+import { planToRoutineDraft } from '@/data/routinePersistence'
+import { useMetaActions } from '@/hooks/useMetaActions'
+import { useRoutinePersistence } from '@/hooks/useRoutinePersistence'
 import { usePlanNaming } from '@/hooks/usePlanNaming'
 import { useRoutinePlan } from '@/hooks/useRoutinePlan'
 import { useEquipmentStore } from '@/store/equipmentStore'
@@ -96,6 +97,8 @@ export const PlanificadorPage = () => {
   const navigate = useNavigate()
   const equipment = useEquipmentStore((s) => s.selected)
   const naming = usePlanNaming()
+  const { getJson } = useMetaActions()
+  const { persistPlan } = useRoutinePersistence()
 
   const [step, setStep] = useState(0)
   // Configuración persistida (F134/T2): el wizard recuerda las respuestas entre visitas.
@@ -118,8 +121,7 @@ export const PlanificadorPage = () => {
   useEffect(() => {
     if (configured) return
     let active = true
-    metaRepo
-      .getJson<Partial<OnboardingAnswers> | null>(ONBOARDING_ANSWERS_META_KEY, null)
+    getJson<Partial<OnboardingAnswers> | null>(ONBOARDING_ANSWERS_META_KEY, null)
       .then((answers) => {
         if (!active || usePlannerStore.getState().configured) return
         const prefill = plannerPrefillFromAnswers(answers)
@@ -151,7 +153,7 @@ export const PlanificadorPage = () => {
     setSaveError(false)
     try {
       const draft = planToRoutineDraft(plan, { slug: uniqueSlug(plan.title, allSlugs) })
-      const result = await persistPlanAsRoutine(routineRepo, draft)
+      const result = await persistPlan(draft)
       if (result.ok) navigate(`/rutinas/${result.slug}`)
       else setSaveError(true)
     } finally {

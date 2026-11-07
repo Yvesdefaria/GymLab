@@ -1,5 +1,6 @@
 // Hook que gestiona el registro de peso corporal por día.
 import { useCallback, useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
 import { bodyWeightRepo } from '@/data/repositories'
 import { track } from '@/lib/telemetry'
@@ -20,7 +21,11 @@ export const useBodyWeightMutations = () => {
 
   const remove = useCallback((id: number) => bodyWeightRepo.delete(id), [])
 
-  return { addToday, addEntry, remove }
+  // Upsert sin telemetría (F144.6): lo usa el cierre del onboarding, que ya emite
+  // su propio evento y antes llamaba bodyWeightRepo.upsert directo.
+  const upsert = useCallback((localDate: string, weightKg: number) => bodyWeightRepo.upsert({ localDate, weightKg }), [])
+
+  return { addToday, addEntry, remove, upsert }
 }
 
 // Consulta todos los pesos registrados, expone el peso de hoy y operaciones de guardar/eliminar.
@@ -37,3 +42,8 @@ export const useBodyWeight = () => {
 
   return { entries, today, ...mutations }
 }
+
+// Peso de una fecha concreta (F144.6): consulta indexada por localDate, sin que la
+// página importe bodyWeightRepo.
+export const useBodyWeightForDate = (localDate: string) =>
+  useLiveQuery(() => bodyWeightRepo.getByDate(localDate), [localDate])

@@ -3,8 +3,9 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeftRight } from 'lucide-react'
-import { useLiveList } from '@/hooks/useLiveList'
-import { bodyWeightRepo, routineRepo, workoutSetRepo } from '@/data/repositories'
+import { useBodyWeight } from '@/hooks/useBodyWeight'
+import { useRoutinesByIds } from '@/hooks/useRoutines'
+import { useWorkoutSetsByIds } from '@/hooks/useWorkoutSets'
 import { compareSessions } from '@/domain/sessionComparison'
 import { ComparisonMetricTable } from './ComparisonMetricTable'
 import { MuscleGroupBars } from './MuscleGroupBars'
@@ -65,10 +66,7 @@ export const SessionComparison = ({ workouts, prs, exerciseById, units }: Sessio
     () => [...new Set(workouts.map((w) => w.routineId).filter((id): id is number => id !== null))],
     [workouts]
   )
-  const routines = useLiveList(
-    () => Promise.all(routineIds.map((id) => routineRepo.getById(id))),
-    [routineIds]
-  )
+  const { routines } = useRoutinesByIds(routineIds)
   const routineNameById = useMemo(() => {
     const map = new Map<number, string>()
     for (const routine of routines) if (routine) map.set(routine.id, routine.title)
@@ -79,9 +77,9 @@ export const SessionComparison = ({ workouts, prs, exerciseById, units }: Sessio
     () => [olderId, newerId].filter((id): id is number => id !== null),
     [olderId, newerId]
   )
-  const sets = useLiveList(() => workoutSetRepo.getByWorkoutIds(selectedIds), [selectedIds])
+  const { sets } = useWorkoutSetsByIds(selectedIds)
   // Peso corporal para estimar las calorías de cada sesión (la comparativa no lo persiste).
-  const bodyWeightEntries = useLiveList(() => bodyWeightRepo.getAll(), [])
+  const { entries: bodyWeightEntries } = useBodyWeight()
 
   const result = useMemo(() => {
     if (!olderWorkout || !newerWorkout) return null

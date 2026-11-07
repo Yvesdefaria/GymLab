@@ -5,8 +5,12 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Play, X } from 'lucide-react'
-import { activeProgramRepo, bodyWeightRepo, metaRepo, profileRepo, routineRepo } from '@/data/repositories'
-import type { RoutineDraft } from '@/data/repositories/types'
+import type { RoutineDraft } from '@/domain/routineDraftPayload'
+import { useMetaActions } from '@/hooks/useMetaActions'
+import { useRoutineActions } from '@/hooks/useRoutineActions'
+import { useActiveProgram } from '@/hooks/useActiveProgram'
+import { useBodyWeightMutations } from '@/hooks/useBodyWeight'
+import { useProfileActions } from '@/hooks/useProfileActions'
 import { useRoutinePlan } from '@/hooks/useRoutinePlan'
 import { useSettings } from '@/hooks/useSettings'
 import {
@@ -84,6 +88,11 @@ export const OnboardingWizard = () => {
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const { settings, update: updateSettings } = useSettings()
+  const { setJson } = useMetaActions()
+  const { createRoutine } = useRoutineActions()
+  const { setProgram } = useActiveProgram()
+  const { upsert: upsertBodyWeight } = useBodyWeightMutations()
+  const { ensure: ensureProfile, update: updateProfile } = useProfileActions()
   const equipment = useEquipmentStore((s) => s.selected)
   const naming = usePlanNaming()
 
@@ -169,10 +178,10 @@ export const OnboardingWizard = () => {
     setSaveError(false)
     try {
       // F101: el tour queda pendiente ANTES de onboardingDone y de las demás escrituras.
-      if (offerTour) await metaRepo.setJson(TOUR_PENDING_META_KEY, true)
+      if (offerTour) await setJson(TOUR_PENDING_META_KEY, true)
       // El blob solo se escribe si el usuario pasó por Identidad: el «Ya entreno aquí»
       // del primer paso no debe sembrar el planificador con defaults que nadie eligió.
-      if (isProfileNameValid(state.name)) await metaRepo.setJson(ONBOARDING_ANSWERS_META_KEY, answers)
+      if (isProfileNameValid(state.name)) await setJson(ONBOARDING_ANSWERS_META_KEY, answers)
       if (settings.units !== state.units || settings.language !== state.language) {
         await updateSettings({
           units: state.units,
@@ -199,28 +208,28 @@ export const OnboardingWizard = () => {
             })),
           })),
         }
-        const routineId = await routineRepo.createRoutine(draft)
-        await activeProgramRepo.set({
+        const routineId = await createRoutine(draft)
+        await setProgram({
           routineId,
           startDate: toLocalDateStr(),
           weekdays: weekdaysForDays(answers.daysPerWeek),
           createdAt: new Date().toISOString(),
         })
       }
-      if (answers.heightCm > 0) await metaRepo.setJson(HEIGHT_KEY, answers.heightCm)
-      if (state.sex !== null) await metaRepo.setJson(BODY_SEX_KEY, state.sex)
-      if (isBirthDateValid(state.birthDate)) await metaRepo.setJson(BIRTH_DATE_KEY, state.birthDate)
-      if (isProfileNameValid(state.name)) await metaRepo.setJson(PROFILE_NAME_KEY, answers.name)
+      if (answers.heightCm > 0) await setJson(HEIGHT_KEY, answers.heightCm)
+      if (state.sex !== null) await setJson(BODY_SEX_KEY, state.sex)
+      if (isBirthDateValid(state.birthDate)) await setJson(BIRTH_DATE_KEY, state.birthDate)
+      if (isProfileNameValid(state.name)) await setJson(PROFILE_NAME_KEY, answers.name)
       if (answers.weightKg > 0) {
-        await bodyWeightRepo.upsert({ localDate: toLocalDateStr(), weightKg: answers.weightKg })
+        await upsertBodyWeight(toLocalDateStr(), answers.weightKg)
       }
-      await profileRepo.ensure()
-      await profileRepo.update({
+      await ensureProfile()
+      await updateProfile({
         weeklyGoal: weeklyGoalFromDays(answers.daysPerWeek),
         ...(isProfileNameValid(state.name) ? { displayName: answers.name } : {}),
       })
       track('goal_updated', {})
-      await metaRepo.setJson(ONBOARDING_DONE_META_KEY, true)
+      await setJson(ONBOARDING_DONE_META_KEY, true)
       track('onboarding_completed', { withRoutine })
     } catch {
       setSaveError(true)

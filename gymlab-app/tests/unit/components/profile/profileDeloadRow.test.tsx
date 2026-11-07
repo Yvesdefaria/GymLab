@@ -15,6 +15,7 @@ const spies = vi.hoisted(() => ({
 vi.mock('@/hooks/useActiveProgram', () => ({
   useActiveProgram: () => ({
     program: { id: 1, routineId: 1, deloadActive: false, deloadUntil: null },
+    setDeload: spies.setDeload,
   }),
 }))
 vi.mock('@/hooks/useLiveList', () => ({ useLiveList: () => [] }))

@@ -4,8 +4,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InfoTip } from '@/components/ui/InfoTip'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
-import { useLiveList } from '@/hooks/useLiveList'
-import { activeProgramRepo, workoutSetRepo } from '@/data/repositories'
+import { useWorkoutSetsByIds } from '@/hooks/useWorkoutSets'
 import { calcDeloadScore, DELOAD_REDUCTION_PCT, deloadUntilDate, isDeloadActive } from '@/domain/deload'
 import { addLocalDays, localDateOf, toLocalDateStr } from '@/domain/dates'
 import { deloadStatusKey } from '@/domain/profile'
@@ -15,13 +14,13 @@ import type { Workout } from '@/domain/types'
 
 export const ProfileDeloadRow = ({ workouts }: { workouts: Workout[] }) => {
   const { t } = useTranslation()
-  const { program } = useActiveProgram()
+  const { program, setDeload } = useActiveProgram()
   // El score solo mira series de los últimos 16 días; no hace falta clonar la tabla entera.
   const recentIds = useMemo(() => {
     const cutoff = addLocalDays(toLocalDateStr(), -16)
     return workouts.filter((workout) => localDateOf(workout) > cutoff).map((workout) => workout.id)
   }, [workouts])
-  const sets = useLiveList(() => workoutSetRepo.getByWorkoutIds(recentIds), [recentIds])
+  const { sets } = useWorkoutSetsByIds(recentIds)
   const [busy, setBusy] = useState(false)
 
   const score = useMemo(
@@ -34,7 +33,7 @@ export const ProfileDeloadRow = ({ workouts }: { workouts: Workout[] }) => {
     if (!program) return
     setBusy(true)
     try {
-      await activeProgramRepo.setDeload(!deloadActive, !deloadActive ? deloadUntilDate() : null)
+      await setDeload(!deloadActive, !deloadActive ? deloadUntilDate() : null)
     } catch (error) {
       // Un rechazo del repo no debe quedar como promesa sin manejar ni romper el switch.
       logger.warn('perfil', 'No se pudo cambiar la semana de deload', { error })

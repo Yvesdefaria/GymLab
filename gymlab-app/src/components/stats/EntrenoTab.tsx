@@ -9,9 +9,8 @@ import { PushPullBalanceView } from '@/components/balance/PushPullBalanceView'
 import { useWorkoutSummary } from '@/hooks/useWorkoutSummary'
 import { useAchievementsData } from '@/hooks/useAchievementsData'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
-import { useLiveList } from '@/hooks/useLiveList'
+import { useSessionJournals } from '@/hooks/useSessionJournal'
 import { useProfile } from '@/hooks/useProfile'
-import { sessionJournalRepo } from '@/data/repositories'
 import type { MuscleGroup } from '@/domain/types'
 
 export const EntrenoTab = () => {
@@ -22,7 +21,7 @@ export const EntrenoTab = () => {
   // compartido, F103/T6) en vez de una lectura propia de workoutSets.
   const { completedSets: sets } = useAchievementsData()
   const { exercises } = useExerciseCatalog()
-  const journals = useLiveList(() => sessionJournalRepo.getAll())
+  const journals = useSessionJournals()
   const profile = useProfile()
 
   const workoutsById = useMemo(() => new Map(workouts.map((w) => [w.id, w])), [workouts])

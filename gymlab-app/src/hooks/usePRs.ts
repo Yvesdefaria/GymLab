@@ -1,5 +1,6 @@
 // Hook que consulta los récords personales (PRs) registrados.
 import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
 import { prRepo } from '@/data/repositories'
 import type { PRRecord } from '@/domain/types'
@@ -33,4 +34,14 @@ export const usePRs = () => {
       prMaxWeight: maxWeight,
     }
   }, [prs])
+}
+
+// PRs de un ejercicio concreto (F144.6): consulta indexada sin que la página
+// importe prRepo.
+export const usePRsForExercise = (exerciseId: number | undefined) => {
+  const pr = useLiveQuery(
+    () => (exerciseId ? prRepo.getByExercise(exerciseId) : undefined),
+    [exerciseId],
+  )
+  return { pr }
 }

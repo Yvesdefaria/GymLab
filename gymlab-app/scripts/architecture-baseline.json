@@ -2,11 +2,11 @@
   "version": 1,
   "generatedAt": "2026-11-07",
   "metrics": {
-    "files": 668,
-    "lines": 70845,
-    "edges": 2508,
-    "valueEdges": 2004,
-    "typeEdges": 504,
+    "files": 672,
+    "lines": 70980,
+    "edges": 2519,
+    "valueEdges": 2016,
+    "typeEdges": 503,
     "cycles": 0,
     "domainExternalFiles": [],
     "dataToStoreValue": 0,
@@ -14,10 +14,10 @@
     "domainToData": 0,
     "domainToI18n": 0,
     "uiDb": 0,
-    "uiRepoBypass": 18,
-    "uiRepoTypeBypass": 1,
+    "uiRepoBypass": 0,
+    "uiRepoTypeBypass": 0,
     "statsExternalImporters": 1,
-    "deadFiles": 12,
+    "deadFiles": 11,
     "fanOutOver10": 57,
     "filesOver200": 87
   },
@@ -27,29 +27,8 @@
     "domainToDataFiles": [],
     "domainToI18nFiles": [],
     "uiDbFiles": [],
-    "uiRepoBypassFiles": [
-      "components/body/SexSelector.tsx",
-      "components/onboarding/OnboardingWizard.tsx",
-      "components/periodization/PeriodizationSection.tsx",
-      "components/profile/ProfileDeloadRow.tsx",
-      "components/routines/RepeatLastButton.tsx",
-      "components/routines/RoutineFollowCard.tsx",
-      "components/session/SessionComparison.tsx",
-      "components/stats/EntrenoTab.tsx",
-      "components/stats/FuerzaTab.tsx",
-      "components/tour/SectionTipHost.tsx",
-      "components/tour/TourOverlay.tsx",
-      "components/workout/WorkoutDetail.tsx",
-      "pages/EjercicioDetailPage.tsx",
-      "pages/EntrenarPage.tsx",
-      "pages/MedidasCorporalesPage.tsx",
-      "pages/NutritionRoute.tsx",
-      "pages/PlanificadorPage.tsx",
-      "pages/RutinaDetailPage.tsx"
-    ],
-    "uiRepoTypeBypassFiles": [
-      "components/onboarding/OnboardingWizard.tsx"
-    ],
+    "uiRepoBypassFiles": [],
+    "uiRepoTypeBypassFiles": [],
     "statsExternalImporterFiles": [
       "pages/EstadisticasPage.tsx"
     ],
@@ -64,8 +43,7 @@
       "components/workout/WorkoutHistoryTimeline.tsx",
       "domain/insights.ts",
       "domain/muscleColors.ts",
-      "domain/progressNarrative.ts",
-      "hooks/useMeals.ts"
+      "domain/progressNarrative.ts"
     ]
   }
 }

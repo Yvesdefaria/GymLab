@@ -1,6 +1,7 @@
 // Hook y utilidades de filtrado para el catálogo de ejercicios.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { exerciseRepo } from '@/data/repositories'
+import { useLiveList } from './useLiveList'
 import { COMMON_EXERCISE_SLUGS } from '@/domain/catalog'
 import type { Equipment, Exercise, ExerciseCategory, MuscleGroup, MuscleZone } from '@/domain/types'
 
@@ -31,6 +32,13 @@ export const EMPTY_FILTERS: ExerciseCatalogFilters = {
 export const useExerciseCatalog = () => {
   const result = useLiveQuery(() => exerciseRepo.getAll(), [])
   return { exercises: result ?? [], loading: result === undefined }
+}
+
+// Ejercicios por ids (F144.6): el detalle de sesión y «repetir última» resuelven
+// solo los ids que necesitan sin importar el repositorio.
+export const useExercisesByIds = (ids: number[]) => {
+  const exercises = useLiveList(() => exerciseRepo.getByIds(ids), [ids])
+  return { exercises }
 }
 
 // Función pura que aplica todos los filtros activos sobre la lista de ejercicios.

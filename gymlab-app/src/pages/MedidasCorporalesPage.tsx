@@ -17,7 +17,7 @@ import { MeasurementsEntriesCard } from '@/components/body/MeasurementsEntriesCa
 import { DecimalInput } from '@/components/ui/DecimalInput'
 import { useBodyMeasurements } from '@/hooks/useBodyMeasurements'
 import { useMetaValue } from '@/hooks/useMetaValue'
-import { metaRepo } from '@/data/repositories'
+import { useMetaActions } from '@/hooks/useMetaActions'
 import { BODY_SEX_KEY, HEIGHT_KEY } from '@/domain/profileMeta'
 import { BODY_ZONES, MINIMAL_BODY_ZONES } from '@/domain/bodyMeasurements'
 import type { BodyZone, Sex } from '@/domain/types'
@@ -28,6 +28,7 @@ const MINIMAL_ZONES = new Set<BodyZone>(MINIMAL_BODY_ZONES)
 export const MedidasCorporalesPage = () => {
   const { t } = useTranslation()
   const { entries, saveToday, today } = useBodyMeasurements()
+  const { setJson } = useMetaActions()
   const [values, setValues] = useState<Partial<Record<BodyZone, number>>>({})
   const [error, setError] = useState<string | null>(null)
 
@@ -91,7 +92,7 @@ export const MedidasCorporalesPage = () => {
       return
     }
     setHeightError(null)
-    await metaRepo.setJson(HEIGHT_KEY, Math.round(cm))
+    await setJson(HEIGHT_KEY, Math.round(cm))
   }
 
   const latest = entries[entries.length - 1]
