@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-07",
+  "metrics": {
+    "files": 663,
+    "lines": 70793,
+    "edges": 2504,
+    "valueEdges": 2003,
+    "typeEdges": 501,
+    "cycles": 0,
+    "domainExternalFiles": [],
+    "dataToStoreValue": 5,
+    "domainToHooks": 1,
+    "domainToData": 1,
+    "domainToI18n": 1,
+    "uiDb": 2,
+    "uiRepoBypass": 18,
+    "uiRepoTypeBypass": 1,
+    "statsExternalImporters": 22,
+    "deadFiles": 12,
+    "fanOutOver10": 57,
+    "filesOver200": 87
+  },
+  "sets": {
+    "dataToStoreValueFiles": [
+      "data/factoryReset.ts"
+    ],
+    "domainToHooksFiles": [
+      "domain/chartTokens.ts"
+    ],
+    "domainToDataFiles": [
+      "domain/routines.ts"
+    ],
+    "domainToI18nFiles": [
+      "domain/notifications.ts"
+    ],
+    "uiDbFiles": [
+      "hooks/useAchievementsData.tsx",
+      "hooks/useSupplements.ts"
+    ],
+    "uiRepoBypassFiles": [
+      "components/body/SexSelector.tsx",
+      "components/onboarding/OnboardingWizard.tsx",
+      "components/periodization/PeriodizationSection.tsx",
+      "components/profile/ProfileDeloadRow.tsx",
+      "components/routines/RepeatLastButton.tsx",
+      "components/routines/RoutineFollowCard.tsx",
+      "components/session/SessionComparison.tsx",
+      "components/stats/EntrenoTab.tsx",
+      "components/stats/FuerzaTab.tsx",
+      "components/tour/SectionTipHost.tsx",
+      "components/tour/TourOverlay.tsx",
+      "components/workout/WorkoutDetail.tsx",
+      "pages/EjercicioDetailPage.tsx",
+      "pages/EntrenarPage.tsx",
+      "pages/MedidasCorporalesPage.tsx",
+      "pages/NutritionRoute.tsx",
+      "pages/PlanificadorPage.tsx",
+      "pages/RutinaDetailPage.tsx"
+    ],
+    "uiRepoTypeBypassFiles": [
+      "components/onboarding/OnboardingWizard.tsx"
+    ],
+    "statsExternalImporterFiles": [
+      "components/benchmark/BenchmarkEvolutionChart.tsx",
+      "components/body-log/WeightEvolution.tsx",
+      "components/body-log/WeightHero.tsx",
+      "components/body/BodyMeasurementsChart.tsx",
+      "components/body/SkinfoldChart.tsx",
+      "components/journal/JournalChart.tsx",
+      "components/periodization/PeriodizationSection.tsx",
+      "components/profile/BodyWeightChart.tsx",
+      "components/profile/E1rmChart.tsx",
+      "components/profile/ProfilePrRows.tsx",
+      "components/profile/VolumeChart.tsx",
+      "components/steps/StepMonthChart.tsx",
+      "components/steps/StepTodayChart.tsx",
+      "components/steps/StepWeekChart.tsx",
+      "components/steps/StepYearChart.tsx",
+      "pages/EjercicioDetailPage.tsx",
+      "pages/EstadisticasPage.tsx",
+      "pages/GrasaCorporalPage.tsx",
+      "pages/MedidasCorporalesPage.tsx",
+      "pages/PerfilPage.tsx",
+      "pages/PesoCorporalPage.tsx",
+      "pages/RutinaDetailPage.tsx"
+    ],
+    "deadFiles": [
+      "components/insights/InsightCard.tsx",
+      "components/profile/ChapasSection.tsx",
+      "components/stats/RangeSlider.tsx",
+      "components/ui/CountUp.tsx",
+      "components/ui/Sparkline.tsx",
+      "components/ui/SwipeRow.tsx",
+      "components/workout/ElapsedClock.tsx",
+      "components/workout/WorkoutHistoryTimeline.tsx",
+      "domain/insights.ts",
+      "domain/muscleColors.ts",
+      "domain/progressNarrative.ts",
+      "hooks/useMeals.ts"
+    ]
+  }
+}
