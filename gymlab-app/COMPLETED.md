@@ -1,8 +1,8 @@
 # GymLab — Fases Completadas (Archivo)
 
-> Solo fases **100% cerradas** (todos los checkboxes marcados, sin ítems pendientes ni revisión pendiente).
+> Archivo de fases **100% cerradas** y de los ítems ya resueltos de fases que siguen abiertas.
 > Las fases con pendientes o por revisar están en `PLAN.md`.
-> Última actualización: 2026-11-05 | Tests: 2254 passed + 1 skipped (246 archivos) | Build: limpio
+> Última actualización: 2026-11-07 | Tests (última corrida registrada): 2254 passed + 1 skipped (246 archivos) | Build: limpio
 
 ---
 
@@ -524,6 +524,75 @@ Evidencia de cierre: `npm run build` limpio, `npm test` **202 archivos / 1877 te
 - **143.4 — Verificación**: suite **246 archivos / 2254 passed + 1 skipped**; build limpio; verificador independiente S1/S2 MET, blocker del guard residual corregido; test de paridad `f143HeuristicParity.test.ts` incorporado. Assess **medium / under_budget** (`review_due: false`).
 
 **Cierre**: `odd/tasks/fase-143-avisos-review-f142.md`; commits `326bf75e`, `232c8197`, `65e426fa`, `4486252f`; handoff de la sesión `odd/tasks/sesion-2026-11-05-f141-f143.md`.
+
+
+## Era 18 — Cierre 2026-11-05 (notas de cierre)
+
+### Auditoría de `/domain` (2026-11-04) — COMPLETADA
+
+**Objetivo**: auditoría read-only de `src/domain` para separar bugs de mejoras no-bug antes de abrir la Fase 139.
+
+**Resultado**: 106 archivos y 11.502 líneas, con jscpd en **0,81 %** de duplicación textual. Los bugs y contratos divergentes se movieron a la Fase 139 (cerrada, Era 17) con evidencia `archivo:línea`; las mejoras no-bug (normalizadores de fecha, clones de timer, splits, una pasada por serie) quedaron inventariadas en `odd/tasks/fase-139-correctitud-dominio.md`. El caso `prs`/`benchmark` **no** era duplicación: `benchmark` delega en `prs`.
+
+**Cierre**: inventario en `odd/tasks/fase-139-correctitud-dominio.md`; los defectos derivados se cerraron en la F139 y los tokens de cardio en la F142 (Era 17).
+
+### Mejoras identificadas sin fase — RESUELTAS (2026-10-30/31)
+
+- **e2e de la barra de acciones (2026-10-30):** `test_f105.py`, `test_f93_t22_quick.py` y `test_f123_selector_alfa.py` ya contemplan el descanso/idioma y dan **ALL OK**; `test_f47.py` también quedó verde. Evidencia en `odd/tasks/calculos-fase-0.md` L28 y commits `f818e42b`/`8aaaba44`.
+- **Nombres de día de rutina sin localizar (2026-10-31):** se cableó `localizeRoutineDay`/`localizeRoutine` en home, selectores, plan predefinido (preview + persistencia) y clonado; sin tocar el seed ni migrar datos. Evidencia en `odd/tasks/mejoras-identificadas.md` (T1, commit `a0987779`).
+- **Notificaciones, permiso bloqueado sin salida (2026-10-31):** Ajustes suma «Abrir ajustes del sistema» con plugin local Android `GymLabSettings`; verificado en emulador Pixel_10 (permiso denegado → `AppNotificationSettingsActivity`). Evidencia en `odd/tasks/mejoras-identificadas.md` (T2).
+
+> El follow-up iOS de «Abrir ajustes del sistema» sigue abierto en `PLAN.md`: requiere plugin Swift y verificación en Xcode/Mac.
+
+### Subtareas opcionales (P3) — ya archivadas (2026-10-26)
+
+`39.D`, `46.U3`, `123.F` y `123.F-2` quedaron archivadas en la Era 11 (`COMPLETED.md`). `39.D` y `46.U3` no se ejecutaron; `123.F` y `123.F-2` se cerraron con `9d0183ec`.
+
+
+## Era 19 — Cierre 2026-11-07 (ítems resueltos de fases abiertas)
+
+> Archivo de los ítems ya cumplidos que vivían con checkbox en `PLAN.md`. Las fases siguen abiertas por sus pendientes; acá queda la evidencia de lo terminado.
+
+### Play Store — revisión de políticas (2026-10-19 · código cerrado 2026-10-21)
+
+- **Health Connect — link de privacidad roto:** `strings.xml` → `https://gymlab.dev/privacidad`. Verificado en emulador-5554: `PermissionsRationaleActivity` carga `https://gymlab.dev/privacidad/` (title «Política de Privacidad — GymLab»); el dominio viejo `gymlab.app/privacidad` responde **404** (comprobado con fetch).
+- **Divulgación de Health Connect en la política web:** sección 6 «Salud y actividad física» en `WebGymLab/src/pages/privacidad.astro` (12 secciones) y en la política in-app (`privacidad.secciones.salud` + `permisos`, es/en). Deployada primero (`329ecb3`) y actualizada el 2026-10-30 (política 29/10, región UE y retención): `https://gymlab.dev/es/privacidad/` y `/en/privacidad/` verificados en producción.
+- **Política live 29/10:** desplegada en WebGymLab “datos pseudónimos” + telemetría OFF por defecto (ES/EN verificados en producción, 2026-10-30).
+- **Permisos/divulgación:** `PermissionsRationaleActivity` + alias declarados en el manifest y apuntando a la política correcta (verificado en emulador).
+- **Email de contacto:** código unificado a `gymlab@gymlab.dev` (`src/config/contact.ts`). Buzón resuelto el 2026-10-21 con **Cloudflare Email Routing (gratis)**: `gymlab@gymlab.dev` → destino personal verificado; MX, SPF y DKIM propagados (verificados desde 1.1.1.1 y 8.8.8.8) y **prueba real de recepción OK**. Sin buzón pago. Nota: Email Routing es solo recepción; las respuestas salen desde el Gmail personal.
+- **Hallazgo resuelto (2026-10-22) — `SITE_URL`:** `src/hooks/useSeo.ts` e `index.html` (canonical + `og:url` + `og:image`) apuntaban a `https://gymlab.app`, que no es propiedad del proyecto. Con el deploy en `app.gymlab.dev` pasaron a ese host y `wrangler.jsonc` declara el custom domain.
+- **Hallazgo resuelto (2026-10-23) — `robots` de `app.gymlab.dev`:** se declaraba `robots: index, follow` y su `/robots.txt` respondía el HTML del SPA con `text/html`, así que competía con la landing sin aportar contenido. `index.html` pasa a `noindex, nofollow` y `public/robots.txt` (nuevo) responde como texto con `Allow: /`; el rastreo queda permitido **a propósito**, porque un `Disallow` impediría leer el `noindex` y la URL terminaría indexada sin contenido. La superficie indexable queda entera del lado de `gymlab.dev`. Verificado: `npm run build` limpio, `dist/robots.txt` presente, `dist/index.html` con el meta nuevo, `npm test` **167 archivos / 1666 tests**; review Gentle AI `review-11db9ea7edece812` (medium, 1 lente) **approved con 0 hallazgos**, autoridad quemada. Commit `d735a532`. Contexto y seguimiento SEO: repo `WebGymLab`, `odd/tasks/seo-copy-indexable.md` (T15.4).
+
+### Fase 124 — Telemetría móvil (5 tareas cerradas; queda la verificación de red del release)
+
+- **Proyectos creados (2026-10-22):** Sentry **EU** (`ingest.de.sentry.io`) y PostHog **EU Cloud** (proyecto 316300). Claves cargadas en `.env` local.
+- **Cloudflare → Worker `gymlab-app` → Builds:** **Build variables** (`VITE_SENTRY_DSN`, `VITE_POSTHOG_PROJECT_KEY`) + **Retry build** (2026-10-22). Verificado en producción: `index-XXlCnQlq.js` lleva el DSN y la clave, y salen `POST https://eu.i.posthog.com/e/` y `/i/v0/e/`.
+- **`gymlab-app/.env` local** con las mismas dos variables para el build del APK (`.env` está gitignoreado).
+- **Verificado con el build de producción servido en local:** el gate abre y salen `POST https://eu.i.posthog.com/e/` y `/i/v0/e/`.
+- **CHANGELOG** bajo `[Unreleased] → Changed`.
+
+### Fase 126 — Legal y Play (3 tareas cerradas; faltan declaraciones y texto de HealthKit)
+
+- **`/privacidad` + `/terminos` (ES/EN, repo `WebGymLab`):** “datos pseudónimos” y telemetría OFF por defecto desplegados y verificados en producción; Sentry/PostHog declarados.
+- **Región y retención:** Sentry/PostHog como encargados en la UE (`ingest.de.sentry.io`, `eu.i.posthog.com`); Sentry errores hasta 30 días y PostHog eventos hasta 1 año; sin publicidad ni venta.
+- **Backup del sistema:** la Fase 125 lo dejó en `false` (`allowBackup="false"` + `dataExtractionRules`); no hay backup que declarar en la política.
+
+### Fase 130 — Publicación en Play Store (6 ítems cerrados; la subida sigue pendiente)
+
+- **Keystore + signingConfig:** `android/gymlab-release.jks` + `android/keystore.properties` (gitignoreados) + `signingConfigs.release`; `bundleRelease` firmado y `jarsigner` verificado.
+- **Backup del keystore en KeePass *(parcial)*:** el owner confirmó la copia en KeePass (2026-10-30). La segunda copia fuera de KeePass sigue pendiente en `PLAN.md`.
+- **AAB firmado:** `app-release.aab` (111,7 MB) con `jar verified`.
+- **APK release firmado:** `app-release.apk` verificado con `apksigner` (v2, `CN=GymLab`); copia en `Escritorio\GymLab-1.0.0-release.apk`.
+- **Ficha preparada *(parcial)*:** feature graphic, screenshots PNG, textos ES/EN (la app ya arranca en inglés; la ficha no puede quedar solo en español) → `release/play-store/` (2026-10-30). La subida a Play Console sigue pendiente en `PLAN.md`.
+- **Fase 126:** región de tratamiento (UE) y plazos de retención agregados a la política in-app/estática y web.
+
+### Fase 131 — Endurecimiento de Cloudflare (4 tareas cerradas; quedan MFA, DNSSEC y Bot Fight Mode)
+
+- **HSTS y Minimum TLS 1.2** en SSL/TLS → Edge Certificates — aplicados y verificados (`odd/tasks/cloudflare-endurecimiento.md`).
+- **DMARC** (`_dmarc` TXT con `p=none` + `rua`) y **CAA** restringiendo las CAs — aplicados y verificados.
+- **`security.txt` y headers de seguridad** en la landing (repo `WebGymLab`) — cerrados (`b61a333` + `public/_headers`), 200 en producción.
+- **Verificación de cada fix** con los comandos del task doc — verificados los aplicados; MFA, DNSSEC y Bot Fight Mode siguen abiertos en `PLAN.md`.
+- **Verificación 2026-10-24:** el MCP se re-autenticó con escritura y aplicó HSTS, TLS 1.2, DMARC, CAA y el WAF/rate limiting; el RUM de la zona sí está instalado (`siteTag 59ae492f…`). Los builds fallidos siguen sin un endpoint útil.
 
 
 ## Handoff de F91 · rendimiento (sesión 2026-09-11, histórico)
