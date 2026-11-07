@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 144.0–144.4 completadas; 0/6 tareas de reducción restantes.
+**Estado**: auditoría completa (2026-11-07); 144.0–144.5 completadas; 0/5 tareas de reducción restantes.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -158,7 +158,7 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - [x] T2 (S0) — Red de seguridad de charts: 13 tests de primitivas y paneles. El resto de targets se caracteriza en su propia tarea. `inline`
 - [x] T3 (S2) — Extraer `components/charts`; 15 renames 100 % y 22 importadores. `inline`
 - [x] T4 (S3) — Inversiones rotas: reset inyectado, tipos y claves a domain. `inline`
-- [ ] T5 (S4) — Live queries de logros/suplementos en `data`. `inline`
+- [x] T5 (S4) — Live queries de logros/suplementos en `data`; `ui→db=0`. `inline`
 - [ ] T6 (S5) — Repositorios de UI a hooks (18 archivos). `inline`
 - [ ] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`. `inline`
 - [ ] T8 (S7) — Partir god pages/hooks/components; caracterización previa de workout/onboarding/páginas. `inline`
@@ -181,4 +181,6 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - **L10 (2026-11-07) — Próximo paso.** T4 (inversiones) y T5/T6 (frontera de datos); antes de T8 se agrega la caracterización de workout/onboarding/páginas. Cada tarea actualiza el baseline del guardrail si baja una métrica.
 - **L11 (2026-11-07) — Inversiones (T4).** `data/factoryReset` ya no importa stores: el reset de UI se inyecta desde `app/resetStores.ts` (composition root) y `useFactoryReset` compone `defaultDeps + resetAllStores`; las claves de persistencia (`PLANNER_STORAGE_KEY`, `ROUTINE_DRAFT_STORAGE_KEY`) viven en `domain/storageKeys`. `ThemeColors`, `ActiveSet`/`ActiveExercise`, `RoutineDraft`/`RoutineDayDraft`/`RoutineItemDraft` y las claves de notificación (`NotificationTextKey`) pasaron a `domain`, con re-exports de compatibilidad en hooks/data/stores. Guardrail: `data→store(value)=0`, `domain→hooks=0`, `domain→data=0`, `domain→i18n=0`; baseline actualizado. Build **exit 0**; suite **252 archivos / 2313 passed + 1 skipped**; 95 tests dirigidos (factoryReset, resetStores, workoutSession, store, notificaciones, rutinas) verdes. `test_f112_reset` no corre por timeout de `networkidle` en la navegación inicial (ambiental, no del reset). El guardrail ahora solo bloquea métricas de acoplamiento, no el crecimiento de archivos/aristas.
 - **L12 (2026-11-07) — Próximo paso.** T5 (live queries) y T6 (UI→repos); después T7 (store/db) y T8 (páginas).
+- **L13 (2026-11-07) — Live queries (T5).** `useAchievementsData` dejó de importar `db`: el scan de series completadas vive en `workoutSetRepo.getCompleted()` (`toCollection().filter()`). `useSupplements` dejó de sembrar dentro del hook: `supplementRepo.ensureSeeded()` conserva la promesa cacheada, el reintento tras fallo y la siembra de 8 filas; el hook solo dispara el effect y observa `getAll()`. Guardrail: `ui→db=0`; baseline actualizado. Build 0; suite **253 archivos / 2317 passed + 1 skipped**; 14 tests dirigidos verdes. E2E preview `test_supplements_seed.py`: **ALL OK** (root montado, 8 filas sembradas, check diario persiste, 0 desmontes). `achievementsDataSource` actualizado para exigir el scan en data y el proveedor sin `db`.
+- **L14 (2026-11-07) — Próximo paso.** T6 (UI→repos, 18 archivos): antes de tocar cada archivo, caracterización si no tiene test; empezar por los que ya están cubiertos.
 
