@@ -2,11 +2,11 @@
   "version": 1,
   "generatedAt": "2026-11-07",
   "metrics": {
-    "files": 694,
-    "lines": 71189,
-    "edges": 2584,
-    "valueEdges": 2055,
-    "typeEdges": 529,
+    "files": 684,
+    "lines": 70572,
+    "edges": 2564,
+    "valueEdges": 2040,
+    "typeEdges": 524,
     "cycles": 0,
     "domainExternalFiles": [],
     "dataToStoreValue": 0,
@@ -17,7 +17,7 @@
     "uiRepoBypass": 0,
     "uiRepoTypeBypass": 0,
     "statsExternalImporters": 1,
-    "deadFiles": 11,
+    "deadFiles": 0,
     "fanOutOver10": 56,
     "filesOver200": 85
   },
@@ -32,18 +32,6 @@
     "statsExternalImporterFiles": [
       "pages/EstadisticasPage.tsx"
     ],
-    "deadFiles": [
-      "components/insights/InsightCard.tsx",
-      "components/profile/ChapasSection.tsx",
-      "components/stats/RangeSlider.tsx",
-      "components/ui/CountUp.tsx",
-      "components/ui/Sparkline.tsx",
-      "components/ui/SwipeRow.tsx",
-      "components/workout/ElapsedClock.tsx",
-      "components/workout/WorkoutHistoryTimeline.tsx",
-      "domain/insights.ts",
-      "domain/muscleColors.ts",
-      "domain/progressNarrative.ts"
-    ]
+    "deadFiles": []
   }
 }

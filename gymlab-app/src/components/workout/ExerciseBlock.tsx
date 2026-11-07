@@ -2,10 +2,10 @@
 // acciones en ⋯, tabla de series de una línea (RPE/RIR opcionales), sugerencias
 // del día/en vivo y calentamiento/deload. La lógica de foco y registro se conserva.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MoreHorizontal, Plus, Sparkles, Star } from 'lucide-react'
+import { Plus, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import { SetRow } from './SetRow'
+import { ExerciseBlockHeader } from './ExerciseBlockHeader'
 import { ExerciseActionsSheet } from './ExerciseActionsSheet'
 import { setTableColumns } from './setTableColumns'
 import { SuggestionChip } from './SuggestionChip'
@@ -213,59 +213,17 @@ export const ExerciseBlock = memo(({
 
   return (
     <div data-testid="exercise-block" className="border-t border-border/40 pt-3">
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="truncate font-display text-2xl font-medium tracking-wide text-fg">
-              {/* El nombre abre la ficha del ejercicio sin abandonar la sesión: el store
-                  conserva series y descanso, y el back vuelve a este mismo bloque. */}
-              {exerciseSlug ? (
-                <Link
-                  to={`/ejercicios/${exerciseSlug}`}
-                  className="underline-offset-4 transition-colors hover:text-accent-soft hover:underline"
-                >
-                  {exercise.exerciseName}
-                </Link>
-              ) : (
-                exercise.exerciseName
-              )}
-            </h3>
-            {pr && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full border border-success/35 bg-success/10 px-1.5 py-0.5 text-[0.55rem] font-semibold uppercase tracking-wide text-success"
-                aria-label={t('workout.prTexto', {
-                  peso: formatWeight(pr.weightKg, units),
-                  reps: pr.reps,
-                  e1rm: formatWeight(pr.estimated1RM, units),
-                })}
-              >
-                <Star className="size-2.5 fill-current" aria-hidden />
-                PR {formatWeight(pr.weightKg, units)}
-              </span>
-            )}
-            {deloadActive && (
-              <span className="rounded-full border border-cta/40 bg-cta/10 px-1.5 py-0.5 text-[0.55rem] font-semibold uppercase tracking-wide text-accent-soft">
-                {t('workout.deload')}
-              </span>
-            )}
-          </div>
-          {showCappedNotice && (
-            <p className="mt-1 text-[0.65rem] text-muted">{t('workout.cappedByPr')}</p>
-          )}
-          {consolidating && (
-            <p className="mt-1 text-[0.65rem] text-muted">{t('workout.consolidando')}</p>
-          )}
-          {note && <p className="mt-1 text-xs italic text-muted">{t('workout.nota', { nota: note })}</p>}
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowActions(true)}
-          aria-label={t('workout.accionesEjercicio')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:text-gold"
-        >
-          <MoreHorizontal className="size-5" aria-hidden />
-        </button>
-      </div>
+      <ExerciseBlockHeader
+        exerciseName={exercise.exerciseName}
+        exerciseSlug={exerciseSlug}
+        pr={pr}
+        units={units}
+        deloadActive={deloadActive}
+        showCappedNotice={showCappedNotice}
+        consolidating={consolidating}
+        note={note}
+        onShowActions={() => setShowActions(true)}
+      />
 
       {showEscalada && escaladaProposal && (
         <button

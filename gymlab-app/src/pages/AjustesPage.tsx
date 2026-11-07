@@ -8,22 +8,18 @@ import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
-import {
-  AppearanceSection,
-  SessionSection,
-  SeriesSection,
-  PermissionsSection,
-  NotificationsSection,
-  GeneralSection,
-  HelpSection,
-  DataSection,
-  DangerZoneSection,
-  ReportBugSection,
-  TelemetrySection,
-  SectionLabel,
-  settingsGroupClass,
-  settingsRowClass,
-} from '@/components/settings'
+import { AppearanceSection } from '@/components/settings/AppearanceSection'
+import { SessionSection } from '@/components/settings/SessionSection'
+import { SeriesSection } from '@/components/settings/SeriesSection'
+import { PermissionsSection } from '@/components/settings/PermissionsSection'
+import { NotificationsSection } from '@/components/settings/NotificationsSection'
+import { GeneralSection } from '@/components/settings/GeneralSection'
+import { HelpSection } from '@/components/settings/HelpSection'
+import { DataSection } from '@/components/settings/DataSection'
+import { DangerZoneSection } from '@/components/settings/DangerZoneSection'
+import { ReportBugSection } from '@/components/settings/ReportBugSection'
+import { TelemetrySection } from '@/components/settings/TelemetrySection'
+import { SectionLabel, settingsGroupClass, settingsRowClass } from '@/components/settings/SettingsUI'
 
 // Versión mostrada en web/PWA; en Android se lee la real de android/app/build.gradle.
 const WEB_VERSION = '1.0.0'
