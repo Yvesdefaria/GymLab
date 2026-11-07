@@ -25,13 +25,16 @@ import type {
   Sex,
   BenchmarkResult,
   SkinfoldSite,
-  Objective,
-  Level,
   MealEntry,
   SupplementEntry,
   PeriodizationPlanRow,
   ProgressPhotoEntry,
 } from '@/domain/types'
+import type { RoutineDraft, RoutineDayDraft, RoutineItemDraft } from '@/domain/routineDraftPayload'
+
+// El payload de rutinas vive en domain (F144.4); se re-exporta para no romper a
+// los consumidores que ya lo importan desde la capa de datos.
+export type { RoutineDraft, RoutineDayDraft, RoutineItemDraft }
 
 // Consultas de catálogo de ejercicios (seed + catálogo ampliado).
 export interface ExerciseRepository {
@@ -40,41 +43,6 @@ export interface ExerciseRepository {
   getById(id: number): Promise<Exercise | undefined>
   // Búsqueda por lote (una sola consulta) para enriquecer listas sin N+1.
   getByIds(ids: number[]): Promise<Exercise[]>
-}
-
-// Borrador con el que se crean/actualizan rutinas personalizadas y sus días.
-export interface RoutineDayDraft {
-  name: string
-  items: {
-    exerciseId: number
-    targetSets: number
-    targetReps: number
-    restSec: number
-    order: number
-    supersetGroup?: string
-    notes?: string
-  }[]
-}
-
-// Borrador completo de una rutina personalizada (cabecera + días).
-export interface RoutineDraft {
-  slug: string
-  title: string
-  objective: Objective
-  level: Level
-  description: string
-  days: RoutineDayDraft[]
-  basedOnId?: number
-}
-
-// Borrador de un ejercicio añadido a un día de rutina (F98.3); el `order` lo calcula el repo.
-export interface RoutineItemDraft {
-  exerciseId: number
-  targetSets: number
-  targetReps: number
-  restSec: number
-  supersetGroup?: string
-  notes?: string
 }
 
 // CRUD de rutinas (catálogo + personalizadas) con sus días y ejercicios.

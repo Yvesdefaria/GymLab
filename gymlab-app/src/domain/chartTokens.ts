@@ -1,7 +1,7 @@
 // Paleta de colores para gráficos derivada de los tokens del tema.
 // 9 colores con suficiente contraste entre sí para donuts, barras y áreas.
 // Funciona en todas las paletas (gold/energy/crimson/electric/violet/gray) × 2 temas.
-import type { ThemeColors } from '@/hooks/useThemeColors'
+import type { ThemeColors } from './theme'
 
 /** 9 colores de gráficos derivados del tema activo. */
 export const chartPalette = (c: ThemeColors): string[] => [

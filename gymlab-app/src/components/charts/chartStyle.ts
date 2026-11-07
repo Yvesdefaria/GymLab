@@ -7,7 +7,7 @@
 // - `AnimatedCharts` (`./AnimatedCharts`): wrappers animados (Area/Bar/Donut);
 //   `DrillDownPanel` (`./DrillDownPanel`): drill-down compartido.
 // - `Sparkline` (`@/components/ui/Sparkline`): mini-gráfico SVG inline de tendencia (home), único en su estilo.
-import type { ThemeColors } from '@/hooks/useThemeColors'
+import type { ThemeColors } from '@/domain/theme'
 
 // Caja del tooltip glassmorphic con backdrop blur y borde dorado sutil.
 export const tooltipStyle = (colors: ThemeColors) => ({

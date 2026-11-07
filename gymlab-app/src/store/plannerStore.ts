@@ -7,7 +7,11 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDebouncedPersistStorage } from '@/lib/debouncedPersistStorage'
 import { DEFAULT_SESSION_DURATION_MIN } from '@/domain/routineResolution'
+import { PLANNER_STORAGE_KEY } from '@/domain/storageKeys'
 import type { Level, Objective } from '@/domain/types'
+
+// La clave vive en domain para que factoryReset no importe el store (F144.4).
+export { PLANNER_STORAGE_KEY }
 
 export interface PlannerConfig {
   level: Level
@@ -33,9 +37,6 @@ const DEFAULT_CONFIG: PlannerConfig = {
 }
 
 type PersistedState = PlannerConfig & Pick<PlannerState, 'configured'>
-
-// Nombre de la clave de storage: `factoryReset` la importa para no duplicar literales.
-export const PLANNER_STORAGE_KEY = 'gymLab-plannerConfig'
 
 export const usePlannerStore = create<PlannerState>()(
   persist(

@@ -5,8 +5,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDebouncedPersistStorage } from '@/lib/debouncedPersistStorage'
+import { ROUTINE_DRAFT_STORAGE_KEY } from '@/domain/storageKeys'
 import type { RoutineDraftDay } from '@/domain/routines'
 import type { Level, Objective } from '@/domain/types'
+
+// La clave vive en domain para que factoryReset no importe el store (F144.4).
+export { ROUTINE_DRAFT_STORAGE_KEY }
 
 export type RoutineDraftScope = 'new' | `edit:${string}`
 
@@ -32,9 +36,6 @@ interface RoutineDraftState {
 }
 
 type PersistedState = Pick<RoutineDraftState, 'draft'>
-
-// Nombre de la clave de storage: `factoryReset` la importa para no duplicar literales.
-export const ROUTINE_DRAFT_STORAGE_KEY = 'gymLab-routineDraft'
 
 export const useRoutineDraftStore = create<RoutineDraftState>()(
   persist(

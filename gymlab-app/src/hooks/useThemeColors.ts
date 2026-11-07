@@ -1,20 +1,8 @@
 // Hook que expone los colores del tema actual como valores reactivos (para gráficos y estilos dinámicos).
 import { useEffect, useState } from 'react'
+import type { ThemeColors } from '@/domain/theme'
 
-export interface ThemeColors {
-  bg: string
-  bgElevated: string
-  fg: string
-  accent: string
-  gold: string
-  goldBright: string
-  cta: string
-  muted: string
-  border: string
-  success: string
-  warning: string
-  danger: string
-}
+export type { ThemeColors } from '@/domain/theme'
 
 // Lee las variables CSS del tema raíz con fallbacks por si alguna no está definida.
 const readColors = (): ThemeColors => {

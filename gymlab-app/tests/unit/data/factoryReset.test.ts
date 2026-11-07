@@ -1,6 +1,7 @@
 // Reset de fábrica (F112, 112.1): orden congelado (D4), las 28 tablas reales del
 // schema, claves exactas de storage y comportamiento ante fallos. Deps dobles;
 // del `db` real solo se lee `db.tables` (no requiere IndexedDB).
+// El reset de los stores en memoria vive en app/resetStores (F144.4) y se prueba ahí.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Los stores persisten al cargar el módulo: en node hace falta un localStorage
@@ -18,27 +19,6 @@ vi.stubGlobal('localStorage', {
     memory.clear()
   },
 })
-
-// Stores dobles para ejercitar los defaultDeps reales sin arrastrar el grafo de
-// los stores reales (persist + localStorage) al test.
-const storeSpies = vi.hoisted(() => ({
-  activeReset: vi.fn(),
-  persistClearStorage: vi.fn(),
-  equipmentClear: vi.fn(),
-  goalReset: vi.fn(),
-}))
-vi.mock('@/store/activeWorkoutStore', () => ({
-  useActiveWorkoutStore: {
-    getState: () => ({ reset: storeSpies.activeReset }),
-    persist: { clearStorage: storeSpies.persistClearStorage },
-  },
-}))
-vi.mock('@/store/equipmentStore', () => ({
-  useEquipmentStore: { getState: () => ({ clear: storeSpies.equipmentClear }) },
-}))
-vi.mock('@/store/goalStore', () => ({
-  useGoalStore: { getState: () => ({ reset: storeSpies.goalReset }) },
-}))
 
 // Backend de notificaciones controlable (R3-NOTIFY-BACKEND): el dep default debe
 // ser best-effort total, incluso si el módulo del backend rechaza al adquirirse.
@@ -134,48 +114,8 @@ const makeHarness = () => {
 describe('performFactoryReset', () => {
   beforeEach(() => {
     memory.clear()
-    storeSpies.activeReset.mockClear()
-    storeSpies.persistClearStorage.mockClear()
-    storeSpies.equipmentClear.mockClear()
-    storeSpies.goalReset.mockClear()
     notificationsBackend.getBackend.mockReset()
   })
-
-  it('los default deps resetean los stores y limpian el persist del entreno activo (112b)', () => {
-    defaultDeps.resetStores()
-    expect(storeSpies.activeReset).toHaveBeenCalledTimes(1)
-    expect(storeSpies.persistClearStorage).toHaveBeenCalledTimes(1)
-    expect(storeSpies.equipmentClear).toHaveBeenCalledTimes(1)
-    expect(storeSpies.goalReset).toHaveBeenCalledTimes(1)
-    // El reset del store va ANTES de limpiar el persist (así el write diferido se cancela ya).
-    expect(storeSpies.activeReset.mock.invocationCallOrder[0]).toBeLessThan(
-      storeSpies.persistClearStorage.mock.invocationCallOrder[0],
-    )
-  })
-
-  // 112.followups-3/4: un store que lanza no puede impedir los siguientes — con la
-  // DB ya wipeada, quedar a mitad de camino es peor que un paso fallido. Cada
-  // call-site del reset se ejercita por separado (112.followups-4): si un wrap
-  // bestEffort desaparece, el caso de ese store lo caza.
-  const storeSteps = [
-    { name: 'activeWorkoutStore.reset', spy: () => storeSpies.activeReset },
-    { name: 'activeWorkoutStore.persist.clearStorage', spy: () => storeSpies.persistClearStorage },
-    { name: 'equipmentStore.clear', spy: () => storeSpies.equipmentClear },
-    { name: 'goalStore.reset', spy: () => storeSpies.goalReset },
-  ]
-  it.each(storeSteps)(
-    'defaultDeps.resetStores es best-effort: si $name lanza, el resto corre (112.followups-3/4)',
-    ({ spy }) => {
-      spy().mockImplementationOnce(() => {
-        throw new Error('store bloqueado')
-      })
-      expect(() => defaultDeps.resetStores()).not.toThrow()
-      expect(storeSpies.activeReset).toHaveBeenCalledTimes(1)
-      expect(storeSpies.persistClearStorage).toHaveBeenCalledTimes(1)
-      expect(storeSpies.equipmentClear).toHaveBeenCalledTimes(1)
-      expect(storeSpies.goalReset).toHaveBeenCalledTimes(1)
-    },
-  )
 
   it('ejecuta el wipe en el orden congelado (D4)', async () => {
     const h = makeHarness()
@@ -228,21 +168,6 @@ describe('performFactoryReset', () => {
     expect(h.events).not.toContain('stores')
     expect(h.events).not.toContain('storage')
     expect(h.events).not.toContain('reload')
-  })
-
-  // 112.followups-3: con la DB ya wipeada, un store que falla no puede bloquear los
-  // pasos 4–5 (storage + reload) — el wipe debe completarse igual hasta el reload.
-  it('si un store lanza, el wipe llega igual a storage y reload (112.followups-3)', async () => {
-    const h = makeHarness()
-    h.deps.resetStores = defaultDeps.resetStores
-    storeSpies.persistClearStorage.mockImplementationOnce(() => {
-      throw new Error('storage bloqueado')
-    })
-    await expect(performFactoryReset(h.deps)).resolves.toBeUndefined()
-    expect(h.events).toContain('storage')
-    expect(h.events).toContain('reload')
-    expect(storeSpies.equipmentClear).toHaveBeenCalledTimes(1)
-    expect(storeSpies.goalReset).toHaveBeenCalledTimes(1)
   })
 
   it('si cancelar notificaciones falla no toca la DB (aborta antes)', async () => {

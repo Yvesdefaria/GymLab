@@ -4,9 +4,14 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createCountdown, reconcile, remainingSeconds, startCountdown } from '@/domain/countdown'
 import { resolveRestSeconds, type RestMode } from '@/domain/restSelection'
+import type { ActiveExercise, ActiveSet } from '@/domain/activeSession'
 import { createDebouncedPersistStorage } from '@/lib/debouncedPersistStorage'
 import { playBoxingBellSound } from '@/lib/feedback'
 import { track } from '@/lib/telemetry'
+
+// La forma de la sesión activa vive en domain (F144.4); se re-exporta para no
+// romper a los consumidores que ya la importan desde el store.
+export type { ActiveExercise, ActiveSet } from '@/domain/activeSession'
 
 // ── Persistencia diferida (tarea 91.2, extraída en F134/T2) ────────────────────
 // El storage debounced vive en `lib/debouncedPersistStorage` y lo comparten el
@@ -41,32 +46,6 @@ const debouncedActiveWorkoutStorage = createDebouncedPersistStorage<PersistedAct
 })
 
 // ── Pila de deshacer y resto del estado (sin cambios) ─────────────────────────
-
-// Serie individual de un ejercicio dentro de la sesión activa.
-export interface ActiveSet {
-  id: string
-  exerciseId: number
-  exerciseName: string
-  setNumber: number
-  weightKg: number
-  reps: number
-  completed: boolean
-  isWarmup?: boolean
-  rpe?: number
-  rir?: number
-  supersetGroup?: string
-  // Cardio fields (when category === 'cardio')
-  durationSeconds?: number
-  distanceMeters?: number
-}
-
-// Ejercicio cargado en la sesión con su lista de series.
-export interface ActiveExercise {
-  exerciseId: number
-  exerciseName: string
-  supersetGroup?: string
-  sets: ActiveSet[]
-}
 
 // Item para cargar un día de rutina en la sesión activa.
 export interface RoutineDayLoadItem {

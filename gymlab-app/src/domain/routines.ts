@@ -1,6 +1,6 @@
 // Utilidades de dominio para rutinas (los labels de objetivo/nivel viven en domain/catalog.ts).
 import type { Objective, Level, Routine, RoutineDay, RoutineItem } from './types'
-import type { RoutineDraft } from '@/data/repositories/types'
+import type { RoutineDraft } from './routineDraftPayload'
 
 // Rangos válidos [min, max] de los objetivos por serie en el builder de rutinas.
 export const TARGET_BOUNDS: Record<'targetSets' | 'targetReps' | 'restSec', [number, number]> = {

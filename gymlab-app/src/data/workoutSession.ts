@@ -7,7 +7,7 @@ import { toLocalDateStr } from '@/domain/dates'
 import { db } from '@/data/repositories/dexie/db'
 import { nextId } from '@/data/repositories/dexie/base'
 import type { PRRecord, WorkoutSet } from '@/domain/types'
-import type { ActiveExercise } from '@/store/activeWorkoutStore'
+import type { ActiveExercise } from '@/domain/activeSession'
 
 // Instantánea de la sesión activa que se pasa al guardado (datos del store de sesión).
 export interface WorkoutSessionSnapshot {

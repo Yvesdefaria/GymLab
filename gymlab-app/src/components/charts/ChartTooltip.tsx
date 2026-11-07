@@ -3,7 +3,7 @@
 // de cada gráfico se pasan como props (`formatter`, `labelFormatter`, `cursor`, ...).
 import type { ComponentProps } from 'react'
 import { Tooltip } from 'recharts'
-import type { ThemeColors } from '@/hooks/useThemeColors'
+import type { ThemeColors } from '@/domain/theme'
 import { tooltipStyle } from './chartStyle'
 
 type ChartTooltipProps = ComponentProps<typeof Tooltip> & { colors: ThemeColors }

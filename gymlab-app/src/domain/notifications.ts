@@ -2,7 +2,14 @@
 // El recordatorio diario de entrenamiento no vive acá: se agenda por hora directamente
 // en el SO (syncTrainingReminder en hooks/useNotifications.ts).
 import type { AppSettings } from './settings'
-import type { I18nKey } from '@/i18n'
+
+// Claves de copy de las notificaciones basadas en datos. Son literales válidos del
+// schema i18n, pero viven acá para que domain no dependa de i18n (F144.4).
+export type NotificationTextKey =
+  | 'notifications.streakExpiring.title'
+  | 'notifications.streakExpiring.body'
+  | 'notifications.inactivity.title'
+  | 'notifications.inactivity.body'
 
 export type NotificationTrigger = 'training_reminder' | 'streak_expiring' | 'inactivity'
 
@@ -21,10 +28,8 @@ export const NOTIFICATION_IDS: Record<NotificationTrigger, number> = {
 
 export interface PendingNotification {
   trigger: NotificationTrigger
-  // Tipadas como I18nKey (no `string`): así `t()` las acepta sin el `t: any` + eslint-disable
-  // que esquivaba el chequeo en la versión anterior de useNotifications.
-  titleKey: I18nKey
-  bodyKey: I18nKey
+  titleKey: NotificationTextKey
+  bodyKey: NotificationTextKey
   bodyParams?: Record<string, string | number>
 }
 

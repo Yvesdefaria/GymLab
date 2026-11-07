@@ -245,13 +245,23 @@ if (!fs.existsSync(BASELINE)) {
 
 const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
 const regressions = [];
-const absoluteZero = ['cycles'];
-for (const key of absoluteZero) {
-  if (metrics[key] > 0) regressions.push(`${key}=${metrics[key]} (debe ser 0)`);
-}
-for (const [key, value] of Object.entries(baseline.metrics)) {
-  if (absoluteZero.includes(key)) continue;
-  if (typeof value === 'number' && metrics[key] > value) regressions.push(`${key}: ${metrics[key]} > baseline ${value}`);
+// Solo las métricas de acoplamiento bloquean. El tamaño del grafo (files/lines/edges)
+// crece con features nuevas y no es una regresión por sí mismo.
+const trackedMetrics = [
+  'dataToStoreValue',
+  'domainToHooks',
+  'domainToData',
+  'domainToI18n',
+  'uiDb',
+  'uiRepoBypass',
+  'statsExternalImporters',
+  'deadFiles',
+];
+if (metrics.cycles > 0) regressions.push(`cycles=${metrics.cycles} (debe ser 0)`);
+if (metrics.domainExternalFiles.length > 0) regressions.push(`domainExternal=${metrics.domainExternalFiles.length} (debe ser 0)`);
+for (const key of trackedMetrics) {
+  const base = baseline.metrics[key];
+  if (typeof base === 'number' && metrics[key] > base) regressions.push(`${key}: ${metrics[key]} > baseline ${base}`);
 }
 for (const [key, baseFiles] of Object.entries(baseline.sets ?? {})) {
   const base = new Set(baseFiles);
