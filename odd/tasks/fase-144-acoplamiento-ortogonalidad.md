@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 144.0–144.5 completadas; 0/5 tareas de reducción restantes.
+**Estado**: auditoría completa (2026-11-07); 144.0–144.6 completadas; 0/4 tareas de reducción restantes.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -159,7 +159,7 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - [x] T3 (S2) — Extraer `components/charts`; 15 renames 100 % y 22 importadores. `inline`
 - [x] T4 (S3) — Inversiones rotas: reset inyectado, tipos y claves a domain. `inline`
 - [x] T5 (S4) — Live queries de logros/suplementos en `data`; `ui→db=0`. `inline`
-- [ ] T6 (S5) — Repositorios de UI a hooks (18 archivos). `inline`
+- [x] T6 (S5) — UI → hooks → repositorios: 18 archivos migrados; `ui→repos=0`. `inline`
 - [ ] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`. `inline`
 - [ ] T8 (S7) — Partir god pages/hooks/components; caracterización previa de workout/onboarding/páginas. `inline`
 - [ ] T9 (S8) — Partir vocabulario compartido. `inline`
@@ -183,4 +183,6 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - **L12 (2026-11-07) — Próximo paso.** T5 (live queries) y T6 (UI→repos); después T7 (store/db) y T8 (páginas).
 - **L13 (2026-11-07) — Live queries (T5).** `useAchievementsData` dejó de importar `db`: el scan de series completadas vive en `workoutSetRepo.getCompleted()` (`toCollection().filter()`). `useSupplements` dejó de sembrar dentro del hook: `supplementRepo.ensureSeeded()` conserva la promesa cacheada, el reintento tras fallo y la siembra de 8 filas; el hook solo dispara el effect y observa `getAll()`. Guardrail: `ui→db=0`; baseline actualizado. Build 0; suite **253 archivos / 2317 passed + 1 skipped**; 14 tests dirigidos verdes. E2E preview `test_supplements_seed.py`: **ALL OK** (root montado, 8 filas sembradas, check diario persiste, 0 desmontes). `achievementsDataSource` actualizado para exigir el scan en data y el proveedor sin `db`.
 - **L14 (2026-11-07) — Próximo paso.** T6 (UI→repos, 18 archivos): antes de tocar cada archivo, caracterización si no tiene test; empezar por los que ya están cubiertos.
+- **L15 (2026-11-07) — UI → hooks (T6).** 18 archivos migrados. Hooks nuevos: `useMetaActions`, `useProfileActions`, `useRoutineActions`, `useRoutinePersistence`, `useTourMetaActions`; extendidos: `useSessionJournals`, `useWorkoutSetsByIds`, `useRoutinesByIds`, `useExercisesByIds`, `usePRsForExercise`, `useBenchmarkResults.addResult`, `useActiveProgram.{setProgram,setDeload}`, `usePeriodization` actions, `useMeals` actions, `useBodyWeightForDate`/`upsert`. Guardrail: `ui→repos=0`, `ui→db=0`, `dead=11` (useMeals dejó de estar muerto); baseline actualizado. Build 0; suite **253 archivos / 2317 passed + 1 skipped**; se actualizó `profileDeloadRow` al mock de `useActiveProgram.setDeload`. E2E: `test_supplements_seed` **ALL OK**; diagnóstico de boot: home carga en ~10 s, 0 errores de consola; onboarding avanza hasta identidad sin errores. `test_f101_tour` / `test_f104` / `test_f103_smoke` fallan por drift previo (labels «3 días»/«Gimnasio» con descripción, `/perfil` sin VolumeChart, precondición de reset), no por 144.6.
+- **L16 (2026-11-07) — Próximo paso.** T7 (partir `activeWorkoutStore` y `db.ts`), con caracterización de persistencia/countdown y upgrades antes de mover. Después T8 (páginas/hooks), T9 (vocabulario) y T10 (limpieza).
 
