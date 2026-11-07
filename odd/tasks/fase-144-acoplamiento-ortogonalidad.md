@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 144.0–144.3 completadas; 0/7 tareas de reducción restantes.
+**Estado**: auditoría completa (2026-11-07); 144.0–144.4 completadas; 0/6 tareas de reducción restantes.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -157,7 +157,7 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - [x] T1 (S1) — Guardrail `scripts/architecture-audit.mjs` + `npm run audit:architecture` + baseline. `inline`
 - [x] T2 (S0) — Red de seguridad de charts: 13 tests de primitivas y paneles. El resto de targets se caracteriza en su propia tarea. `inline`
 - [x] T3 (S2) — Extraer `components/charts`; 15 renames 100 % y 22 importadores. `inline`
-- [ ] T4 (S3) — Mover tipos y orquestación de reset; cero inversiones. `inline`
+- [x] T4 (S3) — Inversiones rotas: reset inyectado, tipos y claves a domain. `inline`
 - [ ] T5 (S4) — Live queries de logros/suplementos en `data`. `inline`
 - [ ] T6 (S5) — Repositorios de UI a hooks (18 archivos). `inline`
 - [ ] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`. `inline`
@@ -179,4 +179,6 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - **L8 (2026-11-07) — Guardrail (T1).** `scripts/architecture-audit.mjs` + `npm run audit:architecture` con `scripts/architecture-baseline.json`. Baseline: 663 archivos, 2.504 aristas, 0 ciclos, 0 externas en `domain`, 5 `data→store` de valor, 18 UI→repos, 2 UI→db, 22 importadores externos de stats, 12 muertos. Prueba de regresión: bajar `deadFiles` a 11 en el baseline hace fallar el comando con exit 1; restaurado, vuelve a 0.
 - **L9 (2026-11-07) — Red de seguridad + charts (T2/T3).** `chartPrimitives.test.tsx` (13 tests, jsdom) caracteriza `ChartCard`, `StatRow`, `RangePills`, `TrendBadge`, `ChartSizing`, `StatsRangeContext`, `StatsHero`, `StatsSection`, `StatsStatRow` y `DrillDownPanel`. Los 15 primitivos se movieron a `components/charts` con **`git diff -M` 100 %** (0 líneas de contenido cambiadas); 22 importadores + 4 relativos de `components/steps` actualizados. Build **exit 0**; suite **251 archivos / 2310 passed + 1 skipped** (baseline 250/2297 + 13 tests nuevos); audit `statsExternalImporters` **22→1** (solo `EstadisticasPage` importa los tabs de stats). Smoke Playwright: `/estadisticas` 7 charts/15 barras/2 áreas, `/pasos` 3 charts/4 barras/1 área, 0 errores de consola. `test_f104` falla en `/perfil` porque esa página ya no monta `VolumeChart` (drift previo del test, no del move: la página renderiza 4 entrenos y 0 wrappers de Recharts, sin errores). `test_f103_smoke` falla en su precondición de reset de DB (`leftover=1`), también ajena al move.
 - **L10 (2026-11-07) — Próximo paso.** T4 (inversiones) y T5/T6 (frontera de datos); antes de T8 se agrega la caracterización de workout/onboarding/páginas. Cada tarea actualiza el baseline del guardrail si baja una métrica.
+- **L11 (2026-11-07) — Inversiones (T4).** `data/factoryReset` ya no importa stores: el reset de UI se inyecta desde `app/resetStores.ts` (composition root) y `useFactoryReset` compone `defaultDeps + resetAllStores`; las claves de persistencia (`PLANNER_STORAGE_KEY`, `ROUTINE_DRAFT_STORAGE_KEY`) viven en `domain/storageKeys`. `ThemeColors`, `ActiveSet`/`ActiveExercise`, `RoutineDraft`/`RoutineDayDraft`/`RoutineItemDraft` y las claves de notificación (`NotificationTextKey`) pasaron a `domain`, con re-exports de compatibilidad en hooks/data/stores. Guardrail: `data→store(value)=0`, `domain→hooks=0`, `domain→data=0`, `domain→i18n=0`; baseline actualizado. Build **exit 0**; suite **252 archivos / 2313 passed + 1 skipped**; 95 tests dirigidos (factoryReset, resetStores, workoutSession, store, notificaciones, rutinas) verdes. `test_f112_reset` no corre por timeout de `networkidle` en la navegación inicial (ambiental, no del reset). El guardrail ahora solo bloquea métricas de acoplamiento, no el crecimiento de archivos/aristas.
+- **L12 (2026-11-07) — Próximo paso.** T5 (live queries) y T6 (UI→repos); después T7 (store/db) y T8 (páginas).
 

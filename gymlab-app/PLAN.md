@@ -243,7 +243,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 **Línea base (2026-11-07)**: `npm run build` exit 0; `npm test` **250 archivos / 2297 passed + 1 skipped**; 114 e2e. Inventario funcional y matriz de cobertura proxy en `odd/tasks/fase-144-0-linea-base-funcional.md`. Cobertura directa: dominio 87,3 %, data 42,9 %, stores 83,3 %, hooks 22 %, componentes 23,5 %, páginas 6,5 %.
 
-**Completadas (2026-11-07)**: 144.0 línea base; 144.1 guardrail (`npm run audit:architecture` + `scripts/architecture-baseline.json`); 144.2 red de seguridad de charts (13 tests); 144.3 extracción de `components/charts` (15 renames 100 %, `statsExternalImporters` 22→1). Tras 144.3: build 0; suite **251 archivos / 2310 passed + 1 skipped**. Evidencia en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` (L8–L9).
+**Completadas (2026-11-07)**: 144.0 línea base; 144.1 guardrail (`npm run audit:architecture` + `scripts/architecture-baseline.json`); 144.2 red de seguridad de charts (13 tests); 144.3 extracción de `components/charts` (15 renames 100 %, `statsExternalImporters` 22→1); 144.4 inversiones rotas (`data→store`, `domain→hooks|data|i18n` en 0; reset inyectado desde `app/resetStores`; tipos y claves a `domain`). Tras 144.4: build 0; suite **252 archivos / 2313 passed + 1 skipped**. Evidencia en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` (L8–L11).
 
 **Diagnóstico**: acoplamiento global **bajo-medio**; 5 hotspots concentran el riesgo:
 
@@ -259,7 +259,6 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 **Subtareas pendientes** (cada una es una unidad de trabajo; sin cambio de comportamiento):
 
-- [ ] **144.4 — Romper inversiones** (S3): reset a `app/`, tipos de tema/rutina/sesión a `domain`, claves de notificación sin `i18n`; cero `data→store` de valor y cero `domain→hooks|data|i18n`.
 - [ ] **144.5 — Live queries en `data`** (S4): logros y suplementos dejan de importar `db`; seed al repositorio.
 - [ ] **144.6 — UI → hooks → repositorios** (S5): los 18 imports directos pasan por hooks; excepciones de bootstrap documentadas.
 - [ ] **144.7 — Partir store y base** (S6): `activeWorkoutStore` y `db.ts` por responsabilidad, conservando API.
