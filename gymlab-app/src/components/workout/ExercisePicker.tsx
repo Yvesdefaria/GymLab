@@ -1,34 +1,22 @@
 ﻿// Selector a pantalla completa para añadir ejercicios a la sesión: búsqueda, filtros, favoritos,
-// recientes y lista virtualizada.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+// recientes y lista virtualizada. Datos/derivaciones en useExercisePickerData (F144.8b).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search, Plus, X, Star, Clock } from 'lucide-react'
+import { Search, X, Star, Clock } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ExerciseFilterBar } from '@/components/exercises/ExerciseFilterBar'
 import { AlphaRail } from '@/components/exercises/AlphaRail'
-import { useExerciseFavorites, useExerciseRecents } from '@/hooks/useExerciseFavorites'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import {
-  useExerciseCatalog,
-  filterExercises,
-  EMPTY_FILTERS,
-} from '@/hooks/useExerciseCatalog'
-import { MuscleGroupIcon } from '@/components/exercises/MuscleGroupIcon'
-import {
-  alphabetFor,
   alphabetRowKeyAt,
-  buildAlphabetRows,
   letterAtOffset,
-  letterOffsetsFromRows,
-  sortAndGroupExercises,
   INDEX_HEADER_HEIGHT,
   INDEX_ROW_GAP,
   INDEX_ROW_HEIGHT,
 } from '@/domain/exerciseIndex'
 import type { Exercise } from '@/domain/types'
-import type { ExerciseCatalogFilters } from '@/hooks/useExerciseCatalog'
-import type { AppLanguage } from '@/domain/onboarding'
-import { localizeExercise, localizeMuscleGroup, localizeEquipmentList, localizeCategory } from '@/i18n/catalog'
+import { ExercisePickerRow } from './ExercisePickerRow'
+import { useExercisePickerData } from './useExercisePickerData'
 
 type ExercisePickerProps = {
   // Cuerpo de la fila: abre la ficha del ejercicio (el caller cierra el selector primero).
@@ -38,76 +26,29 @@ type ExercisePickerProps = {
   onClose: () => void
 }
 
-// Fila individual del listado (memoizada): cuerpo→ficha, «+»→alta, y favorito.
-const PickerRow = memo(
-  ({
-    exercise,
-    isFavorite,
-    onInspect,
-    onAdd,
-    onToggleFavorite,
-  }: {
-    exercise: Exercise
-    isFavorite: boolean
-    onInspect: (exercise: Exercise) => void
-    onAdd: (exercise: Exercise) => void
-    onToggleFavorite: (id: number) => void
-  }) => {
-    const { t, i18n } = useTranslation()
-    const lang = i18n.language as AppLanguage
-    const localized = localizeExercise(exercise, lang)
-    return (
-    <div className="flex h-full w-full min-h-[56px] items-center gap-3 panel rounded-xl px-4 py-3 transition-colors hover:border-gold/80">
-      <button
-        type="button"
-        onClick={() => onInspect(exercise)}
-        aria-label={t('workout.verDetalleEjercicio', { nombre: localized.name })}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
-      >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-bg text-accent">
-          <MuscleGroupIcon group={exercise.muscleGroup} className="size-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-fg">{localized.name}</span>
-          <span className="block text-xs capitalize text-muted">
-            {localizeMuscleGroup(exercise.muscleGroup, lang)} · {localizeEquipmentList(exercise.equipment, lang)} · {localizeCategory(exercise.category ?? 'strength', lang)}
-          </span>
-        </span>
-      </button>
-      <button
-        onClick={(e) => {
-          e.stopPropagation()
-          void onToggleFavorite(exercise.id)
-        }}
-        aria-label={isFavorite ? t('workout.quitarFavoritos') : t('workout.anadirFavoritos')}
-        aria-pressed={isFavorite}
-        className={`relative flex size-10 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-1 after:content-[''] ${
-          isFavorite ? 'bg-cta/20 text-cta' : 'text-muted hover:text-accent-soft'
-        }`}
-      >
-        <Star className="size-5" fill={isFavorite ? 'currentColor' : 'none'} />
-      </button>
-      <button
-        type="button"
-        onClick={() => onAdd(exercise)}
-        aria-label={t('workout.agregarEjercicio', { nombre: localized.name })}
-        className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-bg text-accent transition-colors hover:bg-cta/15"
-      >
-        <Plus className="size-5" />
-      </button>
-    </div>
-    )
-  },
-)
-PickerRow.displayName = 'PickerRow'
-
 export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProps) => {
-  const { t, i18n } = useTranslation()
-  const lang = i18n.language as AppLanguage
-  const [filters, setFilters] = useState<ExerciseCatalogFilters>(EMPTY_FILTERS)
-  const { exercises, loading } = useExerciseCatalog()
-  const { favorites, toggle } = useExerciseFavorites()
-  const { recents } = useExerciseRecents()
+  const { t } = useTranslation()
+  const {
+    filters,
+    setFiltersPatch,
+    exercises,
+    loading,
+    favoritesSet,
+    handleInspect,
+    handleAdd,
+    handleToggleFavorite,
+    filtered,
+    sections,
+    rows,
+    letterOffsets,
+    presentLetters,
+    alphabet,
+    activeLetter,
+    setActiveLetter,
+    onlyFavActive,
+    noFilters,
+    recentExercises,
+  } = useExercisePickerData({ onInspect, onAdd })
 
   useOverlayDismiss(onClose)
 
@@ -118,62 +59,6 @@ export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProp
       previouslyFocused?.focus?.()
     }
   }, [])
-
-  const setFiltersPatch = useCallback(
-    (patch: Partial<ExerciseCatalogFilters>) => setFilters((f) => ({ ...f, ...patch })),
-    [],
-  )
-
-  const handleInspect = useCallback((ex: Exercise) => onInspect(ex), [onInspect])
-  const handleAdd = useCallback((ex: Exercise) => onAdd(ex), [onAdd])
-  const handleToggleFavorite = useCallback((id: number) => void toggle(id), [toggle])
-
-  const favoritesSet = useMemo(() => new Set(favorites), [favorites])
-  // Lista con nombres localizados para que la búsqueda coincida en el idioma activo.
-  const localizedExercises = useMemo(
-    () => exercises.map((ex) => localizeExercise(ex, lang)),
-    [exercises, lang],
-  )
-  const filtered = useMemo(
-    () => filterExercises(localizedExercises, filters, favoritesSet),
-    [localizedExercises, filters, favoritesSet],
-  )
-
-  // Paridad con el catálogo: secciones alfabéticas con el dominio compartido (orden localizado).
-  const sections = useMemo(() => sortAndGroupExercises(filtered, lang), [filtered, lang])
-
-  // Aplana secciones → filas con offset en px (dominio compartido con el catálogo).
-  const rows = useMemo(() => buildAlphabetRows(sections), [sections])
-  const letterOffsets = useMemo(() => letterOffsetsFromRows(rows), [rows])
-  const presentLetters = useMemo(() => new Set(sections.map((s) => s.letter)), [sections])
-  // Abecedario local: la eñe es letra propia en español.
-  const alphabet = useMemo(() => alphabetFor(lang), [lang])
-  const [activeLetter, setActiveLetter] = useState('')
-  useEffect(() => {
-    setActiveLetter(sections[0]?.letter ?? '')
-  }, [sections])
-
-  const onlyFavActive = filters.onlyFavorites
-  // Sin filtros activos se muestran los recientes; con filtros, solo el listado filtrado.
-  const noFilters = useMemo(
-    () =>
-      !filters.search &&
-      !filters.muscle &&
-      !filters.category &&
-      !filters.equipmentQuery &&
-      !filters.onlyFavorites &&
-      !filters.onlyCommon,
-    [filters],
-  )
-  const recentExercises = useMemo(
-    () =>
-      noFilters
-        ? recents
-            .map((id) => exercises.find((ex) => ex.id === id))
-            .filter((ex): ex is Exercise => Boolean(ex))
-        : [],
-    [noFilters, recents, exercises],
-  )
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const listTopRef = useRef<HTMLDivElement | null>(null)
@@ -202,7 +87,7 @@ export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProp
     onScroll()
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
-  }, [rows, scrollMargin])
+  }, [rows, scrollMargin, setActiveLetter])
 
   // Salto del rail: lleva la cabecera de la sección al tope del contenedor.
   const jumpTo = useCallback(
@@ -281,7 +166,7 @@ export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProp
             </p>
             <div className="space-y-2">
               {recentExercises.map((ex) => (
-                <PickerRow
+                <ExercisePickerRow
                   key={ex.id}
                   exercise={ex}
                   isFavorite={favoritesSet.has(ex.id)}
@@ -297,10 +182,7 @@ export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProp
         {loading ? (
           <div role="status" aria-label={t('workout.cargandoEjercicios')} className="space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-[56px] animate-pulse rounded-xl bg-bg-elevated/60"
-              />
+              <div key={i} className="h-[56px] animate-pulse rounded-xl bg-bg-elevated/60" />
             ))}
           </div>
         ) : exercises.length === 0 ? (
@@ -310,11 +192,7 @@ export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProp
         ) : filtered.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">{t('workout.sinResultados')}</p>
         ) : (
-          <div
-            ref={listTopRef}
-            style={{ height: virtualizer.getTotalSize() }}
-            className="relative"
-          >
+          <div ref={listTopRef} style={{ height: virtualizer.getTotalSize() }} className="relative">
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index]
               if (!row) return null
@@ -322,27 +200,18 @@ export const ExercisePicker = ({ onInspect, onAdd, onClose }: ExercisePickerProp
               return (
                 <div
                   key={item.key}
-                  style={{
-                    height,
-                    transform: `translateY(${item.start - scrollMargin}px)`,
-                  }}
+                  style={{ height, transform: `translateY(${item.start - scrollMargin}px)` }}
                   className="absolute left-0 top-0 w-full"
                 >
                   {row.type === 'header' ? (
-                    <div
-                      role="heading"
-                      aria-level={2}
-                      className="flex h-full items-center gap-2 px-1"
-                    >
-                      <span className="text-2xl font-bold leading-none text-accent">
-                        {row.section.letter}
-                      </span>
+                    <div role="heading" aria-level={2} className="flex h-full items-center gap-2 px-1">
+                      <span className="text-2xl font-bold leading-none text-accent">{row.section.letter}</span>
                       <span className="text-[11px] uppercase tracking-wide text-muted">
                         {t('ejercicios.porLetra', { letra: row.section.letter, count: row.section.count })}
                       </span>
                     </div>
                   ) : (
-                    <PickerRow
+                    <ExercisePickerRow
                       exercise={row.exercise}
                       isFavorite={favoritesSet.has(row.exercise.id)}
                       onInspect={handleInspect}
