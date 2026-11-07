@@ -2,11 +2,11 @@
   "version": 1,
   "generatedAt": "2026-11-07",
   "metrics": {
-    "files": 682,
-    "lines": 71097,
-    "edges": 2544,
-    "valueEdges": 2031,
-    "typeEdges": 513,
+    "files": 692,
+    "lines": 71133,
+    "edges": 2577,
+    "valueEdges": 2051,
+    "typeEdges": 526,
     "cycles": 0,
     "domainExternalFiles": [],
     "dataToStoreValue": 0,
@@ -18,8 +18,8 @@
     "uiRepoTypeBypass": 0,
     "statsExternalImporters": 1,
     "deadFiles": 11,
-    "fanOutOver10": 57,
-    "filesOver200": 86
+    "fanOutOver10": 56,
+    "filesOver200": 85
   },
   "sets": {
     "dataToStoreValueFiles": [],
