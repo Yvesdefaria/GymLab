@@ -47,7 +47,7 @@ describe('F120/W2 — regresiones de la re-auditoría', () => {
 
     const repo = readSource('data/repositories/dexie/prRepo.ts')
     expect(repo).toMatch(/getInWindow/)
-    const db = readSource('data/repositories/dexie/db.ts')
+    const db = readSource('data/repositories/dexie/migrations.ts')
     expect(db).toMatch(/prs: 'exerciseId, date'/)
   })
 

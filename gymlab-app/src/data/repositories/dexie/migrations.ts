@@ -1,0 +1,504 @@
+// Migraciones versionadas de IndexedDB (F144.7). Se aplican antes de abrir la base;
+// cada versión nueva se agrega al final sin modificar las anteriores.
+import type { GymLabDB } from './schema'
+import { SYNC_TABLES } from './schema'
+import { newUid } from './uid'
+import { migrateJournalNotesToWorkouts } from '@/data/sessionNoteMigration'
+import { rebuildPrsAndVolumes } from '@/data/migrations/rebuildPrsAndVolumes'
+import {
+  reclassifyRowExercises,
+  type CategoryMigrationTable,
+} from '@/data/migrations/reclassifyRowExercises'
+import { reclassifyChestPushExercises } from '@/data/migrations/reclassifyChestPushExercises'
+
+export const applyMigrations = (db: GymLabDB): void => {
+// v1: schema inicial con catálogo y entrenamientos básicos.
+db.version(1).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  profile: 'id',
+  prs: 'exerciseId',
+})
+
+// v2: añade guías, programa activo, meta y social; migra workouts a localDate.
+db.version(2)
+  .stores({
+    exercises: 'id, slug, muscleGroup',
+    routines: 'id, slug, objective, level',
+    routineDays: 'id, routineId',
+    routineItems: 'id, routineDayId, exerciseId',
+    workouts: 'id, startedAt, routineId, localDate',
+    workoutSets: 'id, workoutId, exerciseId',
+    papers: 'id, slug, topic',
+    guides: 'id, slug, category',
+    profile: 'id',
+    activeProgram: 'id, routineId',
+    prs: 'exerciseId',
+    meta: 'key',
+    socialProfiles: 'id, handle',
+    posts: 'id, authorId, createdAt, type',
+    postMedia: 'id',
+  })
+  // Rellena localDate y routineDayId en workouts existentes para no perder datos.
+  .upgrade(async (tx) => {
+    const workouts = await tx.table('workouts').toArray()
+    for (const w of workouts) {
+      const started = w.startedAt ? new Date(w.startedAt) : new Date()
+      const localDate =
+        w.localDate ??
+        `${started.getFullYear()}-${String(started.getMonth() + 1).padStart(2, '0')}-${String(started.getDate()).padStart(2, '0')}`
+      await tx.table('workouts').update(w.id, {
+        localDate,
+        routineDayId: w.routineDayId ?? null,
+      })
+    }
+  })
+
+// v3: añade registro de peso y notas por ejercicio.
+db.version(3).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+})
+
+// v4: añade medidas corporales y pliegues cutáneos.
+db.version(4).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+})
+
+// v5: añade bitácora post-entreno (journal de sesión).
+db.version(5).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+})
+
+// v6: añade resultados de benchmark tests (fuerza máxima).
+db.version(6).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+})
+
+// v7: añade nutrición (catálogo de alimentos y registros de comida).
+db.version(7).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+})
+
+// v8: añade suplementación (tracking de suplementos).
+db.version(8).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active',
+})
+
+// v9: fotos de progreso corporal (frente/lateral/espalda).
+db.version(9).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active',
+  progressPhotos: 'id, localDate',
+})
+
+// v10: campos de cardio en workoutSets (durationSeconds, distanceMeters).
+db.version(10).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active',
+  progressPhotos: 'id, localDate',
+})
+
+// v11: templates de sesión rápida (custom del usuario).
+db.version(11).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active, lastCheckedAt',
+  progressPhotos: 'id, localDate',
+  workoutTemplates: 'id, category',
+})
+
+// v12: plan de periodización.
+db.version(12).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active',
+  progressPhotos: 'id, localDate',
+  workoutTemplates: 'id, category',
+  periodizationPlans: 'id, isActive, createdAt',
+})
+
+// v13: registro diario de pasos (una fila por localDate, índice único por día).
+db.version(13).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  dailySteps: 'id, &localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active',
+  progressPhotos: 'id, localDate',
+  workoutTemplates: 'id, category',
+  periodizationPlans: 'id, isActive, createdAt',
+})
+
+// v14: índice por `date` en `prs` para consultar solo la ventana de una sesión
+// (F120/S2) sin materializar la tabla completa en cada detalle del historial.
+db.version(14).stores({
+  exercises: 'id, slug, muscleGroup',
+  routines: 'id, slug, objective, level',
+  routineDays: 'id, routineId',
+  routineItems: 'id, routineDayId, exerciseId',
+  workouts: 'id, startedAt, routineId, localDate',
+  workoutSets: 'id, workoutId, exerciseId',
+  papers: 'id, slug, topic',
+  guides: 'id, slug, category',
+  profile: 'id',
+  activeProgram: 'id, routineId',
+  prs: 'exerciseId, date',
+  meta: 'key',
+  socialProfiles: 'id, handle',
+  posts: 'id, authorId, createdAt, type',
+  postMedia: 'id',
+  bodyWeight: 'id, localDate',
+  dailySteps: 'id, &localDate',
+  exerciseNotes: 'exerciseId',
+  bodyMeasurements: 'id, localDate',
+  skinfolds: 'id, localDate',
+  sessionJournals: 'id, workoutId',
+  benchmarkResults: 'id, exercise, testedAt',
+  foods: 'id, name, category',
+  mealEntries: 'id, localDate, mealType',
+  supplements: 'id, name, active',
+  progressPhotos: 'id, localDate',
+  workoutTemplates: 'id, category',
+  periodizationPlans: 'id, isActive, createdAt',
+})
+
+// v15: unifica la nota de sesión en workouts.notes (F84): mueve la nota del
+// journal al workout y limpia el campo viejo (fuente única).
+db.version(15)
+  .stores({
+    exercises: 'id, slug, muscleGroup',
+    routines: 'id, slug, objective, level',
+    routineDays: 'id, routineId',
+    routineItems: 'id, routineDayId, exerciseId',
+    workouts: 'id, startedAt, routineId, localDate',
+    workoutSets: 'id, workoutId, exerciseId',
+    papers: 'id, slug, topic',
+    guides: 'id, slug, category',
+    profile: 'id',
+    activeProgram: 'id, routineId',
+    prs: 'exerciseId, date',
+    meta: 'key',
+    socialProfiles: 'id, handle',
+    posts: 'id, authorId, createdAt, type',
+    postMedia: 'id',
+    bodyWeight: 'id, localDate',
+    dailySteps: 'id, &localDate',
+    exerciseNotes: 'exerciseId',
+    bodyMeasurements: 'id, localDate',
+    skinfolds: 'id, localDate',
+    sessionJournals: 'id, workoutId',
+    benchmarkResults: 'id, exercise, testedAt',
+    foods: 'id, name, category',
+    mealEntries: 'id, localDate, mealType',
+    supplements: 'id, name, active',
+    progressPhotos: 'id, localDate',
+    workoutTemplates: 'id, category',
+    periodizationPlans: 'id, isActive, createdAt',
+  })
+  .upgrade(async (tx) => {
+    await migrateJournalNotesToWorkouts(tx)
+  })
+
+// v16: elimina la tabla `prs` con la clave vieja (exerciseId). La clave nueva
+// ([exerciseId + reps]) no se puede imponer cambiando la primary key de una tabla
+// existente; Dexie exige borrarla y recrearla. La v17 la crea y la reconstruye.
+db.version(16).stores({
+  prs: null,
+})
+
+// v17: PR como hecho por ejercicio y reps (1..12), sin `estimated1RM` persistido.
+// Reconstruye los récords desde `workoutSets`; la operación es determinista y
+// re-ejecutable: la tabla de PRs se puede tirar y volver a generar.
+db.version(17)
+  .stores({
+    prs: '++id, &[exerciseId+reps], exerciseId, reps, date',
+    exerciseAlias: 'from, to',
+  })
+  .upgrade(async (tx) => {
+    const sets = await tx.table('workoutSets').toArray()
+    const { prs } = rebuildPrsAndVolumes(sets)
+    const now = new Date().toISOString()
+
+    await tx.table('prs').clear()
+    if (prs.length > 0) {
+      await tx.table('prs').bulkAdd(
+        prs.map((pr) => ({ ...pr, uid: newUid(), updatedAt: now }))
+      )
+    }
+  })
+
+// newUid vive en ./uid (F144.7).
+
+// v18: prepara las tablas sincronizables con identidad estable y timestamp de
+// actualización. `uid` se rellena en la migración y se mantiene en cada escritura
+// mediante hooks; los ids numéricos siguen siendo la PK local.
+// SYNC_TABLES vive en ./schema (F144.7).
+
+db.version(18)
+  .stores({
+    workouts: 'id, startedAt, routineId, localDate, &uid, updatedAt',
+    workoutSets: 'id, workoutId, exerciseId, &uid, updatedAt',
+    routines: 'id, slug, objective, level, &uid, updatedAt',
+    routineDays: 'id, routineId, &uid, updatedAt',
+    routineItems: 'id, routineDayId, exerciseId, &uid, updatedAt',
+    bodyWeight: 'id, localDate, &uid, updatedAt',
+    profile: 'id, &uid, updatedAt',
+  })
+  .upgrade(async (tx) => {
+    const now = new Date().toISOString()
+    for (const name of SYNC_TABLES) {
+      await tx.table(name).toCollection().modify((row: Record<string, unknown>) => {
+        row.uid ??= newUid()
+        row.updatedAt ??= row.createdAt ?? row.startedAt ?? row.localDate ?? now
+      })
+    }
+    // El volumen ya es derivado: se elimina la cache vieja de la cabecera.
+    await tx.table('workouts').toCollection().modify((row: Record<string, unknown>) => {
+      delete row.totalVolume
+    })
+  })
+
+// v19: F139.18 — los remos persistidos como cardio por el heurístico viejo (`\brow\b`)
+// vuelven a fuerza. Solo corrige `cardio → fuerza` en filas con el token suelto `row`;
+// no toca rutinas, workouts ni categorías explícitas (la tabla de ejercicios solo la
+// escribe el reseeder). Recalcular en memoria no alcanza: `category` ya está guardado.
+db.version(19).upgrade(async (tx) => {
+  await reclassifyRowExercises(tx.table('exercises') as CategoryMigrationTable)
+})
+
+// v20: F142 — los empujes de pecho que el heurístico viejo persistió como cardio por
+// `run`/`jump` vuelven a fuerza. Solo corrige esos dos slugs; los saltos de pierna
+// siguen cardio y el volumen ya los excluye por F138.
+db.version(20).upgrade(async (tx) => {
+  await reclassifyChestPushExercises(tx.table('exercises') as CategoryMigrationTable)
+})
+}
