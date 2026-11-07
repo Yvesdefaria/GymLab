@@ -4,7 +4,6 @@
 // y /logros (y perfil/pasos) lean la misma fuente sin repetir el scan.
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '@/data/repositories/dexie/db'
 import {
   activeProgramRepo,
   bodyWeightRepo,
@@ -16,6 +15,7 @@ import {
   progressPhotoRepo,
   stepRepo,
   workoutRepo,
+  workoutSetRepo,
 } from '@/data/repositories'
 import {
   deriveAchievementStatsCore,
@@ -87,9 +87,8 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   }, [prs])
   // Optimización F91: completed no está indexado en Dexie, pero toCollection()
   // .filter() streamea las filas sin materializar la tabla completa antes de filtrar.
-  const [completedSets, setsReady] = useLiveListState(() =>
-    db.workoutSets.toCollection().filter((s) => s.completed).toArray()
-  )
+  // El querier vive en data/workoutSetRepo (F144.5): el hook no importa `db`.
+  const [completedSets, setsReady] = useLiveListState(() => workoutSetRepo.getCompleted())
   const savedIdsRaw = useLiveQuery(
     () => metaRepo.getJson<string[]>(UNLOCKED_ACHIEVEMENTS_KEY, []),
     []

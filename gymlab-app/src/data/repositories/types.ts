@@ -90,6 +90,9 @@ export interface WorkoutSetRepository {
   getByExercise(exerciseId: number): Promise<WorkoutSet[]>
   getByWorkoutIds(ids: number[]): Promise<WorkoutSet[]>
   getAll(): Promise<WorkoutSet[]>
+  // Series completadas para la capa única de logros (F144.5): el filtro vive en
+  // data, no en el hook; toCollection().filter() evita materializar la tabla entera.
+  getCompleted(): Promise<WorkoutSet[]>
   create(set: Omit<WorkoutSet, 'id'>): Promise<number>
   update(id: number, changes: Partial<WorkoutSet>): Promise<unknown>
   delete(id: number): Promise<unknown>
@@ -230,6 +233,9 @@ export interface MealRepository {
 // Suplementos del usuario.
 export interface SupplementRepository {
   getAll(): Promise<SupplementEntry[]>
+  // Siembra idempotente de la tabla vacía (F144.5): la escritura vive en data,
+  // nunca dentro del querier de useLiveQuery del hook.
+  ensureSeeded(): Promise<void>
   add(s: Omit<SupplementEntry, 'id' | 'createdAt'>): Promise<number>
   update(id: number, changes: Partial<SupplementEntry>): Promise<unknown>
   delete(id: number): Promise<unknown>

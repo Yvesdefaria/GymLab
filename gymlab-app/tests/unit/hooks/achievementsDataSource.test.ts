@@ -27,16 +27,20 @@ const relative = (file: string) => path.relative(SRC, file).split(path.sep).join
 const readSource = (name: string) => stripComments(readFileSync(path.join(SRC, name), 'utf8'))
 
 // Scan en streaming de F91 (completed no está indexado): patrón exacto.
+// F144.5: el scan vive en data/workoutSetRepo; el proveedor solo consume el repo.
 const COMPLETED_SETS_SCAN = /toCollection\(\)\s*\.filter\(\s*\(s\)\s*=>\s*s\.completed\s*\)/
 const PROVIDER = 'hooks/useAchievementsData.tsx'
+const SCAN_OWNER = 'data/repositories/dexie/workoutSetRepo.ts'
 
 describe('capa única de datos de logros', () => {
-  it('declara el scan de series completadas y la derivación en un solo módulo', () => {
+  it('el scan de series completadas vive en data y la derivación en un solo módulo', () => {
     const owners = sourceFiles.filter((file) => COMPLETED_SETS_SCAN.test(readSource(relative(file)))).map(relative)
 
-    expect(owners).toEqual([PROVIDER])
+    expect(owners).toEqual([SCAN_OWNER])
 
     const provider = readSource(PROVIDER)
+    expect(provider).toContain('workoutSetRepo.getCompleted')
+    expect(provider).not.toMatch(/@\/data\/repositories\/dexie\/db|toCollection/)
     expect(provider).toContain('deriveAchievementStats')
     expect(provider).toContain('progressForAll')
   })

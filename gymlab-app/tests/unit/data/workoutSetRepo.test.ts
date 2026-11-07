@@ -7,6 +7,7 @@ const dbMock = vi.hoisted(() => {
   const state = {
     lastRow: null as { id: number } | null,
     added: [] as unknown[],
+    rows: [] as Array<{ completed: boolean }>,
   }
   return {
     state,
@@ -18,6 +19,11 @@ const dbMock = vi.hoisted(() => {
         add: async (row: unknown) => {
           state.added.push(row)
         },
+        toCollection: () => ({
+          filter: (predicate: (row: { completed: boolean }) => boolean) => ({
+            toArray: async () => state.rows.filter(predicate),
+          }),
+        }),
       },
     },
   }
@@ -31,6 +37,7 @@ describe('workoutSetRepo.create', () => {
   beforeEach(() => {
     dbMock.state.lastRow = null
     dbMock.state.added = []
+    dbMock.state.rows = []
   })
 
   // Placeholder del parser: create debe ignorarlo y asignar el id incremental.
@@ -60,5 +67,16 @@ describe('workoutSetRepo.create', () => {
 
     expect(id).toBe(1)
     expect(dbMock.state.added).toEqual([{ ...draft, id: 1 }])
+  })
+})
+
+describe('workoutSetRepo.getCompleted (F144.5)', () => {
+  it('devuelve solo las series completadas', async () => {
+    dbMock.state.rows = [{ completed: true }, { completed: false }, { completed: true }]
+
+    await expect(workoutSetRepo.getCompleted()).resolves.toEqual([
+      { completed: true },
+      { completed: true },
+    ])
   })
 })

@@ -15,6 +15,9 @@ export const workoutSetRepo: WorkoutSetRepository = {
     return db.workoutSets.where('workoutId').anyOf(ids).toArray()
   },
   getAll: () => db.workoutSets.toArray(),
+  // Series completadas para la capa única de logros (F144.5). `completed` no está
+  // indexado, pero toCollection().filter() streamea sin materializar toda la tabla.
+  getCompleted: () => db.workoutSets.toCollection().filter((s) => s.completed).toArray(),
   async create(set) {
     // Id incremental manual por encima de cualquier fila existente.
     const id = await nextId(db.workoutSets)

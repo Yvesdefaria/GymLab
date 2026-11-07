@@ -3,9 +3,9 @@
   "generatedAt": "2026-11-07",
   "metrics": {
     "files": 668,
-    "lines": 70841,
-    "edges": 2511,
-    "valueEdges": 2007,
+    "lines": 70845,
+    "edges": 2508,
+    "valueEdges": 2004,
     "typeEdges": 504,
     "cycles": 0,
     "domainExternalFiles": [],
@@ -13,7 +13,7 @@
     "domainToHooks": 0,
     "domainToData": 0,
     "domainToI18n": 0,
-    "uiDb": 2,
+    "uiDb": 0,
     "uiRepoBypass": 18,
     "uiRepoTypeBypass": 1,
     "statsExternalImporters": 1,
@@ -26,10 +26,7 @@
     "domainToHooksFiles": [],
     "domainToDataFiles": [],
     "domainToI18nFiles": [],
-    "uiDbFiles": [
-      "hooks/useAchievementsData.tsx",
-      "hooks/useSupplements.ts"
-    ],
+    "uiDbFiles": [],
     "uiRepoBypassFiles": [
       "components/body/SexSelector.tsx",
       "components/onboarding/OnboardingWizard.tsx",
