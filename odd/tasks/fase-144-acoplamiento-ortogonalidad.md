@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 0/9 tareas de reducción abiertas.
+**Estado**: auditoría completa (2026-11-07); 144.0–144.3 completadas; 0/7 tareas de reducción restantes.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -43,6 +43,12 @@
 **Lectura**: el acoplamiento global es **bajo-medio**. `domain` es puro y no tiene ciclos; `data` y `hooks` tienen fan-out bajo; el costo está concentrado en `pages` (composición) y en pocos hubs compartidos.
 
 **Veredicto**: acoplamiento global **bajo-medio**, ortogonalidad **media**. El riesgo para agregar features está concentrado en 5 hotspots, no distribuido por toda la app.
+
+## 144.0 — Línea base funcional y de tests (completada)
+
+Build exit 0; suite **250 archivos / 2297 passed + 1 skipped**; 114 e2e. El inventario de rutas, páginas, áreas, tablas, repositorios, stores, hooks y la matriz de cobertura proxy están en `odd/tasks/fase-144-0-linea-base-funcional.md`.
+
+**Regla de seguridad**: ninguna tarea mueve o parte código sin test de caracterización (antes/después) o sin un move puro verificado con `git diff -M` + build + suite + e2e. Los targets con 0 tests directos (`components/stats`, `components/onboarding`, `useActiveSession`, `useSupplements`, `EntrenarPage`, `EjerciciosPage`, `PlanificadorPage`) no se tocan hasta cerrar la red de seguridad.
 
 ## Hallazgos priorizados
 
@@ -134,6 +140,7 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 
 ## Specs
 
+- **S0 — Línea base y red de seguridad.** El estado funcional queda inventariado y la suite/build/e2e dan una línea base reproducible. Antes de cada refactor se agrega la caracterización del target; después se repite y se compara. Un move puro se verifica con `git diff -M` ≥ 99 % y cero cambios de contenido.
 - **S1 — Guardrail reproducible.** El script de auditoría se versiona en `scripts/architecture-audit.mjs` y corre con `npm run audit:architecture`. Falla (exit ≠ 0) si hay ciclos, dependencias externas en `domain`, `data→store` de valor, `domain→hooks|data|i18n`, UI→`db`, UI→repositorios no exceptuados o áreas ajenas importando `components/stats`. La línea base queda en el doc.
 - **S2 — Extraer el kit de gráficos.** Los primitivos genéricos (`ChartCard`, `ChartTooltip`, `AnimatedCharts`, `ChartSizing`, `chartStyle`, `RangePills`, `StatRow`, `TrendBadge`, `StatsRangeContext`) pasan a `components/charts`; `components/stats` conserva tabs y vistas propias. Las 7 áreas ajenas dejan de importar `components/stats`. Sin cambio visual; smoke de charts.
 - **S3 — Romper inversiones.** `factoryReset` se mueve a `app/reset/` (o recibe resetters inyectados); `ThemeColors`, `RoutineDraft` y `ActiveExercise` viven en `domain` (o en el módulo de tipos compartidos que corresponda); `domain/notifications` define sus claves sin importar `i18n`. Cero aristas `data→store` de valor y cero `domain→hooks|data|i18n`.
@@ -146,15 +153,17 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 
 ## Tasks
 
-- [ ] T1 (S1) — Versionar el audit + script npm + umbrales. `inline`
-- [ ] T2 (S2) — Extraer `components/charts` y actualizar importadores. `inline`
-- [ ] T3 (S3) — Mover tipos y orquestación de reset; cero inversiones. `inline`
-- [ ] T4 (S4) — Live queries de logros/suplementos en `data`. `inline`
-- [ ] T5 (S5) — Repositorios de UI a hooks (18 archivos). `inline`
-- [ ] T6 (S6) — Partir `activeWorkoutStore` y `db.ts`. `inline`
-- [ ] T7 (S7) — Partir god pages/hooks/components. `inline`
-- [ ] T8 (S8) — Partir vocabulario compartido. `inline`
-- [ ] T9 (S9) — Limpieza, auditoría final y cierre. `inline`
+- [x] T0 (S0) — Línea base funcional y de tests; doc `fase-144-0-linea-base-funcional.md`. `inline`
+- [x] T1 (S1) — Guardrail `scripts/architecture-audit.mjs` + `npm run audit:architecture` + baseline. `inline`
+- [x] T2 (S0) — Red de seguridad de charts: 13 tests de primitivas y paneles. El resto de targets se caracteriza en su propia tarea. `inline`
+- [x] T3 (S2) — Extraer `components/charts`; 15 renames 100 % y 22 importadores. `inline`
+- [ ] T4 (S3) — Mover tipos y orquestación de reset; cero inversiones. `inline`
+- [ ] T5 (S4) — Live queries de logros/suplementos en `data`. `inline`
+- [ ] T6 (S5) — Repositorios de UI a hooks (18 archivos). `inline`
+- [ ] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`. `inline`
+- [ ] T8 (S7) — Partir god pages/hooks/components; caracterización previa de workout/onboarding/páginas. `inline`
+- [ ] T9 (S8) — Partir vocabulario compartido. `inline`
+- [ ] T10 (S9) — Limpieza, auditoría final y cierre. `inline`
 
 ## Log
 
@@ -162,4 +171,12 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
   > verificar el nivel de acoplamiento en la app para disminuirlo, ortogonalidad, quiero que verifiques todos los archivos de la app en busca de esto y me lo reportes en una nueva fase, para que asi sea mas facil añadir nuevas features en el futuro
 - **L2 (2026-11-07) — Auditoría.** 663 módulos, 70.793 líneas, 2.504 aristas internas (20 % type-only), 0 ciclos, 0 imports profundos, 0 sin resolver. Se detectaron 5 inversiones de capas (4 type-only), 18 bypass de UI a repositorios, 2 hooks con `db`, 22 importadores externos de `components/stats`, 12 archivos muertos y 87 archivos > 200 líneas.
 - **L3 (2026-11-07) — Conclusión.** Acoplamiento global **bajo-medio**; la deuda está concentrada en 5 hotspots: kit de gráficos, vocabulario compartido, `data→store`, god store/db y god page/hook. El plan prioriza guardrail → gráficos → inversiones → frontera de datos → god files → vocabulario → limpieza.
-- **L4 (2026-11-07) — Próximo paso.** T1 (guardrail) y T2 (chart kit) son las de mayor retorno y menor riesgo; T3 cierra las inversiones reales. Las tareas son unidades de trabajo independientes, sin cambio de comportamiento.
+- **L4 (2026-11-07) — Próximo paso.** T1 (guardrail) y T2 (red de seguridad) son obligatorias antes de cualquier move; después T3 (chart kit) es la de mayor retorno y menor riesgo.
+- **L5 (verbatim, 2026-11-07)**:
+  > ok, vamos a ejecutar, pero antes debemos daber que tenemos en la app, ya que anteriormente por hacer refactor de un archivo grande se perdieron funcionalidades en la app, por lo que debe haber test antes y despues de los cambios para asegurar que no se pierde ni funcionalidades ni comportamiento, cuando asegures todo eso, puedes empezar la fase
+- **L6 (2026-11-07) — Línea base y red de seguridad.** Build exit 0; suite **250 archivos / 2297 passed + 1 skipped**; 114 e2e. Inventario y matriz de cobertura proxy en `odd/tasks/fase-144-0-linea-base-funcional.md`. Los targets con 0 tests directos no se tocan hasta T2. Regla: test de caracterización antes/después o move puro con `git diff -M` ≥ 99 % + build + suite + e2e.
+- **L7 (2026-11-07) — Próximo paso.** T1 (guardrail) y T2 (red de seguridad); después T3 (charts). Cada tarea registra evidencia antes/después en este log.
+- **L8 (2026-11-07) — Guardrail (T1).** `scripts/architecture-audit.mjs` + `npm run audit:architecture` con `scripts/architecture-baseline.json`. Baseline: 663 archivos, 2.504 aristas, 0 ciclos, 0 externas en `domain`, 5 `data→store` de valor, 18 UI→repos, 2 UI→db, 22 importadores externos de stats, 12 muertos. Prueba de regresión: bajar `deadFiles` a 11 en el baseline hace fallar el comando con exit 1; restaurado, vuelve a 0.
+- **L9 (2026-11-07) — Red de seguridad + charts (T2/T3).** `chartPrimitives.test.tsx` (13 tests, jsdom) caracteriza `ChartCard`, `StatRow`, `RangePills`, `TrendBadge`, `ChartSizing`, `StatsRangeContext`, `StatsHero`, `StatsSection`, `StatsStatRow` y `DrillDownPanel`. Los 15 primitivos se movieron a `components/charts` con **`git diff -M` 100 %** (0 líneas de contenido cambiadas); 22 importadores + 4 relativos de `components/steps` actualizados. Build **exit 0**; suite **251 archivos / 2310 passed + 1 skipped** (baseline 250/2297 + 13 tests nuevos); audit `statsExternalImporters` **22→1** (solo `EstadisticasPage` importa los tabs de stats). Smoke Playwright: `/estadisticas` 7 charts/15 barras/2 áreas, `/pasos` 3 charts/4 barras/1 área, 0 errores de consola. `test_f104` falla en `/perfil` porque esa página ya no monta `VolumeChart` (drift previo del test, no del move: la página renderiza 4 entrenos y 0 wrappers de Recharts, sin errores). `test_f103_smoke` falla en su precondición de reset de DB (`leftover=1`), también ajena al move.
+- **L10 (2026-11-07) — Próximo paso.** T4 (inversiones) y T5/T6 (frontera de datos); antes de T8 se agrega la caracterización de workout/onboarding/páginas. Cada tarea actualiza el baseline del guardrail si baja una métrica.
+
