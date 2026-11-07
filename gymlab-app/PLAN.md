@@ -233,6 +233,42 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
+## Fase 144 — Acoplamiento y ortogonalidad — AUDITADA (2026-11-07)
+
+**Objetivo**: bajar el acoplamiento de `gymlab-app/src` y mejorar la ortogonalidad para que agregar features no obligue a tocar hubs compartidos.
+
+**Origen (verbatim)**: «verificar el nivel de acoplamiento en la app para disminuirlo, ortogonalidad, quiero que verifiques todos los archivos de la app en busca de esto y me lo reportes en una nueva fase, para que asi sea mas facil añadir nuevas features en el futuro».
+
+**Auditoría (2026-11-07)**: 663 módulos TS/TSX, 70.793 líneas, 2.504 aristas internas (2.003 de valor + 501 de tipo), **0 ciclos**, **0 imports relativos profundos**, **0 sin resolver**. `domain` sin dependencias externas. Detalle completo, tablas y listas: `odd/tasks/fase-144-acoplamiento-ortogonalidad.md`.
+
+**Diagnóstico**: acoplamiento global **bajo-medio**; 5 hotspots concentran el riesgo:
+
+1. **`components/stats` atrapado como kit de gráficos**: 35 archivos / 2.575 líneas, importado por 22 archivos (15 de 7 áreas de componentes + 7 páginas).
+2. **Vocabulario compartido**: `domain/types.ts` (242 importadores), `domain/onboarding.ts` (114) y `domain/settings.ts` (53).
+3. **Inversiones de capas**: `data/factoryReset.ts` importa 5 stores; `domain` importa tipos de `hooks`/`i18n`/`data`; `data/workoutSession` importa un tipo del store.
+4. **Frontera de datos incompleta**: 18 archivos de UI importan repositorios directo; 2 hooks importan `db`.
+5. **God files**: `activeWorkoutStore` 552 líneas, `db.ts` 597, `useActiveSession` 412, `EntrenarPage` 419 con fan-out 50.
+
+**Fortalezas a preservar**: `domain` puro (0 externas), 0 ciclos, 0 imports relativos profundos, UI sin Dexie, router con `lazy()`, selectores de Zustand (44 con selector / 1 sin selector) y fachada única de 24 repositorios.
+
+**Subtareas** (cada una es una unidad de trabajo; sin cambio de comportamiento):
+
+- [ ] **144.1 — Guardrail reproducible** (S1): versionar `scripts/architecture-audit.mjs` + `npm run audit:architecture` con umbrales; la línea base queda en el doc.
+- [ ] **144.2 — Extraer `components/charts`** (S2): primitivos genéricos fuera de `components/stats`; las 7 áreas ajenas dejan de importar stats.
+- [ ] **144.3 — Romper inversiones** (S3): reset a `app/`, tipos de tema/rutina/sesión a `domain`, claves de notificación sin `i18n`; cero `data→store` de valor y cero `domain→hooks|data|i18n`.
+- [ ] **144.4 — Live queries en `data`** (S4): logros y suplementos dejan de importar `db`; seed al repositorio.
+- [ ] **144.5 — UI → hooks → repositorios** (S5): los 18 imports directos pasan por hooks; excepciones de bootstrap documentadas.
+- [ ] **144.6 — Partir store y base** (S6): `activeWorkoutStore` y `db.ts` por responsabilidad, conservando API.
+- [ ] **144.7 — Partir god pages/hooks/components** (S7): home, sesión, picker y onboarding.
+- [ ] **144.8 — Vocabulario compartido** (S8): `domain/types`, `onboarding` y `settings` por contexto con barrel de compatibilidad.
+- [ ] **144.9 — Limpieza y cierre** (S9): 12 archivos muertos, barrel de settings, `lib/` por tipo y fachada de telemetría; auditoría final.
+
+**Criterio de aceptación**: `npm run audit:architecture` verde (0 ciclos, 0 externas en `domain`, 0 `data→store` de valor, 0 `domain→hooks|data|i18n`, 0 UI→`db`, 0 UI→repositorios no exceptuados, 0 áreas ajenas importando `components/stats`, 0 archivos muertos); `npm run build` + `npm test` verdes; smoke e2e de home/sesión/charts/onboarding sin regresiones; sin cambio de comportamiento visible.
+
+**Riesgo**: refactor estructural de alto alcance. Se hace por unidades pequeñas y reversibles, con tests de caracterización antes de mover y barrels de compatibilidad durante la transición. No es un big-bang.
+
+---
+
 ## Fase 94 — Imágenes generadas por IA (sustituir emojis y símbolos de la UI) — PENDIENTE
 
 **Objetivo**: eliminar de la UI renderizable todos los emojis/símbolos decorativos y sustituirlos por **assets estáticos generados con IA**, coherentes con el design system GymLab, manteniendo la app 100% offline-first (sin backend, sin API keys en runtime, sin costo por llamada).

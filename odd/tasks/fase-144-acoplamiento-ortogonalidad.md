@@ -1,0 +1,165 @@
+# Fase 144 — Acoplamiento y ortogonalidad
+
+**Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
+
+**Estado**: auditoría completa (2026-11-07); 0/9 tareas de reducción abiertas.
+
+**Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
+
+**Método**: script determinista sobre el árbol completo (Node, sin dependencias nuevas): resolución de `@/` y relativos, clasificación valor/tipo, fan-in/fan-out, matriz por capa y por área, Tarjan sobre aristas de valor, reachability desde `main.tsx`/`App.tsx` y reglas de capas. **0 imports sin resolver**. Limitaciones: el parser es regex (TypeScript 7 nativo no expone `preProcessFile`); un `import { type X }` mixto cuenta como valor, así que el 20 % de aristas type-only es un **piso**, no un techo; los specifiers variables no son resolubles (no se encontraron).
+
+## Línea base
+
+| Métrica | Valor |
+|---|---|
+| Módulos analizados | 663 |
+| Líneas | 70.793 |
+| Aristas internas | **2.504** (2.003 de valor + 501 de tipo) |
+| Densidad | 3,78 aristas/módulo |
+| Aristas type-only | 20 % (piso) |
+| Concentración | los **10 hubs** absorben **31,5 %** de las aristas entrantes |
+| Ciclos de valor | **0** |
+| Imports relativos profundos (`../../..`) | **0** |
+| Imports sin resolver | **0** |
+| Archivos > 200 líneas | 87 / 663 (13,1 %) |
+| Archivos con fan-out > 10 | 57 / 663 (8,6 %) |
+
+### Capas
+
+| Capa | Archivos | Líneas | Fan-out prom. | Fan-out máx. | Fan-in máx. | Externas |
+|---|---:|---:|---:|---:|---:|---|
+| `domain/` | 110 | 11.907 | 1,76 | 9 | 242 | **ninguna** |
+| `data/` | 77 | 8.243 | 3,06 | 24 | 77 | dexie, Capacitor |
+| `hooks/` | 91 | 5.234 | 2,75 | 22 | 40 | react, router, dexie-react-hooks |
+| `components/` | 268 | 24.975 | 4,22 | 26 | 36 | react, router, recharts, lucide, animejs |
+| `pages/` | 46 | 6.791 | 12,13 | 50 | 2 | react, router |
+| `app/` | 4 | 307 | 12,75 | 42 | 3 | react, router (router lazy) |
+| `store/` | 6 | 756 | 2,17 | 5 | 22 | zustand |
+| `i18n/` | 38 | 10.996 | 1,39 | 11 | 30 | i18next |
+| `lib/` | 18 | 1.455 | 0,44 | 2 | 72 | animejs, Capacitor, Sentry, PostHog |
+| `worker/` | 2 | 58 | 0,50 | 1 | 1 | — |
+| `config/` | 1 | 5 | 0 | 0 | 4 | — |
+
+**Lectura**: el acoplamiento global es **bajo-medio**. `domain` es puro y no tiene ciclos; `data` y `hooks` tienen fan-out bajo; el costo está concentrado en `pages` (composición) y en pocos hubs compartidos.
+
+**Veredicto**: acoplamiento global **bajo-medio**, ortogonalidad **media**. El riesgo para agregar features está concentrado en 5 hotspots, no distribuido por toda la app.
+
+## Hallazgos priorizados
+
+### P1 — Inversiones de capas (runtime)
+
+| # | Evidencia | Qué rompe |
+|---|---|---|
+| 1 | `data/factoryReset.ts:7-11` importa `activeWorkoutStore`, `equipmentStore`, `goalStore`, `plannerStore` y `routineDraftStore` | `data` depende de estado de UI: el reset es orquestación de aplicación, no persistencia. |
+| 2 | `domain/chartTokens.ts:4` importa `ThemeColors` de `hooks/useThemeColors` | `domain` depende de un hook (solo tipo, pero invierte la dirección). |
+| 3 | `domain/notifications.ts:5` importa `I18nKey` de `i18n` | El dominio conoce las claves de traducción. |
+| 4 | `domain/routines.ts:3` importa `RoutineDraft` de `data/repositories/types` | Un tipo de dominio vive en la capa de datos. |
+| 5 | `data/workoutSession.ts:10` importa `ActiveExercise` de `store/activeWorkoutStore` | `data` depende de un tipo del store (solo tipo). |
+
+Las cinco son **type-only** salvo `factoryReset` (5 aristas de valor). No hay violaciones de runtime en `domain` (0 dependencias externas), pero la dirección conceptual está invertida en 4 tipos.
+
+### P1 — Kit de gráficos atrapado en una feature
+
+`components/stats` tiene **35 archivos / 2.575 líneas** y es importado por **22 archivos: 15 de 7 áreas de componentes ajenas + 7 páginas**:
+
+| Área que importa | Archivos |
+|---|---:|
+| `components/profile` | 4 |
+| `components/steps` | 4 |
+| `components/body` | 2 |
+| `components/body-log` | 2 |
+| `components/benchmark` | 1 |
+| `components/journal` | 1 |
+| `components/periodization` | 1 |
+| `pages/` | 7 |
+
+Prueba de fuga: `components/profile/ProfilePrRows.tsx:5` importa `muscleColor` de `components/stats/muscleColors`. Además, `muscleColors` existe dos veces con responsabilidades distintas (`domain/muscleColors.ts` para fatiga del maniquí, sin uso; `components/stats/muscleColors.ts` para gráficos).
+
+**Impacto**: cualquier cambio en un primitivo de gráfico (tooltip, card, animación, estilos) toca perfil, cuerpo, pasos, benchmark, journal y periodización. Es el hotspot de ortogonalidad más caro.
+
+### P1 — Vocabulario compartido concentrado
+
+| Archivo | Líneas | Exports | Fan-in | Valor / tipo | Capas |
+|---|---:|---:|---:|---|---:|
+| `domain/types.ts` | 454 | 51 | **242** | 0 / 242 | 7 |
+| `domain/onboarding.ts` | 111 | 15 | **114** | 6 / 108 | 7 |
+| `domain/settings.ts` | 111 | 9 | **53** | 45 / 8 | 6 |
+| `data/repositories/types.ts` | 290 | 24 | 28 | 0 / 28 | 4 |
+
+`domain/types.ts` es un **shared kernel** legítimo, pero con 51 exports y 7 capas dependiendo de él: un cambio de forma ripplea a toda la app. `domain/onboarding.ts` mezcla respuestas de onboarding, idioma, presets de equipamiento y prefill del planificador. `domain/settings.ts` mezcla el modelo de settings con conversión de unidades.
+
+### P2 — Frontera de datos incompleta
+
+- **18 archivos de UI importan repositorios directamente** (12 componentes + 6 páginas), saltándose la capa de hooks:
+  `components/body/SexSelector.tsx`, `components/onboarding/OnboardingWizard.tsx`, `components/periodization/PeriodizationSection.tsx`, `components/profile/ProfileDeloadRow.tsx`, `components/routines/RepeatLastButton.tsx`, `components/routines/RoutineFollowCard.tsx`, `components/session/SessionComparison.tsx`, `components/stats/EntrenoTab.tsx`, `components/stats/FuerzaTab.tsx`, `components/tour/SectionTipHost.tsx`, `components/tour/TourOverlay.tsx`, `components/workout/WorkoutDetail.tsx`, `pages/EjercicioDetailPage.tsx`, `pages/EntrenarPage.tsx`, `pages/MedidasCorporalesPage.tsx`, `pages/NutritionRoute.tsx`, `pages/PlanificadorPage.tsx`, `pages/RutinaDetailPage.tsx`.
+- **2 hooks importan `db` directo**: `hooks/useAchievementsData.tsx:7` y `hooks/useSupplements.ts:5`. Tienen motivo (liveQuery/seed), pero rompen la regla UI → hooks → repositorios.
+- **0 páginas/componentes importan `db`** y **0 imports de `data/seed` desde UI**: eso está bien.
+- **20 archivos importan telemetría** (17 directos a `lib/telemetry`), incluidos 9 de UI y el store. Es una preocupación transversal legítima, pero conviene una fachada.
+
+### P2 — God files y responsabilidades mezcladas
+
+| Archivo | Líneas | Señal |
+|---|---:|---|
+| `store/activeWorkoutStore.ts` | 552 | 73 % del código de `store`; estado + countdown + persistencia + telemetría + sonido. |
+| `data/repositories/dexie/db.ts` | 597 | schema + migraciones + hooks de Dexie en un archivo. |
+| `hooks/useActiveSession.ts` | 412 | fan-out 22; sesión + PRs + descanso + settings + telemetría. |
+| `pages/EntrenarPage.tsx` | 419 | fan-out **50**; composition root de la home. |
+| `pages/EjerciciosPage.tsx` | 476 | página + filtros + listas + estado. |
+| `components/workout/ExerciseBlock.tsx` | 429 | bloque + set rows + acciones + cardio + sugerencias. |
+| `components/workout/RestTimer.tsx` | 383 | timer + alertas + notificaciones. |
+| `components/workout/ExercisePicker.tsx` | 371 | picker + filtros + favoritos + overlays. |
+| `components/workout/SetRow.tsx` | 331 | fila + inputs + validación + gestos. |
+| `components/onboarding/steps.tsx` | 520 | 9 exports: varios pasos en un archivo. |
+| `domain/achievementProgress.ts` | 430 | 17 exports. |
+| `domain/importParsers.ts` | 407 | 8 exports; parsers de varios formatos. |
+| `domain/challenges.ts` | 335 | 17 exports. |
+
+Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/items.ts` 1.106) son **datos**, no lógica: no se priorizan.
+
+### P3 — Código muerto y superficies sin consumidor
+
+**12 archivos sin ningún import** en `src/` ni en `tests/` (verificado con grep, no solo con el grafo):
+`components/insights/InsightCard.tsx`, `components/profile/ChapasSection.tsx`, `components/stats/RangeSlider.tsx`, `components/ui/CountUp.tsx`, `components/ui/Sparkline.tsx`, `components/ui/SwipeRow.tsx`, `components/workout/ElapsedClock.tsx`, `components/workout/WorkoutHistoryTimeline.tsx`, `domain/insights.ts`, `domain/muscleColors.ts`, `domain/progressNarrative.ts`, `hooks/useMeals.ts`.
+
+`worker/index.ts` y `worker/notFound.ts` son **entry points** del worker, no código muerto. `components/settings/index.ts` es un barrel con 12 re-exports y **un solo consumidor** (`AjustesPage`): indirección innecesaria.
+
+## Lo que ya está bien (no romper)
+
+1. **`domain` puro**: 0 dependencias externas, 0 imports de runtime a UI/data; solo 4 tipos invertidos.
+2. **0 ciclos de valor** y **0 imports relativos profundos**: el grafo es acíclico y usa `@/`.
+3. **0 imports sin resolver**: el análisis cubre el 100 % de los módulos.
+4. **UI sin Dexie**: ninguna página/componente importa `db`; la fachada `data/repositories/index.ts` concentra los 24 repositorios.
+5. **Router con `lazy()`**: las 42 rutas se cargan por chunk, no hay acoplamiento estático a páginas.
+6. **Selectores de Zustand**: 44 usos con selector vs 1 sin selector (`PlanificadorPage:103`).
+
+## Specs
+
+- **S1 — Guardrail reproducible.** El script de auditoría se versiona en `scripts/architecture-audit.mjs` y corre con `npm run audit:architecture`. Falla (exit ≠ 0) si hay ciclos, dependencias externas en `domain`, `data→store` de valor, `domain→hooks|data|i18n`, UI→`db`, UI→repositorios no exceptuados o áreas ajenas importando `components/stats`. La línea base queda en el doc.
+- **S2 — Extraer el kit de gráficos.** Los primitivos genéricos (`ChartCard`, `ChartTooltip`, `AnimatedCharts`, `ChartSizing`, `chartStyle`, `RangePills`, `StatRow`, `TrendBadge`, `StatsRangeContext`) pasan a `components/charts`; `components/stats` conserva tabs y vistas propias. Las 7 áreas ajenas dejan de importar `components/stats`. Sin cambio visual; smoke de charts.
+- **S3 — Romper inversiones.** `factoryReset` se mueve a `app/reset/` (o recibe resetters inyectados); `ThemeColors`, `RoutineDraft` y `ActiveExercise` viven en `domain` (o en el módulo de tipos compartidos que corresponda); `domain/notifications` define sus claves sin importar `i18n`. Cero aristas `data→store` de valor y cero `domain→hooks|data|i18n`.
+- **S4 — Frontera de datos con live queries.** `useAchievementsData` y `useSupplements` dejan de importar `db`; la consulta reactiva se expone desde `data/repositories` (p. ej. `live/` o métodos `watch`) y el seed de suplementos se mueve a `data`. Cero hooks importando `db`.
+- **S5 — UI → hooks → repositorios.** Los 18 archivos de UI con import directo de repositorios pasan por hooks dedicados; las excepciones de bootstrap (`app/seeding`) se documentan. Cero páginas/componentes importando `@/data/repositories`.
+- **S6 — Partir el store y la base.** `activeWorkoutStore` se separa en estado/acciones, countdown, persistencia y efectos (telemetría/sonido); `db.ts` en `schema`, `migrations/` y `hooks`. La API pública se conserva; tests de caracterización de persistencia y countdown.
+- **S7 — Partir god pages/hooks/components.** `EntrenarPage` (fan-out 50), `useActiveSession` (22), `ExerciseBlock`, `RestTimer`, `SetRow`, `ExercisePicker` y `onboarding/steps.tsx` se dividen por sección/responsabilidad; ningún archivo tocado supera ~300 líneas. e2e smoke de home, sesión, picker y onboarding.
+- **S8 — Vocabulario compartido.** `domain/types.ts` se parte por contexto (exercise/routine/workout/nutrition/body/social) con barrel de compatibilidad; `domain/onboarding` separa respuestas, idioma y presets; `domain/settings` separa modelo y unidades/formato. Sin cambio de comportamiento; typecheck/build/tests.
+- **S9 — Limpieza y cierre.** Borrar los 12 archivos muertos, consumir/eliminar el barrel de settings, separar `lib/` en `ui|infra|format` (o documentar la excepción) y enrutar la telemetría de UI por una fachada. Auditoría final contra la línea base, CHANGELOG y cierre.
+
+## Tasks
+
+- [ ] T1 (S1) — Versionar el audit + script npm + umbrales. `inline`
+- [ ] T2 (S2) — Extraer `components/charts` y actualizar importadores. `inline`
+- [ ] T3 (S3) — Mover tipos y orquestación de reset; cero inversiones. `inline`
+- [ ] T4 (S4) — Live queries de logros/suplementos en `data`. `inline`
+- [ ] T5 (S5) — Repositorios de UI a hooks (18 archivos). `inline`
+- [ ] T6 (S6) — Partir `activeWorkoutStore` y `db.ts`. `inline`
+- [ ] T7 (S7) — Partir god pages/hooks/components. `inline`
+- [ ] T8 (S8) — Partir vocabulario compartido. `inline`
+- [ ] T9 (S9) — Limpieza, auditoría final y cierre. `inline`
+
+## Log
+
+- **L1 (verbatim)**:
+  > verificar el nivel de acoplamiento en la app para disminuirlo, ortogonalidad, quiero que verifiques todos los archivos de la app en busca de esto y me lo reportes en una nueva fase, para que asi sea mas facil añadir nuevas features en el futuro
+- **L2 (2026-11-07) — Auditoría.** 663 módulos, 70.793 líneas, 2.504 aristas internas (20 % type-only), 0 ciclos, 0 imports profundos, 0 sin resolver. Se detectaron 5 inversiones de capas (4 type-only), 18 bypass de UI a repositorios, 2 hooks con `db`, 22 importadores externos de `components/stats`, 12 archivos muertos y 87 archivos > 200 líneas.
+- **L3 (2026-11-07) — Conclusión.** Acoplamiento global **bajo-medio**; la deuda está concentrada en 5 hotspots: kit de gráficos, vocabulario compartido, `data→store`, god store/db y god page/hook. El plan prioriza guardrail → gráficos → inversiones → frontera de datos → god files → vocabulario → limpieza.
+- **L4 (2026-11-07) — Próximo paso.** T1 (guardrail) y T2 (chart kit) son las de mayor retorno y menor riesgo; T3 cierra las inversiones reales. Las tareas son unidades de trabajo independientes, sin cambio de comportamiento.
