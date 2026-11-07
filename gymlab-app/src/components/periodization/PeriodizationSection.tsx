@@ -16,8 +16,8 @@ import { useAchievementsData } from '@/hooks/useAchievementsData'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { workoutRepo, exerciseRepo } from '@/data/repositories'
 import { PeriodizationView } from './PeriodizationView'
-import { StatsHero } from '@/components/stats/StatsHero'
-import { StatsStatRow } from '@/components/stats/StatsStatRow'
+import { StatsHero } from '@/components/charts/StatsHero'
+import { StatsStatRow } from '@/components/charts/StatsStatRow'
 
 export const PeriodizationSection = () => {
   const { t } = useTranslation()

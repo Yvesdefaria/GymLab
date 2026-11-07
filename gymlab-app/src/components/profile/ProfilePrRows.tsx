@@ -2,7 +2,7 @@
 // El punto de color es categoría muscular (marca pequeña), no estado.
 import { useTranslation } from 'react-i18next'
 import { useDataColors } from '@/hooks/useDataColors'
-import { muscleColor } from '@/components/stats/muscleColors'
+import { muscleColor } from '@/components/charts/muscleColors'
 import { parseLocalDate } from '@/domain/dates'
 import { formatWeight, type Units } from '@/domain/settings'
 import { formatDate } from '@/lib/intl'

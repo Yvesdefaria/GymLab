@@ -16,7 +16,7 @@
     "uiDb": 2,
     "uiRepoBypass": 18,
     "uiRepoTypeBypass": 1,
-    "statsExternalImporters": 22,
+    "statsExternalImporters": 1,
     "deadFiles": 12,
     "fanOutOver10": 57,
     "filesOver200": 87
@@ -62,28 +62,7 @@
       "components/onboarding/OnboardingWizard.tsx"
     ],
     "statsExternalImporterFiles": [
-      "components/benchmark/BenchmarkEvolutionChart.tsx",
-      "components/body-log/WeightEvolution.tsx",
-      "components/body-log/WeightHero.tsx",
-      "components/body/BodyMeasurementsChart.tsx",
-      "components/body/SkinfoldChart.tsx",
-      "components/journal/JournalChart.tsx",
-      "components/periodization/PeriodizationSection.tsx",
-      "components/profile/BodyWeightChart.tsx",
-      "components/profile/E1rmChart.tsx",
-      "components/profile/ProfilePrRows.tsx",
-      "components/profile/VolumeChart.tsx",
-      "components/steps/StepMonthChart.tsx",
-      "components/steps/StepTodayChart.tsx",
-      "components/steps/StepWeekChart.tsx",
-      "components/steps/StepYearChart.tsx",
-      "pages/EjercicioDetailPage.tsx",
-      "pages/EstadisticasPage.tsx",
-      "pages/GrasaCorporalPage.tsx",
-      "pages/MedidasCorporalesPage.tsx",
-      "pages/PerfilPage.tsx",
-      "pages/PesoCorporalPage.tsx",
-      "pages/RutinaDetailPage.tsx"
+      "pages/EstadisticasPage.tsx"
     ],
     "deadFiles": [
       "components/insights/InsightCard.tsx",

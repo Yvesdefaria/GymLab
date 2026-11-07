@@ -1,6 +1,6 @@
 // Barra de rango única de Stats C1: reemplaza los chips por sección del mockup.
-import { RangePills } from './RangePills'
-import { useStatsRange } from './StatsRangeContext'
+import { RangePills } from '@/components/charts/RangePills'
+import { useStatsRange } from '@/components/charts/StatsRangeContext'
 
 export const StatsRangeBar = () => {
   const { range, setRange } = useStatsRange()

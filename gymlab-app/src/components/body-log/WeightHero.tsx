@@ -2,7 +2,7 @@
 // primer registro de la misma ventana. El verde no se usa: el delta es progreso (dorado).
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { StatsHero } from '@/components/stats/StatsHero'
+import { StatsHero } from '@/components/charts/StatsHero'
 import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { formatDate } from '@/lib/intl'
 import type { StatsRange } from '@/domain/dates'

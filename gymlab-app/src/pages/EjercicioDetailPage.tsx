@@ -16,7 +16,7 @@ import { ExerciseTechniqueCard } from '@/components/exercise/ExerciseTechniqueCa
 import { ExerciseNoteCard } from '@/components/exercise/ExerciseNoteCard'
 import { E1rmChart } from '@/components/profile/E1rmChart'
 import { RoutineDestinationSheet } from '@/components/routines/RoutineDestinationSheet'
-import { StatsStatRow } from '@/components/stats/StatsStatRow'
+import { StatsStatRow } from '@/components/charts/StatsStatRow'
 import { useExerciseDetail } from '@/hooks/useExerciseDetail'
 import { useRecentLoadHistory } from '@/hooks/useRecentLoadHistory'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
