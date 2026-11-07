@@ -2,7 +2,7 @@
 
 > Archivo de fases **100% cerradas** y de los ítems ya resueltos de fases que siguen abiertas.
 > Las fases con pendientes o por revisar están en `PLAN.md`.
-> Última actualización: 2026-11-07 | Tests (última corrida registrada): 2254 passed + 1 skipped (246 archivos) | Build: limpio
+> Última actualización: 2026-11-07 | Tests (última corrida registrada): 2323 passed + 1 skipped (254 archivos) | Build: limpio
 
 ---
 
@@ -593,6 +593,27 @@ Evidencia de cierre: `npm run build` limpio, `npm test` **202 archivos / 1877 te
 - **`security.txt` y headers de seguridad** en la landing (repo `WebGymLab`) — cerrados (`b61a333` + `public/_headers`), 200 en producción.
 - **Verificación de cada fix** con los comandos del task doc — verificados los aplicados; MFA, DNSSEC y Bot Fight Mode siguen abiertos en `PLAN.md`.
 - **Verificación 2026-10-24:** el MCP se re-autenticó con escritura y aplicó HSTS, TLS 1.2, DMARC, CAA y el WAF/rate limiting; el RUM de la zona sí está instalado (`siteTag 59ae492f…`). Los builds fallidos siguen sin un endpoint útil.
+
+
+## Era 20 — Cierre 2026-11-07 (Fase 144 — Acoplamiento y ortogonalidad)
+
+**Objetivo**: medir el acoplamiento real de `gymlab-app/src` y bajar los hotspots que encarecían agregar features, sin cambiar comportamiento.
+
+**Resultado**:
+- **Guardrail reproducible**: `npm run audit:architecture` con baseline versionado; falla solo por métricas de acoplamiento (no por crecimiento de archivos/aristas).
+- **Charts**: 15 primitivos movidos de `components/stats` a `components/charts` (renames 100 %); `statsExternalImporters` 22→1 (solo `EstadisticasPage`).
+- **Inversiones de capas**: `data→store(value)=0`, `domain→hooks|data|i18n=0`; reset inyectado desde `app/resetStores`; tipos y claves a `domain`.
+- **Frontera de datos**: `ui→db=0`; `ui→repos=0` (18 archivos pasaron por hooks).
+- **God files**: `db.ts` 597→9 líneas (schema/migrations/uid/syncHooks); `activeWorkoutStore` en slices; `onboarding/steps.tsx` 520→módulos por paso; `ExercisePicker` 371→225 + hook/fila; `RestTimer` 383→265 + `RestTimerOptions`; `ExerciseBlock` 429→362 + cabecera.
+- **Limpieza**: 11 archivos muertos y sus 2 tests sin consumidores borrados; barrel `components/settings/index.ts` eliminado; `lib`/telemetría directa documentados como excepción.
+
+**Decisiones de cierre**: `EntrenarPage` (composition root) y `useActiveSession` (fachada de hooks) no se parten sin tests de página; `domain/types`/`onboarding`/`settings` se mantienen como shared kernel type-only; dividirlos no reduce acoplamiento runtime.
+
+**Línea base → cierre**: archivos 663→684, líneas 70.793→70.572, aristas 2.504→2.564; **cycles 0**, `domainExternal 0`, `data→store 0`, `domain→hooks|data|i18n 0`, `ui→db 0`, `ui→repos 0`, `statsExternal 22→1`, `deadFiles 12→0`, archivos >200 87→85, fanOut>10 57→56. Suite **250 archivos / 2297 passed + 1 skipped → 254 / 2323 + 1 skipped**; build limpio.
+
+**Verificación**: audit verde; suite completa; e2e `test_f113_carrusel` y `test_supplements_seed` **ALL OK**. Los e2e `test_f101_tour`, `test_f104` y `test_f103_smoke` siguen fallando por drift previo (labels con descripción, `/perfil` sin VolumeChart, precondición de reset), no por esta fase.
+
+**Cierre**: detalle, specs, decisiones y log en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` y `odd/tasks/fase-144-0-linea-base-funcional.md`. Sin push.
 
 
 ## Handoff de F91 · rendimiento (sesión 2026-09-11, histórico)

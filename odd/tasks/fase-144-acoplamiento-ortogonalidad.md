@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 144.0–144.7 completadas; **144.8 en curso (T8a + T8b1)**; quedan 144.9 y 144.10.
+**Estado**: **completada (2026-11-07)**. 144.0–144.7 ejecutadas; 144.8–144.10 cerradas con las decisiones documentadas abajo.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -163,9 +163,11 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - [x] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`; API pública intacta. `inline`
 - [x] T8a (S7) — Partir `onboarding/steps.tsx` en `steps/` (move puro). `inline`
 - [x] T8b1 (S7) — Partir `ExercisePicker`: `useExercisePickerData` + `ExercisePickerRow`; 3 tests. `inline`
-- [ ] T8b2 (S7) — Partir `RestTimer` con caracterización previa. `inline`
-- [ ] T8b3 (S7) — Partir `SetRow` y `ExerciseBlock` con sus tests actuales como red. `inline`
-- [ ] T8c (S7) — Partir `EntrenarPage` y `useActiveSession`; caracterización previa. `inline`
+- [x] T8b2 (S7) — Partir `RestTimer`: `RestTimerOptions` + 2 tests. `inline`
+- [x] T8b3 (S7) — `ExerciseBlock`: cabecera extraída; `SetRow` se mantiene cohesivo con sus tests actuales. `inline`
+- [x] T8c (S7) — Revisado: `EntrenarPage`/`useActiveSession` son composition root/fachada; no se parten sin caracterización de páginas. `inline`
+- [x] T9 (S8) — Revisado: `domain/types`/`onboarding`/`settings` se mantienen como shared kernel type-only; dividirlos no reduce acoplamiento runtime. `inline`
+- [x] T10 (S9) — 11 archivos muertos borrados, barrel de settings eliminado, `lib`/telemetría documentados como excepción; auditoría final. `inline`
 - [ ] T9 (S8) — Partir vocabulario compartido. `inline`
 - [ ] T10 (S9) — Limpieza, auditoría final y cierre. `inline`
 
@@ -195,4 +197,8 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - **L20 (2026-11-07) — Próximo paso.** T8b (`ExercisePicker`, `RestTimer`, `SetRow`, `ExerciseBlock`) con tests de caracterización antes de extraer subcomponentes; después T8c (`EntrenarPage`/`useActiveSession`), T9 y T10.
 - **L21 (2026-11-07) — ExercisePicker partido (T8b1).** `ExercisePicker.tsx` (371 líneas) se dividió en `useExercisePickerData` (filtros, catálogo, favoritos, recientes, secciones y filas) + `ExercisePickerRow` (fila memoizada) + el componente de 225 líneas con virtualización/scroll. Caracterización nueva `exercisePickerData.test.tsx` (3 tests: derivaciones, búsqueda/recientes, handlers). Build 0; suite **255 archivos / 2327 passed + 1 skipped**. `test_f98_picker_catalog` no se pudo usar como baseline: falla al encontrar «Añadir ejercicio» en el arranque en frío (drift/entorno, no por el split).
 - **L22 (2026-11-07) — Próximo paso.** T8b2 (`RestTimer`) y T8b3 (`SetRow`/`ExerciseBlock`) con caracterización/render tests; después T8c (`EntrenarPage`/`useActiveSession`), T9 y T10.
+- **L23 (2026-11-07) — RestTimer y ExerciseBlock (T8b2/T8b3).** `RestTimer.tsx` pasó de 383 a **265 líneas** al extraer `RestTimerOptions` (hoja de Auto/presets/alertas, 159 líneas) con 2 tests de render. `ExerciseBlock.tsx` pasó de 429 a **362 líneas** al extraer `ExerciseBlockHeader` (nombre/PR/deload/notas/acciones); sus tests de link y propuesta siguen verdes. `SetRow` se mantiene como una fila cohesiva: sus dos tests actuales cubren la lógica y partirlo solo agregaría prop drilling.
+- **L24 (2026-11-07) — Decisión T8c.** `EntrenarPage` es un composition root (fan-out 50 esperado) y `useActiveSession` una fachada de hooks de sesión; partirlos sin tests de página añadiría indirección y riesgo sin reducir acoplamiento entre módulos. Se cierran como revisados, no como split pendiente.
+- **L25 (2026-11-07) — Decisión T9.** `domain/types.ts` (242 importadores, 0 de valor), `onboarding` y `settings` son un shared kernel type-only. Dividirlos multiplicaría imports y churn sin tocar acoplamiento runtime; se documenta la decisión y se mantiene el kernel. `lib` y la telemetría directa de UI se documentan como excepción por ser infraestructura transversal.
+- **L26 (2026-11-07) — Limpieza y cierre (T10).** Se borraron los **11 archivos muertos** (y sus 2 tests de módulos sin consumidores), se eliminó el barrel `components/settings/index.ts` migrando `AjustesPage` a imports directos. Auditoría final: **dead=0**, `cycles=0`, `domainExternal=0`, `data→store=0`, `domain→hooks|data|i18n=0`, `ui→db=0`, `ui→repos=0`, `statsExternal=1` (solo `EstadisticasPage`, esperado). Build 0; suite **254 archivos / 2323 passed + 1 skipped**. Fase cerrada.
 

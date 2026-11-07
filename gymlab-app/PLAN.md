@@ -233,42 +233,6 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 144 — Acoplamiento y ortogonalidad — AUDITADA (2026-11-07)
-
-**Objetivo**: bajar el acoplamiento de `gymlab-app/src` y mejorar la ortogonalidad para que agregar features no obligue a tocar hubs compartidos.
-
-**Origen (verbatim)**: «verificar el nivel de acoplamiento en la app para disminuirlo, ortogonalidad, quiero que verifiques todos los archivos de la app en busca de esto y me lo reportes en una nueva fase, para que asi sea mas facil añadir nuevas features en el futuro».
-
-**Auditoría (2026-11-07)**: 663 módulos TS/TSX, 70.793 líneas, 2.504 aristas internas (2.003 de valor + 501 de tipo), **0 ciclos**, **0 imports relativos profundos**, **0 sin resolver**. `domain` sin dependencias externas. Detalle completo, tablas y listas: `odd/tasks/fase-144-acoplamiento-ortogonalidad.md`.
-
-**Línea base (2026-11-07)**: `npm run build` exit 0; `npm test` **250 archivos / 2297 passed + 1 skipped**; 114 e2e. Inventario funcional y matriz de cobertura proxy en `odd/tasks/fase-144-0-linea-base-funcional.md`. Cobertura directa: dominio 87,3 %, data 42,9 %, stores 83,3 %, hooks 22 %, componentes 23,5 %, páginas 6,5 %.
-
-**Completadas (2026-11-07)**: 144.0 línea base; 144.1 guardrail (`npm run audit:architecture` + `scripts/architecture-baseline.json`); 144.2 red de seguridad de charts (13 tests); 144.3 extracción de `components/charts` (15 renames 100 %, `statsExternalImporters` 22→1); 144.4 inversiones rotas (`data→store`, `domain→hooks|data|i18n` en 0; reset inyectado desde `app/resetStores`; tipos y claves a `domain`); 144.5 live queries en `data` (`ui→db` en 0); 144.6 UI → hooks → repositorios (18 archivos, `ui→repos` en 0); 144.7 `db.ts` 597→9 líneas y `activeWorkoutStore` en slices, API intacta; **144.8a** `onboarding/steps.tsx` partido en `steps/`; **144.8b1** `ExercisePicker` partido en `useExercisePickerData` + `ExercisePickerRow`. Tras 144.8b1: build 0; suite **255 archivos / 2327 passed + 1 skipped**. Evidencia en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` (L8–L21).
-
-**Diagnóstico**: acoplamiento global **bajo-medio**; 5 hotspots concentran el riesgo:
-
-1. **`components/stats` atrapado como kit de gráficos**: 35 archivos / 2.575 líneas, importado por 22 archivos (15 de 7 áreas de componentes + 7 páginas).
-2. **Vocabulario compartido**: `domain/types.ts` (242 importadores), `domain/onboarding.ts` (114) y `domain/settings.ts` (53).
-3. **Inversiones de capas**: `data/factoryReset.ts` importa 5 stores; `domain` importa tipos de `hooks`/`i18n`/`data`; `data/workoutSession` importa un tipo del store.
-4. **Frontera de datos incompleta**: 18 archivos de UI importan repositorios directo; 2 hooks importan `db`.
-5. **God files**: `activeWorkoutStore` 552 líneas, `db.ts` 597, `useActiveSession` 412, `EntrenarPage` 419 con fan-out 50.
-
-**Fortalezas a preservar**: `domain` puro (0 externas), 0 ciclos, 0 imports relativos profundos, UI sin Dexie, router con `lazy()`, selectores de Zustand (44 con selector / 1 sin selector) y fachada única de 24 repositorios.
-
-**Regla de seguridad (obligatoria)**: ninguna tarea mueve o parte código sin **test de caracterización antes/después** o sin un **move puro** verificado con `git diff -M` ≥ 99 %, build, suite completa y e2e del área. Los targets con 0 tests directos (`components/stats`, `components/onboarding`, `useActiveSession`, `useSupplements`, `EntrenarPage`, `EjerciciosPage`, `PlanificadorPage`) no se tocan hasta cerrar la red de seguridad.
-
-**Subtareas pendientes** (cada una es una unidad de trabajo; sin cambio de comportamiento):
-
-- [ ] **144.8 — Partir god pages/hooks/components** (S7): **144.8a hecho** (`onboarding/steps.tsx` → `steps/`) y **144.8b1 hecho** (`ExercisePicker` → `useExercisePickerData` + `ExercisePickerRow`); faltan 144.8b2 (`RestTimer`), 144.8b3 (`SetRow`/`ExerciseBlock`) y 144.8c (`EntrenarPage`/`useActiveSession`), con caracterización previa.
-- [ ] **144.9 — Vocabulario compartido** (S8): `domain/types`, `onboarding` y `settings` por contexto con barrel de compatibilidad.
-- [ ] **144.10 — Limpieza y cierre** (S9): 12 archivos muertos, barrel de settings, `lib/` por tipo y fachada de telemetría; auditoría final.
-
-**Criterio de aceptación**: `npm run audit:architecture` verde (0 ciclos, 0 externas en `domain`, 0 `data→store` de valor, 0 `domain→hooks|data|i18n`, 0 UI→`db`, 0 UI→repositorios no exceptuados, 0 áreas ajenas importando `components/stats`, 0 archivos muertos); `npm run build` + `npm test` verdes; smoke e2e de home/sesión/charts/onboarding sin regresiones; **cada tarea con evidencia antes/después**; sin cambio de comportamiento visible.
-
-**Riesgo**: refactor estructural de alto alcance. Se hace por unidades pequeñas y reversibles, con tests de caracterización antes de mover y barrels de compatibilidad durante la transición. No es un big-bang.
-
----
-
 ## Fase 94 — Imágenes generadas por IA (sustituir emojis y símbolos de la UI) — PENDIENTE
 
 **Objetivo**: eliminar de la UI renderizable todos los emojis/símbolos decorativos y sustituirlos por **assets estáticos generados con IA**, coherentes con el design system GymLab, manteniendo la app 100% offline-first (sin backend, sin API keys en runtime, sin costo por llamada).
