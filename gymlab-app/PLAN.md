@@ -243,7 +243,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 **Línea base (2026-11-07)**: `npm run build` exit 0; `npm test` **250 archivos / 2297 passed + 1 skipped**; 114 e2e. Inventario funcional y matriz de cobertura proxy en `odd/tasks/fase-144-0-linea-base-funcional.md`. Cobertura directa: dominio 87,3 %, data 42,9 %, stores 83,3 %, hooks 22 %, componentes 23,5 %, páginas 6,5 %.
 
-**Completadas (2026-11-07)**: 144.0 línea base; 144.1 guardrail (`npm run audit:architecture` + `scripts/architecture-baseline.json`); 144.2 red de seguridad de charts (13 tests); 144.3 extracción de `components/charts` (15 renames 100 %, `statsExternalImporters` 22→1); 144.4 inversiones rotas (`data→store`, `domain→hooks|data|i18n` en 0; reset inyectado desde `app/resetStores`; tipos y claves a `domain`); 144.5 live queries en `data` (`ui→db` en 0); 144.6 UI → hooks → repositorios (18 archivos, `ui→repos` en 0); 144.7 `db.ts` 597→9 líneas y `activeWorkoutStore` en slices, API intacta; **144.8a** `onboarding/steps.tsx` partido en `steps/`. Tras 144.8a: build 0; suite **254 archivos / 2324 passed + 1 skipped**. Evidencia en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` (L8–L19).
+**Completadas (2026-11-07)**: 144.0 línea base; 144.1 guardrail (`npm run audit:architecture` + `scripts/architecture-baseline.json`); 144.2 red de seguridad de charts (13 tests); 144.3 extracción de `components/charts` (15 renames 100 %, `statsExternalImporters` 22→1); 144.4 inversiones rotas (`data→store`, `domain→hooks|data|i18n` en 0; reset inyectado desde `app/resetStores`; tipos y claves a `domain`); 144.5 live queries en `data` (`ui→db` en 0); 144.6 UI → hooks → repositorios (18 archivos, `ui→repos` en 0); 144.7 `db.ts` 597→9 líneas y `activeWorkoutStore` en slices, API intacta; **144.8a** `onboarding/steps.tsx` partido en `steps/`; **144.8b1** `ExercisePicker` partido en `useExercisePickerData` + `ExercisePickerRow`. Tras 144.8b1: build 0; suite **255 archivos / 2327 passed + 1 skipped**. Evidencia en `odd/tasks/fase-144-acoplamiento-ortogonalidad.md` (L8–L21).
 
 **Diagnóstico**: acoplamiento global **bajo-medio**; 5 hotspots concentran el riesgo:
 
@@ -259,7 +259,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 **Subtareas pendientes** (cada una es una unidad de trabajo; sin cambio de comportamiento):
 
-- [ ] **144.8 — Partir god pages/hooks/components** (S7): **144.8a hecho** (`onboarding/steps.tsx` → `steps/`); faltan 144.8b (`ExercisePicker`, `RestTimer`, `SetRow`, `ExerciseBlock`) y 144.8c (`EntrenarPage`, `useActiveSession`), con caracterización previa.
+- [ ] **144.8 — Partir god pages/hooks/components** (S7): **144.8a hecho** (`onboarding/steps.tsx` → `steps/`) y **144.8b1 hecho** (`ExercisePicker` → `useExercisePickerData` + `ExercisePickerRow`); faltan 144.8b2 (`RestTimer`), 144.8b3 (`SetRow`/`ExerciseBlock`) y 144.8c (`EntrenarPage`/`useActiveSession`), con caracterización previa.
 - [ ] **144.9 — Vocabulario compartido** (S8): `domain/types`, `onboarding` y `settings` por contexto con barrel de compatibilidad.
 - [ ] **144.10 — Limpieza y cierre** (S9): 12 archivos muertos, barrel de settings, `lib/` por tipo y fachada de telemetría; auditoría final.
 

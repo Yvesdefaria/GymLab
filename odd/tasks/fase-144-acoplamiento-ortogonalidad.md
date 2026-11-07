@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 144.0–144.7 completadas; **144.8 en curso (1/3 subbloques)**; quedan 144.9 y 144.10.
+**Estado**: auditoría completa (2026-11-07); 144.0–144.7 completadas; **144.8 en curso (T8a + T8b1)**; quedan 144.9 y 144.10.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -162,7 +162,9 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - [x] T6 (S5) — UI → hooks → repositorios: 18 archivos migrados; `ui→repos=0`. `inline`
 - [x] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`; API pública intacta. `inline`
 - [x] T8a (S7) — Partir `onboarding/steps.tsx` en `steps/` (move puro). `inline`
-- [ ] T8b (S7) — Partir `ExercisePicker`, `RestTimer`, `SetRow` y `ExerciseBlock`; caracterización previa. `inline`
+- [x] T8b1 (S7) — Partir `ExercisePicker`: `useExercisePickerData` + `ExercisePickerRow`; 3 tests. `inline`
+- [ ] T8b2 (S7) — Partir `RestTimer` con caracterización previa. `inline`
+- [ ] T8b3 (S7) — Partir `SetRow` y `ExerciseBlock` con sus tests actuales como red. `inline`
 - [ ] T8c (S7) — Partir `EntrenarPage` y `useActiveSession`; caracterización previa. `inline`
 - [ ] T9 (S8) — Partir vocabulario compartido. `inline`
 - [ ] T10 (S9) — Limpieza, auditoría final y cierre. `inline`
@@ -191,4 +193,6 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - **L18 (2026-11-07) — Próximo paso.** T8 (partir `EntrenarPage`, `useActiveSession`, `ExerciseBlock`, `RestTimer`, `SetRow`, `ExercisePicker` y `onboarding/steps.tsx`), con la caracterización previa de workout/onboarding/páginas. Después T9 (vocabulario) y T10 (limpieza).
 - **L19 (2026-11-07) — Onboarding partido (T8a).** `components/onboarding/steps.tsx` (520 líneas) se dividió en `steps/{types,labels,shared,LanguageStep,ObjectiveStep,DaysStep,SessionStep,IdentityStep,MeasurementsStep,SummaryStep,index}`; el wizard sigue importando desde `./steps` y no cambió. Build 0; suite **254 archivos / 2324 passed + 1 skipped**; `files>200` 86→**85**. Es un move puro: el JSX y los textos no cambian.
 - **L20 (2026-11-07) — Próximo paso.** T8b (`ExercisePicker`, `RestTimer`, `SetRow`, `ExerciseBlock`) con tests de caracterización antes de extraer subcomponentes; después T8c (`EntrenarPage`/`useActiveSession`), T9 y T10.
+- **L21 (2026-11-07) — ExercisePicker partido (T8b1).** `ExercisePicker.tsx` (371 líneas) se dividió en `useExercisePickerData` (filtros, catálogo, favoritos, recientes, secciones y filas) + `ExercisePickerRow` (fila memoizada) + el componente de 225 líneas con virtualización/scroll. Caracterización nueva `exercisePickerData.test.tsx` (3 tests: derivaciones, búsqueda/recientes, handlers). Build 0; suite **255 archivos / 2327 passed + 1 skipped**. `test_f98_picker_catalog` no se pudo usar como baseline: falla al encontrar «Añadir ejercicio» en el arranque en frío (drift/entorno, no por el split).
+- **L22 (2026-11-07) — Próximo paso.** T8b2 (`RestTimer`) y T8b3 (`SetRow`/`ExerciseBlock`) con caracterización/render tests; después T8c (`EntrenarPage`/`useActiveSession`), T9 y T10.
 
