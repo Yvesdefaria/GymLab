@@ -2,7 +2,7 @@
 
 **Objetivo**: medir el acoplamiento real de `gymlab-app/src` y dejar un plan de reducción por unidades de trabajo, para que agregar features nuevas no obligue a tocar hubs compartidos ni a conocer media app.
 
-**Estado**: auditoría completa (2026-11-07); 144.0–144.7 completadas; 0/3 tareas de reducción restantes.
+**Estado**: auditoría completa (2026-11-07); 144.0–144.7 completadas; **144.8 en curso (1/3 subbloques)**; quedan 144.9 y 144.10.
 
 **Alcance**: **663 módulos TS/TSX** de `gymlab-app/src` (70.793 líneas). Quedan fuera `tests/` (vive fuera de `src`), `.d.ts`, CSS y assets. El grafo cubre imports estáticos, `export ... from`, `import()` y `require()`.
 
@@ -161,7 +161,9 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - [x] T5 (S4) — Live queries de logros/suplementos en `data`; `ui→db=0`. `inline`
 - [x] T6 (S5) — UI → hooks → repositorios: 18 archivos migrados; `ui→repos=0`. `inline`
 - [x] T7 (S6) — Partir `activeWorkoutStore` y `db.ts`; API pública intacta. `inline`
-- [ ] T8 (S7) — Partir god pages/hooks/components; caracterización previa de workout/onboarding/páginas. `inline`
+- [x] T8a (S7) — Partir `onboarding/steps.tsx` en `steps/` (move puro). `inline`
+- [ ] T8b (S7) — Partir `ExercisePicker`, `RestTimer`, `SetRow` y `ExerciseBlock`; caracterización previa. `inline`
+- [ ] T8c (S7) — Partir `EntrenarPage` y `useActiveSession`; caracterización previa. `inline`
 - [ ] T9 (S8) — Partir vocabulario compartido. `inline`
 - [ ] T10 (S9) — Limpieza, auditoría final y cierre. `inline`
 
@@ -187,4 +189,6 @@ Los catálogos de i18n (`core.ts` 1.153 líneas ×2) y los seeds (`routines/item
 - **L16 (2026-11-07) — Próximo paso.** T7 (partir `activeWorkoutStore` y `db.ts`), con caracterización de persistencia/countdown y upgrades antes de mover. Después T8 (páginas/hooks), T9 (vocabulario) y T10 (limpieza).
 - **L17 (2026-11-07) — Store y base partidos (T7).** `db.ts` pasó de 597 a **9 líneas**: `schema.ts` (tablas tipadas + `SEED_VERSION` + `SYNC_TABLES` + `createDb`), `migrations.ts` (v1–v20 + hooks de sync), `uid.ts`, `syncHooks.ts`; `db` y `SEED_VERSION` se siguen exportando desde `db.ts`. `activeWorkoutStore` pasó a slices en `store/activeWorkout/`: `types`, `helpers`, `sessionActions`, `restActions`, `undoActions`, `persistence`; la API pública (`useActiveWorkoutStore`, `ActiveSet`, `ActiveExercise`, `RoutineDayLoadItem`, `UndoMessageKey`) queda igual. Caracterización nueva `activeWorkoutSession.test.ts` (7 tests: loadRoutineDay, ejercicios, series, calentamiento, undo, reset). Build 0; suite **254 archivos / 2324 passed + 1 skipped**; 47 tests dirigidos verdes (store + db + upgrades + factoryReset). E2E `test_f113_carrusel`: **ALL OK** (superserie, auto-avance, empty state, UndoToast). `test_f96_timer` marca 27 s en vez de 42 s porque el arranque en frío consumió ~15 s del deadline; la reconciliación es correcta y el unit test ya cubre el deadline. `files>200` bajó de 87 a **86**.
 - **L18 (2026-11-07) — Próximo paso.** T8 (partir `EntrenarPage`, `useActiveSession`, `ExerciseBlock`, `RestTimer`, `SetRow`, `ExercisePicker` y `onboarding/steps.tsx`), con la caracterización previa de workout/onboarding/páginas. Después T9 (vocabulario) y T10 (limpieza).
+- **L19 (2026-11-07) — Onboarding partido (T8a).** `components/onboarding/steps.tsx` (520 líneas) se dividió en `steps/{types,labels,shared,LanguageStep,ObjectiveStep,DaysStep,SessionStep,IdentityStep,MeasurementsStep,SummaryStep,index}`; el wizard sigue importando desde `./steps` y no cambió. Build 0; suite **254 archivos / 2324 passed + 1 skipped**; `files>200` 86→**85**. Es un move puro: el JSX y los textos no cambian.
+- **L20 (2026-11-07) — Próximo paso.** T8b (`ExercisePicker`, `RestTimer`, `SetRow`, `ExerciseBlock`) con tests de caracterización antes de extraer subcomponentes; después T8c (`EntrenarPage`/`useActiveSession`), T9 y T10.
 
