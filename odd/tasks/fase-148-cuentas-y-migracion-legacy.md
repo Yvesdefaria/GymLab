@@ -1,0 +1,39 @@
+# Fase 148 — Cuentas y migración de usuarios legacy
+
+**Objetivo**: introducir cuentas reales y llevar a los usuarios existentes a una cuenta **sin perder un solo dato**, con una ventana de tres meses y solo-lectura al final. Supersede la fase 133 de `gymlab-app/PLAN.md` ("Cuentas + sync multi-dispositivo — PLANIFICADA"). Rama `main`, sin push. Runner: `npm test` (vitest) + `npm run build`.
+
+**Estado**: 0/7 abierta (2026-11-13).
+
+## Specs
+
+- **S0 — Auditoría de datos antes de decidir nada.** Recorrer las 29 tablas del esquema v20 y responder: ¿cada fila puede recibir un `uid` sin colisión?, ¿las FKs numéricas sobreviven a la migración?, ¿hay filas huérfanas o duplicadas? Sin esta respuesta no se escribe código. Es el primer task.
+- **S1 — Instalaciones nuevas: cuenta obligatoria.** El primer arranque pide login. No existe modo anónimo para instalaciones nuevas.
+- **S2 — Instalaciones existentes: solo-lectura al final de la ventana.** Tres meses desde el release de esta fase. Al día 91 la app queda en solo-lectura con un mensaje que explique el motivo, para que no parezca un fallo. El mensaje nombra la causa y la salida: crear cuenta.
+- **S3 — Nadie pierde datos.** Migración aditiva: el login agrega identidad, nunca reemplaza la base local. Antes de la primera escritura se exporta la base completa y se ofrece la descarga. El export queda disponible siempre, también en solo-lectura.
+- **S4 — Adopción al crear cuenta.** Cuenta vacía → los datos locales se adoptan automáticamente. Cuenta con datos → se ofrece elegir entre fusionar por `uid` (LWW) o conservar lo local como copia exportada. Nunca se descarta en silencio.
+- **S5 — Detección de legacy sin flags manuales.** Si la base local tiene filas, es legacy; si está vacía, es instalación nueva. Cero configuración.
+- **S6 — Las 14 decisiones abiertas se cierran antes del código.** `gymlab-app/PLAN.md:155-170` lista C1–C14 (authority, ownership, conflictos, borrados, RLS). El spec `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` es el punto de partida, no la respuesta.
+- **S7 — El prompt de cuenta nunca aparece en medio de un entrenamiento.** Solo al abrir la app o al terminar un workout. Perder un set por un modal es un fallo de producto.
+
+## Tasks
+
+- [ ] T1 (S0) — Auditoría de las 29 tablas: `uid` asignable, FKs intactas, huérfanos y duplicados. `delegated`
+- [ ] T2 (S6) — Cerrar C1–C14 contra el spec existente y registrar cada decisión. `inline`
+- [ ] T3 (S1, S5) — Detección legacy/nueva y gate de arranque. `inline`
+- [ ] T4 (S1) — Auth: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. `delegated`
+- [ ] T5 (S3) — Backup previo, export descargable y migración v21 con `uid` v7. `delegated`
+- [ ] T6 (S4) — Flujo de adopción (cuenta vacía) y de elección (cuenta con datos). `delegated`
+- [ ] T7 (S2, S7) — Ventana de tres meses, recordatorios, solo-lectura al día 91 con mensaje explicativo. `inline`
+
+## Log
+
+- **L1 (verbatim)**:
+  > añadir en la app, tener un modo sin conexion pero asociado a una cuenta para que cuando haya internet se actualice los datos, por tanto puede usar la app sin conexion pero debe estar logueada en la app,la app debe tener un modo sin conexion como steam, al principio debe poder usarse sin registar pero pudiendo hacer login en mas, mas adelante sera obligatorio el login pero tendra modo sin coneixon
+- **L2 (verbatim)**:
+  > q5, hay un solo camino que al final sera cuenta + modo offline, solo quiero que el usuario actual no pierda datos, dime como me puedes ayudar en eso, dame ideas(las dos reglas me gustan , pero para instalaciones nuevas deberia dar la opcion de cuenta como unica opcion, solo se permine la no cuenta temporal al usuario actual(una especie de migracion))
+- **L3 (verbatim)**:
+  > q15 /a solo lectura asi obliga indirectamente a loguearse(con un mensaje del motivo, para que no piense que es un fallo),
+  > q16 opcion C (aunque no deberia de haber ids repetidos),
+- **L4 (2026-11-13) — Un solo camino final, dos cohortes transitorias.** El modo anónimo existe solo como migración para instalaciones que ya tienen datos. No se mantiene como camino permanente: sin fecha de corte, quedan dos caminos de código para siempre.
+- **L5 (2026-11-13) — Ventana de tres meses.** Decisión del usuario. Aplica a la cohorte legacy; las instalaciones nuevas piden cuenta desde el primer arranque.
+- **L6 (2026-11-13) — Orden impuesto por la realidad.** La auditoría de datos (T1) y las decisiones C1–C14 (T2) van antes de cualquier código: `PLAN.md:158` ya marca que las FKs numéricas y `max(id)+1` no están resueltas, y encima de eso no se construye auth.
