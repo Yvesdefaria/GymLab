@@ -418,7 +418,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 ---
 
-## Fase 148 — Cuentas y migración de usuarios legacy — PLANIFICADA (2026-11-13)
+## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO (2026-11-14): T1 hecha, T2 pendiente
 
 **Objetivo**: cuentas reales y migración de los usuarios existentes **sin perder un solo dato**, con ventana de tres meses y solo-lectura al final.
 

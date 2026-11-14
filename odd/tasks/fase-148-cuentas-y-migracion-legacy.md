@@ -2,7 +2,7 @@
 
 **Objetivo**: introducir cuentas reales y llevar a los usuarios existentes a una cuenta **sin perder un solo dato**, con una ventana de tres meses y solo-lectura al final. Supersede la fase 133 de `gymlab-app/PLAN.md` ("Cuentas + sync multi-dispositivo — PLANIFICADA"). Rama `main`, sin push. Runner: `npm test` (vitest) + `npm run build`.
 
-**Estado**: 1/7 — T1 (auditoría) completada (2026-11-14); T2 (C1–C14) en curso.
+**Estado**: 1/7 — T1 (auditoría) completada (2026-11-14); **T2 (C1–C14) pendiente, sin decisiones cerradas**. Continuar en otra sesión.
 
 ## Specs
 
@@ -38,3 +38,4 @@
 - **L5 (2026-11-13) — Ventana de tres meses.** Decisión del usuario. Aplica a la cohorte legacy; las instalaciones nuevas piden cuenta desde el primer arranque.
 - **L6 (2026-11-13) — Orden impuesto por la realidad.** La auditoría de datos (T1) y las decisiones C1–C14 (T2) van antes de cualquier código: `PLAN.md:158` ya marca que las FKs numéricas y `max(id)+1` no están resueltas, y encima de eso no se construye auth.
 - **L7 (2026-11-14) — T1 completada.** Auditoría estática de las 29 tablas en `fase-148-0-auditoria-tablas.md`. Respuestas: (a) toda fila puede recibir uid v7 sin colisión de bits, pero solo 7 tablas tienen plomería y los singletons necesitan clave natural; (b) las FKs sobreviven al upgrade, **no** a un merge (`max(id)+1` + custom desde 10000 en cada dispositivo); (c) hay 3 mecanismos de huérfanos y 3 de duplicados documentados. Correcciones al plan: la migración de F148 es **v22** (la v21 es de F147) y el esquema real es v21. Blockers registrados: el hook `creating` pisa `updatedAt` en restore/reseed, `clear()` no genera tombstones, `&uid` + `bulkPut` aborta con mismo uid/otra PK, `dailySteps` lanza en vez de fusionar y el spec asume `exerciseSlug`/`visibility` que no existen.
+- **L8 (2026-11-14) — C1 sin respuesta; sesión cerrada.** Se presentó C1 (cambio de cuenta: bloquear vs particionar vs cuenta fija) con la evidencia de la auditoría y el usuario la difirió para otra sesión. **Ninguna de C1–C14 está cerrada** y no se escribe código de F148 hasta T2. Próxima sesión: retomar por C1 y seguir C2–C8.
