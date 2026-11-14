@@ -2,7 +2,7 @@
 
 **Objetivo**: mover los identificadores de sincronización a UUID v7 sin tocar el `id` numérico local, antes de que la Fase 148 empiece a construir cuentas encima. Rama `main`, sin push. Runner: `npm test` (vitest) + `npm run build`.
 
-**Estado**: 5/5 cerrada (2026-11-14). Review `review-e5705a58253600ee` **aprobado y quemado** (`authority: burned`); 1 warning + 4 sugerencias no bloqueantes.
+**Estado**: 5/5 cerrada (2026-11-14). Review `review-e5705a58253600ee` **aprobado y quemado** (`authority: burned`); 1 warning + 4 sugerencias no bloqueantes. Validación en emulador (v18→v21 con datos) OK; **teléfono físico pendiente**.
 
 ## Specs
 
@@ -37,3 +37,9 @@
 - **L10 (2026-11-14) — Hallazgo del verificador y fix.** El verificador independiente detectó que la v21, vía `Collection.modify`, disparaba el hook `updating` y reescribía `updatedAt` en todas las filas (no bloqueante: el mismo comportamiento existía en la v18). Se corrigió en `syncHooks.ts`: una escritura que solo cambia `uid` —o que no cambia nada— ya no mueve `updatedAt`, así la migración es idempotente a nivel fila. Sus probes durables se adoptaron como tests (contrato + migración de las 7 tablas).
 - **L11 (2026-11-14) — Review nativo aprobado y quemado.** Linaje `review-e5705a58253600ee` (lentes risk + resilience + reliability): **approved**, autoridad quemada con `review/acknowledge-approved` sobre el target `sha256:458de0e4…`. Código commiteado en `e9af9e6b` sin tocar bytes después del freeze. Hallazgos no bloqueantes: (a) el piso monotónico (`lastMs`/`seq`) vive en memoria del módulo, así que un reloj que retrocede entre sesiones o dos pestañas en el mismo milisegundo pueden ordenar por debajo de filas ya persistidas; (b) un backup pre-F147 restaurado después de v21 conserva uid v4 (L9); (c) mejoras de test: PRNG determinista en el caso de reloj ruidoso, asertar que el update solo-uid guarda el uid, hacer determinista el cambio de contenido, cubrir la rama de reparación de `profile.userId` y medir el upgrade con volumen real. Quedan como follow-up (mismo patrón que F140/F141/F143), no bloquean la fase.
 - **L12 (2026-11-14) — Validación en emulador con datos.** Build debug del 2026-10-31 ya instalado: esquema **v18** (Dexie 180), 29 tablas, **1.331 filas** de sync (68 rutinas, 220 días, 1.042 ítems, 1 perfil) y todos los `uid` v4. `adb install -r` del build nuevo: al abrir, la base quedó en **v21** (Dexie 210), las 1.331 filas intactas, todos los `uid` v7 (contador visible: `…7000`, `…7001`, `…7002`) y `updatedAt` sin mover (sigue en 2026-10-29: el fix del hook se sostuvo en motor real). Seis rutas (`/`, `/rutinas`, `/rutinas/nueva`, `/ejercicios`, `/calculadoras/imc`, `/perfil`) montan con 0 pageerrors. Escritura nueva: peso corporal 80,5 kg → fila con `uid` v7, gráfico, historial y logro funcionando, 0 pageerrors. Falta la pasada en teléfono real (otra sesión) y regenerar el AAB.
+
+## Pendiente
+
+- **Teléfono físico (RMX5085)**: exportar backup, `adb install -r` del release nuevo, abrir y verificar conteos, `/pasos` y una escritura. Acordado para otra sesión.
+- **AAB release**: regenerar con `bundleRelease` antes de Play (el actual es del 2026-11-04).
+- **Push**: decisión del usuario.
