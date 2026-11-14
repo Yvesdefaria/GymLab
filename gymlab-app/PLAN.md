@@ -398,7 +398,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 ---
 
-## Fase 147 — UUID v7 para los identificadores de sincronización — IMPLEMENTADA (2026-11-14); review pendiente
+## Fase 147 — UUID v7 para los identificadores de sincronización — CERRADA (2026-11-14)
 
 **Objetivo**: `uid` y `accountId` con UUID v7 antes de que cuentas construya identidad encima.
 

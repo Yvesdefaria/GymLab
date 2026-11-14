@@ -2,7 +2,7 @@
 
 **Objetivo**: mover los identificadores de sincronización a UUID v7 sin tocar el `id` numérico local, antes de que la Fase 148 empiece a construir cuentas encima. Rama `main`, sin push. Runner: `npm test` (vitest) + `npm run build`.
 
-**Estado**: 5/5 implementada y verificada (2026-11-14); review nativo y commit en curso.
+**Estado**: 5/5 cerrada (2026-11-14). Review `review-e5705a58253600ee` **aprobado y quemado** (`authority: burned`); 1 warning + 4 sugerencias no bloqueantes.
 
 ## Specs
 
@@ -35,3 +35,4 @@
 - **L8 (2026-11-14) — Verificación.** Contrato v7: layout RFC, orden en el mismo ms, entre ms, reloj hacia atrás, desborde de 4096, 10k con reloj ruidoso y rechazo de v4. Upgrade real con `fake-indexeddb` sobre las 7 tablas (uid v4, sin uid y ya v7): todas quedan v7, payload y `updatedAt` intactos, el v7 preexistente no cambia y una segunda pasada no muta nada. Suite **256 archivos / 2335 passed + 1 skipped**; build 0; `audit:architecture` OK.
 - **L9 (2026-11-14) — Límite conocido.** Un backup exportado antes de F147 conserva uid v4 al importarse y la v21 ya no vuelve a correr: esas filas quedan fuera del orden global. No hay sync todavía ni pérdida de identidad; el export siempre está disponible y F148 decide si normaliza en la importación.
 - **L10 (2026-11-14) — Hallazgo del verificador y fix.** El verificador independiente detectó que la v21, vía `Collection.modify`, disparaba el hook `updating` y reescribía `updatedAt` en todas las filas (no bloqueante: el mismo comportamiento existía en la v18). Se corrigió en `syncHooks.ts`: una escritura que solo cambia `uid` —o que no cambia nada— ya no mueve `updatedAt`, así la migración es idempotente a nivel fila. Sus probes durables se adoptaron como tests (contrato + migración de las 7 tablas).
+- **L11 (2026-11-14) — Review nativo aprobado y quemado.** Linaje `review-e5705a58253600ee` (lentes risk + resilience + reliability): **approved**, autoridad quemada con `review/acknowledge-approved` sobre el target `sha256:458de0e4…`. Código commiteado en `e9af9e6b` sin tocar bytes después del freeze. Hallazgos no bloqueantes: (a) el piso monotónico (`lastMs`/`seq`) vive en memoria del módulo, así que un reloj que retrocede entre sesiones o dos pestañas en el mismo milisegundo pueden ordenar por debajo de filas ya persistidas; (b) un backup pre-F147 restaurado después de v21 conserva uid v4 (L9); (c) mejoras de test: PRNG determinista en el caso de reloj ruidoso, asertar que el update solo-uid guarda el uid, hacer determinista el cambio de contenido, cubrir la rama de reparación de `profile.userId` y medir el upgrade con volumen real. Quedan como follow-up (mismo patrón que F140/F141/F143), no bloquean la fase.
