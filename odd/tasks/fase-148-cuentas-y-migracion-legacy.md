@@ -2,11 +2,11 @@
 
 **Objetivo**: introducir cuentas reales y llevar a los usuarios existentes a una cuenta **sin perder un solo dato**, con una ventana de tres meses y solo-lectura al final. Supersede la fase 133 de `gymlab-app/PLAN.md` ("Cuentas + sync multi-dispositivo — PLANIFICADA"). Rama `main`, sin push. Runner: `npm test` (vitest) + `npm run build`.
 
-**Estado**: 0/7 abierta (2026-11-13).
+**Estado**: 1/7 — T1 (auditoría) completada (2026-11-14); T2 (C1–C14) en curso.
 
 ## Specs
 
-- **S0 — Auditoría de datos antes de decidir nada.** Recorrer las 29 tablas del esquema v20 y responder: ¿cada fila puede recibir un `uid` sin colisión?, ¿las FKs numéricas sobreviven a la migración?, ¿hay filas huérfanas o duplicadas? Sin esta respuesta no se escribe código. Es el primer task.
+- **S0 — Auditoría de datos antes de decidir nada.** Recorrer las 29 tablas del esquema v21 (v22 tras esta fase) y responder: ¿cada fila puede recibir un `uid` sin colisión?, ¿las FKs numéricas sobreviven a la migración?, ¿hay filas huérfanas o duplicadas? Sin esta respuesta no se escribe código. Es el primer task.
 - **S1 — Instalaciones nuevas: cuenta obligatoria.** El primer arranque pide login. No existe modo anónimo para instalaciones nuevas.
 - **S2 — Instalaciones existentes: solo-lectura al final de la ventana.** Tres meses desde el release de esta fase. Al día 91 la app queda en solo-lectura con un mensaje que explique el motivo, para que no parezca un fallo. El mensaje nombra la causa y la salida: crear cuenta.
 - **S3 — Nadie pierde datos.** Migración aditiva: el login agrega identidad, nunca reemplaza la base local. Antes de la primera escritura se exporta la base completa y se ofrece la descarga. El export queda disponible siempre, también en solo-lectura.
@@ -17,11 +17,11 @@
 
 ## Tasks
 
-- [ ] T1 (S0) — Auditoría de las 29 tablas: `uid` asignable, FKs intactas, huérfanos y duplicados. `delegated`
+- [x] T1 (S0) — Auditoría de las 29 tablas: `uid` asignable, FKs intactas, huérfanos y duplicados. Resultado en `odd/tasks/fase-148-0-auditoria-tablas.md`. `delegated`
 - [ ] T2 (S6) — Cerrar C1–C14 contra el spec existente y registrar cada decisión. `inline`
 - [ ] T3 (S1, S5) — Detección legacy/nueva y gate de arranque. `inline`
 - [ ] T4 (S1) — Auth: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. `delegated`
-- [ ] T5 (S3) — Backup previo, export descargable y migración v21 con `uid` v7. `delegated`
+- [ ] T5 (S3) — Backup previo, export descargable y migración **v22** con `uid` v7 en las tablas que falten. `delegated`
 - [ ] T6 (S4) — Flujo de adopción (cuenta vacía) y de elección (cuenta con datos). `delegated`
 - [ ] T7 (S2, S7) — Ventana de tres meses, recordatorios, solo-lectura al día 91 con mensaje explicativo. `inline`
 
@@ -37,3 +37,4 @@
 - **L4 (2026-11-13) — Un solo camino final, dos cohortes transitorias.** El modo anónimo existe solo como migración para instalaciones que ya tienen datos. No se mantiene como camino permanente: sin fecha de corte, quedan dos caminos de código para siempre.
 - **L5 (2026-11-13) — Ventana de tres meses.** Decisión del usuario. Aplica a la cohorte legacy; las instalaciones nuevas piden cuenta desde el primer arranque.
 - **L6 (2026-11-13) — Orden impuesto por la realidad.** La auditoría de datos (T1) y las decisiones C1–C14 (T2) van antes de cualquier código: `PLAN.md:158` ya marca que las FKs numéricas y `max(id)+1` no están resueltas, y encima de eso no se construye auth.
+- **L7 (2026-11-14) — T1 completada.** Auditoría estática de las 29 tablas en `fase-148-0-auditoria-tablas.md`. Respuestas: (a) toda fila puede recibir uid v7 sin colisión de bits, pero solo 7 tablas tienen plomería y los singletons necesitan clave natural; (b) las FKs sobreviven al upgrade, **no** a un merge (`max(id)+1` + custom desde 10000 en cada dispositivo); (c) hay 3 mecanismos de huérfanos y 3 de duplicados documentados. Correcciones al plan: la migración de F148 es **v22** (la v21 es de F147) y el esquema real es v21. Blockers registrados: el hook `creating` pisa `updatedAt` en restore/reseed, `clear()` no genera tombstones, `&uid` + `bulkPut` aborta con mismo uid/otra PK, `dailySteps` lanza en vez de fusionar y el spec asume `exerciseSlug`/`visibility` que no existen.

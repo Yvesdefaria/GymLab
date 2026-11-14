@@ -432,11 +432,11 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 ### Tareas
 
-- [ ] **148.1 — Auditoría de las 29 tablas**: ¿cada fila admite un `uid` sin colisión?, ¿las FKs numéricas sobreviven?, ¿hay huérfanos o duplicados? Sin esta respuesta no se escribe código.
+- [x] **148.1 — Auditoría de las 29 tablas**: hecha (2026-11-14); toda fila admite uid v7, las FKs sobreviven al upgrade pero no a un merge, y hay 3 mecanismos de huérfanos + 3 de duplicados. Detalle en `odd/tasks/fase-148-0-auditoria-tablas.md`.
 - [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión.
 - [ ] **148.3 — Detección legacy/nueva**: base con filas = legacy (conserva el modo anónimo durante la ventana); base vacía = instalación nueva (cuenta obligatoria desde el primer arranque).
 - [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro.
-- [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a v21.
+- [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a **v22** (la v21 es de F147).
 - [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada.
 - [ ] **148.7 — Ventana y cierre**: tres meses con recordatorios; al día 91, solo-lectura con un mensaje que explique el motivo y la salida. El prompt nunca aparece en medio de un entrenamiento.
 
