@@ -10,6 +10,7 @@ import {
   type CategoryMigrationTable,
 } from '@/data/migrations/reclassifyRowExercises'
 import { reclassifyChestPushExercises } from '@/data/migrations/reclassifyChestPushExercises'
+import { backfillUidV7 } from '@/data/migrations/backfillUidV7'
 
 export const applyMigrations = (db: GymLabDB): void => {
 // v1: schema inicial con catálogo y entrenamientos básicos.
@@ -501,4 +502,8 @@ db.version(19).upgrade(async (tx) => {
 db.version(20).upgrade(async (tx) => {
   await reclassifyChestPushExercises(tx.table('exercises') as CategoryMigrationTable)
 })
+
+// v21: F147 — el uid pasa a UUID v7 (ordenable por creación) antes de que las
+// cuentas construyan identidad encima. Reasigna los v4 existentes y es idempotente.
+db.version(21).upgrade(backfillUidV7)
 }

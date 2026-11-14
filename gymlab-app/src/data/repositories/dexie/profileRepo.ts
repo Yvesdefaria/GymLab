@@ -1,5 +1,6 @@
 // Perfil único del usuario en Dexie (fila fija id=1); se crea bajo demanda.
 import { db } from './db'
+import { newUid } from './uid'
 import type { ProfileRepository } from '../types'
 import type { Profile } from '@/domain/types'
 
@@ -9,7 +10,7 @@ const defaultProfile = (): Profile => ({
   displayName: 'Atleta',
   weeklyGoal: 3,
   createdAt: new Date().toISOString(),
-  userId: crypto.randomUUID(),
+  userId: newUid(),
 })
 
 export const profileRepo: ProfileRepository = {
@@ -19,7 +20,7 @@ export const profileRepo: ProfileRepository = {
     const existing = await db.profile.get(1)
     if (existing) {
       if (!existing.userId) {
-        await db.profile.update(1, { userId: crypto.randomUUID() })
+        await db.profile.update(1, { userId: newUid() })
         return (await db.profile.get(1))!
       }
       return existing

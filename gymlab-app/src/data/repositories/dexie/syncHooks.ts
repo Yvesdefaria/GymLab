@@ -12,6 +12,12 @@ for (const name of SYNC_TABLES) {
     obj.uid ??= newUid()
     obj.updatedAt = new Date().toISOString()
   })
-  table.hook('updating', (mods) => ({ ...mods, updatedAt: new Date().toISOString() }))
+  // Solo un cambio de contenido mueve updatedAt. Asignar `uid` (migración v21) o
+  // reescribir una fila sin cambios no debe marcarla como editada.
+  table.hook('updating', (mods) => {
+    const keys = Object.keys(mods)
+    if (keys.length === 0 || keys.every((key) => key === 'uid')) return undefined
+    return { ...mods, updatedAt: new Date().toISOString() }
+  })
 }
 }

@@ -398,7 +398,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 ---
 
-## Fase 147 — UUID v7 para los identificadores de sincronización — PLANIFICADA (2026-11-13)
+## Fase 147 — UUID v7 para los identificadores de sincronización — IMPLEMENTADA (2026-11-14); review pendiente
 
 **Objetivo**: `uid` y `accountId` con UUID v7 antes de que cuentas construya identidad encima.
 
@@ -410,11 +410,11 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 ### Tareas
 
-- [ ] **147.1 — RED de orden temporal**: un test que falle con v4 y pase con v7, comprobando que dos `uid` generados en secuencia ordenan por creación.
-- [ ] **147.2 — Cambiar la generación** de `uid` en los siete puntos de escritura.
-- [ ] **147.3 — Migración v20 → v21**: con `fake-indexeddb`, toda fila sin `uid` recibe uno v7 dentro de una transacción; correrla dos veces no cambia nada.
-- [ ] **147.4 — Aislar el `id` numérico**: verificar que `max(id)+1` no se serializa hacia la nube y que `deviceId` no se usa como identidad de usuario.
-- [ ] **147.5 — Documentar la dependencia** (`uuid@11` o implementación local) y correr la suite completa.
+- [x] **147.1 — RED de orden temporal**: 3 de 4 tests fallaron con v4; GREEN 9/9 en `tests/unit/data/uid.test.ts`.
+- [x] **147.2 — Cambiar la generación** de `uid`: `newUid()` v7 con contador de 12 bits. Un solo punto (`syncHooks.ts:12`); F144.7 ya había consolidado los siete.
+- [x] **147.3 — Migración v20 → v21**: `backfillUidV7` reasigna los v4 y rellena los ausentes; upgrade real con `fake-indexeddb` + idempotencia probada.
+- [x] **147.4 — Aislar el `id` numérico**: verificado que no existe serializador de sync, `id` sigue PK y `deviceId` aún no existe (F148).
+- [x] **147.5 — Documentar la dependencia**: sin dependencia nueva; suite 256 / 2335 passed + 1 skipped; build 0.
 
 ---
 
