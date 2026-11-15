@@ -150,7 +150,7 @@ Notas origen: **#3, #5**
 - [x] **114.0 — i18n runtime**: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta y comparador localizados. Commit `d67693fc`.
 - [x] **114.1 — Criterio y línea base**: test `seedQuality` con las 9 reglas y baseline (117 defectos), más test de cobertura i18n. Commit `593dcccd`.
 - [x] **114.2 — Anexo de fuentes**: 68 rutinas → artículo/canónico/autoría + mapeo de ejercicios. Commit `01161a76`.
-- [ ] **114.3 — Reconstrucción desde fuente**: definición (r42–r48), deportes (r55–r60), mujer (r12–r15, r61–r69), full body (r26), cardio (r38, r39, r49–r53), GZCLP (r33). En curso: r43 (`2f682ee9`) y r44 (`9477d05f`).
+- [ ] **114.3 — Reconstrucción desde fuente**: definición (r42–r48) **completa**; faltan deportes (r55–r60), mujer (r12–r15, r61–r69), full body (r26), cardio (r38, r39, r49–r53) y GZCLP (r33). Baseline de calidad: 76 defectos.
 - [ ] **114.4 — Diferenciación**: nombres y estructura de las 19 rutinas de combos repetidos (r9, r12–r15, r40, r61–r63, r66, r69, r70).
 - [ ] **114.5 — Casa**: r10, r28, r40 y r41 con sustituciones ES/EN.
 - [ ] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences, CHANGELOG y prueba de re-siembra en emulador.
