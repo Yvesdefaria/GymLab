@@ -147,8 +147,8 @@ Notas origen: **#3, #5**
 
 **Tareas**
 
-- [ ] **114.0 — i18n runtime**: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta y comparador localizados.
-- [ ] **114.1 — Criterio y línea base**: test `seedQuality` con las 9 reglas y baseline, más test de cobertura i18n.
+- [x] **114.0 — i18n runtime**: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta y comparador localizados. Commit `d67693fc`.
+- [x] **114.1 — Criterio y línea base**: test `seedQuality` con las 9 reglas y baseline (117 defectos), más test de cobertura i18n. Commit `593dcccd`.
 - [ ] **114.2 — Anexo de fuentes**: 68 rutinas → artículo/canónico/autoría + mapeo de ejercicios.
 - [ ] **114.3 — Reconstrucción desde fuente**: definición (r42–r48), deportes (r55–r60), mujer (r12–r15, r61–r69), full body (r26), cardio (r38, r39, r49–r53), GZCLP (r33).
 - [ ] **114.4 — Diferenciación**: nombres y estructura de las 19 rutinas de combos repetidos (r9, r12–r15, r40, r61–r63, r66, r69, r70).
