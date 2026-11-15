@@ -21,7 +21,7 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 - [x] **T0** — i18n runtime: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta de compartir y comparador localizados. Commit: `d67693fc`.
 - [x] **T1** — Test de calidad con baseline (9 reglas) + test de cobertura i18n. Commit: `593dcccd`.
 - [x] **T2** — Anexo rutina → fuente → mapeo de ejercicios (68 filas) + diccionario del bloque definición. Commit: `01161a76`.
-- [ ] **T3** — Reconstrucción desde fuente: definición, deportes, mujer, full body, cardio, GZCLP. Commit:
+- [ ] **T3** — Reconstrucción desde fuente: definición, deportes, mujer, full body, cardio, GZCLP. En curso: r43 (`2f682ee9`); faltan r42, r44–r48 y los demás bloques. Commit:
 - [ ] **T4** — Diferenciación de nombres y estructura (19 rutinas). Commit:
 - [ ] **T5** — Casa: r10, r28, r40, r41. Commit:
 - [ ] **T6** — Cierre: `SEED_VERSION` 24, claves EN, fences, CHANGELOG, re-siembra en emulador. Commit:
@@ -42,5 +42,5 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 - **L11 (T1)** — Test `seedQuality` con baseline de 117 defectos (ratchet) y `catalogCoverage` (100% ES/EN, sin huérfanas). Build limpio, suite 259/2344 + 1 skip. Assessment nativo: `medium`, `review_due: false`. Commit `593dcccd`.
 - **L12 (T2)** — Anexo `odd/tasks/f114-anexo-fuentes.md`: inventario de las 68 rutinas (disposición y confianza de fuente) + diccionario curado del bloque definición (r42–r48) + reglas de mapeo. Los bloques deportes, mujer, casa y cardio quedan para T3. Commit `01161a76`.
 - **L13 (F117)** — Deuda de recomendación del onboarding documentada en F117: matcher, prioridad casa/calidad/duración, clon vs referencia, fences de cobertura. No se decide en F114.
-- **L14 (T3, r43)** — Definición Avanzada 3 Meses reconstruida desde la fuente (opción A, 5 días, 34 ítems): día 1 pecho+abdomen, día 2 espalda+abdomen, día 3 hombro+pierna, día 4 bíceps+pecho, día 5 tríceps+espalda; cardio en descripción. Se quitó el duplicado interno y el día de 2 ítems. Baseline baja de 119 a 116 entradas (r43) y suma 3 de tamaño reales (r45 d1/d2, r46 d2) por una regla de cardio más precisa. Commit pendiente.
+- **L14 (T3, r43)** — Definición Avanzada 3 Meses reconstruida desde la fuente (opción A, 5 días, 34 ítems): día 1 pecho+abdomen, día 2 espalda+abdomen, día 3 hombro+pierna, día 4 bíceps+pecho, día 5 tríceps+espalda; cardio en descripción. Se quitó el duplicado interno y el día de 2 ítems. Baseline baja a 116 entradas (r43) y suma 3 de tamaño reales (r45 d1/d2, r46 d2) por una regla de cardio más precisa. Build limpio, suite 259/2344 + 1 skip. Assessment nativo: `medium`, `review_due: false`. Commit `2f682ee9`.
 - **Próximo** — T3: reconstruir definición (r42–r48) desde fuente, con el diccionario del anexo. Después T4 (diferenciación), T5 (casa) y T6 (cierre).
