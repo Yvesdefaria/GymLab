@@ -80,8 +80,6 @@ export const SEED_QUALITY_BASELINE: readonly string[] = [
   "size:r28:d2:3",
   "size:r40:d0:2",
   "size:r40:d2:3",
-  "size:r48:d0:3",
-  "size:r48:d2:11",
   "size:r56:d0:3",
   "size:r56:d1:2",
   "size:r59:d0:13",
