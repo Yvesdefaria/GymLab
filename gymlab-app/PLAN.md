@@ -129,15 +129,31 @@ Notas origen: **#3, #5**
 
 > Al cerrar el diseño del pulido (`docs/superpowers/specs/2026-09-26-f66-f67-pulido-design.md`, commit `87a4f9c`) se declararon límites explícitos. Para que no se pierdan ni se cuelen como trabajo suelto, quedan acá como fases propias: cada una necesita su diseño (brainstorming → spec) cuando se tome. Los límites que ya estaban cubiertos quedaron anotados en su fase de origen (F88: i18n del seed; F97: recomendación de pesos).
 
-### Fase 114 — Re-autoría del contenido de las rutinas predefinidas — PENDIENTE
+### Fase 114 — Re-autoría del contenido de las rutinas predefinidas — EN CURSO
 
-**Objetivo**: rediseñar el **contenido** de las rutinas del seed más allá de mover ítems: alinear día↔nombre cuando el nombre promete algo que el día no cumple (p. ej. r26 «Full Body 3 días» que no es full-body por día), rebalancear los días que el pulido dejó grandes o flacos (r43/r64) y elegir mejores ejercicios por patrón. Incluye decidir qué hacer con la cobertura de la matriz objetivo×nivel×días (hoy 30/75 con días exactos).
+**Objetivo**: subir la **calidad** del catálogo de rutinas predefinidas, no la cantidad. Contenido que cumple lo que promete, días coherentes con su nombre, sin duplicados internos, cobertura de casa en los tres niveles y rutinas del mismo combo **diferenciadas**. No se llenan los 75 combos de la matriz: se acepta el gap y se mide.
 
-**Overlap:** el pulido de F66/F67 solo **mueve** ítems entre días (Anexo A de su spec) y elimina copias exactas: no agrega/quita contenido, no cambia series/reps/descanso ni renombra días. F88 clona predefinidas para editarlas, no las reescribe. Esta fase es curación de contenido, con su propio criterio y review.
+**Diseño aprobado**: `docs/superpowers/specs/2026-11-15-f114-reautoria-rutinas-design.md` (commit `bbf1984f`). **Detalle de ejecución**: `odd/tasks/f114-reautoria-rutinas.md`.
 
-- [ ] **114.1 — Criterio de calidad de programa** (bloques coherentes, balance de días, progresión) + medición del estado actual.
-- [ ] **114.2 — Re-balanceo de las rutinas tocadas por el pulido** (días de 2 ítems / días de 9-13 ítems) sin perder la identidad de cada rutina.
-- [ ] **114.3 — (Decisión) Cobertura de la matriz 30/75**: ¿autoría de rutinas nuevas o se acepta el gap?
+**Decisiones**
+
+- **Opción B**: curaduría con fuente (artículos de `cambiatufisico.com`) + consolidación. Los 75 combos dejan de ser objetivo.
+- **Mismo nombre o combo no implica duplicado**: se midió el solapamiento (r13/r61 0.26, r14/r62 0.17, r15/r63 0.23, r12/r66 0.29, r8/r32 0.75). Se diferencian con nombre y estructura; **no se fusiona ni se borra ninguna rutina**.
+- **Casa = sin equipo de gimnasio**: peso corporal, parque (barra de dominadas), mobiliario, mancuernas, banco, bandas y carga improvisada (botellas/mochila). Sin máquinas, poleas ni barra olímpica.
+- **Una sola categoría Casa** (opción A) con 4 rutinas: r10 principiante (mancuernas, 3d), r28 principiante (peso corporal/parque, 3d), r40 intermedio (mancuernas, 3d), r41 avanzado (calistenia, 4d). Las express r19/r23/r25 quedan de 1 día.
+- **i18n obligatorio**: toda rutina y día en ES/EN. Se arreglan las fugas de runtime (clon de rutina, tarjeta para compartir y comparador de sesiones).
+- **Criterio de calidad de 9 reglas**: veracidad, completitud, sin duplicados internos, equipamiento coherente, números sanos, fuente verificada, diferenciación, i18n y sin referencias muertas.
+- **Slugs estables** e **ids de día reutilizados** para no orfanar `workouts.routineDayId`. `SEED_VERSION` se bumpea una sola vez, al cierre.
+
+**Tareas**
+
+- [ ] **114.0 — i18n runtime**: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta y comparador localizados.
+- [ ] **114.1 — Criterio y línea base**: test `seedQuality` con las 9 reglas y baseline, más test de cobertura i18n.
+- [ ] **114.2 — Anexo de fuentes**: 68 rutinas → artículo/canónico/autoría + mapeo de ejercicios.
+- [ ] **114.3 — Reconstrucción desde fuente**: definición (r42–r48), deportes (r55–r60), mujer (r12–r15, r61–r69), full body (r26), cardio (r38, r39, r49–r53), GZCLP (r33).
+- [ ] **114.4 — Diferenciación**: nombres y estructura de las 19 rutinas de combos repetidos (r9, r12–r15, r40, r61–r63, r66, r69, r70).
+- [ ] **114.5 — Casa**: r10, r28, r40 y r41 con sustituciones ES/EN.
+- [ ] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences, CHANGELOG y prueba de re-siembra en emulador.
 
 ### Fase 115 — Equipamiento v2: re-clasificar `otro` y ampliar la taxonomía — PENDIENTE
 
