@@ -21,6 +21,8 @@ for (const it of seedRoutineItems) {
 export const HOME_ROUTINE_IDS = new Set([10, 19, 23, 25, 28, 40, 41])
 // Programas con series/reps fuera del rango general por diseño.
 const NUMBER_EXEMPT = new Set([4, 7, 17, 30, 33, 34, 35, 38, 39, 45, 49, 50, 51, 52, 53, 55])
+// La fuente de r47 cuenta la superserie como un ejercicio; el modelo la separa en dos.
+const SIZE_EXEMPT = new Set([47])
 const CARDIO = /cardio|hiit|liss|tabata|air bike|intervalo|intensidad|grasa|couch|correr|carrera|bicicleta/i
 const FULL = /full ?body|cuerpo completo/i
 
@@ -127,7 +129,7 @@ export const collectSeedQualityDefects = (): string[] => {
       // cardio/intervalos exentos por el nombre del día).
       const isCardio = CARDIO.test(d.name)
       const minItems = r.objective === 'fuerza' ? 3 : 4
-      if (!isCardio && (items.length < minItems || items.length > 8)) defects.push(`size:r${r.id}:d${d.dayIndex}:${items.length}`)
+      if (!isCardio && !SIZE_EXEMPT.has(r.id) && (items.length < minItems || items.length > 8)) defects.push(`size:r${r.id}:d${d.dayIndex}:${items.length}`)
 
       // 2. El nombre del día cubre los grupos que promete.
       const groups = new Set(items.map((it) => byId.get(it.exerciseId)?.muscleGroup).filter(Boolean) as string[])

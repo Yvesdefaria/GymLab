@@ -36,8 +36,6 @@ export const SEED_QUALITY_BASELINE: readonly string[] = [
   "name:r41:d0:hombro+triceps",
   "name:r41:d1:biceps",
   "name:r41:d3:full(legs)",
-  "name:r47:d1:biceps",
-  "name:r47:d4:biceps",
   "name:r59:d0:full(pull)",
   "name:r59:d1:full(pull)",
   "name:r59:d2:full(pull)",
