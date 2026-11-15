@@ -6,8 +6,9 @@ import { seedExercises } from '@/data/seed/exercises'
 
 // Exenciones aprobadas (spec § Anexo B): programas de fuerza con repetición declarada,
 // full-body/circuito, objetivo específico y artefactos de cardio. NO se tocan.
+// r43: la fuente declara abdomen como trabajo diario en la rutina de definición avanzada.
 const EXEMPT_ROUTINE_IDS = new Set([
-  4, 5, 7, 11, 12, 14, 16, 17, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 47, 49, 51, 52, 53, 54, 56, 57, 58, 59, 66, 68, 69, 70,
+  4, 5, 7, 11, 12, 14, 16, 17, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 43, 47, 49, 51, 52, 53, 54, 56, 57, 58, 59, 66, 68, 69, 70,
 ])
 
 // Rutinas curadas en esta fase (Anexo A): además de 0 colisiones, sin copias exactas por día.

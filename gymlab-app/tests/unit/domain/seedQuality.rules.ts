@@ -21,7 +21,7 @@ for (const it of seedRoutineItems) {
 export const HOME_ROUTINE_IDS = new Set([10, 19, 23, 25, 28, 40, 41])
 // Programas con series/reps fuera del rango general por diseño.
 const NUMBER_EXEMPT = new Set([4, 7, 17, 30, 33, 34, 35, 38, 39, 49, 50, 51, 52, 53, 55])
-const CARDIO = /cardio|hiit|liss|tabata|air bike|intervalo|couch|correr|carrera|bicicleta/i
+const CARDIO = /cardio|hiit|liss|tabata|air bike|intervalo|intensidad|grasa|couch|correr|carrera|bicicleta/i
 const FULL = /full ?body|cuerpo completo/i
 
 // Grupos que promete un nombre de día. Las palabras «torso/upper/superior» solas
@@ -124,8 +124,8 @@ export const collectSeedQualityDefects = (): string[] => {
       if ([...counts.values()].some((n) => n > 1)) defects.push(`dup:r${r.id}:d${d.dayIndex}`)
 
       // 2. Días de fuerza de 4 a 8 ítems (los programas de fuerza clásicos usan 3;
-      // cardio/intervalos exentos).
-      const isCardio = CARDIO.test(`${r.title} ${r.description} ${d.name}`)
+      // cardio/intervalos exentos por el nombre del día).
+      const isCardio = CARDIO.test(d.name)
       const minItems = r.objective === 'fuerza' ? 3 : 4
       if (!isCardio && (items.length < minItems || items.length > 8)) defects.push(`size:r${r.id}:d${d.dayIndex}:${items.length}`)
 

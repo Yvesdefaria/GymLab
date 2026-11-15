@@ -2,8 +2,6 @@
 // Es un ratchet: al corregir una rutina se quita su entrada; al cierre debe quedar vacio.
 export const SEED_QUALITY_BASELINE: readonly string[] = [
   "combo:general|principiante|2:titulo:13,61",
-  "dup:r43:d1",
-  "dup:r43:d2",
   "dup:r45:d2",
   "dup:r55:d0",
   "dup:r55:d2",
@@ -39,7 +37,6 @@ export const SEED_QUALITY_BASELINE: readonly string[] = [
   "name:r41:d0:hombro+triceps",
   "name:r41:d1:biceps",
   "name:r41:d3:full(legs)",
-  "name:r43:d0:abdomen",
   "name:r44:d2:biceps",
   "name:r46:d0:biceps",
   "name:r46:d4:hombro",
@@ -96,6 +93,9 @@ export const SEED_QUALITY_BASELINE: readonly string[] = [
   "size:r28:d2:3",
   "size:r40:d0:2",
   "size:r40:d2:3",
+  "size:r45:d1:3",
+  "size:r45:d2:10",
+  "size:r46:d2:3",
   "size:r48:d0:3",
   "size:r48:d2:11",
   "size:r56:d0:3",
