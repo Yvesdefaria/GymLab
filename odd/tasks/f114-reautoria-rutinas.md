@@ -20,7 +20,7 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 
 - [x] **T0** — i18n runtime: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta de compartir y comparador localizados. Commit: `d67693fc`.
 - [x] **T1** — Test de calidad con baseline (9 reglas) + test de cobertura i18n. Commit: `593dcccd`.
-- [ ] **T2** — Anexo rutina → fuente → mapeo de ejercicios (68 filas). Commit:
+- [x] **T2** — Anexo rutina → fuente → mapeo de ejercicios (68 filas) + diccionario del bloque definición. Commit: `01161a76`.
 - [ ] **T3** — Reconstrucción desde fuente: definición, deportes, mujer, full body, cardio, GZCLP. Commit:
 - [ ] **T4** — Diferenciación de nombres y estructura (19 rutinas). Commit:
 - [ ] **T5** — Casa: r10, r28, r40, r41. Commit:
@@ -40,4 +40,5 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 - **Mediciones** — 68 rutinas, 220 días, 1042 ítems; 30 con defectos mecánicos, ~10 semánticos; 28 duplicados intradía; 3 metadatos falsos; 0 rutinas de casa sin gimnasio; i18n estático 100%, fugas en runtime.
 - **L10 (T0)** — Clon de rutina localizado por `basedOnId`/`basedOnDayId`; `basedOnId` ya no se pierde al guardar; tarjeta de compartir, comparador, historial y detalle de sesión localizan rutina y ejercicios. Test `routineLocalizeClone` (4 casos). Build limpio, suite 257/2339 + 1 skip. Assessment nativo: `medium`, `review_due: false`. Commit `d67693fc`.
 - **L11 (T1)** — Test `seedQuality` con baseline de 117 defectos (ratchet) y `catalogCoverage` (100% ES/EN, sin huérfanas). Build limpio, suite 259/2344 + 1 skip. Assessment nativo: `medium`, `review_due: false`. Commit `593dcccd`.
-- **Próximo** — T2: anexo rutina → fuente → mapeo de ejercicios; después T3 (reconstrucción) y T5 (casa).
+- **L12 (T2)** — Anexo `odd/tasks/f114-anexo-fuentes.md`: inventario de las 68 rutinas (disposición y confianza de fuente) + diccionario curado del bloque definición (r42–r48) + reglas de mapeo. Los bloques deportes, mujer, casa y cardio quedan para T3. Commit `01161a76`.
+- **Próximo** — T3: reconstruir definición (r42–r48) desde fuente, con el diccionario del anexo. Después T4 (diferenciación), T5 (casa) y T6 (cierre).
