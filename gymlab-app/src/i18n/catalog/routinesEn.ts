@@ -47,7 +47,7 @@ export const ROUTINES_EN: Record<string, { title: string; description: string }>
   'calistenia-avanzada': { title: 'Advanced Calisthenics', description: 'Advanced calisthenics with hard progressions, 4 days.' },
   'definicion-muscular-simple': { title: 'Simple Effective Cutting', description: '3-exercise superset circuits for cutting. 3 lifting days + 2 rest. Progress to 4 circuits after 2-3 weeks.' },
   'definicion-avanzada-3-meses': { title: 'Advanced 3-Month Cutting', description: '5 days in option A (B is an alternative per exercise). Days 1, 2, 4 and 5 finish with 30-40 min of cardio; 12*,8,8,8 progression and drop sets on the reminder exercises.' },
-  'definicion-6-dias': { title: 'Six-Day Cutting', description: '6 days: 3 lifting (Chest/Triceps, Back/Biceps, Legs/Shoulders) + 3 Abs & Cardio.' },
+  'definicion-6-dias': { title: 'Six-Day Cutting', description: '6 days: 3 lifting (chest/triceps, back/biceps, legs/shoulders) + 3 abs and cardio. Alternate dumbbell and barbell on chest weekly; swap pull-ups for a heavy front pulldown if needed.' },
   'definicion-pesas-cardio': { title: 'Weights and Cardio Cutting', description: 'Progressive 1-3 week scheme with week 4 deload. Descending-technique supersets. Cardio on rest days.' },
   'definicion-altos-kilajes-cardio': { title: 'Heavy Weights and Cardio Cutting', description: '5 training days + 2 active rest. Mandatory steady-state and interval aerobic work.' },
   'choque-tiron-empujon': { title: 'Push-Pull Shock and High Frequency', description: 'To regain progress after a break. Each muscle twice a week except legs. ABCAB scheme with descending sets.' },

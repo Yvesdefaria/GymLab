@@ -134,8 +134,8 @@ export const collectSeedQualityDefects = (): string[] => {
       const missing = missingGroups(d.name, groups)
       if (missing.length) defects.push(`name:r${r.id}:d${d.dayIndex}:${missing.join('+')}`)
 
-      // 5. Números sanos (series 2-5, reps 1-30) salvo programas declarados.
-      if (!NUMBER_EXEMPT.has(r.id)) {
+      // 5. Números sanos (series 2-5, reps 1-30) salvo programas declarados o días de cardio.
+      if (!NUMBER_EXEMPT.has(r.id) && !isCardio) {
         for (const it of items) {
           if (it.targetSets < 2 || it.targetSets > 5 || it.targetReps < 1 || it.targetReps > 30) {
             defects.push(`numbers:r${r.id}:d${d.dayIndex}:e${it.exerciseId}`)
