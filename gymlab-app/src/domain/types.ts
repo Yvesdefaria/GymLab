@@ -67,6 +67,8 @@ export interface RoutineDay {
   routineId: number
   dayIndex: number
   name: string
+  // Día del seed que originó este día al clonar una predefinida (para localizar el nombre).
+  basedOnDayId?: number
   uid?: string
   updatedAt?: string
 }

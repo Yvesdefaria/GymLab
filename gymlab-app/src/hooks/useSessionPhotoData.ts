@@ -8,8 +8,10 @@ import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { exerciseRepo, prRepo, routineRepo } from '@/data/repositories'
 import { countPrsInWorkout } from '@/domain/prs'
+import { localizeExercise, localizeRoutine } from '@/i18n/catalog'
 import { prepareSessionImage, resolveWorkoutName } from '@/domain/sessionImage'
 import type { SessionImageData } from '@/domain/sessionImage'
+import type { AppLanguage } from '@/domain/onboarding'
 import type { Workout, WorkoutSet } from '@/domain/types'
 import { useLiveList } from './useLiveList'
 
@@ -18,12 +20,16 @@ export const useSessionPhotoData = (
   sets: WorkoutSet[],
   prCount?: number
 ): SessionImageData | null => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
 
   // Nombres de catálogo de los ejercicios con series en la sesión.
   const exerciseIds = useMemo(() => [...new Set(sets.map((s) => s.exerciseId))], [sets])
   const exercises = useLiveList(() => exerciseRepo.getByIds(exerciseIds), [exerciseIds])
-  const nameById = useMemo(() => new Map(exercises.map((e) => [e.id, e.name])), [exercises])
+  const nameById = useMemo(
+    () => new Map(exercises.map((e) => [e.id, localizeExercise(e, lang).name])),
+    [exercises, lang]
+  )
 
   // Título de la rutina si la sesión vino de una; el fallback localizado lo
   // resuelve el dominio (resolveWorkoutName) con la clave share.freeWorkout.
@@ -31,9 +37,9 @@ export const useSessionPhotoData = (
     async () => {
       if (workout?.routineId == null) return undefined
       const routine = await routineRepo.getById(workout.routineId)
-      return routine?.title
+      return routine ? localizeRoutine(routine, lang).title : undefined
     },
-    [workout?.routineId]
+    [workout?.routineId, lang]
   )
 
   // PRs de esta sesión: el resumen post-guardado ya trae el prCount exacto (no toca

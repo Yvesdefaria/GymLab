@@ -6,9 +6,11 @@ import { ArrowLeftRight } from 'lucide-react'
 import { useBodyWeight } from '@/hooks/useBodyWeight'
 import { useRoutinesByIds } from '@/hooks/useRoutines'
 import { useWorkoutSetsByIds } from '@/hooks/useWorkoutSets'
+import { localizeRoutine } from '@/i18n/catalog'
 import { compareSessions } from '@/domain/sessionComparison'
 import { ComparisonMetricTable } from './ComparisonMetricTable'
 import { MuscleGroupBars } from './MuscleGroupBars'
+import type { AppLanguage } from '@/domain/onboarding'
 import type { Units } from '@/domain/settings'
 import type { Exercise, PRRecord, Workout } from '@/domain/types'
 
@@ -53,7 +55,8 @@ const PickerSelect = ({
 )
 
 export const SessionComparison = ({ workouts, prs, exerciseById, units }: SessionComparisonProps) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   // `workouts` llega más reciente primero: el índice 1 es la sesión anterior.
   const [olderId, setOlderId] = useState<number | null>(workouts[1]?.id ?? null)
   const [newerId, setNewerId] = useState<number | null>(workouts[0]?.id ?? null)
@@ -69,9 +72,9 @@ export const SessionComparison = ({ workouts, prs, exerciseById, units }: Sessio
   const { routines } = useRoutinesByIds(routineIds)
   const routineNameById = useMemo(() => {
     const map = new Map<number, string>()
-    for (const routine of routines) if (routine) map.set(routine.id, routine.title)
+    for (const routine of routines) if (routine) map.set(routine.id, localizeRoutine(routine, lang).title)
     return map
-  }, [routines])
+  }, [routines, lang])
 
   const selectedIds = useMemo(
     () => [olderId, newerId].filter((id): id is number => id !== null),

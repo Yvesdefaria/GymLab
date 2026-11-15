@@ -8,7 +8,7 @@ import { INSTRUCTION_TEMPLATES_EN } from './instructionTemplatesEn'
 import { CURATED_EXERCISES_EN } from './curatedExercisesEn'
 import { STEPS_BY_INSTRUCTION } from './exerciseSteps'
 import { STEPS_BY_INSTRUCTION_EN } from './exerciseStepsEn'
-import { ROUTINES_EN, ROUTINE_DAYS_EN } from './routinesEn'
+import { ROUTINES_EN, ROUTINE_DAYS_EN, SEED_ROUTINE_BY_ID, SEED_DAY_BY_ID } from './routinesEn'
 import { GUIDES_EN } from './guidesEn'
 import { PAPERS_EN } from './papersEn'
 import type { Equipment, ExerciseCategory, GuideCategory, Level, MuscleGroup, MuscleZone, Objective } from '@/domain/types'
@@ -124,16 +124,27 @@ export function localizeExerciseDetail(exercise: Exercise, lang: AppLanguage): E
 
 export function localizeRoutine(routine: Routine, lang: AppLanguage): Routine {
   if (lang === 'es') return routine
-  const en = ROUTINES_EN[routine.slug]
-  if (!en) return routine
+  const direct = ROUTINES_EN[routine.slug]
+  if (direct) return { ...routine, title: direct.title, description: direct.description }
+  // Clon de una predefinida: se traduce por su origen solo si el texto no fue editado.
+  if (routine.basedOnId == null) return routine
+  const source = SEED_ROUTINE_BY_ID.get(routine.basedOnId)
+  const en = source ? ROUTINES_EN[source.slug] : undefined
+  if (!source || !en) return routine
+  if (routine.title !== source.title || routine.description !== source.description) return routine
   return { ...routine, title: en.title, description: en.description }
 }
 
 export function localizeRoutineDay(day: RoutineDay, lang: AppLanguage): RoutineDay {
   if (lang === 'es') return day
-  const name = ROUTINE_DAYS_EN[day.id]
-  if (!name || name === day.name) return day
-  return { ...day, name }
+  const direct = ROUTINE_DAYS_EN[day.id]
+  if (direct && direct !== day.name) return { ...day, name: direct }
+  // Día clonado: se traduce por su día de origen si el nombre no fue editado.
+  if (day.basedOnDayId == null) return day
+  const source = SEED_DAY_BY_ID.get(day.basedOnDayId)
+  if (!source || day.name !== source.name) return day
+  const name = ROUTINE_DAYS_EN[source.id]
+  return name && name !== day.name ? { ...day, name } : day
 }
 
 export function localizeGuide(guide: Guide, lang: AppLanguage): Guide {

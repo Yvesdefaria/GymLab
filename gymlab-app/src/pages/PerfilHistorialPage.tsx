@@ -15,18 +15,25 @@ import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useSettings } from '@/hooks/useSettings'
 import { useAchievementsData } from '@/hooks/useAchievementsData'
 import { buildVolumeByWorkout } from '@/domain/volume'
+import { localizeExercise } from '@/i18n/catalog'
+import type { AppLanguage } from '@/domain/onboarding'
 
 const PAGE_SIZE = 10
 
 export const PerfilHistorialPage = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const { settings } = useSettings()
   const { exercises } = useExerciseCatalog()
   const { workouts, prs, bestPrs, completedSets } = useAchievementsData()
   const [visible, setVisible] = useState(PAGE_SIZE)
 
-  const nameById = useMemo(() => new Map(exercises.map((e) => [e.id, e.name])), [exercises])
-  const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
+  const localizedExercises = useMemo(
+    () => exercises.map((e) => localizeExercise(e, lang)),
+    [exercises, lang]
+  )
+  const nameById = useMemo(() => new Map(localizedExercises.map((e) => [e.id, e.name])), [localizedExercises])
+  const exerciseById = useMemo(() => new Map(localizedExercises.map((e) => [e.id, e])), [localizedExercises])
   const volumes = useMemo(() => buildVolumeByWorkout(completedSets), [completedSets])
   const units = settings.units
 

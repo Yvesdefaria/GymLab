@@ -1,7 +1,10 @@
-// Traducciones EN del catálogo de rutinas (clave = slug ES del seed) y de los
-// nombres de día (clave = id del día). El seed guarda todo en español; este módulo
-// solo añade las 23 rutinas base y las 84 nuevas (ids 26-70 ya sembradas; el resto
-// llega con los siguientes batches de la fase F88).
+// Traducciones EN del catálogo de rutinas y de los nombres de día.
+import { seedRoutines } from '@/data/seed/routines/routines'
+import { seedRoutineDays } from '@/data/seed/routines/days'
+
+// Mapas de origen para localizar clones: basedOnId/basedOnDayId apuntan al seed.
+export const SEED_ROUTINE_BY_ID = new Map(seedRoutines.map((r) => [r.id, r]))
+export const SEED_DAY_BY_ID = new Map(seedRoutineDays.map((d) => [d.id, d]))
 export const ROUTINES_EN: Record<string, { title: string; description: string }> = {
   'ppl-volumen': { title: 'PPL Volume', description: '6-day Push/Pull/Legs for hypertrophy.' },
   '5x5-stronglifts': { title: '5×5 StrongLifts', description: '5 sets of 5 reps with progressive loads.' },

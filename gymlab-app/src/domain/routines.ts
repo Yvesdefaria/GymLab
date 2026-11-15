@@ -49,6 +49,8 @@ export interface RoutineDraftItem {
 // Día del borrador del builder (nombre + lista de ítems de ejercicio).
 export interface RoutineDraftDay {
   name: string
+  // Día del seed de origen (clones de predefinidas); permite localizar el nombre en EN.
+  basedOnDayId?: number
   items: RoutineDraftItem[]
 }
 
@@ -75,7 +77,11 @@ export const routineDraftFrom = (input: {
   objective: string
   level: string
   description: string
-  days: { name: string; items: (Omit<RoutineDraftItem, 'exerciseName'> & { order: number })[] }[]
+  days: {
+    name: string
+    basedOnDayId?: number
+    items: (Omit<RoutineDraftItem, 'exerciseName'> & { order: number })[]
+  }[]
 } => ({
   slug: input.title.trim(),
   title: input.title.trim(),
@@ -84,6 +90,7 @@ export const routineDraftFrom = (input: {
   description: input.description.trim(),
   days: input.days.map((d, di) => ({
     name: d.name.trim() || `Día ${di + 1}`,
+    basedOnDayId: d.basedOnDayId,
     items: d.items.map((item, i) => ({
       exerciseId: item.exerciseId,
       targetSets: item.targetSets,
@@ -121,6 +128,7 @@ export const cloneRoutineDraft = (
       const dayItems = itemsByDay.get(day.id) ?? []
       return {
         name: day.name,
+        basedOnDayId: day.id,
         items: dayItems.map((item, i) => ({
           exerciseId: item.exerciseId,
           targetSets: item.targetSets,

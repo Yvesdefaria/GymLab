@@ -23,6 +23,8 @@ export interface PersistedRoutineDraft {
   days: RoutineDraftDay[]
   // Id de la rutina cuando el borrador viene del modo edición (null al crear).
   routineId: number | null
+  // Rutina predefinida de origen (clones): se conserva para poder localizar título/días.
+  basedOnId?: number
   // `false` mientras el borrador es solo la copia cargada de Dexie; `true` en cuanto
   // el usuario toca algo. El aviso de restauración solo mira borradores sucios.
   dirty: boolean

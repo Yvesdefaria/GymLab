@@ -22,7 +22,7 @@ const addDaysAndItems = async (
   let itemId = await nextCustomId(db.routineItems)
   for (let di = 0; di < days.length; di++) {
     const day = days[di]
-    await db.routineDays.add({ id: dayId, routineId, dayIndex: di, name: day.name })
+    await db.routineDays.add({ id: dayId, routineId, dayIndex: di, name: day.name, basedOnDayId: day.basedOnDayId })
     // Los ítems del día en un solo bulkAdd (misma transacción y mismos ids secuenciales).
     const items = day.items.map((item, index) => ({
       id: itemId + index,
@@ -99,6 +99,8 @@ export const routineRepo: RoutineRepository = {
         level: draft.level,
         description: draft.description,
         daysCount: draft.days.length,
+        // El clon conserva su origen al editar (si no venía, no se toca).
+        ...(draft.basedOnId != null ? { basedOnId: draft.basedOnId } : {}),
       })
       await removeDaysAndItems(id)
       await addDaysAndItems(id, draft.days)

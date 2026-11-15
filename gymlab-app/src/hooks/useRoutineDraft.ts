@@ -26,7 +26,7 @@ import {
 // Valores editables del borrador (sin scope, id ni marcas internas).
 type DraftValues = Pick<
   PersistedRoutineDraft,
-  'title' | 'objective' | 'level' | 'description' | 'days'
+  'title' | 'objective' | 'level' | 'description' | 'days' | 'basedOnId'
 >
 
 const DEFAULT_VALUES: DraftValues = {
@@ -35,6 +35,7 @@ const DEFAULT_VALUES: DraftValues = {
   level: 'principiante',
   description: '',
   days: [{ name: 'Día 1', items: [] }],
+  basedOnId: undefined,
 }
 
 export const useRoutineDraft = (slug?: string) => {
@@ -117,7 +118,7 @@ export const useRoutineDraft = (slug?: string) => {
             supersetGroup: item.supersetGroup,
           }
         })
-        draftDays.push({ name: day.name, items: draftItems })
+        draftDays.push({ name: day.name, basedOnDayId: day.basedOnDayId, items: draftItems })
       }
       if (cancelled) return
       setDraft({
@@ -128,6 +129,7 @@ export const useRoutineDraft = (slug?: string) => {
         description: routine.description,
         days: draftDays,
         routineId: routine.id,
+        basedOnId: routine.basedOnId,
         dirty: false,
         updatedAt: Date.now(),
       })
@@ -232,6 +234,7 @@ export const useRoutineDraft = (slug?: string) => {
         level: values.level,
         description: payload.description,
         days: payload.days,
+        basedOnId: values.basedOnId,
       }
       if (target) await routineRepo.updateRoutine(target.id, draft)
       else await routineRepo.createRoutine(draft)

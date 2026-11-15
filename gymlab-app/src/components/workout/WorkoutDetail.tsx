@@ -17,6 +17,7 @@ import { useSessionPhotoData } from '@/hooks/useSessionPhotoData'
 import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
 import { usePRs } from '@/hooks/usePRs'
 import { deleteWorkoutSession } from '@/data/workoutDeletion'
+import { localizeExercise } from '@/i18n/catalog'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { workoutDurationMin } from '@/domain/workouts'
 import { buildVolumeByWorkout, volumeOf } from '@/domain/volume'
@@ -151,7 +152,9 @@ export const WorkoutDetail = ({ workoutId }: WorkoutDetailProps) => {
         ) : (
           exerciseIds.map((exerciseId) => {
             const exercise = exerciseById.get(exerciseId)
-            const name = exercise?.name ?? t('workout.ejercicioNum', { id: exerciseId })
+            const name = exercise
+              ? localizeExercise(exercise, lang).name
+              : t('workout.ejercicioNum', { id: exerciseId })
             const exerciseSets = setsByExercise.get(exerciseId) ?? []
             return (
               <WorkoutExerciseBlock
