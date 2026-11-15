@@ -2,7 +2,6 @@
 // Es un ratchet: al corregir una rutina se quita su entrada; al cierre debe quedar vacio.
 export const SEED_QUALITY_BASELINE: readonly string[] = [
   "combo:general|principiante|2:titulo:13,61",
-  "dup:r45:d2",
   "dup:r55:d0",
   "dup:r55:d2",
   "dup:r60:d1",
@@ -76,10 +75,6 @@ export const SEED_QUALITY_BASELINE: readonly string[] = [
   "numbers:r42:d2:e25",
   "numbers:r42:d2:e42",
   "numbers:r42:d2:e9",
-  "numbers:r45:d0:e30",
-  "numbers:r45:d0:e31",
-  "numbers:r45:d0:e47",
-  "numbers:r45:d2:e20",
   "numbers:r63:d1:e36",
   "numbers:r64:d2:e36",
   "numbers:r67:d2:e37",
@@ -89,8 +84,6 @@ export const SEED_QUALITY_BASELINE: readonly string[] = [
   "size:r28:d2:3",
   "size:r40:d0:2",
   "size:r40:d2:3",
-  "size:r45:d1:3",
-  "size:r45:d2:10",
   "size:r46:d2:3",
   "size:r48:d0:3",
   "size:r48:d2:11",
