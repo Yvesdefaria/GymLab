@@ -9,8 +9,9 @@ import { seedExercises } from '@/data/seed/exercises'
 // r43: la fuente declara abdomen como trabajo diario en la rutina de definición avanzada.
 // r61/r62/r64/r65: full-body o PPL con grupos repetidos por diseño (no son splits puros).
 // r26: full-body 3 días; la fuente repite patrones entre sesiones.
+// r28/r40: casa full-body; el core y los accesorios se repiten entre sesiones.
 const EXEMPT_ROUTINE_IDS = new Set([
-  4, 5, 7, 11, 12, 14, 16, 17, 26, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 43, 47, 49, 51, 52, 53, 54,
+  4, 5, 7, 11, 12, 14, 16, 17, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40, 43, 47, 49, 51, 52, 53, 54,
   56, 57, 58, 59, 61, 62, 64, 65, 66, 68, 69, 70,
 ])
 
