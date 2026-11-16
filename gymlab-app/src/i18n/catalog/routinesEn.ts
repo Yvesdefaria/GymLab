@@ -62,7 +62,7 @@ export const ROUTINES_EN: Record<string, { title: string; description: string }>
   'pesas-ciclismo': { title: 'Weights for Cycling', description: '3 days/week. 15-rep supersets. 3s concentric + 3s eccentric technique.' },
   'pesas-corredores': { title: 'Weights for Distance Runners', description: '2 days: upper body + lower body. 10-15 reps, max 1 min rest. Repeat cycle twice a week.' },
   'baloncesto': { title: 'Weights for Basketball', description: '4 days/week: 2 upper body + 2 lower body. Jump strength and power, movement and arms.' },
-  'natacion': { title: 'Weights for Swimming', description: '3-4 days/week. Exercises in pairs with no rest between them. 45-60s rest between sets.' },
+  'natacion': { title: 'Weights for Swimming', description: '3 days/week (source recommends 3-4). 14-movement full-body in pairs with no rest between them; 45-60 s between sets.' },
   'futbol-fuerza-velocidad': { title: 'Strength and Speed for Football', description: '2 four-week blocks. Upper body Tue/Thu, lower body Wed/Fri.' },
   'mujer-2dias': { title: 'Weights for Women 2-Day', description: 'Upper/lower body. 2 sessions/week, 4-6 weeks. 3-6 kg dumbbells.' },
   'mujer-3dias': { title: 'Weights for Women 3-Day', description: 'Upper/lower/full body. Strength results in 3-4 wks, aesthetics in 6-8 wks.' },

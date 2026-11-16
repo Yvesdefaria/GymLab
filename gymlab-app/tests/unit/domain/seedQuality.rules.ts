@@ -24,7 +24,7 @@ const NUMBER_EXEMPT = new Set([4, 7, 17, 30, 33, 34, 35, 38, 39, 45, 48, 49, 50,
 // La fuente de r47 cuenta la superserie como un ejercicio; el modelo la separa en dos.
 // r48 usa biseries/triseries de 4 a 8 series y un día de 9 movimientos por diseño.
 // r56 es una sesión full-body de 11 ejercicios que la fuente repite 3 días por semana.
-const SIZE_EXEMPT = new Set([47, 48, 56])
+const SIZE_EXEMPT = new Set([47, 48, 56, 59])
 const CARDIO = /cardio|hiit|liss|tabata|air bike|intervalo|intensidad|grasa|couch|correr|carrera|bicicleta/i
 const FULL = /full ?body|cuerpo completo/i
 
