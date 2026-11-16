@@ -57,4 +57,5 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 - **L25 (T4, diferenciación)** — 16 rutinas renombradas/redescritas en ES/EN para que el nombre describa la estructura: Weider 4 días, mujer superior/inferior/full, PPL, empuje/tirón + glúteo, circuito, LISS, Tabata, HIIT progresivo, Air Bike y cardio mixto. Commit `dec3e3af`.
 - **L26 (T6, cierre)** — `SEED_VERSION` 24; CHANGELOG con la entrada de F114. Fences de `routineResolution` medidas: **30/75 exactos y 70/75 relajando días**, sin cambios. Emulador Pixel_10: app monta (`root children 1`), 0 `pageerror`, 68 rutinas predefinidas, `seedVersion 24`; upgrade simulado v23→v24 con una rutina custom: 68 predefinidas + custom preservada. Commit `89f8580d`.
 - **Estado F114** — Completada. Catálogo curado, casa en 3 niveles, i18n de clones y 0 defectos de calidad. Suite 259/2344 + 1 skipped; build limpio.
+- **Cierre de sesión (2026-11-16)** — Resumen completo, commits y pendientes en `odd/tasks/sesion-2026-11-16-f114.md`.
 - **Próximo** — T3: reconstruir definición (r42–r48) desde fuente, con el diccionario del anexo. Después T4 (diferenciación), T5 (casa) y T6 (cierre).
