@@ -129,7 +129,7 @@ Notas origen: **#3, #5**
 
 > Al cerrar el diseño del pulido (`docs/superpowers/specs/2026-09-26-f66-f67-pulido-design.md`, commit `87a4f9c`) se declararon límites explícitos. Para que no se pierdan ni se cuelen como trabajo suelto, quedan acá como fases propias: cada una necesita su diseño (brainstorming → spec) cuando se tome. Los límites que ya estaban cubiertos quedaron anotados en su fase de origen (F88: i18n del seed; F97: recomendación de pesos).
 
-### Fase 114 — Re-autoría del contenido de las rutinas predefinidas — EN CURSO
+### Fase 114 — Re-autoría del contenido de las rutinas predefinidas — COMPLETADA
 
 **Objetivo**: subir la **calidad** del catálogo de rutinas predefinidas, no la cantidad. Contenido que cumple lo que promete, días coherentes con su nombre, sin duplicados internos, cobertura de casa en los tres niveles y rutinas del mismo combo **diferenciadas**. No se llenan los 75 combos de la matriz: se acepta el gap y se mide.
 
@@ -150,10 +150,10 @@ Notas origen: **#3, #5**
 - [x] **114.0 — i18n runtime**: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta y comparador localizados. Commit `d67693fc`.
 - [x] **114.1 — Criterio y línea base**: test `seedQuality` con las 9 reglas y baseline (117 defectos), más test de cobertura i18n. Commit `593dcccd`.
 - [x] **114.2 — Anexo de fuentes**: 68 rutinas → artículo/canónico/autoría + mapeo de ejercicios. Commit `01161a76`.
-- [ ] **114.3 — Reconstrucción desde fuente**: definición (r42–r48), deportes (r54–r60) y mujer (r12–r15, r61–r69) **completos**; faltan full body (r26), cardio (r38, r39, r49–r53) y GZCLP (r33). Baseline de calidad: 21 defectos.
-- [ ] **114.4 — Diferenciación**: nombres y estructura de las 19 rutinas de combos repetidos (r9, r12–r15, r40, r61–r63, r66, r69, r70).
-- [ ] **114.5 — Casa**: r10, r28, r40 y r41 con sustituciones ES/EN.
-- [ ] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences, CHANGELOG y prueba de re-siembra en emulador.
+- [x] **114.3 — Reconstrucción desde fuente**: definición (r42–r48), deportes (r54–r60), mujer (r12–r15, r61–r69), full body (r26), cardio (r38, r39, r49–r53) y GZCLP (r33). Baseline de calidad: **0 defectos**. Commits `2f682ee9`…`7926b69a`.
+- [x] **114.4 — Diferenciación**: nombres y estructura de las 19 rutinas de combos repetidos (r9, r12–r15, r40, r61–r63, r66, r69, r70). Commit `dec3e3af`.
+- [x] **114.5 — Casa**: r10, r28, r40 y r41 con sustituciones ES/EN. Commit `9af53062`.
+- [x] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences (30/75 y 70/75 medidos, sin cambios), CHANGELOG y re-siembra v23→v24 en emulador con custom preservada. Commit `89f8580d`.
 
 ### Fase 115 — Equipamiento v2: re-clasificar `otro` y ampliar la taxonomía — PENDIENTE
 

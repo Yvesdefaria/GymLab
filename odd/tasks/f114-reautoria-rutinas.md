@@ -21,10 +21,10 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 - [x] **T0** — i18n runtime: clon traducible (`basedOnId`/`basedOnDayId`), `basedOnId` persistido, tarjeta de compartir y comparador localizados. Commit: `d67693fc`.
 - [x] **T1** — Test de calidad con baseline (9 reglas) + test de cobertura i18n. Commit: `593dcccd`.
 - [x] **T2** — Anexo rutina → fuente → mapeo de ejercicios (68 filas) + diccionario del bloque definición. Commit: `01161a76`.
-- [ ] **T3** — Reconstrucción desde fuente: definición, deportes, mujer, full body, cardio, GZCLP. En curso: r43 (`2f682ee9`); faltan r42, r44–r48 y los demás bloques. Commit:
-- [ ] **T4** — Diferenciación de nombres y estructura (19 rutinas). Commit:
-- [ ] **T5** — Casa: r10, r28, r40, r41. Commit:
-- [ ] **T6** — Cierre: `SEED_VERSION` 24, claves EN, fences, CHANGELOG, re-siembra en emulador. Commit:
+- [x] **T3** — Reconstrucción desde fuente: definición, deportes, mujer, full body, cardio, GZCLP. Commits `2f682ee9`…`7926b69a`.
+- [x] **T4** — Diferenciación de nombres y estructura (19 rutinas). Commit `dec3e3af`.
+- [x] **T5** — Casa: r10, r28, r40, r41. Commit `9af53062`.
+- [x] **T6** — Cierre: `SEED_VERSION` 24, claves EN, fences, CHANGELOG, re-siembra en emulador. Commit `89f8580d`.
 
 ## Log
 
@@ -51,5 +51,10 @@ Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `
 - **L20 (T3, r42)** — Definición por Grupos Musculares reconstruida y renombrada: 3 días (pectorales+espalda, piernas, hombros+brazos), 22 ítems, series de 6 y altas de 15-20, biseries en pierna y brazos. Baseline −19 (eran los `1xN`). Commit `a6cf3725`.
 - **L21 (T3, deportes)** — Bloque deportes reconstruido: r54 tenis/pádel (16 ítems, cargadas y press inclinado), r55 boxeo (19 ítems por criterio; el artículo no trae rutina), r56 ciclismo (full-body de 11 movimientos × 3 días), r57 corredores (10 ítems), r58 baloncesto (2 upper + 2 lower), r59 natación (full-body de 14 movimientos × 3 días) y r60 fútbol (2 upper + 2 lower). Se quitaron la plancha duplicada de r55 y los defectos de tamaño de r56/r59. Baseline: **63 defectos**. Commits `f9d02000` y `7c6a6962`.
 - **L22 (T3, mujer)** — Bloque mujer reconstruido: r61 Full Body A/B, r62 Empuje/Tirón/Pierna, r63 Empuje/Tirón + Glúteo, r64 5 días (pierna, pecho/hombro, full body, glúteo/femoral, espalda/brazos), r65 6 días, r66 circuito full body, r67 principiante 3 días, r68 torso/pierna con superseries y r69 glúteos 2 días. Se eliminaron duplicados, ejercicios cruzados y días de 2 ítems. r61/r62/r64/r65 quedan exentas de la regla de grupos consecutivos por ser full-body/PPL. Baseline: **21 defectos**. Build limpio, suite 259/2344 + 1 skip; assessment `medium`. Commit `8da1d2f6`.
-- **Estado T3** — Definición, deportes y mujer completos. Faltan full body/cardio (r26, r33, r38, r39, r49–r53) y casa (T5). Baseline: 21 defectos (era 117 en T1); los que quedan son casi todos de casa (r10, r28, r40, r41), la diferenciación de r13/r61 y ajustes puntuales (r1, r11, r15, r26).
+- **Estado T3** — Definición, deportes, mujer, full body/cardio y GZCLP completos. Baseline de calidad: 0 defectos.
+- **L23 (T3, full body/cardio)** — r26 full-body 3 días (rutina avanzada de la fuente), r33 GZCLP canónico (T1 5×3, T2 3×10, T3 3×15+), r38 HIIT 20 min, r39 C25K con carrera real, r49 cardio mixto, r50 HIIT progresivo 3 niveles, r51 LISS, r52 Tabata y r53 Air Bike. Baseline: 19. Commit `7926b69a`.
+- **L24 (T5, casa + cierre de defectos)** — r10 full body con mancuernas, r28 peso corporal/parque, r40 mancuernas intermedio y r41 calistenia avanzada; sin `barra`/`polea`/`maquina`. Se corrigió el mapeo de hip thrust (id 34, no el peso muerto sumo 35), se agregaron bíceps a r28/r41, tríceps a r11, plancha de r15 a 30 reps y la descripción de r1 a 3 días. **Baseline: 0.** Commit `9af53062`.
+- **L25 (T4, diferenciación)** — 16 rutinas renombradas/redescritas en ES/EN para que el nombre describa la estructura: Weider 4 días, mujer superior/inferior/full, PPL, empuje/tirón + glúteo, circuito, LISS, Tabata, HIIT progresivo, Air Bike y cardio mixto. Commit `dec3e3af`.
+- **L26 (T6, cierre)** — `SEED_VERSION` 24; CHANGELOG con la entrada de F114. Fences de `routineResolution` medidas: **30/75 exactos y 70/75 relajando días**, sin cambios. Emulador Pixel_10: app monta (`root children 1`), 0 `pageerror`, 68 rutinas predefinidas, `seedVersion 24`; upgrade simulado v23→v24 con una rutina custom: 68 predefinidas + custom preservada. Commit `89f8580d`.
+- **Estado F114** — Completada. Catálogo curado, casa en 3 niveles, i18n de clones y 0 defectos de calidad. Suite 259/2344 + 1 skipped; build limpio.
 - **Próximo** — T3: reconstruir definición (r42–r48) desde fuente, con el diccionario del anexo. Después T4 (diferenciación), T5 (casa) y T6 (cierre).

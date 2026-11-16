@@ -1,6 +1,6 @@
 # F114 — Re-autoría del contenido de las rutinas predefinidas (diseño)
 
-> Fecha: 2026-11-15 · Estado: propuesto para aprobación · Fuente: fase 114 de `PLAN.md` + mediciones de esta sesión sobre el seed real y la fuente `cambiatufisico.com`
+> Fecha: 2026-11-15 · Estado: aprobado e implementado (2026-11-16) · Fuente: fase 114 de `PLAN.md` + mediciones de esta sesión sobre el seed real y la fuente `cambiatufisico.com`
 > Antecede: F66/F67 (pulido de rutinas, `2026-09-26-f66-f67-pulido-design.md`) y F88 (clonado de predefinidas)
 
 ## Contexto
