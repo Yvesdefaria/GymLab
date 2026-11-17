@@ -1,7 +1,7 @@
 # Auditoría del lote 1 — los 114 ejercicios de las rutinas (F153.4)
 
 - **Fecha:** 2026-11-17
-- **Estado:** **propuesta para revisión**. No se escribió nada al catálogo todavía.
+- **Estado:** **propuesta para revisión, con evidencia externa**. No se escribió nada al catálogo todavía.
 - **Alcance:** los **114 ejercicios distintos** que usan las rutinas del seed (`seedRoutineItems`): 66 llegan con semilla y 48 no tienen semilla (18 resuelven por zonas y 30 por grupo).
 - **Contrato:** motor principal `1.0`, asistencia real `0.4`, `0` explícito solo donde el catálogo/nombre lo sugiere y el ejercicio no lo trabaja, omitido si es irrelevante.
 - **Modelo:** un primario por ejercicio, como la semilla, porque el multi-primario sigue diferido (decisión #3). Los compuestos afectados quedan marcados.
@@ -15,7 +15,7 @@
 | Sin semilla | 48 | 0 | 48 | 0 | — |
 | **Lote 1** | **114** | 53 | 59 | 1 | 1 |
 
-**Lectura:** los 66 con semilla se aceptan casi enteros (53 sin cambios, 11 correcciones puntuales, 1 sin auditar); los 48 manuales son propuestas nuevas, 9 de ellas en compuestos que tocan la decisión #3 y 3 que dan los primeros pesos reales a músculos huérfanos (`obliques` y `hip-flexors`). `serratus` y `tibialis` siguen en cero (F153.8).
+**Lectura:** los 66 con semilla se aceptan casi enteros (53 sin cambios, 11 correcciones puntuales, 1 sin auditar); los 48 manuales son propuestas nuevas, 8 de ellas en compuestos que tocan la decisión #3 y 3 que dan los primeros pesos reales a músculos huérfanos (`obliques` y `hip-flexors`). `serratus` y `tibialis` siguen en cero (F153.8).
 
 ## 1. Los 66 con semilla
 
@@ -26,7 +26,7 @@ La columna «semilla» es lo que hoy pinta el mapa. «Propuesta» es lo que se e
 | 1 | Press de pecho con barra | pecho | P: chest · S: deltoids, triceps | sin cambios | 47 |  |
 | 2 | Press inclinado con mancuernas | pecho | P: chest · S: deltoids, triceps | sin cambios | 39 |  |
 | 1006 | Bicicleta en el aire | abdomen | P: abs | abs 1 · obliques 0.4 | 1 | **cambio** |
-| 1045 | Sentadilla hack con barra | pierna | P: quadriceps · S: calves, forearm, hamstring | quadriceps 1 · calves 0.4 · gluteal 0.4 · hamstring 0.4 | 1 | **cambio** |
+| 1045 | Sentadilla hack con barra | pierna | P: quadriceps · S: calves, forearm, hamstring | quadriceps 1 · calves 0.4 · forearm 0.4 · gluteal 0.4 · hamstring 0.4 | 1 | **cambio** |
 | 1046 | Press de banca medio agarre con barra inclinado | pecho | P: chest · S: deltoids, triceps | sin cambios | 5 |  |
 | 1060 | Cuerdas de batalla | hombro | P: deltoids · S: chest, forearm | sin cambios | 1 |  |
 | 1064 | Banca salto | pierna | P: quadriceps · S: calves, gluteal, hamstring | sin cambios | 1 |  |
@@ -63,11 +63,11 @@ La columna «semilla» es lo que hoy pinta el mapa. «Propuesta» es lo que se e
 | 1344 | Trotar, cinta | pierna | P: quadriceps · S: gluteal, hamstring | sin cambios | 1 |  |
 | 1390 | Pecho press con máquina inclinado | pecho | P: chest · S: deltoids, triceps | sin cambios | 2 |  |
 | 1426 | Press de banca con máquina | pecho | P: chest · S: deltoids, triceps | sin cambios | 1 |  |
-| 1540 | Jalones de rack | espalda | P: lower-back · S: forearm, gluteal, hamstring, trapezius | upper-back 1 · forearm 0.4 · gluteal 0.4 · hamstring 0.4 · lower-back 0.4 · trapezius 0.4 | 1 | **cambio** |
+| 1540 | Jalones de rack | espalda | P: lower-back · S: forearm, gluteal, hamstring, trapezius | lower-back 1 · forearm 0.4 · gluteal 0.4 · hamstring 0.4 · trapezius 0.4 · upper-back 0.4 | 1 | **cambio** |
 | 1553 | Aperturas posteriores | hombro | P: deltoids | sin cambios | 2 |  |
 | 1573 | Remo, estacionario | pierna | P: quadriceps · S: biceps, calves, gluteal, hamstring, lower-back, upper-back | sin cambios | 1 |  |
 | 1575 | Correr, cinta | pierna | P: quadriceps · S: calves, gluteal, hamstring | sin cambios | 6 |  |
-| 1579 | Patada de tijera | abdomen | P: abs | abs 1 · hip-flexors 0.4 | 1 | **cambio** |
+| 1579 | Patada de tijera | abdomen | P: abs | abs 1 · hip-flexors 0.4 · obliques 0.4 | 1 | **cambio** |
 | 1582 | Press militar sentado con barra | hombro | P: deltoids · S: triceps | sin cambios | 2 |  |
 | 1587 | Bíceps sentado | biceps | P: biceps · S: chest, deltoids | — | 2 | **sin auditar** |
 | 1588 | Remo sentado con polea | espalda | P: upper-back · S: biceps, deltoids | sin cambios | 20 |  |
@@ -93,20 +93,20 @@ La columna «semilla» es lo que hoy pinta el mapa. «Propuesta» es lo que se e
 ### Cambios propuestos sobre la semilla (11)
 
 - **1006 · Bicicleta en el aire**: Añadir oblicuos 0.4: es un crunch en bicicleta, no un crunch recto puro.
-- **1045 · Sentadilla hack con barra**: Quitar antebrazo (no interviene en la hack squat) y añadir glúteo 0.4.
+- **1045 · Sentadilla hack con barra**: Se mantiene el antebrazo (en la hack squat con barra la barra se sostiene detrás del cuerpo) y se añade glúteo 0.4, que la semilla no trae.
 - **1104 · Cadera adducción con polea**: Error del dataset ya documentado: es aducción de cadera; el primario es el grupo aductor, no el cuádriceps.
 - **1152 · Cargada**: Error documentado: la cargada es extensión de rodilla/cadera; el primario es cuádriceps, no isquios. Se conservan las asistencias de la semilla.
 - **1169 · Crunch cruzado**: Añadir oblicuos 0.4: el crunch cruzado lleva el codo a la rodilla contraria.
 - **1211 · Cargada con mancuernas**: Mismo caso que la cargada con barra (1152).
 - **1330 · Remo invertido**: Añadir bíceps 0.4: el remo invertido flexiona el codo de verdad.
-- **1540 · Jalones de rack**: Rack pull: el motor es dorsal/trapecio; el lumbar pasa a asistencia.
-- **1579 · Patada de tijera**: Añadir flexores de cadera 0.4. El dataset lo marca como estiramiento (ver nota de honestidad).
+- **1540 · Jalones de rack**: La evidencia deja el lumbar como primario (erector spinae es motor principal en el rack pull) y suma dorsal 0.4 por la estabilización escapular.
+- **1579 · Patada de tijera**: Añadir oblicuos y flexores de cadera 0.4: la EMG de tijeras muestra recto, oblicuo externo y flexores activos. El dataset lo marca como estiramiento (nota de honestidad).
 - **1748 · Brazo jalón recto**: Añadir tríceps 0.4: la cabeza larga extiende el hombro en el jalón recto.
 - **1768 · Muslo adductor**: Quitar glúteo/isquios: la máquina aductora trabaja el grupo aductor, no la cadena posterior.
 
 ### Sin auditar (1)
 
-- **1587 · Bíceps sentado**: el dataset lo declara estiramiento estático (`c: stretching`, `f: static`) y la ficha no describe el movimiento. Queda listado y sin peso, según la regla de honestidad.
+- **1587 · Bíceps sentado**: las instrucciones del dataset original son un **estiramiento asistido por un compañero** (categoría `stretching`, fuerza `static`) y la ficha del catálogo no describe el movimiento. Queda listado y sin peso, según la regla de honestidad. De paso: es un estiramiento usado como ejercicio de rutina; conviene revisar si debe seguir ahí (fuera de 153.4).
 
 ## 2. Los 48 sin semilla
 
@@ -135,7 +135,7 @@ La columna «semilla» es lo que hoy pinta el mapa. «Propuesta» es lo que se e
 | 23 | Press con mancuernas (hombro) | hombro | deltoids 1 · triceps 0.4 | 18 |
 | 24 | Elevaciones laterales | hombro | deltoids 1 | 35 |
 | 25 | Elevaciones frontales | hombro | deltoids 1 | 5 |
-| 26 | Face pull / elevaciones posteriores | hombro | deltoids 1 · trapezius 0.4 · upper-back 0.4 | 18 |
+| 26 | Face pull / elevaciones posteriores | hombro | deltoids 1 · biceps 0.4 · trapezius 0.4 · upper-back 0.4 | 18 |
 | 27 | Sentadilla con barra | pierna | quadriceps 1 · calves 0.4 · gluteal 0.4 · hamstring 0.4 · lower-back 0.4 | 63 |
 | 28 | Sentadilla goblet con mancuerna | pierna | quadriceps 1 · gluteal 0.4 · hamstring 0.4 | 16 |
 | 29 | Prensa de piernas | pierna | quadriceps 1 · adductors 0.4 · gluteal 0.4 · hamstring 0.4 | 24 |
@@ -147,43 +147,84 @@ La columna «semilla» es lo que hoy pinta el mapa. «Propuesta» es lo que se e
 | 35 | Peso muerto sumo | gluteo | gluteal 1 · adductors 0.4 · hamstring 0.4 · lower-back 0.4 · quadriceps 0.4 | 9 |
 | 36 | Plancha (plank) | abdomen | abs 1 · obliques 0.4 | 41 |
 | 37 | Crunch en máquina | abdomen | abs 1 | 7 |
-| 38 | Elevación de piernas colgado | abdomen | abs 1 · hip-flexors 0.4 | 26 |
+| 38 | Elevación de piernas colgado | abdomen | abs 1 · hip-flexors 0.4 · obliques 0.4 | 26 |
 | 39 | Encogimientos con mancuernas | trapecios | trapezius 1 | 4 |
 | 40 | Curl de muñeca con barra | antebrazo | forearm 1 | 3 |
 | 41 | Press declinado | pecho | chest 1 · deltoids 0.4 · triceps 0.4 | 3 |
 | 42 | Flexiones | pecho | chest 1 · deltoids 0.4 · triceps 0.4 | 7 |
-| 43 | Pullover con mancuerna | espalda | upper-back 1 · chest 0.4 | 4 |
+| 43 | Pullover con mancuerna | espalda | chest 1 · triceps 0.4 · upper-back 0.4 | 4 |
 | 44 | Curl Scott / predicador | biceps | biceps 1 | 4 |
 | 45 | Press banca agarre cerrado | triceps | triceps 1 · chest 0.4 · deltoids 0.4 | 6 |
 | 46 | Press Arnold | hombro | deltoids 1 · triceps 0.4 | 4 |
 | 47 | Sentadilla búlgara | pierna | quadriceps 1 · gluteal 0.4 · hamstring 0.4 | 7 |
 | 48 | Elevación de gemelos de pie | pierna | calves 1 | 28 |
 | 49 | Crunch en polea | abdomen | abs 1 | 14 |
-| 52 | Plancha lateral | abdomen | obliques 1 · abs 0.4 | 17 |
+| 52 | Plancha lateral | abdomen | obliques 1 · abs 0.4 · gluteal 0.4 | 17 |
 
 ### Notas de las propuestas que tocan decisiones abiertas
 
 - **5 · Fondos en paralelas**: Fondos en paralelas (versión pecho); la versión tríceps es el 1196. Candidato a tríceps primario con #3.
 - **12 · Peso muerto convencional**: Peso muerto convencional: cadena posterior. El primario isquios alinea con el modelo de volumen de F137; el catálogo lo archiva como `espalda` (desacuerdo, ver §3).
+- **26 · Face pull / elevaciones posteriores**: Face pull: deltoides posterior + trapecio + dorsal alto; bíceps asiste (NASM).
 - **27 · Sentadilla con barra**: Sentadilla: cuádriceps primario. Compuesto candidato a segundo primario (#3).
 - **28 · Sentadilla goblet con mancuerna**: Goblet: mismo criterio que la sentadilla. Compuesto candidato a segundo primario (#3).
 - **29 · Prensa de piernas**: Prensa: cuádriceps + glúteo/isquios/aductor. Es el ejemplo citado para multi-primario (#3).
 - **32 · Zancadas con mancuernas**: Zancada: cuádriceps + glúteo/isquios. Compuesto candidato a segundo primario (#3).
 - **35 · Peso muerto sumo**: Sumo: glúteo + cuádriceps/aductor/isquios/lumbar. Compuesto candidato a segundo primario (#3).
 - **36 · Plancha (plank)**: Plancha: recto + oblicuos (uno de los pocos manuales que cubre el huérfano).
-- **38 · Elevación de piernas colgado**: Elevación de piernas colgado: recto + flexores de cadera (huérfano cubierto).
+- **38 · Elevación de piernas colgado**: Elevación de piernas colgado: recto >130 % MVC y oblicuo externo 88 % (McGill 2014); ExRx lo archiva como flexores de cadera. Cubre el huérfano.
+- **43 · Pullover con mancuerna**: La EMG manda pecho sobre dorsal (Marchetti 2011; Muyor 2022) y el tríceps largo trabaja. El catálogo lo archiva como `espalda` (desacuerdo, ver §3).
 - **45 · Press banca agarre cerrado**: Press cerrado: tríceps + pecho/hombro. Compuesto candidato a segundo primario (#3).
-- **52 · Plancha lateral**: Plancha lateral: oblicuos primario + recto. Primer primario de oblicuos del lote (huérfano cubierto).
+- **52 · Plancha lateral**: Plancha lateral: oblicuo externo alto y glúteo medio >69 % MVIC estabilizando la cadera (PMC4137676). Primer primario de oblicuos del lote (huérfano cubierto).
 
-## 3. Lo que necesita decisión
+## 3. Evidencia consultada (2026-11-17)
+
+Búsqueda pedida por el usuario para los casos con duda. La evidencia **revirtió dos propuestas** (pullover y rack pull) y **afinó varias más**. En todos los casos se cita la fuente y se distingue la evidencia fuerte del consenso.
+
+| Tema | Fuente | Qué aporta | Efecto |
+|---|---|---|---|
+| Peso muerto convencional y sumo | Escamilla et al. 2002 (MSSE, PMID 11932579); Fletcher et al. 2025 (IUSCA); Frontiers 2025 | Convencional: bíceps femoral, glúteo y erectores con activación alta y comparable. Sumo: más cuádriceps (vastos) y aductor, glúteo similar | Confirma el reparto actual; **refuerza el multi-primario** (decisión #3) |
+| Rack pull | Camara et al. 2014 (JSCR); consenso Healthline / The Workout Mag / RepDB / FORMA | Erector spinae y trapecio son primarios; dorsal y lats estabilizan; glúteo/isquios asisten | **Revirtió mi cambio**: el lumbar sigue primario; se suma dorsal 0.4 |
+| Pullover | Marchetti & Uchida 2011 (J Appl Biomech, PMID 21975179); Muyor 2022 (Appl Sci); Pezarat-Correia 2020 | Pecho > dorsal de forma consistente; el tríceps largo trabaja | **Revirtió mi cambio**: primario `chest`; dorsal y tríceps 0.4 |
+| Straight-arm pulldown | Muyor 2022 (Appl Sci) | Dorsal y tríceps más altos que en el pullover | Confirma `upper-back 1` + `triceps 0.4` |
+| Dips en paralelas | Contreras 2011 (fine-wire) y Lauver 2012 (JSCR), citados en revisiones | Con inclinación de torso ~30°, pecho 87 % MVC y tríceps 74 %; erguido manda tríceps | Confirma pecho primario + tríceps/hombro 0.4 |
+| Elevación de piernas colgado | McGill et al. 2014 (J Sports Sci); ExRx | Recto >130 % MVC y oblicuo externo 88 %; ExRx lo archiva en flexores de cadera | Suma oblicuos 0.4 al 38 |
+| Plancha lateral | Youdas et al. (PMC4137676); Murofushi 2023 | Oblicuo externo ~63 % MVIC; glúteo medio >69 % MVIC estabilizando la cadera | Suma glúteo 0.4 al 52 |
+| Bicicleta / crunch cruzado | ACE 2001 (Francis & Davis); Silva 2020 (JSCR) | La rotación la producen los oblicuos; el recto sostiene la flexión | Confirma oblicuos 0.4 en 1006 y 1169 |
+| Patada de tijera | PMC9505236 (2022) | Recto inferior y oblicuo externo activos; los flexores mueven la pierna | Suma oblicuos 0.4 al 1579 |
+| Máquina de abducción | ScienceDirect 2022 (GMed vs TFL) | El glúteo medio es el objetivo de la máquina | Confirma `gluteal` (decisión #1: semilla) |
+| Máquina de aducción | Serner et al. 2014 (BJSM); PMC3867074 | Aductor longus alto; glúteos y abdominales bajos | Confirma quitar glúteo/isquios del 1768 |
+| Face pull | NASM Exercise Library; Yoo 2017 | Deltoides posterior y romboides primarios; trapecio medio e infraespinoso secundarios; bíceps asiste | Suma bíceps 0.4 al 26 |
+| Hack squat con barra | Free Exercise DB (instrucciones) | La barra se sostiene detrás del cuerpo: el antebrazo trabaja isométrico | **Revirtió** quitar el antebrazo; se suma glúteo |
+| Seated Biceps | Free Exercise DB (instrucciones originales) | Es un estiramiento asistido por un compañero, no un ejercicio de fuerza | Confirma **sin auditar** |
+
+**Límite honesto:** varias fuentes de rack pull y face pull son revisiones o bibliotecas de ejercicio, no ensayos con EMG del ejercicio exacto; se usan solo donde el consenso es claro. Los estudios de EMG citados son de poblaciones pequeñas y las comparaciones entre estudios no son directas.
+
+**Fuentes (URLs):**
+- Escamilla et al. 2002 — https://pubmed.ncbi.nlm.nih.gov/11932579
+- Fletcher et al. 2025 (IUSCA) — https://journal.iusca.org/index.php/Journal/article/download/396/488
+- Frontiers 2025 (convencional vs sumo) — https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2025.1597209/full
+- Marchetti & Uchida 2011 — https://pubmed.ncbi.nlm.nih.gov/21975179
+- Muyor et al. 2022 (pullover vs straight-arm) — https://www.mdpi.com/2076-3417/12/21/11138
+- McGill et al. 2014 (hanging leg raise) — https://pubmed.ncbi.nlm.nih.gov/25111163
+- Side bridge (PMC4137676) — https://pmc.ncbi.nlm.nih.gov/articles/PMC4137676/
+- EMG de tijeras y crunches (PMC9505236) — https://pmc.ncbi.nlm.nih.gov/articles/PMC9505236/
+- Serner et al. 2014 (aducción de cadera, BJSM) — https://bjsm.bmj.com/content/48/14/1108
+- Hip adduction machine (PMC3867074) — https://pmc.ncbi.nlm.nih.gov/articles/PMC3867074
+- Hip abduction machine (GMed vs TFL) — https://www.sciencedirect.com/science/article/abs/pii/S1360859222000018
+- NASM Face Pull — https://www.nasm.org/resource-center/exercise-library/face-pull
+- Rack pull (revisión) — https://theworkoutmag.com/training/rack-pulls-for-back-technique-programming
+- Free Exercise DB (dataset original) — https://github.com/yuhonas/free-exercise-db
+
+## 4. Lo que necesita decisión
 
 | # | Tema | Caso del lote 1 | Recomendación |
 |---|---|---|---|
 | 1 | Abductores: catálogo `pierna` vs semilla `gluteal` | 1767 Muslo abductor | **Semilla** (`gluteal 1`), como §8 del handoff |
 | 3 | Multi-primario en compuestos | 5, 12, 27, 28, 29, 32, 35, 45 | Un primario ahora; sumar el segundo **solo** donde es motor real (prensa, cargada, peso muerto) cuando se cierre la decisión |
-| — | Primario fuera del grupo del catálogo | 12 Peso muerto (grupo `espalda`, propuesta `hamstring`) | Misma clase que los 8 abductores: el dato fino manda; documentar como desacuerdo conocido |
+| — | Primario fuera del grupo del catálogo | 12 Peso muerto (grupo `espalda`, propuesta `hamstring`); 43 Pullover (grupo `espalda`, propuesta `chest`) | Misma clase que los 8 abductores: el dato fino manda; documentar como desacuerdo conocido |
 
-## 4. Qué sigue
+## 5. Qué sigue
 
 1. **Aprobación de esta tabla** (o correcciones puntuales).
 2. **153.5 — pase ciego del 20 %** sobre este lote, sin ver la propuesta; desacuerdo ≤ 20 %.
