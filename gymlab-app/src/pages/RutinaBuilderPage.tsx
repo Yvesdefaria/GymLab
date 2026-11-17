@@ -1,7 +1,7 @@
 ﻿// Página /rutinas/nueva y /rutinas/:slug/editar: editor de rutinas propias (borrador en memoria).
 // Composición fina: estado/borrador en useRoutineDraft, reorden por arrastre en useDragReorder
 // y presentación en componentes (formulario hairline + días con filas compactas).
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
@@ -10,9 +10,11 @@ import { SHELL_MAX_W } from '@/components/layout/shellWidth'
 import { BackLink } from '@/components/ui/BackLink'
 import { Button } from '@/components/ui/Button'
 import { ExercisePicker } from '@/components/workout/ExercisePicker'
+import { RoutineCoverageSheet } from '@/components/routines/RoutineCoverageSheet'
 import { RoutineDayEditor } from '@/components/routines/RoutineDayEditor'
 import { RoutineInfoForm } from '@/components/routines/RoutineInfoForm'
 import { useDragReorder } from '@/hooks/useDragReorder'
+import { useRoutineCoverage } from '@/hooks/useRoutineCoverage'
 import { useRoutineDraft } from '@/hooks/useRoutineDraft'
 import type { RoutineDraftDay } from '@/domain/routines'
 
@@ -156,6 +158,10 @@ export const RutinaBuilderPage = () => {
     restored,
   } = useRoutineDraft(slug)
 
+  // Cobertura planeada de toda la rutina (todos los días) + estado de la hoja.
+  const coverage = useRoutineCoverage(days)
+  const [showCoverage, setShowCoverage] = useState(false)
+
   const { registerItemRef, onDragStart, onDragMove, onDragEnd, isDragging, isOver } = useDragReorder({
     getItemCount: (dayIndex: number) => days[dayIndex]?.items.length ?? 0,
     onReorder: (dayIndex: number, fromIndex: number, toIndex: number) => reorderItems(dayIndex, fromIndex, toIndex),
@@ -198,7 +204,7 @@ export const RutinaBuilderPage = () => {
         title={editing ? t('rutinas.builder.tituloEditar') : t('rutinas.builder.tituloNueva')}
         subtitle={editing ? t('rutinas.builder.subtituloEditar') : t('rutinas.builder.subtitulo')}
       />
-      <div className="space-y-5 px-4 pb-40 pt-3">
+      <div className="space-y-5 px-4 pb-56 pt-3">
         <BackLink to="/rutinas" label={t('rutinas.titulo')} />
 
         {restored ? (
@@ -267,10 +273,23 @@ export const RutinaBuilderPage = () => {
       </div>
 
       <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 bg-gradient-to-t from-bg via-bg/95 to-transparent px-4 pb-3 pt-6">
-        <div className={`mx-auto ${SHELL_MAX_W}`}>
+        <div className={`mx-auto ${SHELL_MAX_W} flex flex-col gap-2 sm:flex-row`}>
           <Button
-            size="lg"
-            className="w-full"
+            size="md"
+            variant="outline"
+            className="w-full sm:flex-1"
+            onClick={() => setShowCoverage(true)}
+          >
+            {t('rutinas.builder.cobertura')}
+            {coverage.ready && coverage.mainMissing.length > 0 ? (
+              <span className="text-[10px] font-normal text-muted">
+                · {t('rutinas.builder.coberturaContador', { count: coverage.mainMissing.length })}
+              </span>
+            ) : null}
+          </Button>
+          <Button
+            size="md"
+            className="w-full sm:flex-1"
             onClick={handleSave}
             disabled={saving || !title.trim() || days.length === 0}
           >
@@ -282,6 +301,10 @@ export const RutinaBuilderPage = () => {
           </Button>
         </div>
       </div>
+
+      {showCoverage ? (
+        <RoutineCoverageSheet coverage={coverage} onClose={() => setShowCoverage(false)} />
+      ) : null}
 
       {pickingDay !== null ? (
         <ExercisePicker

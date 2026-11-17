@@ -84,10 +84,12 @@ Hook `useRoutineCoverage(days)` en `src/hooks/`:
 
 ### Footer del editor
 
-El footer fijo de `RutinaBuilderPage` pasa a dos botones en fila, ambos `size="md"`:
+El footer fijo de `RutinaBuilderPage` pasa a dos botones, ambos `md` y de ancho completo en móvil (en `sm+` van en fila):
 
-- **Cobertura** (`variant="outline"`, `flex-1`): abre la hoja. Si `mainMissing.length > 0`, suma `· N sin series` en `text-muted`; nunca rojo.
-- **Guardar** (primary, `flex-1`): el CTA actual, sin cambios de comportamiento.
+- **Cobertura** (`variant="outline"`): abre la hoja. Si `mainMissing.length > 0`, suma `· N sin series` en `text-muted`; nunca rojo.
+- **Guardar** (primary): el CTA actual, sin cambios de comportamiento.
+
+> Llamada de implementación: en móvil los botones se apilan (el label «Guardar cambios» no entra al lado del contador). El contenido sube su `pb` a `56` para que el footer más alto no tape los días.
 
 ### Hoja (`RoutineCoverageSheet`)
 

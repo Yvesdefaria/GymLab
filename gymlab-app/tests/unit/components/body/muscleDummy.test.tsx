@@ -57,6 +57,19 @@ describe('MuscleDummy', () => {
     expect(onSelect).toHaveBeenCalledTimes(2)
   })
 
+  it('en modo cobertura pinta el dorado según la intensidad y apaga el resto', async () => {
+    const { container } = render(<MuscleDummy fatigue={{}} heat={{ chest: 0.5 }} showLegend={false} />)
+    await waitFor(() => expect(container.querySelector('[data-muscle="chest"]')).toBeTruthy())
+
+    const chest = container.querySelector('[data-muscle="chest"]')!
+    expect(chest.getAttribute('class')).toContain('fill-gold')
+    expect(chest.getAttribute('style')).toContain('fill-opacity')
+
+    const calves = container.querySelector('[data-muscle="calves"]')!
+    expect(calves.getAttribute('class')).toContain('fill-muted/10')
+    expect(calves.getAttribute('style')).toBeNull()
+  })
+
   it('no expone botones cuando no hay onSelect', async () => {
     const { container } = render(<MuscleDummy fatigue={{}} showLegend={false} />)
     await waitFor(() => expect(container.querySelector('[data-muscle]')).toBeTruthy())

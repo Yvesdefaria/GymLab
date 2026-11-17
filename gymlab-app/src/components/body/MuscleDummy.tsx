@@ -53,6 +53,8 @@ type MuscleDummyProps = {
   fatigue: Partial<Record<MuscleGroup, FatigueLevel>>
   // Nivel por músculo: gana sobre `fatigue` y es lo que usa el mapa del cuerpo.
   slugLevels?: Partial<Record<MuscleSlug, FatigueLevel>>
+  // Modo cobertura (F155.1): relleno dorado por intensidad 0..1, sin semántica de fatiga.
+  heat?: Partial<Record<MuscleSlug, number>>
   view?: 'front' | 'back'
   body?: 'male' | 'female'
   selected?: MuscleGroup | null
@@ -67,6 +69,7 @@ type MuscleDummyProps = {
 export const MuscleDummy = ({
   fatigue,
   slugLevels,
+  heat,
   view = 'front',
   body = 'male',
   selected,
@@ -89,6 +92,14 @@ export const MuscleDummy = ({
   const fillOf = (slug: MuscleSlug): string => {
     const level = slugLevels ? slugLevels[slug] : fatigue[groupOfSlug(slug)]
     return level ? fatigueColorClass[level] : NO_DATA_FILL
+  }
+
+  // Cobertura planeada: el dorado crece con la intensidad normalizada; el 0 queda apagado.
+  // Es una escala distinta de la fatiga, por eso la hoja dibuja su propia leyenda.
+  const heatFill = (slug: MuscleSlug): { className: string; opacity?: number } => {
+    const value = heat?.[slug]
+    if (!value || value <= 0) return { className: NO_DATA_FILL }
+    return { className: 'fill-gold', opacity: 0.25 + 0.65 * Math.min(1, value) }
   }
 
   const activate = (event: KeyboardEvent<SVGPathElement>, slug: MuscleSlug) => {
@@ -119,6 +130,7 @@ export const MuscleDummy = ({
           {MUSCLE_SLUGS.map((slug) => {
             const isFocus = hasSlugFocus ? slugFocus!.has(slug) : focus === groupOfSlug(slug)
             const dimmed = Boolean(hasSlugFocus || focus) && !isFocus
+            const fill = heat ? heatFill(slug) : { className: fillOf(slug), opacity: undefined }
             return (current.p[slug] ?? []).map((d, index) => (
               <path
                 key={`${slug}-${index}`}
@@ -129,10 +141,11 @@ export const MuscleDummy = ({
                 strokeWidth={isFocus ? 6 : 2.5}
                 className={[
                   'stroke-bg transition-[fill,opacity]',
-                  isFocus ? `${SELECTED_FILL} stroke-gold-bright` : fillOf(slug),
+                  isFocus ? `${SELECTED_FILL} stroke-gold-bright` : fill.className,
                   dimmed ? 'opacity-40' : '',
                   interactive ? 'cursor-pointer focus:outline-none focus:stroke-gold-bright' : '',
                 ].join(' ')}
+                style={!isFocus && fill.opacity !== undefined ? { fillOpacity: fill.opacity } : undefined}
                 onClick={interactive ? () => onSelect?.(groupOfSlug(slug)) : undefined}
                 onKeyDown={interactive ? (event) => activate(event, slug) : undefined}
                 role={interactive ? 'button' : undefined}
