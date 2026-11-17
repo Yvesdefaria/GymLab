@@ -10,6 +10,7 @@ import { SessionImageExport } from '@/components/session/SessionImageExport'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { useSessionPhotoData } from '@/hooks/useSessionPhotoData'
 import { useWorkout } from '@/hooks/useWorkouts'
+import { SessionVerdicts } from './SessionVerdicts'
 import { applyUnits } from '@/domain/settings'
 import type { Units } from '@/domain/settings'
 
@@ -122,6 +123,8 @@ export const SessionSummaryView = ({
             </p>
           </div>
         </div>
+
+        <SessionVerdicts workoutId={workoutId} />
 
         {skippedSets > 0 && (
           <p role="status" className="max-w-xs text-[10px] text-danger/80">

@@ -78,8 +78,31 @@ describe('saveWorkoutSession — nota de sesión (F98.1)', () => {
   })
 })
 
-describe('saveWorkoutSession — reparto muscular congelado (F152.5)', () => {
+describe('saveWorkoutSession — plan congelado (F155.3)', () => {
   beforeEach(() => {
+    mocks.create.mockClear()
+    mocks.upsert.mockClear()
+    mocks.create.mockResolvedValue(42)
+  })
+
+  it('congela series y reps objetivo de la sesión', async () => {
+    const withPlan = exercises()
+    withPlan[0].targetSets = 3
+    withPlan[0].targetReps = 8
+    await saveWorkoutSession({ ...snapshot(), exercises: withPlan }, [])
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ planSnapshot: { 1: { sets: 3, reps: 8 } } }),
+    )
+  })
+
+  it('sin targets no escribe planSnapshot', async () => {
+    await saveWorkoutSession(snapshot(), [])
+    const payload = mocks.create.mock.calls.at(-1)?.[0] as Record<string, unknown>
+    expect(payload).not.toHaveProperty('planSnapshot')
+  })
+})
+
+describe('saveWorkoutSession — reparto muscular congelado (F152.5)', () => {  beforeEach(() => {
     mocks.create.mockClear()
     mocks.upsert.mockClear()
     mocks.getByIds.mockClear()

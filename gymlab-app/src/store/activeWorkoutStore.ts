@@ -89,6 +89,8 @@ export const useActiveWorkoutStore = create<ActiveWorkoutState>()(
           exerciseId: it.exerciseId,
           exerciseName: it.exerciseName,
           supersetGroup: it.supersetGroup,
+          targetSets: it.targetSets,
+          targetReps: it.targetReps,
           // Si el día no define series, se crea una en blanco para poder editar.
           sets:
             it.sets.length > 0

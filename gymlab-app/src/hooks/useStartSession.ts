@@ -45,6 +45,8 @@ export const useStartSession = () => {
           exerciseName: it.exerciseName,
           restSec: it.restSec,
           supersetGroup: it.supersetGroup,
+          targetSets: it.targetSets,
+          targetReps: it.targetReps,
           sets: buildSets(it.exerciseId, it.exerciseName, {
             targetSets: it.targetSets,
             targetReps: it.targetReps,

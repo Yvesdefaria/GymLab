@@ -22,5 +22,8 @@ export interface ActiveExercise {
   exerciseId: number
   exerciseName: string
   supersetGroup?: string
+  // Plan de origen (F155.3): se congela en el workout al terminar para el veredicto.
+  targetSets?: number
+  targetReps?: number
   sets: ActiveSet[]
 }

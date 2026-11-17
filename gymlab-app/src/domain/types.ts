@@ -108,6 +108,9 @@ export interface Workout {
   // Sin snapshot se resuelve en vivo con el catálogo actual; no necesita migración porque
   // Dexie no indexa propiedades del objeto.
   muscleSnapshot?: Record<number, Partial<Record<MuscleSlug, number>>>
+  // Plan congelado al terminar (F155.3): exerciseId -> series y reps objetivo. El
+  // veredicto del resumen juzga contra este plan, no contra la rutina que se edite después.
+  planSnapshot?: Record<number, { sets: number; reps: number }>
   uid?: string
   updatedAt?: string
 }

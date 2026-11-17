@@ -30,6 +30,9 @@ export interface RoutineDayLoadItem {
   exerciseName: string
   restSec?: number
   supersetGroup?: string
+  // Plan de origen (F155.3); opcional para no romper llamadas previas.
+  targetSets?: number
+  targetReps?: number
   sets: ActiveSet[]
 }
 

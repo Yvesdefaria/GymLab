@@ -54,6 +54,15 @@ export const saveWorkoutSession = async (
     muscleSnapshot[exercise.id] = musclesOf(exercise).weights
   }
 
+  // Congela el plan de la sesión (F155.3): el veredicto del resumen se juzga contra
+  // estas series/reps, no contra una rutina que el usuario edite después.
+  const planSnapshot: Record<number, { sets: number; reps: number }> = {}
+  for (const exercise of exercises) {
+    const sets = exercise.targetSets ?? 0
+    const reps = exercise.targetReps ?? 0
+    if (sets > 0 && reps > 0) planSnapshot[exercise.exerciseId] = { sets, reps }
+  }
+
   const workoutId = await workoutRepo.create({
     startedAt: startedAt ?? finishedAtISO,
     finishedAt: finishedAtISO,
@@ -63,6 +72,7 @@ export const saveWorkoutSession = async (
     // La nota de sesión viaja en el snapshot (F98.1); sin nota se guarda vacío.
     notes: notes ?? '',
     ...(catalog.length > 0 ? { muscleSnapshot } : {}),
+    ...(Object.keys(planSnapshot).length > 0 ? { planSnapshot } : {}),
   })
 
   const savedSets: WorkoutSet[] = []
