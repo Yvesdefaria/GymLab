@@ -611,11 +611,11 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [ ] **153.2 — Informe de match** para revisión del usuario: cuántos matchean exacto, cuántos con fuzzy, cuántos quedan sin semilla, y una muestra de 20 pares para auditar el join a mano. **Nada se escribe al catálogo antes de este visto bueno.**
 - [ ] **153.3 — Conversión de vocabulario**: `primaryMuscles`/`secondaryMuscles` del dataset → `MuscleSlug`, con la tabla de alias propia. Los que no mapean se descartan, no se adivinan.
 - [x] **153.4 — Lote 1 (los 114)**: auditar los ejercicios que usan las rutinas del seed, arrancando de la semilla. Contrato del campo: motor principal `1.0` (admite varios), asistencia real `0.4`, «el catálogo lo sugiere pero no lo trabaja» `0` explícito, irrelevante omitido. **Aplicada 2026-11-17**: 114/114 auditados, **59 `muscles`** escritos (48 manuales + 11 correcciones), 1 sin auditar (1587), cobertura **864/873 (99 %)**; invariantes en `tests/unit/data/manualMuscles.test.ts`. Detalle y evidencia en `docs/muscle-audit-lote1-2026-11-17.md`.
-- [ ] **153.5 — Revisión a ciegas**: segundo pase sobre el 20 % del lote, sin ver la propuesta anterior. Se registra el desacuerdo; si supera el 20 %, se revisa el criterio antes de seguir.
+- [ ] **153.5 — Revisión a ciegas**: segundo pase sobre el 20 % del lote, sin ver la propuesta anterior. Se registra el desacuerdo; si supera el 20 %, se revisa el criterio antes de seguir. **Pendiente no bloqueante (2026-11-17)**: el runtime denegó el permiso de subagentes; se hará más adelante con un auditor independiente.
 - [x] **153.6 — Invariantes automáticos**: `tests/unit/data/muscleSeed.test.ts` (6 tests): slugs válidos, sin duplicados ni solapamiento primario/secundario, ≤4 primarios y ≤12 secundarios, pesos exactos 1.0/0.4, los únicos sin primario son los 8 de `neck`, todos los ids existen en el catálogo y **el primario cae en el grupo del ejercicio** salvo los 8 abreviados documentados (abductores que el catálogo archiva como `pierna` y la semilla como `gluteal`; `volumeGroup` ya los overridea al glúteo).
 - [ ] **153.7 — Lotes 2..N**: resto del catálogo por grupos de mayor uso, mismo formato `muscles-batch-N.json` versionado.
 - [ ] **153.8 — Los 3 huérfanos**: contenido nuevo para que `tibialis`, `hip-flexors` y `serratus` puedan pintarse alguna vez. `tibialis` no tiene **ningún** ejercicio real hoy (sus 2 coincidencias son estiramiento/SMR); `hip-flexors` tiene ejercicios pero `attributeVolume` los excluye como movilidad; `serratus` tiene uno (`Dominada escapular`).
-- [x] **153.9 — Medidor de cobertura** en Ajustes: sección «Cobertura muscular» con `muscleCoverage` (precisos = semilla + manual). Estado real hoy: **816 / 873 (93 %)** — 816 por semilla, 0 manuales, 57 por zona/grupo.
+- [x] **153.9 — Medidor de cobertura** en Ajustes: sección «Cobertura muscular» con `muscleCoverage` (precisos = semilla + manual). Estado real hoy: **866 / 873 (99 %)** — 61 manuales, 805 por semilla, 7 por grupo (`neck`, pendientes de 157.1).
 
 #### Criterio de aceptación
 
@@ -664,7 +664,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 **Objetivo**: que la nueva resolución se vea donde sirve, sin inventar producto nuevo.
 
-**Depende de**: 152 y 154.
+**Depende de**: 152 y 154 (hechas) y 153.4 (aplicada: 61 `muscles` manuales, cobertura 866/873).
 
 #### Tareas
 
@@ -687,7 +687,7 @@ Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas 
 - [ ] **156.1 — Verificación en emulador** con al menos una ruta multi-segmento (`/ejercicios/:slug`, `/cuerpo`), criterio del repo: `root.children > 0`, body con texto, **0 `pageerror`**.
 - [ ] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev.
 - [ ] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados.
-- [ ] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado.
+- [ ] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado y **pantalla de licencias dentro de la app** (Ajustes → Acerca de): MIT de MuscleMap y Unlicense de Free Exercise DB, con el aviso de `legal/TERCEROS.md`. Pendiente no bloqueante.
 
 #### Criterio de aceptación
 
@@ -705,12 +705,12 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 
 #### Tareas
 
-- [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): el dataset los declara `primaryMuscles: ["neck"]`, que no es dibujable. Decidir entre mapear `neck → trapezius` (el trabajo de cuello carga trapecio superior) o dejarlos sin dato y que caigan al grupo.
+- [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): el dataset los declara `primaryMuscles: ["neck"]`, que no es dibujable. Decidir entre mapear `neck → trapezius` (el trabajo de cuello carga trapecio superior) o dejarlos sin dato y que caigan al grupo. **Pendiente no bloqueante (2026-11-17)**: son los **7 únicos** que quedan sin precisión (866/873); la decisión #2 sigue abierta.
 - [ ] **157.2 — Multi-primario en los 464 compuestos**: la semilla nunca trae más de un primario. Revisar los compuestos donde un segundo primario es real (prensa: cuádriceps + glúteo + aductor; cargada: cuádriceps + glúteo + trapecio) y asignar `1.0` a cada uno. Los que no se justifiquen quedan con uno solo.
 - [ ] **157.3 — `obliques`**: el dataset no tiene el concepto (todo cae en `abdominals`). Definir el criterio para separar oblicuos en rotaciones y flexión lateral, y aplicarlo sobre los ejercicios de abdomen ya auditados.
 - [ ] **157.4 — Errores del dataset**: corregir los casos detectados en la muestra (`Cadera adducción con polea` → `adductors`; `Cargada` → primario de cadena posterior mal asignado) y dejar un procedimiento para reportar nuevos.
 - [ ] **157.5 — `abductors` → `gluteal`**: confirmar si se mapea al glúteo entero (criterio de OpenGym) o se usa la zona `gluteo:medio`, que ya existe en GymLab.
-- [ ] **157.6 — Procedimiento de reporte**: cualquier ejercicio marcado como ambiguo en la auditoría (153.4) entra acá con una nota, en vez de inventarle un peso.
+- [ ] **157.6 — Procedimiento de reporte**: cualquier ejercicio marcado como ambiguo en la auditoría (153.4) entra acá con una nota, en vez de inventarle un peso. **Caso abierto**: `1587 · Bíceps sentado` es un estiramiento asistido por un compañero (dataset `stretching`) usado como ejercicio de rutina; revisar si debe seguir en el catálogo o reemplazarse. Pendiente no bloqueante.
 
 #### Criterio de aceptación
 
