@@ -1,12 +1,13 @@
-// Vínculos de /cuerpo hacia las otras dos pantallas del bloque: peso y fotos.
-// Dos filas hairline de 48 px; no agrega una ruta hub nueva.
+// Vínculos de /cuerpo hacia las pantallas del bloque: peso, fotos y explorador de músculos.
+// Filas hairline de 48 px; no agrega una ruta hub nueva.
 import { Link } from 'react-router-dom'
-import { Camera, ChevronRight, Scale } from 'lucide-react'
+import { Camera, ChevronRight, Dumbbell, Scale } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 const LINKS = [
   { to: '/peso-corporal', icon: Scale, labelKey: 'cuerpo.pesoCorporal' },
   { to: '/progreso-fotos', icon: Camera, labelKey: 'cuerpo.fotosProgreso' },
+  { to: '/musculos', icon: Dumbbell, labelKey: 'cuerpo.explorarMusculos' },
 ] as const
 
 export const CuerpoLinks = () => {

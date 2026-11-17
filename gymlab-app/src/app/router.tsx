@@ -28,6 +28,10 @@ const EjerciciosPage = lazy(() => import('../pages/EjerciciosPage').then((m) => 
 const EjercicioDetailPage = lazy(() => import('../pages/EjercicioDetailPage').then((m) => ({ default: m.EjercicioDetailPage })))
 const CalendarioPage = lazy(() => import('../pages/CalendarioPage').then((m) => ({ default: m.CalendarioPage })))
 const CuerpoPage = lazy(() => import('../pages/CuerpoPage').then((m) => ({ default: m.CuerpoPage })))
+const MusculosPage = lazy(() => import('../pages/MusculosPage').then((m) => ({ default: m.MusculosPage })))
+const MusculoDetailPage = lazy(() =>
+  import('../pages/MusculoDetailPage').then((m) => ({ default: m.MusculoDetailPage })),
+)
 const GuiasPage = lazy(() => import('../pages/GuiasPage').then((m) => ({ default: m.GuiasPage })))
 const GuiaDetailPage = lazy(() => import('../pages/GuiaDetailPage').then((m) => ({ default: m.GuiaDetailPage })))
 const AjustesPage = lazy(() => import('../pages/AjustesPage').then((m) => ({ default: m.AjustesPage })))
@@ -87,6 +91,8 @@ export const AppRouter = () => {
             <Route path="peso-corporal" element={<PesoCorporalPage />} />
             <Route path="calendario" element={<CalendarioPage />} />
             <Route path="cuerpo" element={<CuerpoPage />} />
+            <Route path="musculos" element={<MusculosPage />} />
+            <Route path="musculos/:slug" element={<MusculoDetailPage />} />
             <Route path="guias" element={<GuiasPage />} />
             <Route path="guias/:slug" element={<GuiaDetailPage />} />
             <Route path="calculadoras" element={<CalculadorasPage />} />

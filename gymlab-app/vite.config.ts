@@ -120,7 +120,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Solo shell + datos (incluye el catálogo exercises-v2.json para offline).
+        // Solo shell + datos (incluye el catálogo exercises-v3.json para offline).
         // Las fotos (antes ~1.800 jpg / ~100 MB en precache) ya no entran acá (F103/T7).
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2,json}'],
         // `public/` se publica tal cual, así que una página de test entraría al

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { seedExercises } from '@/data/seed/exercises'
 import { seedExercisesExtra } from '@/data/seed/exercisesExtra'
+import { CATALOG_VERSION } from '@/data/catalogLoader'
 import { detectCategory } from '@/domain/exerciseCategory'
 import type { ExerciseCategory } from '@/domain/types'
 
@@ -35,7 +36,7 @@ interface Row {
 
 const seed: Row[] = [...seedExercises, ...seedExercisesExtra]
 const remote = JSON.parse(
-  readFileSync(fileURLToPath(new URL('../../../public/catalog/exercises-v2.json', import.meta.url)), 'utf8'),
+  readFileSync(fileURLToPath(new URL(`../../../public/catalog/exercises-${CATALOG_VERSION}.json`, import.meta.url)), 'utf8'),
 ) as Row[]
 
 const changed = (rows: Row[]) =>

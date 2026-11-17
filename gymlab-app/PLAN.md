@@ -669,7 +669,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 #### Tareas
 
 - [x] **155.1 — Cobertura planeada en el editor de rutina**: qué músculos toca la rutina **antes** de entrenarla, con el mapa y el top-6. Botón fijo en el footer + hoja; suma todos los días, top-6 por series directas y los 10 grandes sin series (neutro). Dominio `plannedMuscleSets` + `useRoutineCoverage`; spec en `docs/superpowers/specs/2026-11-17-f155-1-cobertura-planeada-design.md`.
-- [ ] **155.2 — Explorador de músculos**: conteo de ejercicios por músculo, «objetivo principal» vs «también trabaja», mejor peso histórico.
+- [x] **155.2 — Explorador de músculos**: conteo de ejercicios por músculo, «objetivo principal» vs «también trabaja», mejor peso histórico. Rutas `/musculos` + `/musculos/:slug`, entrada desde `/cuerpo`; dominio `countMuscles` + `useMuscleExplorer`; verificado en Pixel_10 (multi-segmento y slug inválido). Spec en `docs/superpowers/specs/2026-11-17-f155-2-explorador-musculos-design.md`.
 - [ ] **155.3 — Veredicto por ejercicio en el resumen de sesión**: subir / mantener / bajar / deload. Verificado: `SessionSummaryView` hoy no lo tiene.
 - [ ] **155.4 — Desglose de discos inline por serie** + «te faltan X discos». Hoy solo existe como modal.
 - [ ] **155.5 — Heatmap anual** por tiempo o volumen, con umbrales por cuartiles.

@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { seedExercises } from '@/data/seed/exercises'
 import { seedExercisesExtra } from '@/data/seed/exercisesExtra'
+import { CATALOG_VERSION } from '@/data/catalogLoader'
 import { detectCategory } from '@/domain/exerciseCategory'
 import type { ExerciseCategory } from '@/domain/types'
 
@@ -49,7 +50,7 @@ const EXPECTED = ['chest-push-with-run-release', 'incline-push-up-depth-jump']
 
 const seed: CatalogRow[] = [...seedExercises, ...seedExercisesExtra]
 const remotePath = fileURLToPath(
-  new URL('../../../public/catalog/exercises-v2.json', import.meta.url),
+  new URL(`../../../public/catalog/exercises-${CATALOG_VERSION}.json`, import.meta.url),
 )
 const remote = JSON.parse(readFileSync(remotePath, 'utf8')) as CatalogRow[]
 

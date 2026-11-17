@@ -79,4 +79,4 @@ export const SYNC_TABLES = [
 export const createDb = (): GymLabDB => new Dexie('GymLabDB') as GymLabDB
 
 // Versión del seed: al cambiarla, reseeder vuelve a sembrar catálogo y rutinas.
-export const SEED_VERSION = '24'
+export const SEED_VERSION = '26'
