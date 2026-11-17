@@ -2,6 +2,7 @@
 // El vocabulario del catálogo (músculo/equipo/categoría) se deriva de domain/catalog.ts
 // para que el tipo y las opciones de UI no puedan divergir.
 import { CATEGORY_OPTIONS, EQUIPMENT_OPTIONS, LEVELS, MUSCLE_GROUPS, MUSCLE_ZONE_BY_GROUP, OBJECTIVES } from './catalog'
+import type { MuscleSlug } from './muscleMap'
 import type { Mesocycle } from './periodization'
 
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number]
@@ -26,6 +27,10 @@ export interface Exercise {
   // Zonas específicas que trabaja (p. ej. ['pierna:cuadriceps','pierna:femoral']).
   // Opcional: un ejercicio sin zonas no aparece al filtrar por zona específica.
   muscleZones?: MuscleZone[]
+  // Pesos por músculo del mapa anatómico: 1 = motor principal (varios en un compuesto),
+  // 0.4 = asistencia real, 0 = no lo trabaja aunque el nombre lo sugiera.
+  // Opcional: sin este campo se usa la semilla de free-exercise-db y, si no hay, el grupo.
+  muscles?: Partial<Record<MuscleSlug, number>>
   // Equipamiento que el ejercicio exige. Es un CONJUNTO: un press de banca necesita barra Y banco.
   // Todo ejercicio declara al menos un implemento (no se admite lista vacía).
   equipment: Equipment[]
@@ -98,6 +103,11 @@ export interface Workout {
   // LEGACY read-only: cache de volumen de filas viejas o seeds de e2e. Las escrituras
   // nuevas no lo llenan; `volumeOf` prefiere siempre el volumen derivado de las series.
   totalVolume?: number
+  // Reparto muscular congelado al terminar: exerciseId -> pesos. Evita que corregir el
+  // catálogo (auditoría de músculos) reescriba el color de entrenos ya registrados.
+  // Sin snapshot se resuelve en vivo con el catálogo actual; no necesita migración porque
+  // Dexie no indexa propiedades del objeto.
+  muscleSnapshot?: Record<number, Partial<Record<MuscleSlug, number>>>
   uid?: string
   updatedAt?: string
 }

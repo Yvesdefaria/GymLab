@@ -5,13 +5,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(async () => 42),
+  create: vi.fn(async (_payload: Record<string, unknown>) => 42),
   upsert: vi.fn(async () => undefined),
+  getByIds: vi.fn(async () => [
+    { id: 1, slug: 'press-banca', name: 'Press banca', muscleGroup: 'pecho', equipment: ['barra'], instructions: '' },
+  ]),
 }))
 
 vi.mock('@/data/repositories', () => ({
   workoutRepo: { create: mocks.create },
   prRepo: { upsert: mocks.upsert },
+  exerciseRepo: { getByIds: mocks.getByIds },
 }))
 
 vi.mock('@/data/repositories/dexie/db', () => ({
@@ -71,5 +75,32 @@ describe('saveWorkoutSession — nota de sesión (F98.1)', () => {
   it('sin nota guarda cadena vacía, sin placeholder', async () => {
     await saveWorkoutSession(snapshot(), [])
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ notes: '' }))
+  })
+})
+
+describe('saveWorkoutSession — reparto muscular congelado (F152.5)', () => {
+  beforeEach(() => {
+    mocks.create.mockClear()
+    mocks.upsert.mockClear()
+    mocks.getByIds.mockClear()
+    mocks.create.mockResolvedValue(42)
+  })
+
+  it('congela los pesos por músculo de los ejercicios del entreno', async () => {
+    await saveWorkoutSession(snapshot(), [])
+    expect(mocks.getByIds).toHaveBeenCalledWith([1])
+    // id 1 está en la semilla: primario 1.0 y secundarios 0.4.
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        muscleSnapshot: { 1: { chest: 1, deltoids: 0.4, triceps: 0.4 } },
+      }),
+    )
+  })
+
+  it('sin catálogo no escribe snapshot vacío', async () => {
+    mocks.getByIds.mockResolvedValueOnce([])
+    await saveWorkoutSession(snapshot(), [])
+    const payload = mocks.create.mock.calls.at(-1)?.[0] as Record<string, unknown>
+    expect(payload).not.toHaveProperty('muscleSnapshot')
   })
 })

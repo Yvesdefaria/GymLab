@@ -1,12 +1,14 @@
 // Persistencia de una sesión de entrenamiento: crea el workout, sus series, detecta PRs
 // y devuelve el resumen de lo guardado. Orquesta repos y lógica de dominio, sin tocar UI.
-import { workoutRepo, prRepo } from '@/data/repositories'
+import { workoutRepo, prRepo, exerciseRepo } from '@/data/repositories'
 import { detectPRsFromSets } from '@/domain/prs'
 import { computeSessionStats } from '@/domain/sessionProgress'
 import { toLocalDateStr } from '@/domain/dates'
+import { musclesOf } from '@/data/exerciseMuscles'
 import { db } from '@/data/repositories/dexie/db'
 import { nextId } from '@/data/repositories/dexie/base'
 import type { PRRecord, WorkoutSet } from '@/domain/types'
+import type { MuscleSlug } from '@/domain/muscleMap'
 import type { ActiveExercise } from '@/domain/activeSession'
 
 // Instantánea de la sesión activa que se pasa al guardado (datos del store de sesión).
@@ -43,6 +45,15 @@ export const saveWorkoutSession = async (
 
   const stats = computeSessionStats(exercises)
 
+  // Congela el reparto muscular del entreno: si mañana se corrige el catálogo (auditoría
+  // de músculos), este entreno ya registrado no cambia de color.
+  const exerciseIds = [...new Set(exercises.map((ex) => ex.exerciseId))]
+  const catalog = await exerciseRepo.getByIds(exerciseIds)
+  const muscleSnapshot: Record<number, Partial<Record<MuscleSlug, number>>> = {}
+  for (const exercise of catalog) {
+    muscleSnapshot[exercise.id] = musclesOf(exercise).weights
+  }
+
   const workoutId = await workoutRepo.create({
     startedAt: startedAt ?? finishedAtISO,
     finishedAt: finishedAtISO,
@@ -51,6 +62,7 @@ export const saveWorkoutSession = async (
     localDate: toLocalDateStr(),
     // La nota de sesión viaja en el snapshot (F98.1); sin nota se guarda vacío.
     notes: notes ?? '',
+    ...(catalog.length > 0 ? { muscleSnapshot } : {}),
   })
 
   const savedSets: WorkoutSet[] = []
