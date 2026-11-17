@@ -125,7 +125,7 @@ Cada pieza entra **solo** por (a) sin ella el mapa no funciona, o (b) hace un c�
 ### 7.1 Inmediato
 
 1. **Commitear el working tree** (§10) o descartarlo por partes. Sin esto, la sesión siguiente hereda 20 archivos sueltos.
-2. **Verificación visual** de las **8 paletas × 2 temas** en el mapa (nadie lo miró todavía).
+2. ~~**Verificación visual** de las **8 paletas × 2 temas** en el mapa (nadie lo miró todavía).~~ **Hecha (2026-11-17, misma sesión)**: ver §12.
 
 ### 7.2 Fase 153 — la precisión
 
@@ -220,7 +220,19 @@ python tests/e2e/scripts/verify_muscle_map.py
 | Riesgo | Detalle |
 |---|---|
 | Precache PWA | +40,92 kB gzip por instalación |
-| 8 paletas × 2 temas | sin verificar visualmente |
+| 8 paletas × 2 temas | **verificado 2026-11-17** (son 6 paletas reales; ver §12). Único defecto: la rampa de fatiga se invierte en `crimson` porque gold y danger comparten rojo |
 | Datos de la semilla | 1 primario por ejercicio, sin oblicuos/serrato/flexores/tibial; 93 % de cobertura de precisión |
 | `verify_muscle_map.py` | inyecta filas con ids `990001+` y las borra al final; si alguna vez existieran datos reales con esos ids, los pisaría |
 | Modo volumen | `attributeVolume` sigue en 12 bandas; si se pide el modo volumen, hay que re-indexarlo y quedan dos modelos hasta entonces |
+
+---
+
+## 12. Verificación visual del mapa (2026-11-17, misma sesión)
+
+Hecha con Playwright sobre el dev server (no emulador), inyectando 4 entrenos que producen los **4 niveles de fatiga + músculos sin datos** (pecho `sore`, bíceps `fatigued`, cuádriceps `warm`, gemelos `fresh`, resto sin datos).
+
+- **Cobertura real: 6 paletas × 2 temas = 12 combinaciones** (el handoff decía 8; `PALETTES` tiene 6: gold, energy, crimson, electric, violet, gray).
+- **Resultado objetivo:** en las 12, los 5 estados dan `fill` computado distinto entre sí y distinto de la silueta; 0 `pageerror`.
+- **Defecto encontrado — `crimson` (noche y día):** `--color-gold` y `--color-danger` son el mismo rojo (`#e5484d` noche / `#b91c1c` día), así que `fatigued` (`fill-gold/55`) queda **más intenso que `sore`** (`fill-danger/35`). La rampa neutro → dorado → rojo se invierte en esa paleta y los dos estados más altos comparten tono. Las otras 5 paletas están bien.
+- **Observación menor:** `fresh` (`muted/25`) vs `noData` (`muted/10`) difieren solo en alfa; en noche se distinguen apenas. Es por diseño («sin datos» ≠ «recuperado»), no es defecto.
+- Capturas: `%TEMP%\opencode\palette-check\*.png` (scratch, no versionado).
