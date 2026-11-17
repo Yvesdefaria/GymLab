@@ -1,8 +1,9 @@
 # Auditoría del lote 1 — los 114 ejercicios de las rutinas (F153.4)
 
 - **Fecha:** 2026-11-17
-- **Estado:** **propuesta para revisión, con evidencia externa**. No se escribió nada al catálogo todavía.
-- **Alcance:** los **114 ejercicios distintos** que usan las rutinas del seed (`seedRoutineItems`): 66 llegan con semilla y 48 no tienen semilla (18 resuelven por zonas y 30 por grupo).
+- **Estado:** **APLICADA (2026-11-17)**. Los 59 repartos están escritos como `muscles` en el catálogo; la cobertura de precisión pasó de **816/873 (93 %)** a **864/873 (99 %)** — 59 manuales, 805 por semilla, 9 por grupo. Las tablas de abajo se conservan como registro de la propuesta aprobada.
+- **Alcance:** los **114 ejercicios distintos** que usan las rutinas del seed (`seedRoutineItems`): 66 llegan con semilla y 48 no tienen semilla (18 resolvían por zonas y 30 por grupo).
+- **Aplicación:** 48 manuales + 11 correcciones sobre la semilla = **59 `muscles`**. `1767` queda como estaba (decisión #1: manda la semilla) y `1587` sigue sin auditar.
 - **Contrato:** motor principal `1.0`, asistencia real `0.4`, `0` explícito solo donde el catálogo/nombre lo sugiere y el ejercicio no lo trabaja, omitido si es irrelevante.
 - **Modelo:** un primario por ejercicio, como la semilla, porque el multi-primario sigue diferido (decisión #3). Los compuestos afectados quedan marcados.
 - **Reproducción:** volcado temporal sobre `seedRoutines`/`seedRoutineItems`/`MUSCLE_SEED` + `musclesOf`. Sin cambios de código ni de datos.
@@ -220,13 +221,12 @@ Búsqueda pedida por el usuario para los casos con duda. La evidencia **revirti�
 
 | # | Tema | Caso del lote 1 | Recomendación |
 |---|---|---|---|
-| 1 | Abductores: catálogo `pierna` vs semilla `gluteal` | 1767 Muslo abductor | **Semilla** (`gluteal 1`), como §8 del handoff |
-| 3 | Multi-primario en compuestos | 5, 12, 27, 28, 29, 32, 35, 45 | Un primario ahora; sumar el segundo **solo** donde es motor real (prensa, cargada, peso muerto) cuando se cierre la decisión |
+| 1 | Abductores: catálogo `pierna` vs semilla `gluteal` | 1767 Muslo abductor | **Resuelta**: manda la semilla (`gluteal 1`); el mapa usa el dato fino |
+| 3 | Multi-primario en compuestos | 5, 12, 27, 28, 29, 32, 35, 45 | **Abierta**: se aplicó un primario; sumar el segundo **solo** donde es motor real (prensa, cargada, peso muerto) cuando se cierre la decisión. La evidencia de peso muerto la respalda |
 | — | Primario fuera del grupo del catálogo | 12 Peso muerto (grupo `espalda`, propuesta `hamstring`); 43 Pullover (grupo `espalda`, propuesta `chest`) | Misma clase que los 8 abductores: el dato fino manda; documentar como desacuerdo conocido |
 
 ## 5. Qué sigue
 
-1. **Aprobación de esta tabla** (o correcciones puntuales).
-2. **153.5 — pase ciego del 20 %** sobre este lote, sin ver la propuesta; desacuerdo ≤ 20 %.
-3. Recién entonces, escribir los `muscles` aprobados en el catálogo y volver a medir la cobertura.
-4. 153.7 (lotes 2..N) y 153.8 (contenido para `serratus` y `tibialis`).
+1. ~~Aprobación de esta tabla~~ **Hecha y aplicada el 2026-11-17**: 59 `muscles` en el catálogo, cobertura **864/873 (99 %)**; invariantes en `tests/unit/data/manualMuscles.test.ts`.
+2. **153.5 — pase ciego del 20 %** sobre este lote: bloqueado, requiere un auditor independiente (el runtime denegó el permiso de subagentes).
+3. 153.7 (lotes 2..N) y 153.8 (contenido para `serratus` y `tibialis`). Quedan 9 ejercicios sin precisión: todos resuelven por grupo y están fuera del lote 1.
