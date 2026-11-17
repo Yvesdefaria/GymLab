@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
-// Mapa muscular: leyenda de cinco niveles, selección por click/teclado y modo no interactivo.
+// Mapa muscular anatómico: leyenda de cinco niveles, los 18 músculos dibujados,
+// selección por click/teclado mapeada al grupo muscular y modo no interactivo.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@/i18n'
 import { MuscleDummy } from '@/components/body/MuscleDummy'
 
 afterEach(cleanup)
+
+const slugsIn = (container: HTMLElement): Set<string> => {
+  const slugs = new Set<string>()
+  container.querySelectorAll('[data-muscle]').forEach((node) => {
+    const slug = node.getAttribute('data-muscle')
+    if (slug) slugs.add(slug)
+  })
+  return slugs
+}
 
 describe('MuscleDummy', () => {
   it('muestra los cinco niveles de la leyenda, incluido sin datos', () => {
@@ -17,22 +27,39 @@ describe('MuscleDummy', () => {
     expect(screen.getByText('Sin datos')).toBeTruthy()
   })
 
-  it('selecciona un músculo por click y por teclado', () => {
+  it('dibuja los 18 músculos entre las dos vistas, sin recortar ninguno', async () => {
+    const { container, rerender } = render(<MuscleDummy fatigue={{}} view="front" />)
+    await waitFor(() => expect(container.querySelector('[data-muscle]')).toBeTruthy())
+    const front = slugsIn(container)
+
+    rerender(<MuscleDummy fatigue={{}} view="back" />)
+    await waitFor(() => expect(container.querySelector('[data-muscle="gluteal"]')).toBeTruthy())
+    const back = slugsIn(container)
+
+    const all = new Set([...front, ...back])
+    expect(all.size).toBe(18)
+    expect(all.has('serratus')).toBe(true)
+    expect(all.has('tibialis')).toBe(true)
+    expect(all.has('hip-flexors')).toBe(true)
+  })
+
+  it('selecciona por click y por teclado, devolviendo el grupo del músculo', async () => {
     const onSelect = vi.fn()
-    render(<MuscleDummy fatigue={{ pecho: 'fatigued' }} onSelect={onSelect} />)
+    render(<MuscleDummy fatigue={{ pierna: 'fatigued' }} onSelect={onSelect} />)
 
-    const pecho = screen.getAllByRole('button', { name: 'Pecho' })
-    expect(pecho.length).toBeGreaterThan(0)
+    const quads = await screen.findAllByRole('button', { name: 'Cuádriceps' })
+    expect(quads.length).toBeGreaterThan(0)
 
-    fireEvent.click(pecho[0])
-    expect(onSelect).toHaveBeenCalledWith('pecho')
+    fireEvent.click(quads[0])
+    expect(onSelect).toHaveBeenCalledWith('pierna')
 
-    fireEvent.keyDown(pecho[0], { key: 'Enter' })
+    fireEvent.keyDown(quads[0], { key: 'Enter' })
     expect(onSelect).toHaveBeenCalledTimes(2)
   })
 
-  it('no expone botones cuando no hay onSelect', () => {
-    render(<MuscleDummy fatigue={{}} showLegend={false} />)
+  it('no expone botones cuando no hay onSelect', async () => {
+    const { container } = render(<MuscleDummy fatigue={{}} showLegend={false} />)
+    await waitFor(() => expect(container.querySelector('[data-muscle]')).toBeTruthy())
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 })
