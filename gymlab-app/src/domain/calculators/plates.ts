@@ -1,5 +1,7 @@
 // Distribución de discos en barra para alcanzar un peso objetivo con los platos disponibles.
 export const STANDARD_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25]
+// Barra por defecto para el desglose inline y la calculadora (F155.4).
+export const DEFAULT_BAR_KG = 20
 
 export interface PlateResult {
   barKg: number
@@ -16,7 +18,7 @@ export const MAX_WEIGHT_KG = 1000
 // Reparte los discos por lado: elige siempre el plato más grande que aún quepa en el peso restante.
 export const platesForWeight = (
   targetKg: number,
-  barKg = 20,
+  barKg = DEFAULT_BAR_KG,
   available: number[] = STANDARD_PLATES
 ): PlateResult => {
   const target = Math.min(MAX_WEIGHT_KG, Math.max(0, targetKg))

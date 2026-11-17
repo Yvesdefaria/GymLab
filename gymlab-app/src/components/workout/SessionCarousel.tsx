@@ -35,6 +35,7 @@ interface SessionCarouselProps {
   categoryFor: (exerciseId: number) => string | undefined
   slugFor: (exerciseId: number) => string | undefined
   noteFor: (exerciseId: number) => string | undefined
+  barKgFor?: (exerciseId: number) => number | null
   deloadActive?: boolean
   // Peso corporal de hoy, consultado una sola vez a nivel de página (tarea 91.2).
   bodyWeight?: BodyWeightEntry
@@ -71,6 +72,7 @@ export const SessionCarousel = memo(({
   categoryFor,
   slugFor,
   noteFor,
+  barKgFor,
   deloadActive,
   bodyWeight,
   loadAverages,
@@ -214,6 +216,7 @@ export const SessionCarousel = memo(({
             categoryFor={categoryFor}
             slugFor={slugFor}
             noteFor={noteFor}
+            barKgFor={barKgFor}
             deloadActive={deloadActive}
             bodyWeight={bodyWeight}
             loadAverages={loadAverages}

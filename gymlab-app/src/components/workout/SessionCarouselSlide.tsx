@@ -26,6 +26,8 @@ export interface SessionCarouselSlideProps {
   categoryFor: (exerciseId: number) => string | undefined
   slugFor: (exerciseId: number) => string | undefined
   noteFor: (exerciseId: number) => string | undefined
+  // Barra de discos por ejercicio (F155.4); null/undefined = sin desglose.
+  barKgFor?: (exerciseId: number) => number | null
   deloadActive?: boolean
   bodyWeight?: BodyWeightEntry
   loadAverages?: Map<number, number>
@@ -55,6 +57,7 @@ export const slidePropsEqual = (
 ): boolean => {
   if (prev.index !== next.index || prev.groupCount !== next.groupCount) return false
   if (prev.group.label !== next.group.label) return false
+  if (prev.barKgFor !== next.barKgFor) return false
   const a = prev.group.exercises
   const b = next.group.exercises
   if (a.length !== b.length) return false
@@ -95,6 +98,7 @@ export const SessionCarouselSlide = memo(({
   categoryFor,
   slugFor,
   noteFor,
+  barKgFor = () => null,
   deloadActive,
   bodyWeight,
   loadAverages,
@@ -163,6 +167,7 @@ export const SessionCarouselSlide = memo(({
           onApplyEscalada={onApplyEscalada}
           units={units}
           isCardio={categoryFor(ex.exerciseId) === 'cardio'}
+          plateBarKg={barKgFor(ex.exerciseId)}
           exerciseSlug={slugFor(ex.exerciseId)}
           note={noteFor(ex.exerciseId)}
           deloadActive={deloadActive}

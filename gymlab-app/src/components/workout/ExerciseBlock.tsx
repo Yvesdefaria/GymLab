@@ -32,6 +32,8 @@ type ExerciseBlockProps = {
   showRir?: boolean
   units: Units
   isCardio?: boolean
+  // Barra de la que cuelgan los discos para el desglose inline (F155.4); null = sin desglose.
+  plateBarKg?: number | null
   exerciseSlug?: string
   note?: string
   // Ajustes de sugerencia de carga leídos UNA vez a nivel de página (F120/CAR-2): cada
@@ -68,6 +70,7 @@ export const ExerciseBlock = memo(({
   showRir,
   units,
   isCardio,
+  plateBarKg,
   exerciseSlug,
   note,
   showLoadSuggestion,
@@ -310,6 +313,7 @@ export const ExerciseBlock = memo(({
                 showRir={showRirCols}
                 units={units}
                 isCardio={isCardio}
+                plateBarKg={plateBarKg}
                 isActive={set.id === activeSetId}
                 isPR={isPR(
                   set.weightKg,

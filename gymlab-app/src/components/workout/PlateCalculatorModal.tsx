@@ -2,7 +2,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
-import { platesForWeight, MAX_WEIGHT_KG, STANDARD_PLATES } from '@/domain/calculators/plates'
+import { platesForWeight, MAX_WEIGHT_KG, STANDARD_PLATES, DEFAULT_BAR_KG } from '@/domain/calculators/plates'
 import { useSettings } from '@/hooks/useSettings'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { applyUnits, formatUnits, parseWeightToKg } from '@/domain/settings'
@@ -15,7 +15,7 @@ type Props = {
   onClose: () => void
 }
 
-export const PlateCalculatorModal = ({ initialKg = 0, barKg = 20, onClose }: Props) => {
+export const PlateCalculatorModal = ({ initialKg = 0, barKg = DEFAULT_BAR_KG, onClose }: Props) => {
   const { t } = useTranslation()
   const { settings } = useSettings()
   useOverlayDismiss(onClose)

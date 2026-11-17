@@ -13,6 +13,7 @@ import type { SetField } from '@/domain/setInputChain'
 import { DecimalInput } from '@/components/ui/DecimalInput'
 import { formatDuration, parseDuration } from '@/lib/duration'
 import { MAX_WEIGHT_KG } from '@/domain/calculators/plates'
+import { PlateLine } from './PlateLine'
 import { setColumnsKey, setTableColumns } from './setTableColumns'
 
 const MAX_REPS = 1000
@@ -28,6 +29,8 @@ type SetRowProps = {
   units: Units
   isCardio?: boolean
   isActive?: boolean
+  // Barra de la que cuelgan los discos (F155.4). null/undefined = sin desglose.
+  plateBarKg?: number | null
   // Peso reducido sugerido durante el deload (ya formateado en la unidad del usuario); null oculta la sugerencia.
   deloadSuggestion?: string | null
   onUpdate: (
@@ -59,6 +62,7 @@ export const SetRow = memo(({
   units,
   isCardio,
   isActive,
+  plateBarKg,
   deloadSuggestion,
   onUpdate,
   onRemove,
@@ -325,6 +329,12 @@ export const SetRow = memo(({
       >
         <Check className="size-4" strokeWidth={set.completed ? 3 : 2} />
       </button>
+
+      {plateBarKg != null && !isCardio && set.weightKg > 0 ? (
+        <div className="col-span-full border-t border-border/10 pt-0.5">
+          <PlateLine weightKg={set.weightKg} barKg={plateBarKg} units={units} />
+        </div>
+      ) : null}
     </div>
   )
 })

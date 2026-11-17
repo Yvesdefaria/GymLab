@@ -71,6 +71,7 @@ export const EntrenamientoPage = () => {
     showLoadSuggestion,
     categoryFor,
     slugFor,
+    barKgFor,
     noteFor,
     completeExercise,
     openPicker,
@@ -168,6 +169,7 @@ export const EntrenamientoPage = () => {
             units={units}
             categoryFor={categoryFor}
             slugFor={slugFor}
+            barKgFor={barKgFor}
             noteFor={noteFor}
             deloadActive={deloadActive}
             bodyWeight={bodyWeight}

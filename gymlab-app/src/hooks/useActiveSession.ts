@@ -19,6 +19,7 @@ import { computeSessionStats, countZeroWeightSets, sessionProgressPct } from '@/
 import { completedSetsForSuggestions, type ActiveSetInput } from '@/domain/sessionSuggestions'
 import { planDayProposal, type DayProposal } from '@/domain/workingProgression'
 import { calcRestRecommendation } from '@/domain/restRecommendation'
+import { DEFAULT_BAR_KG } from '@/domain/calculators/plates'
 import { mapToRestCategory, mapToTrainingGoal } from '@/domain/restCategoryMapper'
 import { restAdviceMinutes } from '@/domain/restAdvice'
 import { playBoxingBellSound } from '@/lib/feedback'
@@ -80,6 +81,13 @@ export const useActiveSession = (
   const slugFor = useMemo(() => {
     const map = new Map(catalogExercises.map((e) => [e.id, e.slug]))
     return (exerciseId: number) => map.get(exerciseId)
+  }, [catalogExercises])
+  // Barra de discos por ejercicio (F155.4): solo los que declaran barra; null = sin línea.
+  const barKgFor = useMemo(() => {
+    const map = new Map(
+      catalogExercises.map((e) => [e.id, e.equipment.includes('barra') ? DEFAULT_BAR_KG : null]),
+    )
+    return (exerciseId: number) => map.get(exerciseId) ?? null
   }, [catalogExercises])
   const finishWorkout = useFinishWorkout(prs)
   const notesMap = useExerciseNotesMap(exercises.map((ex) => ex.exerciseId))
@@ -378,6 +386,7 @@ export const useActiveSession = (
     routineObjective: routine?.objective,
     categoryFor,
     slugFor,
+    barKgFor,
     noteFor,
     completeExercise,
     // acciones
