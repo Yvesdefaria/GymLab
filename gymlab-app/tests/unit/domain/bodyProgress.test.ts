@@ -9,6 +9,7 @@ import {
   weightSummary,
 } from '@/domain/bodyProgress'
 import type { BodyWeightEntry, ProgressPhotoEntry } from '@/domain/types'
+import { MUSCLE_GROUPS } from '@/domain/catalog'
 
 // 2026-10-24 12:00 local; los tests no dependen del reloj real.
 const NOW = new Date('2026-10-24T12:00:00').getTime()
@@ -130,7 +131,7 @@ describe('weightDeltaBetween', () => {
 
 describe('fatigueCounts', () => {
   it('sin datos cuenta los 10 grupos como noData', () => {
-    expect(fatigueCounts({})).toEqual({
+    expect(fatigueCounts({}, MUSCLE_GROUPS)).toEqual({
       fresh: 0,
       warm: 0,
       fatigued: 0,
@@ -141,7 +142,7 @@ describe('fatigueCounts', () => {
 
   it('cuenta cada nivel y deja el resto en noData', () => {
     expect(
-      fatigueCounts({ pecho: 'fatigued', espalda: 'fresh', pierna: 'sore', biceps: 'warm' }),
+      fatigueCounts({ pecho: 'fatigued', espalda: 'fresh', pierna: 'sore', biceps: 'warm' }, MUSCLE_GROUPS),
     ).toEqual({
       fresh: 1,
       warm: 1,
@@ -164,7 +165,7 @@ describe('fatigueCounts', () => {
       trapecios: 'fresh',
       antebrazo: 'fresh',
     } as const
-    expect(fatigueCounts(all)).toMatchObject({ fresh: 10, noData: 0 })
+    expect(fatigueCounts(all, MUSCLE_GROUPS)).toMatchObject({ fresh: 10, noData: 0 })
   })
 })
 

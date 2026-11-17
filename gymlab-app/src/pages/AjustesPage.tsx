@@ -14,6 +14,7 @@ import { SeriesSection } from '@/components/settings/SeriesSection'
 import { PermissionsSection } from '@/components/settings/PermissionsSection'
 import { NotificationsSection } from '@/components/settings/NotificationsSection'
 import { GeneralSection } from '@/components/settings/GeneralSection'
+import { MuscleCoverageSection } from '@/components/settings/MuscleCoverageSection'
 import { HelpSection } from '@/components/settings/HelpSection'
 import { DataSection } from '@/components/settings/DataSection'
 import { DangerZoneSection } from '@/components/settings/DangerZoneSection'
@@ -58,6 +59,7 @@ export const AjustesPage = () => {
         <PermissionsSection />
         <NotificationsSection />
         <GeneralSection />
+        <MuscleCoverageSection />
         <DataSection />
         <TelemetrySection />
         <ReportBugSection />

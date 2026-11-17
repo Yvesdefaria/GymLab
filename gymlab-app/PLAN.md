@@ -506,6 +506,224 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 ---
 
+## Fases 151–157 — Mapa muscular anatómico (migración del dummy de OpenGym) — EN CURSO (2026-11-16)
+
+> **Estado y handoff:** `docs/muscle-dummy-handoff-2026-11-17.md`. Ahí está qué se hizo, los números de referencia, lo pendiente en orden, las decisiones abiertas y la receta del emulador. Leer eso primero.
+
+**Hecho**: 151 (geometría + componente), 152 (modelo de 18 slugs), 154 (fatiga por músculo), 153.1-153.3 (semilla), 153.6 (invariantes), 153.9 (medidor).
+**Pendiente**: 153.4/153.5/153.7/153.8 (auditoría), 155 (superficies), 156 (cierre), 157 (casos borde, diferida por el usuario).
+
+**Objetivo**: sustituir el muñeco de rectángulos por un mapa anatómico de **18 músculos**, con el color significando **fatiga por músculo** — no por grupo. El dibujo deja de mentir: «pierna» deja de ser un solo color para cuádriceps, isquios, gemelos y aductores.
+
+**Origen (verbatim)**: «vamos a cambiar nuestro dummy, tenemos que adaptar el codigo con el nuevo dummy a nuestro proyecto» · «que este mas detalla los musculos, ahora son solo rectangulos que no me dan informacion concreta ya que pierna ocupa mucho por ejemplo, ademas de visualmente es muy superior al nuestro» · «deben estar los 18 musculos» · «la fatiga» · «no podemos recortar contenido del dummy» · «solo tenemos 20 musculos con presicion, lo que debemos aumentar lo maximo posible, manualmente con ayuda» · «arrancamos desde la semilla como dices y me das un informe detallado para que yo lo revise, si me das evidencia que puedas buscar en internet mejor aun».
+
+**Auditoría previa (cerrada)**: `docs/muscle-dummy-audit-2026-11-16.md` — lectura completa de `opengym-main/frontend/src` (237 archivos, ~50.000 líneas) con 5 auditorías paralelas. Contiene la matriz de los 18 músculos, las fórmulas heredadas y el backlog D1–D25 que este plan ejecuta.
+
+### Bloqueante legal (no negociable)
+
+`NOTICE.md:4` de OpenGym: **AGPL v3.0**; `NOTICE.md:15-27`: la geometría deriva de **MuscleMap (Melih Colpan) bajo MIT**.
+
+| Pieza | Licencia | Acción |
+|---|---|---|
+| `body-paths.js` (geometría) | **MIT** | Se copia, conservando el aviso |
+| `BodyMap.jsx`, `muscles.js`, `recovery.js`, 4 JSON de músculos, `structuralBalance*` | **AGPL v3** | **No se copian.** Se leen como especificación y se reimplementan |
+| Mapa curado de 485 ejercicios de OpenGym | AGPL v3 | **No se importa** |
+
+**Semilla legal verificada (2026-11-16)**: `yuhonas/free-exercise-db` → `"spdx_id": "Unlicense"` (API de GitHub), dominio público, >800 ejercicios con `primaryMuscles`/`secondaryMuscles`. **823 de nuestros 873** `externalId` son exactamente sus ids.
+
+### Estado de partida (medido, no estimado)
+
+| Métrica | Hoy | Meta mínima | Meta ideal |
+|---|---:|---:|---:|
+| Ejercicios con músculos de precisión (18 slugs) | **0** | 114 | 873 |
+| Ejercicios con `muscleZones` explícitas | **20** (2,3 %) | — | — |
+| Ejercicios usados por las rutinas del seed | 114 | — | — |
+| Músculos pintables con dato | 15/18 (por grupo) | 18/18 | 18/18 |
+| Geometría | importable | importada | importada |
+| Motor de fatiga por músculo | no existe | ~70 líneas | + ancla RIR + agudo:crónico |
+
+### Regla de no-recorte
+
+Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada uno tiene tres estados legítimos: **con dato** (nivel 0–4), **sin datos** (color base + etiqueta, ya existe en `fatigueLabels.ts`), **inerte** (solo partes del cuerpo). «Sin datos» es información verdadera, no contenido faltante.
+
+---
+
+### Fase 151 — Base legal y geometría — HECHA (2026-11-16) · queda la pantalla de licencias
+
+**Objetivo**: tener el cuerpo anatómico renderizando en la app, con la licencia en regla, antes de tocar datos.
+
+#### Tareas
+
+- [x] **151.1 — Aviso MIT**: `legal/TERCEROS.md` con el copyright de MuscleMap (Melih Colpan) y la nota de dominio público de Free Exercise DB. **Pendiente**: la pantalla de licencias dentro de la app (hoy el aviso vive en el repo, no en la UI).
+- [x] **151.2 — Geometría como TypeScript**: `src/lib/body-paths.ts` (92,1 KB) con el header MIT intacto. El build confirma que importarlo como `.js` habría roto `tsc -b` (`TS7016`).
+- [x] **151.3 — Carga diferida**: chunk propio `body-paths-*.js` de **93,27 kB / 40,92 kB gzip**, caché de módulo compartida y placeholder de 220 px para que el layout no salte.
+- [x] **151.4 — Componente del mapa**: se reescribió `MuscleDummy.tsx` sobre la geometría (no se renombró, para no tocar los llamadores): 18 músculos + 7 partes inertes, 4 vistas (`male`/`female` × `front`/`back`), misma API pública de props.
+- [x] **151.5 — Interacción y a11y**: `role="button"`, `tabIndex`, `aria-label` traducido por músculo, `aria-pressed`, Enter y Espacio; con `role="img"` y cero botones cuando no hay `onSelect`.
+- [x] **151.6 — Cinco niveles con tokens de GymLab**: se reutiliza `fatigueColorClass`, que pasó a ser **solo relleno** (el contorno lo pone el mapa); hairline `stroke-bg` de 2,5 unidades separa músculos vecinos y el seleccionado sube a 6. Sin CSS copiado.
+- [x] **151.7 — Test de componente**: 4 tests en `tests/unit/components/body/muscleDummy.test.tsx`, incluido el que exige que las dos vistas dibujen los 18 slugs (no recortar).
+
+#### Criterio de aceptación
+
+- `npm run build` y `npm test` verdes: **259 archivos / 2345 passed + 1 skipped**, build limpio.
+- El chunk de geometría no está en el bundle inicial: confirmado (93,27 kB / 40,92 kB gzip aparte).
+- Aviso MIT: en el repo; **falta la superficie in-app**.
+- **Pendiente de verificación visual**: las 8 paletas × 2 temas y el detalle fino en pantalla real.
+
+#### Riesgos
+
+- Precarga PWA: +~25 KB comprimidos por instalación. Medirlo antes de aceptar.
+- Nodos SVG: de ~30 a ~130 por render. Verificar scroll fluido en el emulador, no solo en dev.
+
+---
+
+### Fase 152 — Modelo muscular de 18 slugs — HECHA (2026-11-16)
+
+**Objetivo**: que exista el vocabulario de 18 músculos en el dominio y que **cualquier** ejercicio pueda resolver a slugs, con o sin dato fino.
+
+#### Tareas
+
+- [x] **152.1 — `domain/muscleMap.ts`**: tipo `MuscleSlug` (18 valores), `MUSCLE_SLUGS` en orden cabeza→pies, `MUSCLE_GROUP_SLUGS` (10 grupos → regiones) y `SLUG_GROUP` para la selección. Independiente de `MuscleGroup` (10) y de `VolumeGroup` (12).
+- [x] **152.2 — `Exercise.muscles`**: `Partial<Record<MuscleSlug, number>>`, opcional, con la convención de **ceros explícitos** (dominadas → tríceps `0`). El seed actual compila sin tocarlo.
+- [x] **152.3 — Cascada `resolveMuscles`**: `muscles` manual → semilla por `externalId` (primarios 1.0, secundarios 0.4) → `muscleZones` → `muscleGroup` expandido. Las dos últimas reparten **1.0 en total**, para no multiplicar el volumen por 4. 9 tests: de los 823 con semilla, **816 resuelven por semilla y 7 por grupo** (los de `neck`).
+- [x] **152.4 — Selección 18 → 10**: `SLUG_GROUP` + prop `highlightMuscles`. La ficha de ejercicio ya resalta los músculos reales en vez del grupo entero.
+- [x] **152.5 — `muscleSnapshot`**: `Workout.muscleSnapshot` congela `exerciseId → pesos` al terminar la sesión (`saveWorkoutSession` resuelve el catálogo con `exerciseRepo.getByIds`). La lectura pasa por `musclesForWorkoutExercise`, que usa el snapshot y, si no hay, resuelve en vivo con el catálogo actual.
+- [x] **152.6 — Migración Dexie: no hace falta.** Dexie no indexa propiedades del objeto, así que un campo opcional no pide versión de esquema nueva; los entrenos previos usan el fallback en vivo. Se evita una migración de riesgo sobre datos que todavía no se leen.
+
+#### Criterio de aceptación
+
+- Test: los 873 ejercicios resuelven ≥1 slug; cada uno de los 10 grupos expande a sus slugs esperados.
+- Test: un entreno terminado conserva su mapa aunque el catálogo cambie después.
+- Migración idempotente probada con `fake-indexeddb`.
+
+#### Riesgos
+
+- Si el snapshot se llena al vuelo en vez de al terminar, el primer render de un entreno viejo lo congela con datos posiblemente incompletos.
+
+---
+
+### Fase 153 — Semilla y auditoría de ejercicios — PENDIENTE (la fase larga)
+
+**Objetivo**: subir la cobertura de precisión de **0 → 114** ejercicios (meta mínima) y **maximizarla** hacia 873, con criterio consistente y evidencia revisable.
+
+#### Tareas
+
+- [ ] **153.1 — Script de join** con Free Exercise DB por `externalId` normalizado (guion bajo → espacio, minúsculas, sin acentos). Reproducible, con el dataset fijado por versión/commit.
+- [ ] **153.2 — Informe de match** para revisión del usuario: cuántos matchean exacto, cuántos con fuzzy, cuántos quedan sin semilla, y una muestra de 20 pares para auditar el join a mano. **Nada se escribe al catálogo antes de este visto bueno.**
+- [ ] **153.3 — Conversión de vocabulario**: `primaryMuscles`/`secondaryMuscles` del dataset → `MuscleSlug`, con la tabla de alias propia. Los que no mapean se descartan, no se adivinan.
+- [ ] **153.4 — Lote 1 (los 114)**: auditar los ejercicios que usan las rutinas del seed, arrancando de la semilla. Contrato del campo: motor principal `1.0` (admite varios), asistencia real `0.4`, «el catálogo lo sugiere pero no lo trabaja» `0` explícito, irrelevante omitido.
+- [ ] **153.5 — Revisión a ciegas**: segundo pase sobre el 20 % del lote, sin ver la propuesta anterior. Se registra el desacuerdo; si supera el 20 %, se revisa el criterio antes de seguir.
+- [x] **153.6 — Invariantes automáticos**: `tests/unit/data/muscleSeed.test.ts` (6 tests): slugs válidos, sin duplicados ni solapamiento primario/secundario, ≤4 primarios y ≤12 secundarios, pesos exactos 1.0/0.4, los únicos sin primario son los 8 de `neck`, todos los ids existen en el catálogo y **el primario cae en el grupo del ejercicio** salvo los 8 abreviados documentados (abductores que el catálogo archiva como `pierna` y la semilla como `gluteal`; `volumeGroup` ya los overridea al glúteo).
+- [ ] **153.7 — Lotes 2..N**: resto del catálogo por grupos de mayor uso, mismo formato `muscles-batch-N.json` versionado.
+- [ ] **153.8 — Los 3 huérfanos**: contenido nuevo para que `tibialis`, `hip-flexors` y `serratus` puedan pintarse alguna vez. `tibialis` no tiene **ningún** ejercicio real hoy (sus 2 coincidencias son estiramiento/SMR); `hip-flexors` tiene ejercicios pero `attributeVolume` los excluye como movilidad; `serratus` tiene uno (`Dominada escapular`).
+- [x] **153.9 — Medidor de cobertura** en Ajustes: sección «Cobertura muscular» con `muscleCoverage` (precisos = semilla + manual). Estado real hoy: **816 / 873 (93 %)** — 816 por semilla, 0 manuales, 57 por zona/grupo.
+
+#### Criterio de aceptación
+
+- El informe de 153.2 está aprobado por el usuario antes de escribir datos.
+- 114/114 del lote 1 auditados; desacuerdo del pase ciego ≤ 20 %.
+- Invariantes verdes y medidor funcionando.
+- Regla de honestidad respetada: todo ejercicio ambiguo queda **sin auditar y listado**, nunca con un peso inventado.
+
+#### Riesgos
+
+- Ciclo eterno: 873 sin criterio de parada. **La meta mínima son 114**; el resto es incremental.
+- El join difuso puede meter errores silenciosos. Probado a mano: 1 de 4 nombres coincidió exacto; el resto necesitó normalizar.
+
+---
+
+### Fase 154 — Motor de fatiga por músculo — HECHA (2026-11-16) · 154.1 y 154.3-154.7 diferidas por criterio
+
+**Objetivo**: que el color signifique fatiga real por músculo, no horas desde el último entreno por grupo.
+
+**Depende de**: 152 (modelo) y 153.4 (lote 1 auditado).
+
+#### Tareas
+
+- [~] **154.1 — `levelsOf(load, thresholds?)`**: **no se implementó y no hace falta para fatiga.** Solo sirve al modo volumen/balance, que no es el modo pedido; el corte de la leyenda lo cubre `muscleFatigueLevelOf`. Queda para cuando exista ese modo.
+- [x] **154.2 — `fatigueByMuscle`**: por cada músculo, suma los pesos de cada serie de trabajo, topa la sesión en 12, normaliza 8 = 1.0, acumula cronológicamente con la vida media del músculo (24 h brazos/core, 30 h torso, 48 h piernas/lumbar) y satura con `1-exp(-v)`. Ventana de 30 días. Un músculo nunca entrenado devuelve **`null`**, no 0.
+- [ ] **154.3 — Peso por esfuerzo (RIR)**: **diferido.** Con RIR apagado —el default— no cambia un solo número.
+- [ ] **154.4 — `strengthOf` por slug**: **diferido.** Es un modo distinto (fuerza retenida), no pedido.
+- [ ] **154.5 — Re-indexar `attributeVolume`** de 12 `VolumeGroup` a 18 slugs: **diferido.** Solo lo necesita el modo volumen y toca F137 entero (targets, cobertura, señales).
+- [ ] **154.6 — kg real en peso corporal / asistidas / unilaterales**: **pendiente, sí es más exacto.** Pero afecta volumen y 1RM, no la fatiga.
+- [ ] **154.7 — Modo fuerza**: **diferido.** No pedido.
+
+#### Criterio de aceptación
+
+- Determinista con `now` inyectado; descansar nunca aumenta la fatiga.
+- Los 18 slugs devuelven valor; los sin dato devuelven `0` y se pintan como «sin datos».
+- F137 sigue verde y su cobertura no empeora.
+
+#### Riesgos
+
+- Doble modelo de volumen si 154.5 se parte: dos verdades sobre el mismo dato. Va en el mismo candidato de review que el tipo.
+- Con RIR apagado el motor es «series × peso»; decirlo en la UI para no prometer precisión que el dato no tiene.
+
+---
+
+### Fase 155 — Superficies derivadas — PENDIENTE
+
+**Objetivo**: que la nueva resolución se vea donde sirve, sin inventar producto nuevo.
+
+**Depende de**: 152 y 154.
+
+#### Tareas
+
+- [ ] **155.1 — Cobertura planeada en el editor de rutina**: qué músculos toca la rutina **antes** de entrenarla, con el mapa y el top-6.
+- [ ] **155.2 — Explorador de músculos**: conteo de ejercicios por músculo, «objetivo principal» vs «también trabaja», mejor peso histórico.
+- [ ] **155.3 — Veredicto por ejercicio en el resumen de sesión**: subir / mantener / bajar / deload. Verificado: `SessionSummaryView` hoy no lo tiene.
+- [ ] **155.4 — Desglose de discos inline por serie** + «te faltan X discos». Hoy solo existe como modal.
+- [ ] **155.5 — Heatmap anual** por tiempo o volumen, con umbrales por cuartiles.
+
+#### Criterio de aceptación
+
+Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas leen `musclesOf`/`fatigueOf`.
+
+---
+
+### Fase 156 — Cierre y verificación — PENDIENTE
+
+#### Tareas
+
+- [ ] **156.1 — Verificación en emulador** con al menos una ruta multi-segmento (`/ejercicios/:slug`, `/cuerpo`), criterio del repo: `root.children > 0`, body con texto, **0 `pageerror`**.
+- [ ] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev.
+- [ ] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados.
+- [ ] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado.
+
+#### Criterio de aceptación
+
+Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el repo.
+
+---
+
+### Fase 157 — Casos borde de la semilla muscular — PENDIENTE (diferida por el usuario, 2026-11-16)
+
+**Objetivo**: cerrar las aristas que la semilla automática deja abiertas, sin frenar la migración. El usuario decidió explícitamente dejar estos puntos para una fase propia: «de momento lo vamos a dejar como pendiente, y lo haremos mas tarde si no hay problema» · «se verifica en una fase propia».
+
+**Depende de**: 153.2 (informe de la semilla aprobado). **No bloquea** a 152 ni a 154: la cascada `muscleGroup → slugs` cubre estos casos mientras tanto.
+
+**Origen**: `docs/muscle-seed-report-2026-11-16.md` §5 y §9.
+
+#### Tareas
+
+- [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): el dataset los declara `primaryMuscles: ["neck"]`, que no es dibujable. Decidir entre mapear `neck → trapezius` (el trabajo de cuello carga trapecio superior) o dejarlos sin dato y que caigan al grupo.
+- [ ] **157.2 — Multi-primario en los 464 compuestos**: la semilla nunca trae más de un primario. Revisar los compuestos donde un segundo primario es real (prensa: cuádriceps + glúteo + aductor; cargada: cuádriceps + glúteo + trapecio) y asignar `1.0` a cada uno. Los que no se justifiquen quedan con uno solo.
+- [ ] **157.3 — `obliques`**: el dataset no tiene el concepto (todo cae en `abdominals`). Definir el criterio para separar oblicuos en rotaciones y flexión lateral, y aplicarlo sobre los ejercicios de abdomen ya auditados.
+- [ ] **157.4 — Errores del dataset**: corregir los casos detectados en la muestra (`Cadera adducción con polea` → `adductors`; `Cargada` → primario de cadena posterior mal asignado) y dejar un procedimiento para reportar nuevos.
+- [ ] **157.5 — `abductors` → `gluteal`**: confirmar si se mapea al glúteo entero (criterio de OpenGym) o se usa la zona `gluteo:medio`, que ya existe en GymLab.
+- [ ] **157.6 — Procedimiento de reporte**: cualquier ejercicio marcado como ambiguo en la auditoría (153.4) entra acá con una nota, en vez de inventarle un peso.
+
+#### Criterio de aceptación
+
+- Ningún ejercicio del catálogo queda sin primario, o queda declarado como «sin datos» a propósito.
+- Los multi-primario asignados tienen justificación anatómica escrita, no solo el nombre del ejercicio.
+- El informe de la semilla queda actualizado con las decisiones tomadas.
+
+#### Riesgos
+
+- Si 157.2 se resuelve inflando primarios, el balance del mapa se aplana: todo compuesto pinta todo. El criterio tiene que ser «motor principal», no «músculo que participa».
+
+---
+
 ## Mejoras identificadas (sin fase asignada)
 
 - **Follow-up iOS — Abrir ajustes del sistema:** el botón se oculta en iOS; falta el plugin Swift y la verificación en Xcode/Mac (no se puede compilar en este equipo).

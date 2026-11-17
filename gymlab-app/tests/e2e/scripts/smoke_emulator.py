@@ -5,9 +5,11 @@ Requiere:
   - `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`
 
 Comprueba que la app monta, que las rutas multi-segmento no quedan en pantalla
-negra y que no hay `pageerror`. No forma parte de la suite CI: es la verificación
-manual de release.
+negra, que el mapa muscular dibuja sus músculos y que el medidor de cobertura
+existe. No forma parte de la suite CI: es la verificación manual de release.
 """
+import time
+
 from playwright.sync_api import sync_playwright
 
 CDP = "http://localhost:9222"
@@ -19,6 +21,9 @@ ROUTES = [
     "/perfil/historial",
     "/estadisticas",
     "/ejercicios",
+    "/cuerpo",
+    "/ejercicios/press-de-pecho-con-barra",
+    "/ajustes",
 ]
 
 SEED_JS = """async () => {
@@ -42,6 +47,18 @@ SEED_JS = """async () => {
 }"""
 
 
+def wait_ready(page, timeout_s=90):
+    """Espera a que la app salga del gate de carga (el seed en frío puede tardar)."""
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        children = page.evaluate("document.getElementById('root')?.children.length ?? 0")
+        text = page.evaluate("document.body.innerText")
+        if children > 0 and "Cargando GymLab" not in text and "Loading GymLab" not in text:
+            return
+        page.wait_for_timeout(1000)
+    raise AssertionError("la app no salió del estado de carga")
+
+
 def main():
     errors = []
     with sync_playwright() as p:
@@ -51,27 +68,75 @@ def main():
         page.on("pageerror", lambda e: errors.append(str(e)))
 
         page.goto("https://localhost/", wait_until="domcontentloaded")
-        page.wait_for_timeout(1500)
+        wait_ready(page)
         page.evaluate(SEED_JS)
+        # El service worker sirve el bundle de la instalación anterior: sin esto se
+        # verifica una versión vieja de la app tras un `install -r`.
+        page.evaluate(
+            """async () => {
+              const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+              await Promise.all(regs.map((r) => r.unregister()));
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }"""
+        )
         page.reload(wait_until="domcontentloaded")
-        page.wait_for_timeout(2500)
+        wait_ready(page)
 
         for route in ROUTES:
             page.goto(f"https://localhost{route}", wait_until="domcontentloaded")
-            page.wait_for_timeout(1200)
+            wait_ready(page)
+            page.wait_for_timeout(600)
             root_children = page.evaluate(
                 "document.getElementById('root')?.children.length ?? 0"
             )
             body_text = page.evaluate("document.body.innerText.trim()")
             print(
-                f"{route:28} root={root_children} chars={len(body_text)} title={page.title()}"
+                f"{route:38} root={root_children} chars={len(body_text)} title={page.title()}"
             )
             assert root_children > 0, f"pantalla negra en {route}"
             assert len(body_text) > 20, f"sin contenido en {route}"
-            print(f"   {body_text[:90].replace(chr(10), ' | ')}")
+
+        # Mapa muscular (F151/F154): los 18 músculos se dibujan de verdad en la WebView.
+        page.goto("https://localhost/cuerpo", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_timeout(800)
+        muscles = page.evaluate("document.querySelectorAll('[data-muscle]').length")
+        has_chest = page.evaluate(
+            "document.querySelectorAll('[data-muscle=\"chest\"]').length"
+        )
+        print(f"mapa muscular: {muscles} paths, chest={has_chest}")
+        assert muscles >= 18, f"el mapa no dibujó los músculos ({muscles})"
+        assert has_chest >= 1, "falta el path de pecho en la vista frontal"
+
+        # Ficha de ejercicio: el mapa resalta los músculos reales del ejercicio (F152).
+        page.goto(
+            "https://localhost/ejercicios/press-de-pecho-con-barra",
+            wait_until="domcontentloaded",
+        )
+        wait_ready(page)
+        page.wait_for_timeout(800)
+        focused = page.evaluate(
+            "document.querySelectorAll('[data-muscle][aria-pressed=\"true\"]').length"
+            + " + document.querySelectorAll('[data-muscle].opacity-40').length"
+        )
+        detail_text = page.evaluate("document.body.innerText.slice(0, 120)")
+        print(f"ficha ejercicio: paths con foco={focused}")
+        assert "no encontrado" not in detail_text.lower(), "la ficha no resolvió el slug"
+        assert focused >= 1, "el mapa de la ficha no marcó ningún músculo"
+
+        # Medidor de cobertura muscular (F153.9).
+        page.goto("https://localhost/ajustes", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_timeout(800)
+        ajustes_text = page.evaluate("document.body.innerText")
+        has_coverage = "cobertura muscular" in ajustes_text.lower()
+        print("cobertura:", "SÍ" if has_coverage else "NO")
+        assert has_coverage, "falta el medidor de cobertura"
+        assert "/873" in ajustes_text, "el medidor no muestra el total del catálogo"
 
         assert not errors, f"pageerror: {errors}"
-        print("OK smoke nativo: 7 rutas, 0 pageerror")
+        print(f"OK smoke nativo: {len(ROUTES)} rutas, 0 pageerror")
         browser.close()
 
 

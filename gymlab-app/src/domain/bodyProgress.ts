@@ -1,8 +1,7 @@
 // Resúmenes puros del bloque Cuerpo y progreso: peso por rango, delta entre fechas,
 // conteo de fatiga y orden de fotos. Sin React ni Dexie.
-import type { BodyWeightEntry, FatigueLevel, MuscleGroup, ProgressPhotoEntry } from './types'
+import type { BodyWeightEntry, FatigueLevel, ProgressPhotoEntry } from './types'
 import { inRange, type StatsRange } from './dates'
-import { MUSCLE_GROUP_LABELS_ES } from './catalog'
 
 export type WeightSummary = {
   latest: BodyWeightEntry | null
@@ -71,14 +70,16 @@ export type FatigueCounts = {
   noData: number
 }
 
-// Conteo por nivel para el resumen del mapa. Los grupos sin nivel son «sin datos»,
-// no «recuperados»: el mapa no debe pintar verde/dorado sin evidencia.
-export const fatigueCounts = (
-  fatigue: Partial<Record<MuscleGroup, FatigueLevel>>,
+// Conteo por nivel para el resumen del mapa. Las claves sin nivel son «sin datos»,
+// no «recuperados»: el mapa no debe afirmar algo sin evidencia. El universo lo pasa el
+// llamador (10 grupos o 18 músculos) para que el mismo contador sirva a los dos niveles.
+export const fatigueCounts = <T extends string>(
+  fatigue: Partial<Record<T, FatigueLevel>>,
+  universe: readonly T[],
 ): FatigueCounts => {
   const counts: FatigueCounts = { fresh: 0, warm: 0, fatigued: 0, sore: 0, noData: 0 }
-  for (const group of Object.keys(MUSCLE_GROUP_LABELS_ES) as MuscleGroup[]) {
-    const level = fatigue[group]
+  for (const key of universe) {
+    const level = fatigue[key]
     if (level) counts[level] += 1
     else counts.noData += 1
   }

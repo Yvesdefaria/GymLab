@@ -11,6 +11,7 @@ import { UndoToast } from '@/components/ui/UndoToast'
 import { ExerciseMedia } from '@/components/exercise/ExerciseMedia'
 import { ExercisePrCard } from '@/components/exercise/ExercisePrCard'
 import { ExerciseMuscleCard } from '@/components/exercise/ExerciseMuscleCard'
+import { musclesOf } from '@/data/exerciseMuscles'
 import { ExerciseTechniqueCard } from '@/components/exercise/ExerciseTechniqueCard'
 import { ExerciseNoteCard } from '@/components/exercise/ExerciseNoteCard'
 import { E1rmChart } from '@/components/profile/E1rmChart'
@@ -157,7 +158,12 @@ export const EjercicioDetailPage = () => {
             </p>
           ))}
 
-          <ExerciseMuscleCard muscleGroup={exercise.muscleGroup} muscleZones={exercise.muscleZones ?? []} lang={lang} />
+          <ExerciseMuscleCard
+            muscleGroup={exercise.muscleGroup}
+            muscleZones={exercise.muscleZones ?? []}
+            muscles={musclesOf(exercise).weights}
+            lang={lang}
+          />
 
           <ExerciseTechniqueCard steps={steps} fallback={localized?.instructions ?? exercise.instructions} />
 

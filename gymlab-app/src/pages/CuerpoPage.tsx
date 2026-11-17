@@ -11,12 +11,16 @@ import { CuerpoLinks } from '@/components/body/CuerpoLinks'
 import { CuerpoSelected } from '@/components/body/CuerpoSelected'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useAchievementsData } from '@/hooks/useAchievementsData'
-import { fatigueMap, lastTrainedByMuscle } from '@/domain/muscleFatigue'
+import { useMetaValue } from '@/hooks/useMetaValue'
+import { BODY_SEX_KEY } from '@/domain/profileMeta'
+import { fatigueByMuscle, groupLevelsFromMuscles, lastTrainedByMuscle, muscleFatigueLevelOf } from '@/domain/muscleFatigue'
 import { fatigueCounts } from '@/domain/bodyProgress'
 import { MUSCLE_GROUPS } from '@/domain/catalog'
+import { MUSCLE_SLUGS, type MuscleSlug } from '@/domain/muscleMap'
+import { musclesForWorkoutExercise } from '@/data/exerciseMuscles'
 import { urlEnum, useUrlState } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
-import type { MuscleGroup } from '@/domain/types'
+import type { FatigueLevel, MuscleGroup, Sex } from '@/domain/types'
 import { diffLocalDays, toLocalDateStr } from '@/domain/dates'
 
 // Vista y músculo en la URL (F134/T3): sobreviven a abrir un detalle y volver.
@@ -36,17 +40,40 @@ export const CuerpoPage = () => {
   useScrollRestoration()
 
   const { exercises } = useExerciseCatalog()
+  // Silueta acorde al sexo del perfil; sin dato, la masculina (igual que el default del producto).
+  const bodySex = useMetaValue<Sex | null>(BODY_SEX_KEY, null)
   // Workouts y series completadas vienen de la capa única; el mapa muscular ya está
   // resuelto ahí (exerciseMuscles), así que no se reconstruye desde el catálogo.
   const { workouts, completedSets, exerciseMuscles } = useAchievementsData()
 
-  // Fatiga derivada de entrenos: último día por músculo y mapa de fatiga para la silueta.
+  // Fatiga por músculo: dosis acumulada con decaimiento, no horas desde el último entreno.
+  // El reparto sale del snapshot congelado del entreno y, si no hay, del catálogo actual.
+  const exercisesById = useMemo(() => new Map(exercises.map((e) => [e.id, e] as const)), [exercises])
+  const workoutsById = useMemo(() => new Map(workouts.map((w) => [w.id, w] as const)), [workouts])
+  const musclesFatigue = useMemo(
+    () =>
+      fatigueByMuscle(completedSets, workoutsById, (exerciseId, workout) => {
+        const exercise = exercisesById.get(exerciseId)
+        return exercise ? musclesForWorkoutExercise(workout.muscleSnapshot, exercise) : {}
+      }),
+    [completedSets, workoutsById, exercisesById],
+  )
+  const slugLevels = useMemo(() => {
+    const levels: Partial<Record<MuscleSlug, FatigueLevel>> = {}
+    for (const slug of MUSCLE_SLUGS) {
+      const level = muscleFatigueLevelOf(musclesFatigue[slug])
+      if (level) levels[slug] = level
+    }
+    return levels
+  }, [musclesFatigue])
+  // El grupo vale lo que su músculo más fatigado: el detalle no inventa un dato de grupo.
+  const fatigue = useMemo(() => groupLevelsFromMuscles(slugLevels), [slugLevels])
+  const counts = useMemo(() => fatigueCounts(slugLevels, MUSCLE_SLUGS), [slugLevels])
+  // Último día por grupo, para el «hace X días» del detalle.
   const lastBy = useMemo(
     () => lastTrainedByMuscle(workouts, completedSets, exerciseMuscles),
     [workouts, completedSets, exerciseMuscles],
   )
-  const fatigue = useMemo(() => fatigueMap(lastBy), [lastBy])
-  const counts = useMemo(() => fatigueCounts(fatigue), [fatigue])
 
   // Detalle del músculo seleccionado: ejercicios del grupo y días desde el último entreno.
   const groupExercises = selected
@@ -59,7 +86,7 @@ export const CuerpoPage = () => {
 
   // Resumen honesto: los grupos sin datos no cuentan como recuperados.
   const summary = useMemo(() => {
-    if (counts.noData === 10) return t('cuerpo.sinDatosFatiga')
+    if (counts.noData === MUSCLE_SLUGS.length) return t('cuerpo.sinDatosFatiga')
     const parts: string[] = []
     if (counts.fresh) parts.push(t('cuerpo.recuperados', { count: counts.fresh }))
     if (counts.warm) parts.push(t('cuerpo.activos', { count: counts.warm }))
@@ -101,7 +128,9 @@ export const CuerpoPage = () => {
 
         <MuscleDummy
           fatigue={fatigue}
+          slugLevels={slugLevels}
           view={view}
+          body={bodySex ?? 'male'}
           selected={selected}
           onSelect={(mg) => setSelected(selected === mg ? null : mg)}
         />
