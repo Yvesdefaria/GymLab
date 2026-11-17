@@ -64,6 +64,11 @@ describe('RoutineCoverageSheet', () => {
     expect(screen.getByText('Los 10 principales tienen trabajo directo.')).toBeTruthy()
   })
 
+  it('con un solo día usa el singular', () => {
+    render(<RoutineCoverageSheet coverage={coverage({ dayCount: 1 })} onClose={() => {}} />)
+    expect(screen.getByText('42 series planificadas · 1 día')).toBeTruthy()
+  })
+
   it('con la rutina vacía muestra el estado vacío', () => {
     render(
       <RoutineCoverageSheet

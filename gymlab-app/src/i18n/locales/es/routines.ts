@@ -77,6 +77,7 @@ export const routines = {
       coberturaContador: '{{count}} sin series',
       coberturaTitulo: 'Cobertura planeada',
       coberturaResumen: '{{series}} series planificadas · {{count}} días',
+      coberturaResumenUnDia: '{{series}} series planificadas · 1 día',
       coberturaMapaFrente: 'Frente',
       coberturaMapaEspalda: 'Espalda',
       coberturaLeyendaDirectas: 'Series directas',

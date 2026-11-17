@@ -45,10 +45,12 @@ export const RoutineCoverageSheet = ({ coverage, onClose }: Props) => {
             <h2 className="font-display text-lg font-bold text-fg">{title}</h2>
             {coverage.ready && !empty ? (
               <p className="mt-1 text-xs text-muted">
-                {t('rutinas.builder.coberturaResumen', {
-                  series: coverage.plannedSets,
-                  count: coverage.dayCount,
-                })}
+                {coverage.dayCount === 1
+                  ? t('rutinas.builder.coberturaResumenUnDia', { series: coverage.plannedSets })
+                  : t('rutinas.builder.coberturaResumen', {
+                      series: coverage.plannedSets,
+                      count: coverage.dayCount,
+                    })}
               </p>
             ) : null}
           </div>
