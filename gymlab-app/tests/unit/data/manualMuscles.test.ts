@@ -11,7 +11,7 @@ const manual = catalog.filter((e) => e.muscles)
 
 describe('muscles manuales del catálogo', () => {
   it('todo `muscles` usa slugs válidos y pesos del contrato', () => {
-    expect(manual.length).toBeGreaterThanOrEqual(59)
+    expect(manual.length).toBeGreaterThanOrEqual(61)
     for (const ex of manual) {
       const entries = Object.entries(ex.muscles!)
       expect(entries.length).toBeGreaterThan(0)
@@ -31,6 +31,8 @@ describe('muscles manuales del catálogo', () => {
     expect(of(1540)?.['lower-back']).toBe(1)
     expect(of(43)).toEqual({ chest: 1, 'upper-back': 0.4, triceps: 0.4 })
     expect(of(52)).toEqual({ obliques: 1, abs: 0.4, gluteal: 0.4 })
+    expect(of(50)).toEqual({ deltoids: 1, trapezius: 0.4 })
+    expect(of(51)).toEqual({ triceps: 1 })
     expect(of(1587)).toBeUndefined()
   })
 })

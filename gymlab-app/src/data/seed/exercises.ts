@@ -212,8 +212,8 @@ export const seedExercises: Exercise[] = [
   },
   { id: 48, muscles: { calves: 1 }, slug: 'gemelo-de-pie', name: 'Elevación de gemelos de pie', muscleGroup: 'pierna', equipment: ['maquina'], instructions: 'Sube sobre la punta de los pies a rango completo.', imageUrls: img('gemelo-de-pie'), muscleZones: ['pierna:gemelo'] },
   { id: 49, muscles: { abs: 1 }, slug: 'crunch-polea', name: 'Crunch en polea', muscleGroup: 'abdomen', equipment: ['polea'], instructions: 'De rodillas, flexiona el tronco llevando los codos a las rodillas.', imageUrls: img('crunch-polea') },
-  { id: 50, slug: 'remo-al-menton', name: 'Remo al mentón', muscleGroup: 'trapecios', equipment: ['barra'], instructions: 'Tira de la barra hacia el mentón con codos altos.', imageUrls: img('remo-al-menton') },
-  { id: 51, slug: 'patada-triceps', name: 'Patada de tríceps', muscleGroup: 'triceps', equipment: ['mancuernas'], instructions: 'Torso inclinado, extiende el brazo atrás sin mover el codo.', imageUrls: img('patada-triceps') },
+  { id: 50, muscles: { deltoids: 1, trapezius: 0.4 }, slug: 'remo-al-menton', name: 'Remo al mentón', muscleGroup: 'trapecios', equipment: ['barra'], instructions: 'Tira de la barra hacia el mentón con codos altos.', imageUrls: img('remo-al-menton') },
+  { id: 51, muscles: { triceps: 1 }, slug: 'patada-triceps', name: 'Patada de tríceps', muscleGroup: 'triceps', equipment: ['mancuernas'], instructions: 'Torso inclinado, extiende el brazo atrás sin mover el codo.', imageUrls: img('patada-triceps') },
   {
     id: 52, muscles: { obliques: 1, abs: 0.4, gluteal: 0.4 },
     slug: 'plancha-lateral',

@@ -1,9 +1,9 @@
 # Auditoría del lote 1 — los 114 ejercicios de las rutinas (F153.4)
 
 - **Fecha:** 2026-11-17
-- **Estado:** **APLICADA (2026-11-17)**. Los 59 repartos están escritos como `muscles` en el catálogo; la cobertura de precisión pasó de **816/873 (93 %)** a **864/873 (99 %)** — 59 manuales, 805 por semilla, 9 por grupo. Las tablas de abajo se conservan como registro de la propuesta aprobada.
+- **Estado:** **APLICADA (2026-11-17)**. Los 59 repartos del lote están escritos como `muscles` en el catálogo y se sumaron los 2 base que quedaban sin precisión (50, 51): **61 manuales**. La cobertura de precisión pasó de **816/873 (93 %)** a **866/873 (99 %)** — 61 manuales, 805 por semilla, 7 por grupo (todos `neck`, diferidos a 157.1). Las tablas de abajo se conservan como registro de la propuesta aprobada.
 - **Alcance:** los **114 ejercicios distintos** que usan las rutinas del seed (`seedRoutineItems`): 66 llegan con semilla y 48 no tienen semilla (18 resolvían por zonas y 30 por grupo).
-- **Aplicación:** 48 manuales + 11 correcciones sobre la semilla = **59 `muscles`**. `1767` queda como estaba (decisión #1: manda la semilla) y `1587` sigue sin auditar.
+- **Aplicación:** 48 manuales + 11 correcciones sobre la semilla = **59 `muscles`**; más 50 Remo al mentón y 51 Patada de tríceps (base, fuera del lote). `1767` queda como estaba (decisión #1: manda la semilla) y `1587` sigue sin auditar.
 - **Contrato:** motor principal `1.0`, asistencia real `0.4`, `0` explícito solo donde el catálogo/nombre lo sugiere y el ejercicio no lo trabaja, omitido si es irrelevante.
 - **Modelo:** un primario por ejercicio, como la semilla, porque el multi-primario sigue diferido (decisión #3). Los compuestos afectados quedan marcados.
 - **Reproducción:** volcado temporal sobre `seedRoutines`/`seedRoutineItems`/`MUSCLE_SEED` + `musclesOf`. Sin cambios de código ni de datos.
@@ -227,6 +227,6 @@ Búsqueda pedida por el usuario para los casos con duda. La evidencia **revirti�
 
 ## 5. Qué sigue
 
-1. ~~Aprobación de esta tabla~~ **Hecha y aplicada el 2026-11-17**: 59 `muscles` en el catálogo, cobertura **864/873 (99 %)**; invariantes en `tests/unit/data/manualMuscles.test.ts`.
+1. ~~Aprobación de esta tabla~~ **Hecha y aplicada el 2026-11-17**: 59 `muscles` en el catálogo, cobertura **864/873 (99 %)**; invariantes en `tests/unit/data/manualMuscles.test.ts`. Además se auditaron los dos base que quedaban sin precisión (50 Remo al mentón, 51 Patada de tríceps): **866/873 (99 %)**; los **7 de `neck`** (1335, 1336, 1414, 1415, 1446, 1605, 1627) quedan pendientes de la decisión #2, diferida a 157.1.
 2. **153.5 — pase ciego del 20 %** sobre este lote: bloqueado, requiere un auditor independiente (el runtime denegó el permiso de subagentes).
 3. 153.7 (lotes 2..N) y 153.8 (contenido para `serratus` y `tibialis`). Quedan 9 ejercicios sin precisión: todos resuelven por grupo y están fuera del lote 1.
