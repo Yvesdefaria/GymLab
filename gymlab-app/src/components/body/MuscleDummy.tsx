@@ -44,8 +44,8 @@ const SELECTED_FILL = 'fill-gold-bright/55'
 const LEGEND: { key: FatigueLevel | 'noData'; dot: string }[] = [
   { key: 'fresh', dot: 'bg-muted/25 border-border' },
   { key: 'warm', dot: 'bg-gold/25 border-gold/60' },
-  { key: 'fatigued', dot: 'bg-gold/55 border-gold' },
-  { key: 'sore', dot: 'bg-danger/35 border-danger' },
+  { key: 'fatigued', dot: 'bg-gold/40 border-gold' },
+  { key: 'sore', dot: 'bg-danger/55 border-danger' },
   { key: 'noData', dot: 'bg-muted/10 border-border/60' },
 ]
 

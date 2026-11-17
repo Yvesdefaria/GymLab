@@ -220,7 +220,7 @@ python tests/e2e/scripts/verify_muscle_map.py
 | Riesgo | Detalle |
 |---|---|
 | Precache PWA | +40,92 kB gzip por instalación |
-| 8 paletas × 2 temas | **verificado 2026-11-17** (son 6 paletas reales; ver §12). Único defecto: la rampa de fatiga se invierte en `crimson` porque gold y danger comparten rojo |
+| 8 paletas × 2 temas | **verificado 2026-11-17** (son 6 paletas reales; ver §12). La rampa de fatiga ya se lee de menor a mayor también en `crimson` |
 | Datos de la semilla | 1 primario por ejercicio, sin oblicuos/serrato/flexores/tibial; 93 % de cobertura de precisión |
 | `verify_muscle_map.py` | inyecta filas con ids `990001+` y las borra al final; si alguna vez existieran datos reales con esos ids, los pisaría |
 | Modo volumen | `attributeVolume` sigue en 12 bandas; si se pide el modo volumen, hay que re-indexarlo y quedan dos modelos hasta entonces |
@@ -233,6 +233,6 @@ Hecha con Playwright sobre el dev server (no emulador), inyectando 4 entrenos qu
 
 - **Cobertura real: 6 paletas × 2 temas = 12 combinaciones** (el handoff decía 8; `PALETTES` tiene 6: gold, energy, crimson, electric, violet, gray).
 - **Resultado objetivo:** en las 12, los 5 estados dan `fill` computado distinto entre sí y distinto de la silueta; 0 `pageerror`.
-- **Defecto encontrado — `crimson` (noche y día):** `--color-gold` y `--color-danger` son el mismo rojo (`#e5484d` noche / `#b91c1c` día), así que `fatigued` (`fill-gold/55`) queda **más intenso que `sore`** (`fill-danger/35`). La rampa neutro → dorado → rojo se invierte en esa paleta y los dos estados más altos comparten tono. Las otras 5 paletas están bien.
+- **Defecto encontrado (corregido en la misma sesión) — `crimson` (noche y día):** `--color-gold` y `--color-danger` son el mismo rojo (`#e5484d` noche / `#b91c1c` día), así que con los valores iniciales (`fatigued` `gold/55`, `sore` `danger/35`) el estado más grave se veía **más leve**. Ahora la rampa ordena por alfa —`fresh` 25 %, `warm` 25 %, `fatigued` 40 %, `sore` 55 %— y la severidad se lee de menor a mayor en todas las paletas. Test de monotonía en `muscleFatigueByMuscle.test.ts`.
 - **Observación menor:** `fresh` (`muted/25`) vs `noData` (`muted/10`) difieren solo en alfa; en noche se distinguen apenas. Es por diseño («sin datos» ≠ «recuperado»), no es defecto.
 - Capturas: `%TEMP%\opencode\palette-check\*.png` (scratch, no versionado).

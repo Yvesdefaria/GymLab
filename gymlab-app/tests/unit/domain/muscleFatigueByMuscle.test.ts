@@ -6,6 +6,7 @@ import {
   FATIGUE_MAX_SETS_PER_SESSION,
   FATIGUE_SETS_PER_UNIT,
   fatigueByMuscle,
+  fatigueColorClass,
   fatigueHalfLifeHours,
   groupLevelsFromMuscles,
   muscleFatigueLevelOf,
@@ -118,5 +119,17 @@ describe('groupLevelsFromMuscles', () => {
 
   it('sin músculos con dato no inventa grupos', () => {
     expect(groupLevelsFromMuscles({})).toEqual({})
+  })
+})
+
+describe('fatigueColorClass', () => {
+  it('la intensidad del relleno nunca contradice la severidad', () => {
+    // En crimson `gold` y `danger` son el mismo rojo: si el alfa de `sore` no supera al de
+    // `fatigued`, el estado más grave se ve más leve y la rampa se invierte.
+    const alpha = (level: keyof typeof fatigueColorClass) =>
+      Number(fatigueColorClass[level].split('/')[1])
+    expect(alpha('fresh')).toBeLessThanOrEqual(alpha('warm'))
+    expect(alpha('warm')).toBeLessThan(alpha('fatigued'))
+    expect(alpha('fatigued')).toBeLessThan(alpha('sore'))
   })
 })

@@ -65,13 +65,15 @@ export const fatigueMap = (
 // Clases de color por nivel de fatiga, para pintar el mapa muscular.
 // Escala semántica: neutro (recuperado) → dorado (activo/fatigado) → rojo (muy reciente).
 // El verde queda reservado a meta/PR/cumplido y no se usa para fatiga.
+// El alfa sube con la severidad a propósito: en la paleta crimson `gold` y `danger` son el
+// mismo rojo, y sin este orden el estado más grave se vería más leve que el anterior.
 // Solo relleno: el contorno lo pone el mapa (hairline del color del fondo para separar
 // músculos vecinos), para no pisar la selección.
 export const fatigueColorClass: Record<FatigueLevel, string> = {
   fresh: 'fill-muted/25',
   warm: 'fill-gold/25',
-  fatigued: 'fill-gold/55',
-  sore: 'fill-danger/35',
+  fatigued: 'fill-gold/40',
+  sore: 'fill-danger/55',
 }
 
 // --- Fatiga por músculo (F154) ---------------------------------------------------------
