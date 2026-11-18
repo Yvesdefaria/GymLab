@@ -660,7 +660,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 155 — Superficies derivadas — PENDIENTE
+### Fase 155 — Superficies derivadas — HECHA (2026-11-18)
 
 **Objetivo**: que la nueva resolución se vea donde sirve, sin inventar producto nuevo.
 

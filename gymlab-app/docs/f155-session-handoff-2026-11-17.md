@@ -4,6 +4,7 @@
 - **Rama:** `main` · base `137a8d94` · último commit **`460a0b25`**
 - **Working tree:** tracked limpio. Queda ruido **untracked fuera de `gymlab-app`** (`.claude/`, `.config/`, `.opencode/`, `reports/`, `*.bak`): es tooling, no se commitea.
 - **Documento anterior (leer primero si hace falta contexto):** `docs/muscle-dummy-handoff-2026-11-17.md` (mapa muscular, F151-F154).
+- **Actualización 2026-11-18:** F155.5 y **F156 cerradas**. Para retomar, usar **`docs/f156-heatmap-session-handoff-2026-11-18.md`**; este documento queda como historial de la sesión del 17.
 - **Verificación al cerrar:** `npm run build` limpio · suite **274 archivos / 2414 passed + 1 skipped** · emulador Pixel_10 API 37 **corriendo** (app instalada con el build de F155.2; F155.3/F155.4 no se instalaron).
 - **Verificación posterior (2026-11-18):** build actual instalado en Pixel_10 y **F155.3 + F155.4 verificadas en el emulador** (ver tabla).
 
@@ -54,7 +55,7 @@
 | 155.2 Explorador de músculos | ✅ `/musculos` + `/musculos/:slug`; entrada desde `/cuerpo`; verificado en emulador (multi-segmento y slug inválido) |
 | 155.3 Veredicto por ejercicio en el resumen | ✅ regla aprobada (OpenGym + ACSM); `planSnapshot`; **verificado en emulador** (4×8 @60 → «Subir» 62.5 kg · 5-8; sesión libre → «Sin plan registrado») |
 | 155.4 Discos inline por serie | ✅ `PlateLine` bajo cada serie de barra; **verificado en emulador** (61 kg → «faltan 1 kg», 60 → discos, 20 → «Solo barra»); faltante en **kg** |
-| 155.5 Heatmap anual | ⬜ **pendiente** (tiempo o volumen, cuartiles) |
+| 155.5 Heatmap anual | ✅ `/calendario` con 53×7, minutos y cuartiles; verificado en emulador (ver handoff del 18) |
 
 ### Specs
 - `docs/superpowers/specs/2026-11-17-f155-1-cobertura-planeada-design.md`
@@ -74,9 +75,7 @@ Tope = `targetReps`; base = tope−3. Series del plan, sin warmups; extra no mue
 
 ## 4. Lo que queda (en orden sugerido)
 
-1. **F155.5 — Heatmap anual.**
-   - Decisiones abiertas: dónde vive (Estadísticas vs Calendario), métrica por defecto (tiempo o volumen), umbrales por cuartiles, si el tap muestra el día.
-   - Propuesta: sección en `/estadisticas`, toggle tiempo/volumen, grid 53×7, cuartiles sobre días con actividad, tooltip/día seleccionado. Dominio puro + hook + componente; tests.
+1. **F155.5 — Heatmap anual.** ✅ hecho el 2026-11-18 (commit `83843423`): `/calendario`, 53×7, minutos y cuartiles; spec `docs/superpowers/specs/2026-11-18-f155-5-heatmap-anual-design.md`.
 2. **Inventario de discos (follow-up de F155.4).** Si se quiere «faltan X discos» literal: pares por tamaño en Ajustes (default estándar), `plateStack` con faltante, `PlateLine`/modal. Hoy el faltante es en kg porque no hay inventario.
 3. **Verificar F155.3 y F155.4 en el emulador.** ✅ hecho el 2026-11-18 (build actual en Pixel_10).
    - F155.3: 4×8 @60 completadas → «Subir» 62.5 kg · 5-8; plantilla rápida sin plan → «Sin plan registrado».
