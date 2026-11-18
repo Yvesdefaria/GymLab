@@ -684,10 +684,10 @@ Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas 
 
 #### Tareas
 
-- [ ] **156.1 — Verificación en emulador** con al menos una ruta multi-segmento (`/ejercicios/:slug`, `/cuerpo`), criterio del repo: `root.children > 0`, body con texto, **0 `pageerror`**.
-- [ ] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev.
-- [ ] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados.
-- [ ] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado y **pantalla de licencias dentro de la app** (Ajustes → Acerca de): MIT de MuscleMap y Unlicense de Free Exercise DB, con el aviso de `legal/TERCEROS.md`. Pendiente no bloqueante.
+- [x] **156.1 — Verificación en emulador** con al menos una ruta multi-segmento (`/ejercicios/:slug`, `/cuerpo`), criterio del repo: `root.children > 0`, body con texto, **0 `pageerror`**. Hecho el 2026-11-18 en Pixel_10 API 37 con el APK: `/cuerpo`, `/ejercicios/press-de-pecho-con-barra`, `/musculos/chest`, `/estadisticas` y `/calendario` con `root=1`, texto visible y 0 `pageerror`.
+- [ ] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev. Medido en el **emulador** (build de producción): mediana **217 ms**, peor 278 ms, 0 longtasks (`/mas` → `/cuerpo`). **Falta el hardware físico** (no hay dispositivo conectado); el dato del emulador es indicativo.
+- [x] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados. Hecho: entrada de cierre F156 en `[Unreleased] → Changed` y checkboxes 156.1/156.3 actualizados con la evidencia del emulador.
+- [ ] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado y **pantalla de licencias dentro de la app** (Ajustes → Acerca de): MIT de MuscleMap y Unlicense de Free Exercise DB, con el aviso de `legal/TERCEROS.md`. Pendiente no bloqueante. **Nota:** `legal/TERCEROS.md` todavía no existe en el repo.
 
 #### Criterio de aceptación
 
