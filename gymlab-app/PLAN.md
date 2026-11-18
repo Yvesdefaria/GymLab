@@ -680,7 +680,7 @@ Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas 
 
 ---
 
-### Fase 156 — Cierre y verificación — PENDIENTE
+### Fase 156 — Cierre y verificación — HECHA (2026-11-18) · 156.2 en hardware pendiente
 
 #### Tareas
 
