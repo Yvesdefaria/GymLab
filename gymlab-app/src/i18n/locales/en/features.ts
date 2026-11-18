@@ -27,6 +27,16 @@
     volumen: 'Volume',
     programa: 'Program',
     sinEntrenosSemana: 'No workouts this week',
+    anio: 'Year',
+    heatmapResumen_one: '{{count}} workout',
+    heatmapResumen_other: '{{count}} workouts',
+    heatmapMenos: 'Less',
+    heatmapMas: 'More',
+    heatmapArrastra: 'drag →',
+    heatmapSinSeleccion: 'Tap a day',
+    heatmapMinutos: '{{min}} min',
+    heatmapNivel: 'level {{n}}/4',
+    heatmapAria: 'Last 365 days: {{dias}} active days and {{horas}} h trained',
   },
 
   insights: {

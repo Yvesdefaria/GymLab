@@ -1,6 +1,7 @@
 // Construcción de rejillas de calendario, progreso del programa activo y estimación de duración de sesiones.
 import type { ActiveProgram, Workout } from './types'
 import { addLocalDays, toLocalDateStr, weekdayOf } from './dates'
+import { workoutDurationMin } from './workouts'
 import { volumeOf, type VolumeByWorkout } from './volume'
 
 export type CalendarDayStatus = 'rest' | 'scheduled' | 'done' | 'done-scheduled'
@@ -11,6 +12,23 @@ export interface CalendarDay {
   routineDayIndex: number | null
 }
 
+// Fecha local de un entreno con el mismo fallback en todo el módulo (localDate → finishedAt → startedAt).
+// localDate es obligatorio al guardar, pero los datos legacy pueden no tenerlo.
+interface DatedWorkout {
+  localDate?: string
+  startedAt: string
+  finishedAt?: string | null
+}
+
+const workoutLocalDate = (w: DatedWorkout): string | null =>
+  w.localDate
+    ? w.localDate.slice(0, 10)
+    : w.finishedAt
+      ? toLocalDateStr(new Date(w.finishedAt))
+      : w.startedAt
+        ? toLocalDateStr(new Date(w.startedAt))
+        : null
+
 // F132.2 — volumen por fecha local para la intensidad del calendario circular.
 // Suma sesiones del mismo día y usa la misma resolución de fecha que trainedLocalDates.
 export const volumeByLocalDate = (
@@ -19,13 +37,7 @@ export const volumeByLocalDate = (
 ): Map<string, number> => {
   const map = new Map<string, number>()
   for (const w of workouts) {
-    const date = w.localDate
-      ? w.localDate.slice(0, 10)
-      : w.finishedAt
-        ? toLocalDateStr(new Date(w.finishedAt))
-        : w.startedAt
-          ? toLocalDateStr(new Date(w.startedAt))
-          : null
+    const date = workoutLocalDate(w)
     if (!date) continue
     map.set(date, (map.get(date) ?? 0) + volumeOf(w, volumes))
   }
@@ -36,9 +48,8 @@ export const volumeByLocalDate = (
 export const trainedLocalDates = (workouts: Pick<Workout, 'localDate' | 'startedAt' | 'finishedAt'>[]): Set<string> => {
   const set = new Set<string>()
   for (const w of workouts) {
-    if (w.localDate) set.add(w.localDate.slice(0, 10))
-    else if (w.finishedAt) set.add(toLocalDateStr(new Date(w.finishedAt)))
-    else if (w.startedAt) set.add(toLocalDateStr(new Date(w.startedAt)))
+    const date = workoutLocalDate(w)
+    if (date) set.add(date)
   }
   return set
 }
@@ -109,6 +120,90 @@ export const buildWeekGrid = (
     result.push(buildCalendarDay(toLocalDateStr(date), trained, program, daysCount))
   }
   return result
+}
+
+// F155.5 — heatmap anual: 53 semanas (lunes→domingo) con los minutos entrenados por día.
+// La intensidad sale de cuartiles sobre los días activos de la ventana: sin umbrales
+// absolutos inventados. Con menos de 4 días activos no hay cuartiles (nivel 2 parejo).
+export type HeatmapLevel = 0 | 1 | 2 | 3 | 4
+
+export interface HeatmapDay {
+  date: string
+  minutes: number
+  level: HeatmapLevel
+  future: boolean
+}
+
+export interface YearHeatmap {
+  weeks: HeatmapDay[][]
+  activeDays: number
+  totalMinutes: number
+  thresholds: { q25: number; q50: number; q75: number } | null
+}
+
+export const HEATMAP_DAYS = 365
+
+const quantile = (sorted: readonly number[], p: number): number =>
+  sorted[Math.floor(p * (sorted.length - 1))] ?? 0
+
+export const buildYearHeatmap = (
+  workouts: readonly DatedWorkout[],
+  today: string,
+): YearHeatmap => {
+  const windowStart = addLocalDays(today, -(HEATMAP_DAYS - 1))
+  const minutesByDate = new Map<string, number>()
+  for (const w of workouts) {
+    const date = workoutLocalDate(w)
+    if (!date || date < windowStart || date > today) continue
+    const minutes = workoutDurationMin({ startedAt: w.startedAt, finishedAt: w.finishedAt ?? null })
+    if (minutes == null) continue
+    minutesByDate.set(date, (minutesByDate.get(date) ?? 0) + minutes)
+  }
+
+  const pad = (weekdayOf(windowStart) + 6) % 7
+  const firstMonday = addLocalDays(windowStart, -pad)
+  const tail = 6 - ((weekdayOf(today) + 6) % 7)
+  const days: HeatmapDay[] = []
+  for (let offset = 0; offset < pad + HEATMAP_DAYS + tail; offset++) {
+    const date = addLocalDays(firstMonday, offset)
+    const future = date > today
+    days.push({ date, minutes: future ? 0 : (minutesByDate.get(date) ?? 0), level: 0, future })
+  }
+
+  const activeMinutes = days
+    .filter((day) => day.minutes > 0)
+    .map((day) => day.minutes)
+    .sort((a, b) => a - b)
+  const thresholds =
+    activeMinutes.length >= 4
+      ? {
+          q25: quantile(activeMinutes, 0.25),
+          q50: quantile(activeMinutes, 0.5),
+          q75: quantile(activeMinutes, 0.75),
+        }
+      : null
+
+  const levelFor = (minutes: number): HeatmapLevel => {
+    if (minutes <= 0) return 0
+    if (!thresholds) return 2
+    if (minutes <= thresholds.q25) return 1
+    if (minutes <= thresholds.q50) return 2
+    if (minutes <= thresholds.q75) return 3
+    return 4
+  }
+
+  const leveled = days.map((day) => (day.future ? day : { ...day, level: levelFor(day.minutes) }))
+  const weeks: HeatmapDay[][] = []
+  for (let index = 0; index < leveled.length; index += 7) {
+    weeks.push(leveled.slice(index, index + 7))
+  }
+
+  return {
+    weeks,
+    activeDays: activeMinutes.length,
+    totalMinutes: activeMinutes.reduce((sum, minutes) => sum + minutes, 0),
+    thresholds,
+  }
 }
 
 // Estimación en minutos: tiempo de series (set + descanso) más un margen por cambio de ejercicio.

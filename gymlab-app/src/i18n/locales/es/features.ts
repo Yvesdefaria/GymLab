@@ -27,6 +27,16 @@
     volumen: 'Volumen',
     programa: 'Programa',
     sinEntrenosSemana: 'Sin entrenos esta semana',
+    anio: 'Año',
+    heatmapResumen_one: '{{count}} entreno',
+    heatmapResumen_other: '{{count}} entrenos',
+    heatmapMenos: 'Menos',
+    heatmapMas: 'Más',
+    heatmapArrastra: 'arrastrá →',
+    heatmapSinSeleccion: 'Tocá un día',
+    heatmapMinutos: '{{min}} min',
+    heatmapNivel: 'nivel {{n}}/4',
+    heatmapAria: 'Últimos 365 días: {{dias}} días activos y {{horas}} h entrenadas',
   },
 
   insights: {

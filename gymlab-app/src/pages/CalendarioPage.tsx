@@ -5,7 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
 import { MonthCalendar } from '@/components/calendar/MonthCalendar'
-import { buildWeekGrid, trainedLocalDates, volumeByLocalDate } from '@/domain/calendar'
+import { YearHeatmap } from '@/components/calendar/YearHeatmap'
+import {
+  buildWeekGrid,
+  buildYearHeatmap,
+  trainedLocalDates,
+  volumeByLocalDate,
+} from '@/domain/calendar'
 import { toLocalDateStr } from '@/domain/dates'
 import { useWorkouts } from '@/hooks/useWorkouts'
 import { useWorkoutVolumes } from '@/hooks/useWorkoutVolumes'
@@ -35,6 +41,8 @@ export const CalendarioPage = () => {
   }, [trained])
 
   const today = toLocalDateStr()
+  // F155.5: heatmap anual de los últimos 365 días (misma fuente de workouts que el mes).
+  const heatmap = useMemo(() => buildYearHeatmap(workouts, today), [workouts, today])
   const weekRows = useMemo(
     () =>
       buildWeekGrid(new Date(), trained, program ?? null, routine?.daysCount ?? 0).filter(
@@ -63,6 +71,8 @@ export const CalendarioPage = () => {
           program={program ?? null}
           routineDaysCount={routine?.daysCount ?? 0}
         />
+
+        <YearHeatmap data={heatmap} />
 
         <section data-testid="cal-week-list" className="border-t border-border/40 pt-4">
           <p className="kicker mb-2">{t('calendario.estaSemana')}</p>
