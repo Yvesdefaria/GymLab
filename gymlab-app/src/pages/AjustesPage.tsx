@@ -17,6 +17,7 @@ import { GeneralSection } from '@/components/settings/GeneralSection'
 import { MuscleCoverageSection } from '@/components/settings/MuscleCoverageSection'
 import { HelpSection } from '@/components/settings/HelpSection'
 import { DataSection } from '@/components/settings/DataSection'
+import { AboutSection } from '@/components/settings/AboutSection'
 import { DangerZoneSection } from '@/components/settings/DangerZoneSection'
 import { ReportBugSection } from '@/components/settings/ReportBugSection'
 import { TelemetrySection } from '@/components/settings/TelemetrySection'
@@ -76,6 +77,8 @@ export const AjustesPage = () => {
           </Link>
           <p className="pb-1 pt-2 text-[11px] leading-relaxed text-muted">{t('ajustes.creditosFotos')}</p>
         </section>
+
+        <AboutSection />
 
         <DangerZoneSection />
 
