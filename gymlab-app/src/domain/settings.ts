@@ -1,5 +1,6 @@
 // Tipos y valores por defecto de la configuración de la app, más utilidades de conversión de unidades (kg/lb).
 import type { AppLanguage } from './onboarding'
+import type { PlateInventory } from './calculators/plates'
 import type { TimeFormat } from '@/lib/duration'
 
 export type Units = 'kg' | 'lb'
@@ -48,6 +49,10 @@ export interface AppSettings {
 
   // Envío de datos pseudónimos de uso (Sentry + PostHog). Por defecto OFF; OFF silencia todo envío.
   telemetry: boolean
+
+  // Inventario de discos (F155.6): pares por medida en kg. Ausente = sin inventario
+  // (el faltante se muestra en kg). Presente (aunque sea {}) = modo discos.
+  plateInventory?: PlateInventory
 }
 
 // Valores por defecto aplicados la primera vez que se abre la app.

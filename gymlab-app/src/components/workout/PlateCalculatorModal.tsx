@@ -8,6 +8,7 @@ import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { applyUnits, formatUnits, parseWeightToKg } from '@/domain/settings'
 import { clamp } from '@/domain/numberGuard'
 import { DecimalInput } from '@/components/ui/DecimalInput'
+import { formatShortfall } from './plateLabels'
 
 type Props = {
   initialKg?: number
@@ -34,8 +35,11 @@ export const PlateCalculatorModal = ({ initialKg = 0, barKg = DEFAULT_BAR_KG, on
     [weightInput, settings.units]
   )
 
-  // Combinación de discos para el peso objetivo; se recalcula solo cuando cambian peso o barra.
-  const result = useMemo(() => platesForWeight(weightKg, barKg), [weightKg, barKg])
+  // Combinación de discos para el peso objetivo; se recalcula con peso, barra o inventario.
+  const result = useMemo(
+    () => platesForWeight(weightKg, barKg, STANDARD_PLATES, settings.plateInventory),
+    [weightKg, barKg, settings.plateInventory],
+  )
 
   // Cuenta cuántas veces aparece cada disco en la solución, para agrupar las chips del resumen.
   const count = (w: number) => result.perSide.filter((p) => p === w).length
@@ -91,6 +95,14 @@ export const PlateCalculatorModal = ({ initialKg = 0, barKg = DEFAULT_BAR_KG, on
               {!result.exact && ' ≈'}
             </span>
           </div>
+          {result.missing.length > 0 && (
+            <div className="mt-2 flex items-start justify-between gap-3 border-t border-border/60 pt-2">
+              <span className="text-sm text-muted">{t('workout.faltan')}</span>
+              <span className="text-right text-sm font-semibold text-warning">
+                {t('workout.faltanDiscosValor', { discos: formatShortfall(result.missing) })}
+              </span>
+            </div>
+          )}
         </div>
 
         {result.perSide.length > 0 && (

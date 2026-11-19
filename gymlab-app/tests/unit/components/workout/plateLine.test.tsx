@@ -1,11 +1,26 @@
 // @vitest-environment jsdom
-// Línea de discos inline (F155.4): desglose por lado con el set estándar y faltante.
-import { afterEach, describe, expect, it } from 'vitest'
+// Línea de discos inline (F155.4/F155.6): set estándar, faltante en kg y con inventario.
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import '@/i18n'
 import { PlateLine } from '@/components/workout/PlateLine'
 
-afterEach(cleanup)
+const state = vi.hoisted(() => ({
+  inventory: undefined as Record<string, number> | undefined,
+}))
+
+vi.mock('@/hooks/useSettings', () => ({
+  useSettings: () => ({
+    settings: { units: 'kg', plateInventory: state.inventory },
+    update: vi.fn(),
+    loaded: true,
+  }),
+}))
+
+afterEach(() => {
+  cleanup()
+  state.inventory = undefined
+})
 
 describe('PlateLine', () => {
   it('muestra los discos por lado, el faltante y los estados borde', () => {
@@ -25,5 +40,18 @@ describe('PlateLine', () => {
 
     rerender(<PlateLine weightKg={10} units="kg" />)
     expect(screen.getByText('Peso menor que la barra')).toBeTruthy()
+  })
+
+  it('con inventario insuficiente dice qué discos faltan por lado', () => {
+    state.inventory = { '20': 1 }
+    render(<PlateLine weightKg={100} units="kg" />)
+    expect(screen.getByText('faltan 1×20 kg por lado')).toBeTruthy()
+    expect(screen.queryByText(/faltan 40 kg/)).toBeNull()
+  })
+
+  it('con inventario suficiente no muestra faltante', () => {
+    state.inventory = { '20': 2 }
+    render(<PlateLine weightKg={100} units="kg" />)
+    expect(screen.queryByText(/faltan/)).toBeNull()
   })
 })
