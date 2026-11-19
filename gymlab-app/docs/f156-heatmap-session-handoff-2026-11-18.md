@@ -20,6 +20,13 @@
 - Verificado en Pixel_10: toggle + 1 par de 20 persiste tras recargar; calculadora 100 kg → «Faltan 1×20 kg por lado»; 0 `pageerror`; el emulador quedó sin inventario.
 - **Pendiente del inventario:** discos en lb y set no estándar (fuera de alcance), peso de barra configurable.
 
+### F156.2 — hardware real (2026-11-19)
+- **RMX5085 (Android 16 / API 36)**, build **release firmado** con la keystore del repo. La app ya instalada era release: la instalación conservó los datos.
+- Rutas: `/cuerpo`, `/ejercicios/press-de-pecho-con-barra`, `/musculos/chest`, `/calendario` → `root=1`, texto, **0 `pageerror`**.
+- Render del mapa (`/mas` → `/cuerpo`): 5 corridas **331, 340, 353, 394, 435 ms** → **mediana 353 ms · 0 longtasks**. Emulador: 217 ms (referencia).
+- El release no expone WebView debugging: se habilitó `android.webContentsDebuggingEnabled` **solo en el build de medición** y se revirtió con `git checkout -- capacitor.config.ts`; el build final reinstalado quedó sin debugging.
+- Script: `%TEMP%\opencode\f15534\verify_f156_device.py` (CDP en `127.0.0.1:9223`).
+
 
 ---
 
@@ -44,7 +51,7 @@
 | Tarea | Estado |
 |---|---|
 | 156.1 rutas | ✅ 5 rutas en Pixel_10 API 37 con APK: `/cuerpo`, `/ejercicios/press-de-pecho-con-barra`, `/musculos/chest`, `/estadisticas`, `/calendario`; `root=1`, texto, 0 `pageerror`. |
-| 156.2 rendimiento | ⚠️ Medido **solo en emulador**: mediana **217 ms** (peor 278 ms, 0 longtasks) para `/mas` → `/cuerpo`. **Falta hardware físico** (no hay dispositivo conectado). |
+| 156.2 rendimiento | ✅ **RMX5085 (Android 16 / API 36, release)**: mediana **353 ms**, peor 435 ms, 0 longtasks; emulador 217 ms como referencia. |
 | 156.3 CHANGELOG/PLAN | ✅ |
 | 156.4 licencias | ✅ Sección «Acerca de» en Ajustes (créditos + MIT completo desplegable + links), `legal/TERCEROS.md`, sin AGPL en el repo. |
 | Criterio de fase | ✅ build+tests verdes, emulador sin pantalla negra, sin archivos AGPL. |
@@ -53,13 +60,12 @@
 
 ## 2. Lo que queda (orden sugerido)
 
-1. **156.2 en hardware real**: conectar un teléfono (el RMX5085 se usó en F136), instalar el APK y medir `/mas` → `/cuerpo` con el mismo método (PerformanceObserver + 2 rAF). No hay dispositivo conectado hoy.
-2. **F153.5 pase ciego 20 %**: bloqueado por permisos de subagentes del runtime.
-3. **F153.7 lotes 2..N** (739 con semilla) y **F153.8 huérfanos** (`serratus`, `tibialis`, `hip-flexors`).
-4. **F157 casos borde** (diferida por el usuario): `neck` (7 ids), multi-primario, `obliques`, errores del dataset, `abductors`, `1587`.
-5. **154.6 kg reales** en peso corporal/asistidas/unilaterales.
-6. **Decisiones de producto abiertas:** #2 `neck`, #3 multi-primario, #4 secundario 0,4 vs 0,5, #5 modo volumen/balance.
-7. **Inventario de discos — alcance no cubierto:** discos en lb, sets no estándar y peso de barra configurable.
+1. **F153.5 pase ciego 20 %**: bloqueado por permisos de subagentes del runtime.
+2. **F153.7 lotes 2..N** (739 con semilla) y **F153.8 huérfanos** (`serratus`, `tibialis`, `hip-flexors`).
+3. **F157 casos borde** (diferida por el usuario): `neck` (7 ids), multi-primario, `obliques`, errores del dataset, `abductors`, `1587`.
+4. **154.6 kg reales** en peso corporal/asistidas/unilaterales.
+5. **Decisiones de producto abiertas:** #2 `neck`, #3 multi-primario, #4 secundario 0,4 vs 0,5, #5 modo volumen/balance.
+6. **Inventario de discos — alcance no cubierto:** discos en lb, sets no estándar y peso de barra configurable.
 
 ---
 

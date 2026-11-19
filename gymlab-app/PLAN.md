@@ -681,12 +681,12 @@ Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas 
 
 ---
 
-### Fase 156 — Cierre y verificación — HECHA (2026-11-18) · 156.2 en hardware pendiente
+### Fase 156 — Cierre y verificación — HECHA (2026-11-19)
 
 #### Tareas
 
 - [x] **156.1 — Verificación en emulador** con al menos una ruta multi-segmento (`/ejercicios/:slug`, `/cuerpo`), criterio del repo: `root.children > 0`, body con texto, **0 `pageerror`**. Hecho el 2026-11-18 en Pixel_10 API 37 con el APK: `/cuerpo`, `/ejercicios/press-de-pecho-con-barra`, `/musculos/chest`, `/estadisticas` y `/calendario` con `root=1`, texto visible y 0 `pageerror`.
-- [ ] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev. Medido en el **emulador** (build de producción): mediana **217 ms**, peor 278 ms, 0 longtasks (`/mas` → `/cuerpo`). **Falta el hardware físico** (no hay dispositivo conectado); el dato del emulador es indicativo.
+- [x] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev. Hecho el 2026-11-19 en **RMX5085 (Android 16 / API 36, build release firmado)**: 5 corridas de `/mas` → `/cuerpo` dieron **331–435 ms, mediana 353 ms**, **0 longtasks**; las mismas 4 rutas con `root=1` y 0 `pageerror`. Referencia del emulador: mediana 217 ms. Para medir por CDP se habilitó `webContentsDebuggingEnabled` solo en ese build y se revirtió.
 - [x] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados. Hecho: entrada de cierre F156 en `[Unreleased] → Changed` y checkboxes 156.1/156.3 actualizados con la evidencia del emulador.
 - [x] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado y **pantalla de licencias dentro de la app** (Ajustes → Acerca de): MIT de MuscleMap y Unlicense de Free Exercise DB, con el aviso de `legal/TERCEROS.md`. Hecho el 2026-11-18: `legal/TERCEROS.md` (MuscleMap MIT con su copyright, Free Exercise DB Unlicense, OpenGym AGPL **no** incorporado) y sección **«Acerca de»** al final de Ajustes con créditos, **texto MIT completo** desplegable y links a MuscleMap y a la Unlicense.
 
