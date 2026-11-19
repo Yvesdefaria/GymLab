@@ -46,6 +46,10 @@
 3. **Falsos positivos del escaneo**: «Rodillo abdominal» (1039/1040/1050) son *ab rollouts*, no SMR; «agarre cerrado» en tríceps no es antebrazo.
 4. **Dataset mal agrupado (157.4)**: `1098 Elevaciones de glúteo` está en abdomen con `abs` de primario (es extensión de cadera) y `1403 Curl lumbar` está en abdomen con instrucciones de curl de bíceps. Corregir solo `muscles` rompería el invariante «el primario cae en el grupo del ejercicio»; necesitan arreglo de `muscleGroup`, fuera de este lote.
 
+## Cierre del resto del catálogo
+
+Trapecios (**14** sin auditar: encogimientos con barra/polea/máquina, remos al mentón, cargada encogimiento, dominada escapular) se revisó aparte: **14/14 con la semilla correcta**, cero correcciones. Con esto, los **812** ejercicios sin muscles que quedaban tras el lote 1 están auditados: 557 + 241 + 14.
+
 ## Verificación
 
 - Build limpio · suite **278 archivos / 2444 passed + 1 skipped**.
