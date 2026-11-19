@@ -1,7 +1,7 @@
 # Auditoría del lote 2 — pasada de alto signal (F153.7)
 
 - **Fecha:** 2026-11-19
-- **Estado:** **PROPUESTA** — nada escrito al catálogo hasta el visto bueno (misma regla que el lote 1).
+- **Estado:** **APLICADA (2026-11-19)**. Los 11 `muscles` están escritos en `src/data/seed/exercisesExtra/*`, el catálogo runtime pasó a **`exercises-v4.json`** (`CATALOG_VERSION = 'v4'`) y `SEED_VERSION = '27'`. Manuales: 61 → **72**; cobertura de precisión sigue **866/873**. Verificado en Pixel_10: las dos patadas de glúteo aparecen como objetivo principal de `gluteal` y desaparecen de `quadriceps`; catálogo v4 con 22 manuales; 0 `pageerror`.
 - **Alcance:** los **557 ejercicios sin auditar** de los 4 grupos grandes — pierna 261, hombro 120, espalda 98, pecho 78. Todos tienen semilla; ninguno tiene `muscles` manual.
 - **Método:** volcado de semilla + escaneo por contradicciones nombre/primario, estiramientos/SMR con músculos asignados y secundarios obvios ausentes. Solo se propone cambio donde la anatomía lo respalda; el resto se acepta como semilla (no se reescribe lo que está bien).
 
