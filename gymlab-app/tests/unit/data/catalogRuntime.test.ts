@@ -15,7 +15,7 @@ describe('catálogo runtime', () => {
     const byId = new Map(rows.map((row) => [row.id, row]))
     const manual = seedExercisesExtra.filter((exercise) => exercise.muscles)
 
-    expect(manual.length).toBeGreaterThanOrEqual(22)
+    expect(manual.length).toBeGreaterThanOrEqual(38)
     for (const exercise of manual) {
       expect(byId.get(exercise.id)?.muscles).toEqual(exercise.muscles)
     }
@@ -30,5 +30,12 @@ describe('catálogo runtime', () => {
     expect(byId.get(1553)?.muscles).toEqual({ deltoids: 1, 'upper-back': 0.4 })
     expect(byId.get(1602)?.muscles).toEqual({ 'lower-back': 1, gluteal: 0.4, hamstring: 0.4 })
     expect(byId.get(1033)?.muscles?.['biceps']).toBe(0.4)
+  })
+
+  it('pinnea las correcciones del lote 3 (oblicuos)', () => {
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    for (const id of [1055, 1109, 1117, 1576, 1583, 1623]) {
+      expect(byId.get(id)?.muscles).toEqual({ obliques: 1, abs: 0.4 })
+    }
   })
 })

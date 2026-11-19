@@ -7,7 +7,7 @@ import type { Exercise } from '@/domain/types'
 import { logger } from '@/lib/logger'
 
 // Versión del catálogo: parte del nombre del JSON a descargar.
-export const CATALOG_VERSION = 'v4'
+export const CATALOG_VERSION = 'v5'
 
 // Aplica a cada fila del catálogo los nombres traducidos y la categoría derivada del músculo.
 // Rellena zonas inferidas solo si el ejercicio no trae zonas definidas.
