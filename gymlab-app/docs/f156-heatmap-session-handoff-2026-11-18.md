@@ -4,6 +4,7 @@
 - **Working tree:** tracked limpio. Sigue habiendo ruido untracked fuera de `gymlab-app` y `gymlab-app/.claude/`: no se commitea.
 - **Baseline nuevo:** build limpio · suite **278 archivos / 2440 passed + 1 skipped** (tras F155.6).
 - **Documento base:** `docs/f155-session-handoff-2026-11-17.md` (leer primero si hace falta el contexto de F151-F155.4).
+- **Sesión siguiente:** `docs/handoff-2026-11-19.md` (F155.6, F156.2, F153.7 completa y F157.6).
 
 ---
 
