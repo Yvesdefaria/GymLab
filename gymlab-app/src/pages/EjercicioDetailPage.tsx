@@ -12,6 +12,7 @@ import { ExerciseMedia } from '@/components/exercise/ExerciseMedia'
 import { ExercisePrCard } from '@/components/exercise/ExercisePrCard'
 import { ExerciseMuscleCard } from '@/components/exercise/ExerciseMuscleCard'
 import { musclesOf } from '@/data/exerciseMuscles'
+import { isStretchExercise } from '@/domain/muscleMap'
 import { ExerciseTechniqueCard } from '@/components/exercise/ExerciseTechniqueCard'
 import { ExerciseNoteCard } from '@/components/exercise/ExerciseNoteCard'
 import { E1rmChart } from '@/components/profile/E1rmChart'
@@ -162,6 +163,7 @@ export const EjercicioDetailPage = () => {
             muscleGroup={exercise.muscleGroup}
             muscleZones={exercise.muscleZones ?? []}
             muscles={musclesOf(exercise).weights}
+            mobility={isStretchExercise(exercise)}
             lang={lang}
           />
 

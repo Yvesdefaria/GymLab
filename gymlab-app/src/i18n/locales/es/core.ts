@@ -619,6 +619,7 @@ backupRestoreError: 'No se pudo restaurar el backup.',
     detalle: {
       tecnica: 'Técnica',
       musculoTrabajado: 'Músculo trabajado',
+      movilidadNoCuenta: 'Movilidad y estiramiento: no cuenta como entreno.',
       zonas: 'Zonas trabajadas',
       miNota: 'Mi nota',
       notaPlaceholder: 'Ej. agarre a 1,5 palmos, baja 2s...',

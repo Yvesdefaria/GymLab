@@ -6,6 +6,7 @@ import {
   MUSCLE_GROUP_SLUGS,
   MUSCLE_SLUGS,
   SLUG_GROUP,
+  isStretchExercise,
   muscleCoverage,
   resolveMuscles,
 } from '@/domain/muscleMap'
@@ -117,6 +118,31 @@ describe('vocabulario', () => {
     for (const slug of ['serratus', 'hip-flexors', 'tibialis'] as const) {
       expect(MUSCLE_SLUGS).toContain(slug)
       expect(MUSCLE_GROUPS).toContain(SLUG_GROUP[slug])
+    }
+  })
+})
+
+describe('isStretchExercise (F157.6)', () => {
+  it('reconoce estiramientos y SMR por nombre', () => {
+    for (const name of [
+      'Estiramiento de pecho detrás de la cabeza',
+      'Chest Stretch',
+      'Hamstring-SMR',
+      'Foam Roller',
+      'Pecho estiramiento dinámico',
+    ]) {
+      expect(isStretchExercise({ name })).toBe(true)
+    }
+  })
+
+  it('no confunde ejercicios reales con estiramientos', () => {
+    for (const name of [
+      'Rodillo abdominal con barra',
+      'Molinos con kettlebell',
+      'Press de banca',
+      'Curl femoral sentado',
+    ]) {
+      expect(isStretchExercise({ name })).toBe(false)
     }
   })
 })

@@ -10,12 +10,15 @@ export const ExerciseMuscleCard = ({
   muscleGroup,
   muscleZones = [],
   muscles,
+  mobility = false,
   lang,
 }: {
   muscleGroup: MuscleGroup
   muscleZones?: MuscleZone[]
   // Pesos por músculo resueltos; si faltan, el mapa resalta el grupo entero.
   muscles?: Partial<Record<MuscleSlug, number>>
+  // Estiramiento/SMR (F157.6): el mapa no lo pinta como trabajo y se avisa por qué.
+  mobility?: boolean
   lang: AppLanguage
 }) => {
   const { t } = useTranslation()
@@ -24,7 +27,17 @@ export const ExerciseMuscleCard = ({
       <h2 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">
         {t('ejercicios.detalle.musculoTrabajado')}
       </h2>
-      <MuscleDummy fatigue={{}} highlight={muscleGroup} highlightMuscles={muscles} showLegend={false} />
+      <MuscleDummy
+        fatigue={{}}
+        highlight={mobility ? undefined : muscleGroup}
+        highlightMuscles={mobility ? {} : muscles}
+        showLegend={false}
+      />
+      {mobility && (
+        <p className="mt-1 text-center text-[10px] text-muted">
+          {t('ejercicios.detalle.movilidadNoCuenta')}
+        </p>
+      )}
       {muscleZones.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('ejercicios.detalle.zonas')}>
           {muscleZones.map((z) => (

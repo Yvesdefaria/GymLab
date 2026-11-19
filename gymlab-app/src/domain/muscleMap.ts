@@ -121,7 +121,7 @@ const ZONE_SLUG: Record<MuscleZone, MuscleSlug> = {
 
 // De dónde salió el reparto. La confianza baja con cada nivel: la semilla es un dataset
 // auditado por otro, las zonas son nuestras, y el grupo es el último recurso.
-export type MuscleSource = 'manual' | 'seed' | 'zones' | 'group'
+export type MuscleSource = 'manual' | 'seed' | 'zones' | 'group' | 'none'
 
 export interface ExerciseMuscles {
   weights: Partial<Record<MuscleSlug, number>>
@@ -150,7 +150,10 @@ export const muscleCoverage = (sources: readonly MuscleSource[]): MuscleCoverage
     group: 0,
     pct: 0,
   }
-  for (const source of sources) coverage[source] += 1
+  for (const source of sources) {
+    // 'none' (estiramientos/SMR, F157.6) no suma a ningún contador.
+    if (source !== 'none') coverage[source] += 1
+  }
   coverage.precise = coverage.manual + coverage.seed
   coverage.pct = sources.length === 0 ? 0 : Math.round((coverage.precise / sources.length) * 100)
   return coverage
@@ -170,6 +173,16 @@ const evenWeights = (slugs: readonly MuscleSlug[]): Partial<Record<MuscleSlug, n
   const share = PRIMARY_WEIGHT / unique.length
   return Object.fromEntries(unique.map((slug) => [slug, share]))
 }
+
+// Estiramientos y SMR (F157.6): estiran el músculo pero no son trabajo de hipertrofia.
+// El predicado es deliberadamente angosto: «rodillo abdominal» es un rollout, no SMR.
+// 1587 «Bíceps sentado» viene del dataset como `stretching` y no lo dice en el nombre.
+const STRETCH_PATTERN = /\b(estiramiento|stretch|smr|myofascial|foam[- ]?roll(?:er)?)\b/i
+const STRETCH_IDS = new Set([1587])
+
+export const isStretchExercise = (exercise: { name?: string; id?: number }): boolean =>
+  (exercise.id !== undefined && STRETCH_IDS.has(exercise.id)) ||
+  Boolean(exercise.name && STRETCH_PATTERN.test(exercise.name))
 
 // Cascada de resolución, de más a menos confianza:
 //   1. `muscles` explícito (auditoría manual y ceros explícitos)

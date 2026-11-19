@@ -619,6 +619,7 @@ backupRestoreError: 'Could not restore the backup.',
     detalle: {
       tecnica: 'Technique',
       musculoTrabajado: 'Muscle worked',
+      movilidadNoCuenta: 'Mobility and stretching: not counted as training.',
       zonas: 'Trained zones',
       miNota: 'My note',
       notaPlaceholder: 'e.g. grip 1.5 palms wide, lower 2s...',

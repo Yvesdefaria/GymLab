@@ -78,6 +78,26 @@ describe('saveWorkoutSession — nota de sesión (F98.1)', () => {
   })
 })
 
+describe('saveWorkoutSession — estiramientos fuera del snapshot (F157.6)', () => {
+  beforeEach(() => {
+    mocks.create.mockClear()
+    mocks.upsert.mockClear()
+    mocks.create.mockResolvedValue(42)
+  })
+
+  it('no congela músculos para estiramientos/SMR', async () => {
+    mocks.getByIds.mockResolvedValueOnce([
+      { id: 1, slug: 'chest-stretch', name: 'Estiramiento de pecho', muscleGroup: 'pecho', equipment: ['otro'], instructions: '' },
+    ])
+    const stretch = exercises()
+    stretch[0].exerciseName = 'Estiramiento de pecho'
+    await saveWorkoutSession({ ...snapshot(), exercises: stretch }, [])
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.not.objectContaining({ muscleSnapshot: expect.anything() }),
+    )
+  })
+})
+
 describe('saveWorkoutSession — plan congelado (F155.3)', () => {
   beforeEach(() => {
     mocks.create.mockClear()

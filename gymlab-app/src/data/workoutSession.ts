@@ -51,7 +51,9 @@ export const saveWorkoutSession = async (
   const catalog = await exerciseRepo.getByIds(exerciseIds)
   const muscleSnapshot: Record<number, Partial<Record<MuscleSlug, number>>> = {}
   for (const exercise of catalog) {
-    muscleSnapshot[exercise.id] = musclesOf(exercise).weights
+    // Solo se congela lo que aporta estímulo: estiramientos/SMR quedan fuera del snapshot.
+    const weights = musclesOf(exercise).weights
+    if (Object.keys(weights).length > 0) muscleSnapshot[exercise.id] = weights
   }
 
   // Congela el plan de la sesión (F155.3): el veredicto del resumen se juzga contra
@@ -71,7 +73,7 @@ export const saveWorkoutSession = async (
     localDate: toLocalDateStr(),
     // La nota de sesión viaja en el snapshot (F98.1); sin nota se guarda vacío.
     notes: notes ?? '',
-    ...(catalog.length > 0 ? { muscleSnapshot } : {}),
+    ...(Object.keys(muscleSnapshot).length > 0 ? { muscleSnapshot } : {}),
     ...(Object.keys(planSnapshot).length > 0 ? { planSnapshot } : {}),
   })
 
