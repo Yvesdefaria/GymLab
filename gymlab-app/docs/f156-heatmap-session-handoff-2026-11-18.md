@@ -2,8 +2,24 @@
 
 - **Rama:** `main` · commits de esta sesión: **`d25863d4`** (verificación F155.3/4), **`4c35bc53`** + **`83843423`** (F155.5), **`8f4c16b4`** (cierre F156), **`610fae3e`** (F156.4).
 - **Working tree:** tracked limpio. Sigue habiendo ruido untracked fuera de `gymlab-app` y `gymlab-app/.claude/`: no se commitea.
-- **Baseline nuevo:** build limpio · suite **276 archivos / 2426 passed + 1 skipped**.
+- **Baseline nuevo:** build limpio · suite **278 archivos / 2440 passed + 1 skipped** (tras F155.6).
 - **Documento base:** `docs/f155-session-handoff-2026-11-17.md` (leer primero si hace falta el contexto de F151-F155.4).
+
+---
+
+## 0. Actualización 2026-11-19 — F155.6 inventario de discos
+
+| Commit | Qué |
+|---|---|
+| `12ae479a` | Spec `docs/superpowers/specs/2026-11-19-inventario-discos-design.md`. |
+| `54e1beb0` | **F155.6**: Ajustes → Discos (pares por medida) y faltante en discos por lado. |
+
+- Decisiones del usuario: **sin inventario hasta configurar** (sigue «faltan 1 kg») y **pares por medida, faltante por lado** («faltan 2×20 kg por lado»).
+- Dominio: `platesForWeight(target, bar, available, inventory?)`; con topes busca la mejor combinación (el greedy pedía 25+15 donde 20+20 sí entra); si el resto no es representable no inventa discos y la UI vuelve a kg.
+- UI: `PlatesSection` en Ajustes; `PlateLine` y el modal leen `settings.plateInventory` (sin cadena de props).
+- Verificado en Pixel_10: toggle + 1 par de 20 persiste tras recargar; calculadora 100 kg → «Faltan 1×20 kg por lado»; 0 `pageerror`; el emulador quedó sin inventario.
+- **Pendiente del inventario:** discos en lb y set no estándar (fuera de alcance), peso de barra configurable.
+
 
 ---
 
@@ -38,12 +54,12 @@
 ## 2. Lo que queda (orden sugerido)
 
 1. **156.2 en hardware real**: conectar un teléfono (el RMX5085 se usó en F136), instalar el APK y medir `/mas` → `/cuerpo` con el mismo método (PerformanceObserver + 2 rAF). No hay dispositivo conectado hoy.
-2. **Inventario de discos (follow-up de F155.4)**: pares por tamaño en Ajustes → `plateStack` con faltante → `PlateLine`/modal dicen «faltan 2 discos de 20».
-3. **F153.5 pase ciego 20 %**: bloqueado por permisos de subagentes del runtime.
-4. **F153.7 lotes 2..N** (739 con semilla) y **F153.8 huérfanos** (`serratus`, `tibialis`, `hip-flexors`).
-5. **F157 casos borde** (diferida por el usuario): `neck` (7 ids), multi-primario, `obliques`, errores del dataset, `abductors`, `1587`.
-6. **154.6 kg reales** en peso corporal/asistidas/unilaterales.
-7. **Decisiones de producto abiertas:** #2 `neck`, #3 multi-primario, #4 secundario 0,4 vs 0,5, #5 modo volumen/balance.
+2. **F153.5 pase ciego 20 %**: bloqueado por permisos de subagentes del runtime.
+3. **F153.7 lotes 2..N** (739 con semilla) y **F153.8 huérfanos** (`serratus`, `tibialis`, `hip-flexors`).
+4. **F157 casos borde** (diferida por el usuario): `neck` (7 ids), multi-primario, `obliques`, errores del dataset, `abductors`, `1587`.
+5. **154.6 kg reales** en peso corporal/asistidas/unilaterales.
+6. **Decisiones de producto abiertas:** #2 `neck`, #3 multi-primario, #4 secundario 0,4 vs 0,5, #5 modo volumen/balance.
+7. **Inventario de discos — alcance no cubierto:** discos en lb, sets no estándar y peso de barra configurable.
 
 ---
 
