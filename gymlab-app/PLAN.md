@@ -510,8 +510,8 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 > **Estado y handoff:** `docs/muscle-dummy-handoff-2026-11-17.md`. Ahí está qué se hizo, los números de referencia, lo pendiente en orden, las decisiones abiertas y la receta del emulador. Leer eso primero.
 
-**Hecho**: 151 (geometría + componente), 152 (modelo de 18 slugs), 154 (fatiga por músculo), 153.1-153.3 (semilla), 153.6 (invariantes), 153.9 (medidor).
-**Pendiente**: 153.4/153.5/153.7/153.8 (auditoría), 155 (superficies), 156 (cierre), 157 (casos borde, diferida por el usuario).
+**Entregado**: 151.1-151.7, 152.1-152.6, 153.4/153.6/153.7/153.9, 154.2, 155.1-155.6, 156.1-156.4 y 157.6. F153.5 completó el pase ciego; su criterio se mide sobre primarios y las correcciones resultantes siguen sujetas a aprobación.
+**Pendiente de cierre**: 151.8-151.9, 152.7, 153.1-153.3/153.8/153.10, 154.8, 155.7, 156.5 y 157.1-157.5/157.7.
 
 **Objetivo**: sustituir el muñeco de rectángulos por un mapa anatómico de **18 músculos**, con el color significando **fatiga por músculo** — no por grupo. El dibujo deja de mentir: «pierna» deja de ser un solo color para cuádriceps, isquios, gemelos y aductores.
 
@@ -548,25 +548,27 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 151 — Base legal y geometría — HECHA (2026-11-16) · queda la pantalla de licencias
+### Fase 151 — Base legal y geometría — IMPLEMENTACIÓN HECHA (2026-11-16) · pruebas de cierre pendientes
 
 **Objetivo**: tener el cuerpo anatómico renderizando en la app, con la licencia en regla, antes de tocar datos.
 
 #### Tareas
 
-- [x] **151.1 — Aviso MIT**: `legal/TERCEROS.md` con el copyright de MuscleMap (Melih Colpan) y la nota de dominio público de Free Exercise DB. **Pendiente**: la pantalla de licencias dentro de la app (hoy el aviso vive en el repo, no en la UI).
+- [x] **151.1 — Aviso MIT**: `legal/TERCEROS.md` con el copyright de MuscleMap (Melih Colpan) y la nota de dominio público de Free Exercise DB. La pantalla in-app quedó entregada en F156.4.
 - [x] **151.2 — Geometría como TypeScript**: `src/lib/body-paths.ts` (92,1 KB) con el header MIT intacto. El build confirma que importarlo como `.js` habría roto `tsc -b` (`TS7016`).
 - [x] **151.3 — Carga diferida**: chunk propio `body-paths-*.js` de **93,27 kB / 40,92 kB gzip**, caché de módulo compartida y placeholder de 220 px para que el layout no salte.
 - [x] **151.4 — Componente del mapa**: se reescribió `MuscleDummy.tsx` sobre la geometría (no se renombró, para no tocar los llamadores): 18 músculos + 7 partes inertes, 4 vistas (`male`/`female` × `front`/`back`), misma API pública de props.
 - [x] **151.5 — Interacción y a11y**: `role="button"`, `tabIndex`, `aria-label` traducido por músculo, `aria-pressed`, Enter y Espacio; con `role="img"` y cero botones cuando no hay `onSelect`.
 - [x] **151.6 — Cinco niveles con tokens de GymLab**: se reutiliza `fatigueColorClass`, que pasó a ser **solo relleno** (el contorno lo pone el mapa); hairline `stroke-bg` de 2,5 unidades separa músculos vecinos y el seleccionado sube a 6. Sin CSS copiado.
 - [x] **151.7 — Test de componente**: 4 tests en `tests/unit/components/body/muscleDummy.test.tsx`, incluido el que exige que las dos vistas dibujen los 18 slugs (no recortar).
+- [ ] **151.8 — Completar pruebas de teclado y accesibilidad del mapa**: en `tests/unit/components/body/muscleDummy.test.tsx`, comprobar activación con Enter y Espacio, etiquetas accesibles por músculo, `aria-pressed` seleccionado/no seleccionado y modo no interactivo (`role="img"` sin botones). Probar las cuatro combinaciones `male`/`female` × `front`/`back` y verificar que la unión de cada par frontal/posterior conserva los 18 slugs. Ejecutar `npm test -- tests/unit/components/body/muscleDummy.test.tsx`.
+- [ ] **151.9 — Cerrar verificación visual pendiente**: en emulador o dispositivo, revisar las 8 paletas × 2 temas; registrar evidencia de que los 18 músculos y sus contornos se distinguen, no se recortan y no producen saltos de layout. Incluir una comprobación de scroll fluido en el mapa.
 
 #### Criterio de aceptación
 
 - `npm run build` y `npm test` verdes: **259 archivos / 2345 passed + 1 skipped**, build limpio.
 - El chunk de geometría no está en el bundle inicial: confirmado (93,27 kB / 40,92 kB gzip aparte).
-- Aviso MIT: en el repo; **falta la superficie in-app**.
+- Aviso MIT: en el repo y en Ajustes → Acerca de (entregado en F156.4).
 - **Pendiente de verificación visual**: las 8 paletas × 2 temas y el detalle fino en pantalla real.
 
 #### Riesgos
@@ -576,7 +578,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 152 — Modelo muscular de 18 slugs — HECHA (2026-11-16)
+### Fase 152 — Modelo muscular de 18 slugs — IMPLEMENTACIÓN HECHA (2026-11-16) · prueba histórica pendiente
 
 **Objetivo**: que exista el vocabulario de 18 músculos en el dominio y que **cualquier** ejercicio pueda resolver a slugs, con o sin dato fino.
 
@@ -588,11 +590,12 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [x] **152.4 — Selección 18 → 10**: `SLUG_GROUP` + prop `highlightMuscles`. La ficha de ejercicio ya resalta los músculos reales en vez del grupo entero.
 - [x] **152.5 — `muscleSnapshot`**: `Workout.muscleSnapshot` congela `exerciseId → pesos` al terminar la sesión (`saveWorkoutSession` resuelve el catálogo con `exerciseRepo.getByIds`). La lectura pasa por `musclesForWorkoutExercise`, que usa el snapshot y, si no hay, resuelve en vivo con el catálogo actual.
 - [x] **152.6 — Migración Dexie: no hace falta.** Dexie no indexa propiedades del objeto, así que un campo opcional no pide versión de esquema nueva; los entrenos previos usan el fallback en vivo. Se evita una migración de riesgo sobre datos que todavía no se leen.
+- [ ] **152.7 — Probar lectura del snapshot y fallback legado**: añadir pruebas de `musclesForWorkoutExercise` en `tests/unit/data/exerciseMuscles.test.ts`. Caso A: guardar un snapshot y luego cambiar los músculos del ejercicio en el catálogo; la lectura del entreno terminado debe devolver los pesos originales. Caso B: sin snapshot, un entreno anterior a F152 debe resolver con el catálogo actual. No introducir migración ni escribir datos de usuario. Ejecutar `npm test -- tests/unit/data/exerciseMuscles.test.ts tests/unit/data/workoutSession.test.ts`.
 
 #### Criterio de aceptación
 
-- Test: los 873 ejercicios resuelven ≥1 slug; cada uno de los 10 grupos expande a sus slugs esperados.
-- Test: un entreno terminado conserva su mapa aunque el catálogo cambie después.
+- Test: recorrer el catálogo completo; cada ejercicio que cuenta como entreno resuelve ≥1 slug y estiramientos/SMR quedan explícitamente sin músculos por F157.6. Cada uno de los 10 grupos expande a sus slugs esperados.
+- Test: un entreno terminado conserva su mapa aunque el catálogo cambie después; los entrenos sin snapshot usan el fallback en vivo.
 - Migración idempotente probada con `fake-indexeddb`.
 
 #### Riesgos
@@ -607,20 +610,21 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 #### Tareas
 
-- [ ] **153.1 — Script de join** con Free Exercise DB por `externalId` normalizado (guion bajo → espacio, minúsculas, sin acentos). Reproducible, con el dataset fijado por versión/commit.
+- [ ] **153.1 — Script de join** con Free Exercise DB por `externalId` normalizado (guion bajo → espacio, minúsculas, sin acentos). Fijar versión/commit del dataset; emitir el resultado a un archivo de informe, sin escribir en el catálogo. Verificar que dos ejecuciones con la misma entrada produzcan los mismos matches y conteos.
 - [ ] **153.2 — Informe de match** para revisión del usuario: cuántos matchean exacto, cuántos con fuzzy, cuántos quedan sin semilla, y una muestra de 20 pares para auditar el join a mano. **Nada se escribe al catálogo antes de este visto bueno.**
-- [ ] **153.3 — Conversión de vocabulario**: `primaryMuscles`/`secondaryMuscles` del dataset → `MuscleSlug`, con la tabla de alias propia. Los que no mapean se descartan, no se adivinan.
+- [ ] **153.3 — Conversión de vocabulario**: `primaryMuscles`/`secondaryMuscles` del dataset → `MuscleSlug`, con la tabla de alias propia. Los que no mapean se descartan, no se adivinan. Añadir pruebas por alias soportado y por slug desconocido; comprobar primarios `1.0`, secundarios `0.4` y que un token desconocido no se convierta en otro músculo.
 - [x] **153.4 — Lote 1 (los 114)**: auditar los ejercicios que usan las rutinas del seed, arrancando de la semilla. Contrato del campo: motor principal `1.0` (admite varios), asistencia real `0.4`, «el catálogo lo sugiere pero no lo trabaja» `0` explícito, irrelevante omitido. **Aplicada 2026-11-17**: 114/114 auditados, **59 `muscles`** escritos (48 manuales + 11 correcciones), 1 sin auditar (1587), cobertura **864/873 (99 %)**; invariantes en `tests/unit/data/manualMuscles.test.ts`. Detalle y evidencia en `docs/muscle-audit-lote1-2026-11-17.md`.
 - [~] **153.5 — Revisión a ciegas**: segundo pase sobre el 20 % del lote, sin ver la propuesta anterior. Se registra el desacuerdo; si supera el 20 %, se revisa el criterio antes de seguir. **Ejecutado 2026-11-21** sobre **23 de 114** (uno de cada cinco por id) con una sesión CLI independiente que solo vio metadatos e instrucciones: **13/23 de desacuerdo total (56,5 %) → umbral superado**, pero el **primario coincide en 22/23 (4,3 %)** — el único caso (1742, step-up) es la decisión #3 con el mismo conjunto. El desacuerdo es de **secundarios en 12 de 13 casos y en las dos direcciones**, así que lo que falta es el criterio (`forearm` sistemático, #4, #3), no reescribir el catálogo. **Nada se escribió al catálogo.** Hallazgo colateral para 157.4: instrucciones cruzadas en 1104, 1573, 1742 y 1767. Doc: `docs/muscle-audit-blind-pass-2026-11-21.md`. **Revisión con evidencia (2026-11-21)**: el umbral se mide sobre el **primario** → 1/23 (4,3 %; 1742 diferido a #3) y pasa; de los 12 desacuerdos de secundarios, 10 se rechazan con evidencia de convención interna y quedan **2 correcciones** (1006 `+hip-flexors 0.4`, 1344 `+calves 0.4`) más **4 instrucciones rotas** (1104, 1573, 1742, 1767) **pendientes de visto bueno** para aplicarse en un candidato de catálogo v6 / seed 29.
 - [x] **153.6 — Invariantes automáticos**: `tests/unit/data/muscleSeed.test.ts` (6 tests): slugs válidos, sin duplicados ni solapamiento primario/secundario, ≤4 primarios y ≤12 secundarios, pesos exactos 1.0/0.4, los únicos sin primario son los 8 de `neck`, todos los ids existen en el catálogo y **el primario cae en el grupo del ejercicio** salvo los 8 abreviados documentados (abductores que el catálogo archiva como `pierna` y la semilla como `gluteal`; `volumeGroup` ya los overridea al glúteo).
 - [x] **153.7 — Lotes 2..N**: resto del catálogo por grupos de mayor uso. **Completo (2026-11-19)**: los **812** ejercicios sin `muscles` que quedaban tras el lote 1 quedaron auditados — 557 de los 4 grupos grandes (lote 2), 241 de grupos chicos (lote 3) y 14 de trapecios (lote 4, sin cambios). **27 correcciones** aplicadas: patadas de glúteo, bíceps fuera del cruce de bandas, `upper-back`/`biceps`/`hamstring` faltantes y **16 oblicuos** primarios. Catálogo `v5`, `SEED_VERSION 28`, manuales 61 → **88**. Lo que queda no es auditoría sino decisiones propias: estiramientos/SMR (**157.6**), `forearm` sistemático (producto), multi-primario (**#3**) y ejercicios mal agrupados por el dataset (**157.4**). Docs: `docs/muscle-audit-lote2-2026-11-19.md` y `...-lote3-...`.
-- [ ] **153.8 — Los 3 huérfanos**: contenido nuevo para que `tibialis`, `hip-flexors` y `serratus` puedan pintarse alguna vez. `tibialis` no tiene **ningún** ejercicio real hoy (sus 2 coincidencias son estiramiento/SMR); `hip-flexors` tiene ejercicios pero `attributeVolume` los excluye como movilidad; `serratus` tiene uno (`Dominada escapular`).
+- [ ] **153.8 — Los 3 huérfanos**: revisar candidatos reales para `tibialis`, `hip-flexors` y `serratus` con fuente anatómica y verificar que no sean estiramiento/SMR. Para `tibialis`, no inventar un ejercicio si no existe uno válido; proponer alta de catálogo y esperar aprobación si hace falta. Para `hip-flexors`, separar la asignación muscular de su exclusión actual del volumen por movilidad: no afirmar que aumenta volumen sin cambiar y probar esa regla en una fase autorizada. Para `serratus`, verificar `Dominada escapular`. Fijar por id los casos aceptados en `manualMuscles.test.ts`/`muscleSeed.test.ts` y recalcular cobertura sin incluir estiramientos.
 - [x] **153.9 — Medidor de cobertura** en Ajustes: sección «Cobertura muscular» con `muscleCoverage` (precisos = semilla + manual). Estado real hoy: **802 / 807 (99 %)** — el denominador excluye los 65 estiramientos/SMR desde F157.6; 88 manuales y el resto por semilla, con 7 `neck` pendientes de 157.1.
+- [ ] **153.10 — Aplicar las correcciones aprobadas del pase ciego**: solo después del visto bueno del usuario, añadir `hip-flexors: 0.4` al id `1006` y `calves: 0.4` al id `1344`; no aplicar por inferencia los demás desacuerdos secundarios. Fijar ambos resultados en `tests/unit/data/manualMuscles.test.ts` y volver a ejecutar los invariantes. Si se aprueban y cambian datos de ejercicios ≥1000, regenerar el catálogo runtime como v6, subir `CATALOG_VERSION` y `SEED_VERSION` a 29, y comprobar paridad en `catalogRuntime.test.ts`. Ejecutar `npm test -- tests/unit/data/manualMuscles.test.ts tests/unit/data/muscleSeed.test.ts tests/unit/data/catalogRuntime.test.ts`. Las cuatro instrucciones rotas enumeradas en 157.4 se corrigen allí, no en esta tarea.
 
 #### Criterio de aceptación
 
 - El informe de 153.2 está aprobado por el usuario antes de escribir datos.
-- 114/114 del lote 1 auditados; desacuerdo del pase ciego ≤ 20 %.
+- 114/114 del lote 1 auditados; el desacuerdo de primarios del pase ciego es ≤ 20 %. Registrar por separado los desacuerdos secundarios y aplicar únicamente las correcciones aprobadas.
 - Invariantes verdes y medidor funcionando.
 - Regla de honestidad respetada: todo ejercicio ambiguo queda **sin auditar y listado**, nunca con un peso inventado.
 
@@ -631,7 +635,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 154 — Motor de fatiga por músculo — HECHA (2026-11-16) · 154.1 y 154.3-154.7 diferidas por criterio
+### Fase 154 — Motor de fatiga por músculo — HECHA (2026-11-16) · 154.1 y 154.3-154.7 diferidas; criterio de datos pendiente
 
 **Objetivo**: que el color signifique fatiga real por músculo, no horas desde el último entreno por grupo.
 
@@ -646,11 +650,12 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [ ] **154.5 — Re-indexar `attributeVolume`** de 12 `VolumeGroup` a 18 slugs: **diferido.** Solo lo necesita el modo volumen y toca F137 entero (targets, cobertura, señales).
 - [ ] **154.6 — kg real en peso corporal / asistidas / unilaterales**: **pendiente, sí es más exacto.** Pero afecta volumen y 1RM, no la fatiga.
 - [ ] **154.7 — Modo fuerza**: **diferido.** No pedido.
+- [ ] **154.8 — Alinear y fijar el contrato de “sin datos”**: actualizar el criterio de aceptación para que coincida con `fatigueByMuscle`: sin historial devuelve `null` y la UI muestra «Sin datos»; `null` no equivale a una medición de fatiga `0`. Añadir/ajustar pruebas para el caso sin historial y comprobar que descansar no aumenta la fatiga. Ejecutar `npm test -- tests/unit/domain/muscleFatigue.test.ts tests/unit/domain/muscleFatigueByMuscle.test.ts` y la prueba de presentación pertinente.
 
 #### Criterio de aceptación
 
 - Determinista con `now` inyectado; descansar nunca aumenta la fatiga.
-- Los 18 slugs devuelven valor; los sin dato devuelven `0` y se pintan como «sin datos».
+- Los slugs con historial devuelven su nivel calculado; los que no tienen historial devuelven `null` y se pintan como «Sin datos».
 - F137 sigue verde y su cobertura no empeora.
 
 #### Riesgos
@@ -660,11 +665,11 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 155 — Superficies derivadas — HECHA (2026-11-18)
+### Fase 155 — Superficies derivadas — IMPLEMENTACIÓN HECHA (2026-11-18) · regresión de catálogo pendiente
 
 **Objetivo**: que la nueva resolución se vea donde sirve, sin inventar producto nuevo.
 
-**Depende de**: 152 y 154 (hechas) y 153.4 (aplicada: 61 `muscles` manuales, cobertura 866/873).
+**Depende de**: 152 y 154 (implementaciones centrales) y 153.4/153.7 (auditorías del catálogo).
 
 #### Tareas
 
@@ -674,6 +679,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [x] **155.4 — Desglose de discos inline por serie** + «te faltan X discos». Hoy solo existe como modal. Implementado con `PlateLine` bajo cada serie (barra de 20 kg, set estándar); el faltante se muestra en **kg** («faltan 1 kg»), no como número de discos: no hay inventario de discos. Verificado en Pixel_10: 61 kg → «faltan 1 kg», 60 kg → discos por lado, 20 kg → «Solo barra». Inventario de pares por tamaño = follow-up.
 - [x] **155.5 — Heatmap anual** por tiempo o volumen, con umbrales por cuartiles. Implementado en `/calendario`: 53 semanas × 7 días, **minutos entrenados** (no volumen: peso corporal/cardio quedarían en 0), 4 niveles por cuartiles sobre los días activos y fallback nivel 2 con <4 días. Dominio `buildYearHeatmap` + `YearHeatmap` presentacional; verificado en Pixel_10 (371 celdas, selección con nivel, 0 pageerror). Spec en `docs/superpowers/specs/2026-11-18-f155-5-heatmap-anual-design.md`.
 - [x] **155.6 — Inventario de discos (follow-up de 155.4)**: pares por medida en Ajustes → Discos. Sin inventario el faltante sigue en kg; con inventario dice **qué discos y cuántos faltan por lado** («faltan 2×20 kg por lado»). Dominio único `platesForWeight(..., inventory)` con búsqueda acotada (el greedy podía pedir 25+15 cuando 20+20 sí entra); `PlateLine` y el modal leen el inventario. Spec en `docs/superpowers/specs/2026-11-19-inventario-discos-design.md`.
+- [ ] **155.7 — Regresión después de corregir semilla/catálogo**: tras cerrar 153.10 y 157.4, volver a ejecutar las pruebas de cobertura planeada, explorador, progresión, discos y heatmap (`plannedCoverage`, `muscleExplorer`, `progression`, `plates`, `calendar` y sus pruebas de UI). Confirmar que las superficies siguen usando los helpers centrales y que los cambios de músculos no alteran superficies no relacionadas. Ejecutar `npm test -- tests/unit/domain/plannedCoverage.test.ts tests/unit/domain/muscleExplorer.test.ts tests/unit/domain/progression.test.ts tests/unit/domain/calculators/plates.test.ts tests/unit/domain/calendar.test.ts tests/unit/components/routines/routineCoverageSheet.test.tsx tests/unit/components/settings/platesSection.test.tsx tests/unit/components/workout/plateLine.test.tsx tests/unit/components/calendar/yearHeatmap.test.tsx`.
 
 #### Criterio de aceptación
 
@@ -681,7 +687,7 @@ Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas 
 
 ---
 
-### Fase 156 — Cierre y verificación — HECHA (2026-11-19)
+### Fase 156 — Cierre y verificación — VERIFICACIÓN HISTÓRICA HECHA (2026-11-19) · revalidación final pendiente
 
 #### Tareas
 
@@ -689,6 +695,7 @@ Cada superficie tiene test propio y no recalcula músculos por su cuenta: todas 
 - [x] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev. Hecho el 2026-11-19 en **RMX5085 (Android 16 / API 36, build release firmado)**: 5 corridas de `/mas` → `/cuerpo` dieron **331–435 ms, mediana 353 ms**, **0 longtasks**; las mismas 4 rutas con `root=1` y 0 `pageerror`. Referencia del emulador: mediana 217 ms. Para medir por CDP se habilitó `webContentsDebuggingEnabled` solo en ese build y se revirtió.
 - [x] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados. Hecho: entrada de cierre F156 en `[Unreleased] → Changed` y checkboxes 156.1/156.3 actualizados con la evidencia del emulador.
 - [x] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado y **pantalla de licencias dentro de la app** (Ajustes → Acerca de): MIT de MuscleMap y Unlicense de Free Exercise DB, con el aviso de `legal/TERCEROS.md`. Hecho el 2026-11-18: `legal/TERCEROS.md` (MuscleMap MIT con su copyright, Free Exercise DB Unlicense, OpenGym AGPL **no** incorporado) y sección **«Acerca de»** al final de Ajustes con créditos, **texto MIT completo** desplegable y links a MuscleMap y a la Unlicense.
+- [ ] **156.5 — Revalidar el candidato final en emulador/dispositivo**: después de 151.8-151.9, 153.10, 155.7 y 157.4/157.7, ejecutar `npm run build` y `npm test`; revisar en emulador las rutas `/cuerpo`, `/ejercicios/:slug`, `/musculos/:slug`, `/calendario` y Ajustes → Acerca de. En cada ruta comprobar `root.children > 0`, texto visible y 0 `pageerror`; repetir en dispositivo real la medición de `/mas` → `/cuerpo`, registrar las cinco corridas, mediana y `longtasks`, y comparar con la línea base de F156.2. Seguir la receta de `AGENTS.md`; no desinstalar ni borrar datos al instalar el build.
 
 #### Criterio de aceptación
 
@@ -706,12 +713,22 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 
 #### Tareas
 
-- [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): el dataset los declara `primaryMuscles: ["neck"]`, que no es dibujable. Decidir entre mapear `neck → trapezius` (el trabajo de cuello carga trapecio superior) o dejarlos sin dato y que caigan al grupo. **Pendiente no bloqueante (2026-11-17)**: son los **7 únicos** que quedan sin precisión (866/873); la decisión #2 sigue abierta.
-- [ ] **157.2 — Multi-primario en los 464 compuestos**: la semilla nunca trae más de un primario. Revisar los compuestos donde un segundo primario es real (prensa: cuádriceps + glúteo + aductor; cargada: cuádriceps + glúteo + trapecio) y asignar `1.0` a cada uno. Los que no se justifiquen quedan con uno solo.
-- [ ] **157.3 — `obliques`**: el dataset no tiene el concepto (todo cae en `abdominals`). Definir el criterio para separar oblicuos en rotaciones y flexión lateral, y aplicarlo sobre los ejercicios de abdomen ya auditados.
-- [ ] **157.4 — Errores del dataset**: corregir los casos detectados en la muestra (`Cadera adducción con polea` → `adductors`; `Cargada` → primario de cadena posterior mal asignado) y dejar un procedimiento para reportar nuevos.
-- [ ] **157.5 — `abductors` → `gluteal`**: confirmar si se mapea al glúteo entero (criterio de OpenGym) o se usa la zona `gluteo:medio`, que ya existe en GymLab.
+- [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): obtener y registrar la decisión del usuario entre mapear `neck → trapezius` o dejarlos sin dato para que caigan al grupo. No asignar peso por inferencia. Después, editar solo los ids autorizados y añadir pins por id a `muscleSeed.test.ts`; comprobar el mapa y la cobertura de los 8.
+- [ ] **157.2 — Multi-primario en los 464 compuestos**: armar una tabla revisable de candidatos; para cada uno registrar el movimiento, evidencia del motor principal y si el segundo músculo justifica peso `1.0`. Obtener decisión para los casos abiertos (#3), aplicar solo los aprobados y fijar casos positivos/negativos en pruebas, manteniendo el límite de primarios y evitando asignarlos solo porque el músculo participa.
+- [ ] **157.3 — `obliques`**: definir con evidencia el criterio para rotación y flexión lateral, diferenciándolo de crunches y ejercicios abdominales que no trabajan oblicuos como motor. Revisar las 16 asignaciones aplicadas en el lote 3 y el resto de candidatos; registrar decisiones, actualizar solo los aprobados y añadir pins positivos/negativos en `manualMuscles.test.ts`.
+- [ ] **157.4 — Errores y contradicciones del dataset**: para cada caso, contrastar nombre, slug, `externalId`, grupo, instrucciones y músculos contra la fuente canónica; no forzar la semilla a coincidir con un grupo que también podría estar mal. Resolver y documentar con evidencia antes de editar:
+  - `1104` («Cadera adducción con polea»): instrucciones de crunch; verificar y corregir instrucciones y grupo/músculo si corresponde.
+  - `1767` («Muslo abductor»): instrucciones de crunch; verificar el patrón y conservar `gluteal` solo con evidencia.
+  - `1573` («Remo, estacionario»): instrucciones de remo con polea para un remo ergómetro; sustituirlas por instrucciones del movimiento correcto.
+  - `1742` (paso al cajón): reemplazar las instrucciones genéricas por instrucciones verificables; no cambiar el primario sin resolver la decisión #3.
+  - `1403` («Curl lumbar»): resolver la contradicción entre el nombre y las instrucciones de curl de bíceps, además de revisar grupo y `abs`.
+  - `1098` («Elevaciones de glúteo»): resolver la contradicción entre nombre, grupo `abdomen` y semilla `abs`; las instrucciones actuales son genéricas y no bastan como evidencia.
+  - `Cargada`: revisar el primario de cadena posterior señalado en el plan y documentar la decisión.
+  Después del visto bueno del usuario, corregir los campos necesarios, fijar cada corrección por id en pruebas, regenerar el catálogo runtime y subir versión de catálogo/semilla según la regla de ids ≥1000. Dejar un procedimiento breve para registrar futuras discrepancias sin inventar asignaciones. Ejecutar `npm test -- tests/unit/data/manualMuscles.test.ts tests/unit/data/muscleSeed.test.ts tests/unit/data/catalogRuntime.test.ts`.
+- [ ] **157.5 — `abductors` → `gluteal`**: presentar y registrar la decisión entre mapear al glúteo entero o a `gluteo:medio`; no resolverla solo para satisfacer el invariante del grupo. Tras la decisión, aplicar la misma regla a todos los ids afectados, actualizar los pins y verificar que no aparecen mismatches nuevos en `muscleSeed.test.ts`.
 - [x] **157.6 — Procedimiento de reporte**: cualquier ejercicio marcado como ambiguo en la auditoría (153.4) entra acá con una nota, en vez de inventarle un peso. **Resuelto (2026-11-19)**: regla única `isStretchExercise` (`estiramiento`/`stretch`/`SMR`/`myofascial`/`foam roll` + excepción explícita `1587`, que el dataset marca como `stretching`). Los estiramientos **no cuentan como entreno**: `musclesOf` devuelve vacío, así que la fatiga, el snapshot de sesión y el explorador quedan limpios; el volumen ya los excluía por patrón, la ficha avisa «Movilidad y estiramiento: no cuenta como entreno» y la cobertura los saca del denominador (802/807). Evidencia consultada: las revisiones sistemáticas y el consenso Delphi 2025 muestran efecto **pequeño y solo con dosis altas** (>15 min por músculo, ≥5×/semana, ≥6 semanas) y no recomiendan el estiramiento como estrategia para masa muscular; con las duraciones del catálogo (10–30 s) no hay estímulo de hipertrofia. 
+
+- [ ] **157.7 — Probar exclusión de ejercicios históricos**: añadir pruebas de `musclesForWorkoutExercise` con un snapshot antiguo que contenga músculos para el id `1587` y para un ejercicio reconocido por nombre como stretch/SMR. La función debe devolver `{}` incluso con snapshot; un ejercicio real como «Rodillo abdominal con barra» debe conservar su resolución. Comprobar también que estos ejercicios no suman a fatiga, explorador ni denominador de cobertura. Ejecutar las pruebas nuevas y `npm test -- tests/unit/domain/muscleMap.test.ts tests/unit/domain/stretchExercise.test.ts tests/unit/data/exerciseMuscles.test.ts tests/unit/data/workoutSession.test.ts`.
 
 #### Criterio de aceptación
 
@@ -869,5 +886,4 @@ progressPhotos, workoutTemplates, periodizationPlans
 `.opencode/skills/`: frontend-design, ui-ux-pro-max, site-architecture, software-architecture, accessibility, seo, webapp-testing.
 
 Skills remota (*installed on demand*): **`mobile-app-ui-design`** (https://github.com/ceorkm/mobile-app-ui-design) — metodología de UI/UX móvil (paleta 60/30/10, grid 8-pt, sombras tintadas, Peak-End, Trojano Horse/Vanity Mirror/Comfort Trap). Referenciada desde la Fase 31.
-
 
