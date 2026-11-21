@@ -63,25 +63,24 @@ Escaneo de `src/` + `public/` con rango Unicode de emojis/símbolos (fé1f0–f�
 
 - [ ] **94.1 — Inventario definitivo por componente** (detalle fino)
   - [ ] Verificar con grep/script el estado de los 3 puntos de emoji reales (footer es/en, check set), confirmando que no haya nuevos emojis añadidos desde este inventario.
-  - [ ] Decidir caso a caso: (a) sustituir por asset IA, (b) sustituir por icono lucide, (c) mantener (símbolo tipográfico).
+  - [ ] Decidir caso a caso: (a) sustituir el footer por marca/asset aprobada, (b) usar el icono Lucide existente para el check, (c) mantener símbolos tipográficos.
   - [ ] Documentar la lista final en esta sección (checkboxes).
 
-- [ ] **94.2 — Generación de assets IA** (fuera de la app, una sola vez)
-  - [ ] Definir prompt y estilo: coherente con tema GymLab (`#121214`, acento `#D9B384`/`#FDDDB4`), trazo simple, fondo transparente o SVG, para uso en icono de footer y check.
-  - [ ] Generar los assets necesarios (mínimo: marca/footer + check de set), formato WebP/SVG, nombres descriptivos en `public/images/` (p. ej. `public/images/brand/footer-mark.webp`).
-  - [ ] Registrar en esta sección qué herramienta/prompt se usó (reproducibilidad) y licencia de uso.
+- [ ] **94.2 — Generación de asset de marca (solo si se elige conservar el gesto visual)** (fuera de la app, una sola vez)
+  - [ ] Definir prompt y estilo coherente con GymLab (`#121214`, acento `#D9B384`/`#FDDDB4`), fondo transparente y tamaño/peso objetivo.
+  - [ ] Generar solo el asset de marca/footer aprobado, guardarlo en `public/images/` con nombre descriptivo y verificar peso `<50 KB`.
+  - [ ] Registrar herramienta, prompt, licencia y procedencia. No generar un check de set: la UI debe reutilizar Lucide `Check`.
 
 - [ ] **94.3 — Integración en la UI**
   - [ ] Footer: reemplazar `💪` en los strings i18n (`features.ts` es/en) por el componente de imagen/marca (con `alt` accesible o `aria-hidden` según sea decorativo).
-  - [ ] Check de set (`WorkoutExerciseBlock.tsx`): sustituir `✓` por icono lucide `Check` (alineado con la norma del repo) o por el asset IA según decisión de 94.1.
+  - [ ] Check de set (`WorkoutExerciseBlock.tsx`): sustituir `✓` por el icono Lucide `Check` existente; no crear un asset duplicado para esta acción.
   - [ ] i18n: si el emoji vive en strings, mover el asset fuera del texto traducible (la imagen no se traduce).
   - [ ] Accesibilidad: `alt` descriptivo para imágenes informativas; `aria-hidden` + rol decorativo si es puramente decorativo; preservar estados `aria-pressed`/`aria-live` existentes.
 
 - [ ] **94.4 — Verificación y cierre**
-  - [ ] `npx tsc --noEmit` → 0 errores.
-  - [ ] `npm run build` → exit 0.
+  - [ ] `npm run build` → exit 0; incluye el typecheck válido del proyecto (`tsc -b`). No usar `npx tsc --noEmit` como evidencia.
   - [ ] Escaneo de regresión: repetir el inventario de emojis y confirmar 0 emojis/símbolos residuales renderizables (salvo los decididos como tipográficos tipo `↔`).
-  - [ ] Playwright (Python): smoke visual del footer y de la sesión activa (check de set) según `tests/e2e/` — sin regresiones, 0 errores de consola.
+  - [ ] Crear/ejecutar un smoke Playwright Python en `tests/e2e/` para footer y sesión activa (check de set), usando `tests/e2e/scripts/with_server.py`; comprobar copy ES/EN, 0 emojis renderizables en esos puntos y 0 errores de consola.
   - [ ] `CHANGELOG.md` bajo `[Unreleased] → Added/Changed`.
   - [ ] Commit sin push (`feat: imágenes IA sustituyen emojis de footer y check (F94)` o similar; separado por tarea según convención).
 
@@ -106,21 +105,21 @@ Escaneo de `src/` + `public/` con rango Unicode de emojis/símbolos (fé1f0–f�
 
 *(Origen: 26 notas de prueba ordenadas y agrupadas en 6 clusters. La exploración de cada fase puede reestructurar estos ítems en tareas concretas; cuando una fase se cierra, marcar sus checkboxes y actualizar CHANGELOG.md.)*
 
-**NOTA: hacerlo más adelante.** Depende de crear cuentas/backend (hoy la app es 100% local-first: Dexie/IndexedDB, PWA, Capacitor; AGENTS.md prohíbe backend en MVP — Supabase futuro sería "nueva impl del mismo interface"). Esta fase se retoma cuando exista el modelo de cuentas. **Actualización 2026-10-31:** el modelo de cuentas se diseña en la **Fase 133** (`docs/superpowers/specs/2026-10-31-cuentas-sync-design.md`); 100.2/100.3/100.4/100.6 se implementan ahí; 100.1 y 100.5 siguen después.
+**NOTA: hacerlo más adelante.** Depende de completar el modelo de cuentas y sync dividido entre F147–F150 (hoy la app es local-first: Dexie/IndexedDB, PWA, Capacitor). F133 conserva el diseño histórico, pero no es una fase ejecutable; no marcar trabajo de F147–F150 como hecho por referencia a F133.
 
 Notas origen: **#3, #5**
 
 - [ ] **100.1 — Mapa de calor de uso (#3)**: telemetría de qué usan los usuarios para saber en qué mejorar/enfocarse.
-- [ ] **100.2 — Sync local ↔ nube (#5)**: al crear la cuenta real, sincronizar la base local con la nube (Supabase) manualmente o periodizado (tipo WhatsApp). **→ implementado por 133.3.**
+- [ ] **100.2 — Sync local ↔ nube (#5)**: al crear la cuenta real, sincronizar los datos de usuario con Supabase manualmente o por periodo. Depende de Auth en F148 y se implementa/prueba en F150; no marcar como entregado hasta el test de dos dispositivos.
 
 ### Qué cambia en telemetría y datos cuando exista backend (decidido 2026-10-22)
 
 > Con cuentas, la telemetría deja de ser anónima por definición y aparecen obligaciones nuevas. Nada de esto se hace ahora; queda registrado para que la Fase 124 no se diseñe como si el backend no fuera a existir.
 
-- [ ] **100.3 — Identidad en telemetría**: hoy `distinct_id` es un UUID anónimo en `localStorage`. Con cuentas hay que decidir si se manda el id de usuario (y entonces la política y Data safety pasan a «recogido y **vinculado a la identidad**») o si se mantiene un pseudónimo por dispositivo con `identify` separado. Cambia la redacción legal, no el SDK. **→ decidido en 133.4: `identify` con `user.id` solo con consentimiento; ver C10.**
-- [ ] **100.4 — Borrado a pedido**: al eliminar la cuenta hay que borrar también la persona en PostHog y el contexto de usuario en Sentry. Sin eso, la vía de eliminación de Play queda a medias aunque la base propia esté limpia. **→ implementado en 133.2/133.4.**
+- [ ] **100.3 — Identidad en telemetría**: resolver C10 en F148.2 antes de decidir si `distinct_id` se vincula a `user.id` o permanece pseudónimo por dispositivo. Implementar solo la decisión aprobada, mantener el gate de consentimiento y actualizar política/Data safety en F126.
+- [ ] **100.4 — Borrado a pedido**: implementar el borrado local/remoto de cuenta en F148.8 y la propagación de tombstones en F150.2; verificar además borrado de persona/contexto en PostHog/Sentry. No marcarlo hecho hasta comprobar que datos borrados no reaparecen tras sync.
 - [ ] **100.5 — Warehouse de PostHog**: recién con backend tiene sentido conectar Supabase/Postgres como fuente para cruzar producto con datos de cuenta. Hoy no hay nada que conectar: los datos viven en el IndexedDB de cada teléfono.
-- [ ] **100.6 — Región del backend**: elegir la región de Supabase a la par de Sentry y PostHog, que ya están en EU (Sentry `ingest.de.sentry.io`). Un backend en US obligaría a declarar transferencia internacional en la política. **→ 133.2: Supabase EU (Frankfurt).**
+- [ ] **100.6 — Región del backend**: la decisión de diseño es Supabase EU (Frankfurt); crear/verificar el proyecto en F148.4 y comprobar que la app usa esa región antes de actualizar la política. No declarar la región como implementada hasta tener evidencia del proyecto activo.
 
 
 ---
@@ -129,7 +128,7 @@ Notas origen: **#3, #5**
 
 > Al cerrar el diseño del pulido (`docs/superpowers/specs/2026-09-26-f66-f67-pulido-design.md`, commit `87a4f9c`) se declararon límites explícitos. Para que no se pierdan ni se cuelen como trabajo suelto, quedan acá como fases propias: cada una necesita su diseño (brainstorming → spec) cuando se tome. Los límites que ya estaban cubiertos quedaron anotados en su fase de origen (F88: i18n del seed; F97: recomendación de pesos).
 
-### Fase 114 — Re-autoría del contenido de las rutinas predefinidas — COMPLETADA
+### Fase 114 — Re-autoría del contenido de las rutinas predefinidas — COMPLETADA (contenido) · handoff pendiente
 
 **Objetivo**: subir la **calidad** del catálogo de rutinas predefinidas, no la cantidad. Contenido que cumple lo que promete, días coherentes con su nombre, sin duplicados internos, cobertura de casa en los tres niveles y rutinas del mismo combo **diferenciadas**. No se llenan los 75 combos de la matriz: se acepta el gap y se mide.
 
@@ -154,6 +153,7 @@ Notas origen: **#3, #5**
 - [x] **114.4 — Diferenciación**: nombres y estructura de las 19 rutinas de combos repetidos (r9, r12–r15, r40, r61–r63, r66, r69, r70). Commit `dec3e3af`.
 - [x] **114.5 — Casa**: r10, r28, r40 y r41 con sustituciones ES/EN. Commit `9af53062`.
 - [x] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences (30/75 y 70/75 medidos, sin cambios), CHANGELOG y re-siembra v23→v24 en emulador con custom preservada. Commit `89f8580d`.
+- [ ] **114.7 — Sincronizar el handoff**: actualizar `odd/tasks/f114-reautoria-rutinas.md` para quitar el “Próximo: T3” ya completado y enlazar el estado actual. No reabrir tareas de contenido ni cambiar la semilla.
 
 ### Fase 115 — Equipamiento v2: re-clasificar `otro` y ampliar la taxonomía — PENDIENTE
 
@@ -219,7 +219,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Trampa de verificación (2026-10-22)**: `posthog-js` descarta eventos si el user-agent parece un bot, y `HeadlessChrome` está en esa lista. Con Chrome headless se ve `config.js` y `surveys.js` pero **cero POST**, aunque todo funcione. Hay que falsear el UA (`Network.setUserAgentOverride`) antes de concluir que la telemetría está rota.
 
-**Criterio de aceptación**: con el toggle ON hay eventos visibles en ambos paneles; con OFF no sale ningún request nuevo. Sin claves, los builds de desarrollo siguen sin descargar ningún SDK (comportamiento actual, que no debe cambiar).
+**Criterio de aceptación**: con el toggle ON y claves válidas, Exportar produce `data_exported` visible en PostHog EU. Con OFF no se envía ese evento ni sale una captura nueva de PostHog. Sentry no recibe eventos de éxito; su transporte se verifica aparte con una excepción sintética sin datos personales y con el gate correspondiente. Sin claves, los builds de desarrollo no descargan ningún SDK.
 
 ### Fase 126 — Legal y Play alineados con el código — EN CURSO (faltan las declaraciones de Play y el texto de HealthKit)
 
@@ -228,7 +228,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [ ] **Data safety**: respuestas en `docs/PLAY-STORE-DATA-SAFETY.md` (App interactions, Crash logs, Device IDs; **sin Diagnostics**; telemetría **OFF por defecto**; Ads/IAP: no; eliminación: reset/desinstalar/email). Falta cargar en Play Console.
 - [ ] **Health apps declaration**: sin cambios por estas fases (pasos + Health Connect); la declaración está en `docs/PLAY-STORE-DATA-SAFETY.md`; falta cargarla en Play Console.
 - [ ] **iOS / HealthKit en la política**: el build iOS no implementa HealthKit y la política lo menciona en 4+ cadenas es/en (`privacidad.secciones.salud`, `permisos` y sus equivalentes de Términos). **Decisión 2026-11-03: ajustar el texto** — iOS no se publica — en vez de implementarlo.
-- **Cuentas (Fase 133)**: no pertenece a este bloque; lo cubre **133.4** (política, Data safety y App Privacy con identidad + borrado).
+- **Cuentas (Fases 148–150)**: actualizar política, Data safety y App Privacy solo después de resolver C10 y el contrato de borrado. F148.8 cubre la baja de cuenta y F150.2 la propagación de borrados; no usar F133 como fase ejecutable.
 
 **Criterio de aceptación**: una fila de Data safety por cada dato que sale del dispositivo y ninguna que declare algo que el código no hace; la política nombra los hosts externos reales (`eu.i.posthog.com`, `ingest.de.sentry.io`) y el backup del sistema está desactivado.
 
@@ -240,10 +240,10 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Decisión pendiente del owner**: qué opción se ejecuta primero. El documento recomienda afiliados → pack digital → Pro de pago único, y **no** anuncios antes de validar pago.
 
-- [ ] **M1 — Afiliados + apoyo** (0 infraestructura): divulgación de enlaces, 5–10 enlaces contextualizados, página de apoyo, eventos `affiliate_click` / `support_click`.
+- [ ] **M1 — Afiliados + apoyo** (0 infraestructura): divulgación de enlaces, 5–10 enlaces contextualizados, página de apoyo, eventos `affiliate_click` / `support_click`. Estos eventos solo miden usuarios con telemetría consentida; reportar el denominador como cohorte opt-in y no cambiar el gate de privacidad.
 - [ ] **M2 — Pack digital con merchant of record** (Lemon Squeezy/Paddle): un programa de 12 semanas, página de venta, entrega automática, términos de venta y reembolso.
 - [ ] **M3 — Pro de pago único con Play Billing**: 3–5 extras (nunca el catálogo, las calculadoras ni el registro), restauración de compras, pruebas con licencia de prueba.
-- [ ] **M4 — Suscripción**: bloqueada hasta la Fase 133 (cuentas + sync); el único argumento honesto es backup/sync en la nube. Necesita fase propia de billing (entitlement, restore, compra anónima → reclamar; ver C9).
+- [ ] **M4 — Suscripción**: bloqueada hasta que F148 (cuenta) y F150 (sync) estén entregadas; el único argumento honesto es backup/sync en la nube. Necesita fase propia de billing (entitlement, restore, compra anónima → reclamar; resolver C9 antes de implementar).
 - [ ] **M5 — Anuncios AdMob**: condicional, solo si M3 falla y con revisión explícita del costo de marca (contradice la banda de privacidad).
 - [ ] **Fase 126 absorbe el legal** de la opción elegida: términos de venta, reembolsos, renuncia al desistimiento, ID de publicidad si aplica.
 
@@ -266,7 +266,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [ ] **Cuenta de organización** verificada (D-U-N-S si aplica): exime del closed testing con 12 testers que se exige a las cuentas personales nuevas.
 - [ ] **Segunda copia del keystore fuera de KeePass** — la copia en KeePass está confirmada (2026-10-30).
 - [ ] **Verificación final** en dispositivo real desde producción: instalación, onboarding, entreno completo, export de backup.
-- [ ] **Cuentas (Fase 133)**: declaraciones de Play (account data, deletion) y verificación final de login/sync además de onboarding + entreno + export.
+- [ ] **Cuentas (Fases 148–150)**: incluir account data/deletion en las declaraciones solo si login/sync se publican en este release. La verificación de cuenta depende de F148 y la de sync de F150; no declarar funciones que no estén en el candidato publicado.
 
 ## Fase 131 — Endurecimiento de Cloudflare — CASI CERRADA (quedan MFA/DNSSEC/Bot Fight Mode)
 
@@ -282,40 +282,40 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ---
 
-## Fase 133 — Cuentas + sync multi-dispositivo — PLANIFICADA, superada por la Fase 148 (2026-10-31)
+## Fase 133 — Cuentas + sync multi-dispositivo — REFERENCIA HISTÓRICA (reemplazada por F147–F150)
 
-> **2026-11-13 — Esta fase se parte en 147 (UUID v7), 148 (cuentas + legacy), 149 (offline) y 150 (sync).** El diseño, las decisiones base y los conflictos C1–C14 de acá **siguen vigentes** y son el punto de partida de la 148; lo que cambia es que deja de ser una sola fase. No ejecutar 133.0–133.5 tal cual.
+> **2026-11-13 — Esta fase se parte en 147 (UUID v7), 148 (cuentas + legacy), 149 (offline) y 150 (sync).** El diseño y C1–C14 se conservan como referencia para F148. No ejecutar ni marcar los ítems 133.0–133.5; el tracking vigente está en F147–F150.
 
 **Objetivo**: que el usuario pueda crear una cuenta (Google, Apple o email) y ver **los mismos datos en cualquier dispositivo**, sin romper el local-first: la app sigue funcionando sin cuenta y sin red, y el servidor no es requisito para usarla.
 
 **Origen (verbatim)**: «activa multisesion, vamos a pensar como implementar el backend y cuentas con oauth con gmail, etc, vamos a planificar».
 
-**Diseño**: `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` (rama `cuentas-oauth`, worktree `.worktrees/cuentas-oauth`). Estado: diseño propuesto; **no se escribe código hasta cerrar los conflictos C1–C14** en la próxima sesión.
+**Diseño de referencia**: `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` (rama histórica `cuentas-oauth`, worktree `.worktrees/cuentas-oauth`). Las decisiones pendientes C1–C14 se cierran en F148.2; la implementación se divide entre F147–F150.
 
 **Decisiones base**: Supabase (Postgres + Auth) región EU/Frankfurt; login Google + Apple + email link mágico; cuenta opcional con prompt después del primer entreno; sync bidireccional por outbox + cursor + LWW + tombstones; identidad global `uid` (UUID) con ids numéricos locales; referencias al catálogo por `slug`/`foodKey`; servidor con tabla genérica `sync_records` + RLS; privado por defecto; fotos, social y Watch/Wear fuera de esta fase.
 
-### Subtareas
+### Desglose histórico (referencia, no ejecutable)
 
-- [ ] **133.0 — Cerrar decisiones abiertas** (próxima sesión): resolver C1–C14 (C1–C8 son las 8 preguntas del builder check). Sin código hasta que estén cerradas.
-- [ ] **133.1 — Preparación local (sin backend)**: Dexie v19; `uid`/`updatedAt` en las tablas que faltan; `exerciseSlug` en sets/ítems/notas; `visibility` default private; tablas `syncOutbox`, `syncTombstones`, `syncState`; hooks de creating/updating/deleting; tests de merge. Se puede mergear sin cambiar el comportamiento visible.
-- [ ] **133.2 — Supabase + Auth**: proyecto EU; Google, Apple y email; deep links `gymlab://auth/callback`; sesión en almacenamiento seguro; UI de cuenta en Ajustes; logout; borrado de cuenta (Edge Function + limpieza local/PostHog/Sentry).
-- [ ] **133.3 — Motor de sync**: RPC `sync_push`/`sync_pull`; outbox + cursor; merge LWW + unión; tombstones; estado visible y “forzar sync”; primer login con merge sin pérdida.
-- [ ] **133.4 — Endurecimiento + legal**: refresh de token y `needs_reauth`; backoff; export/import con sync; identidad en telemetría (con gate de consentimiento); política/Data safety/App Privacy; prueba en emulador con deep links.
-- [ ] **133.5 — Cierre**: verificación completa (build, tests, e2e de dos dispositivos, RLS, emulador), CHANGELOG, PLAN, merge `--ff-only` cuando las otras sesiones estén idle.
+- **133.0 — Decisiones abiertas** → F148.2 (C1–C14).
+- **133.1 — Preparación local** → F147 (UUID v7) y F148.5 (migración).
+- **133.2 — Supabase + Auth** → F148.4; borrado de cuenta → F148.8.
+- **133.3 — Motor de sync** → F150; modo offline → F149.
+- **133.4 — Endurecimiento + legal** → F148.2/F148.4 y F126.
+- **133.5 — Cierre** → F150.5 para sync multi-dispositivo y F156.5 para el smoke de release.
 
 ### Impacto en otras fases
 
 | Ítem de PLAN.md | Qué pasa |
 |---|---|
-| 100.2 — Sync local ↔ nube | Implementado por 133.3 |
-| 100.3 — Identidad en telemetría | Decidido en 133.4: `identify` con `user.id` solo con consentimiento; Data safety pasa a “vinculado a la identidad” (C10) |
-| 100.4 — Borrado a pedido | Implementado en 133.2/133.4 (nube + local + PostHog + Sentry) |
-| 100.6 — Región del backend | Implementado en 133.2: Supabase EU (Frankfurt) |
-| 100.1 — Mapa de calor | Sigue después de 133; es analytics, no sync |
-| 100.5 — Warehouse de PostHog | Sigue después de 133; recién tiene sentido con Postgres |
-| M4 — Suscripción (Fase 129) | Desbloqueada por 133; necesita fase propia (billing, entitlement, restore, compra anónima → reclamar) |
-| Fase 126 — Legal | Suma datos de cuenta vinculados y borrado in-app + URL web |
-| Fase 130 — Play | Suma declaraciones de cuenta y verificación final de login/sync |
+| 100.2 — Sync local ↔ nube | F150; requiere cuenta de F148 |
+| 100.3 — Identidad en telemetría | Decidir C10 en F148.2; implementar con consentimiento y actualizar F126 |
+| 100.4 — Borrado a pedido | F148.8 (cuenta/local/telemetría) + F150.2 (tombstones) |
+| 100.6 — Región del backend | F148.4, después de cerrar decisiones de F148.2 |
+| 100.1 — Mapa de calor | Sigue pendiente; es analítica de uso y requiere definir población opt-in |
+| 100.5 — Warehouse de PostHog | Posponer hasta que el backend de F148–F150 exista y haya una pregunta de producto concreta |
+| M4 — Suscripción (Fase 129) | Depende de F148/F150; necesita fase propia (billing, entitlement, restore, compra anónima → reclamar) |
+| Fase 126 — Legal | Actualizar datos de cuenta/borrado después de decisiones y tareas de F148.2/F148.8 |
+| Fase 130 — Play | Declaraciones y verificación de login/sync dependen de F148–F150 y del contenido del release |
 | Sección Producto — “Supabase en fase social” | Queda vieja: Supabase entra ahora para cuentas/sync; social lo reutiliza |
 | Modelo Dexie (sección Producto) | Actualizado a las 29 tablas reales |
 | AGENTS.md — “no auth/backend en MVP sin pedirlo” | Cumplido: esta fase lo pide explícitamente |
@@ -510,8 +510,8 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 > **Estado y handoff:** `docs/muscle-dummy-handoff-2026-11-17.md`. Ahí está qué se hizo, los números de referencia, lo pendiente en orden, las decisiones abiertas y la receta del emulador. Leer eso primero.
 
-**Entregado**: 151.1-151.7, 152.1-152.6, 153.4/153.6/153.7/153.9, 154.2, 155.1-155.6, 156.1-156.4, 157.4 y 157.6. F153.5 cerró con el criterio medido sobre primarios y F153.10 aplicó sus 2 correcciones aprobadas.
-**Pendiente de cierre**: 151.8-151.9, 152.7 (absorbe 157.7), 153.1-153.3/153.8, 154.8, 156.5 y 157.1-157.3/157.5.
+**Entregado**: 151.1-151.8, 152.1-152.7, 153.4/153.6/153.7/153.9, 154.2/154.8, 155.1-155.6, 156.1-156.4, 157.4 y 157.6. F153.5 cerró con el criterio medido sobre primarios y F153.10 aplicó sus 2 correcciones aprobadas.
+**Pendiente de cierre**: 151.9, 153.1-153.3/153.8, 156.5 y 157.1-157.3/157.5.
 
 **Objetivo**: sustituir el muñeco de rectángulos por un mapa anatómico de **18 músculos**, con el color significando **fatiga por músculo** — no por grupo. El dibujo deja de mentir: «pierna» deja de ser un solo color para cuádriceps, isquios, gemelos y aductores.
 
@@ -561,7 +561,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [x] **151.5 — Interacción y a11y**: `role="button"`, `tabIndex`, `aria-label` traducido por músculo, `aria-pressed`, Enter y Espacio; con `role="img"` y cero botones cuando no hay `onSelect`.
 - [x] **151.6 — Cinco niveles con tokens de GymLab**: se reutiliza `fatigueColorClass`, que pasó a ser **solo relleno** (el contorno lo pone el mapa); hairline `stroke-bg` de 2,5 unidades separa músculos vecinos y el seleccionado sube a 6. Sin CSS copiado.
 - [x] **151.7 — Test de componente**: 4 tests en `tests/unit/components/body/muscleDummy.test.tsx`, incluido el que exige que las dos vistas dibujen los 18 slugs (no recortar).
-- [ ] **151.8 — Completar pruebas de teclado y accesibilidad del mapa**: en `tests/unit/components/body/muscleDummy.test.tsx`, comprobar activación con Enter y Espacio, etiquetas accesibles por músculo, `aria-pressed` seleccionado/no seleccionado y modo no interactivo (`role="img"` sin botones). Probar las cuatro combinaciones `male`/`female` × `front`/`back` y verificar que la unión de cada par frontal/posterior conserva los 18 slugs. Ejecutar `npm test -- tests/unit/components/body/muscleDummy.test.tsx`.
+- [x] **151.8 — Completar pruebas de teclado y accesibilidad del mapa**: en `tests/unit/components/body/muscleDummy.test.tsx`, comprobar activación con Enter y Espacio, etiquetas accesibles por músculo, `aria-pressed` seleccionado/no seleccionado y modo no interactivo (`role="img"` sin botones). Probar las cuatro combinaciones `male`/`female` × `front`/`back` y verificar que la unión de cada par frontal/posterior conserva los 18 slugs. Ejecutar `npm test -- tests/unit/components/body/muscleDummy.test.tsx`. **Hecho (2026-11-21)**: 9 tests en el archivo; Enter y Espacio (con `preventDefault`), nombre accesible y `aria-pressed`, las 4 combinaciones con los 18 slugs y `role="img"` sin botones. Dirigido **9/9**.
 - [ ] **151.9 — Cerrar verificación visual pendiente**: en emulador o dispositivo, revisar las **6 paletas** (`gold`, `energy`, `crimson`, `electric`, `violet`, `gray`) × 2 temas; registrar evidencia de que los 18 músculos y sus contornos se distinguen, no se recortan y no producen saltos de layout. Incluir una comprobación de scroll fluido en el mapa.
 
 #### Criterio de aceptación
@@ -590,7 +590,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [x] **152.4 — Selección 18 → 10**: `SLUG_GROUP` + prop `highlightMuscles`. La ficha de ejercicio ya resalta los músculos reales en vez del grupo entero.
 - [x] **152.5 — `muscleSnapshot`**: `Workout.muscleSnapshot` congela `exerciseId → pesos` al terminar la sesión (`saveWorkoutSession` resuelve el catálogo con `exerciseRepo.getByIds`). La lectura pasa por `musclesForWorkoutExercise`, que usa el snapshot y, si no hay, resuelve en vivo con el catálogo actual.
 - [x] **152.6 — Migración Dexie: no hace falta.** Dexie no indexa propiedades del objeto, así que un campo opcional no pide versión de esquema nueva; los entrenos previos usan el fallback en vivo. Se evita una migración de riesgo sobre datos que todavía no se leen.
-- [ ] **152.7 — Probar snapshot, fallback y exclusión histórica**: **crear** `tests/unit/data/exerciseMuscles.test.ts` (no existe) con los tres casos de `musclesForWorkoutExercise`. Caso A: un snapshot guardado gana aunque los músculos del catálogo cambien después. Caso B: sin snapshot, un entreno anterior a F152 resuelve con el catálogo actual. Caso C (absorbe 157.7): un snapshot viejo con músculos para el id `1587` o para un ejercicio reconocido por nombre como stretch/SMR debe devolver `{}`; «Rodillo abdominal con barra» conserva su resolución, y esos ejercicios no suman a fatiga, explorador ni denominador de cobertura. No introducir migración ni escribir datos de usuario. Ejecutar `npm test -- tests/unit/data/exerciseMuscles.test.ts tests/unit/data/workoutSession.test.ts tests/unit/domain/stretchExercise.test.ts tests/unit/domain/muscleMap.test.ts`.
+- [x] **152.7 — Probar snapshot, fallback y exclusión histórica**: **crear** `tests/unit/data/exerciseMuscles.test.ts` (no existe) con los tres casos de `musclesForWorkoutExercise`. Caso A: un snapshot guardado gana aunque los músculos del catálogo cambien después. Caso B: sin snapshot, un entreno anterior a F152 resuelve con el catálogo actual. Caso C (absorbe 157.7): un snapshot viejo con músculos para el id `1587` o para un ejercicio reconocido por nombre como stretch/SMR debe devolver `{}`; «Rodillo abdominal con barra» conserva su resolución, y esos ejercicios no suman a fatiga, explorador ni denominador de cobertura. No introducir migración ni escribir datos de usuario. Ejecutar `npm test -- tests/unit/data/exerciseMuscles.test.ts tests/unit/data/workoutSession.test.ts tests/unit/domain/stretchExercise.test.ts tests/unit/domain/muscleMap.test.ts`. **Hecho (2026-11-21)**: archivo creado con 6 casos (snapshot gana, fallback, entreno viejo, 1587 con snapshot, stretch por nombre, «Rodillo abdominal con barra» de control). Dirigidos **27/27** con las otras tres suites.
 
 #### Criterio de aceptación
 
@@ -618,7 +618,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [x] **153.6 — Invariantes automáticos**: `tests/unit/data/muscleSeed.test.ts` (6 tests): slugs válidos, sin duplicados ni solapamiento primario/secundario, ≤4 primarios y ≤12 secundarios, pesos exactos 1.0/0.4, los únicos sin primario son los 8 de `neck`, todos los ids existen en el catálogo y **el primario cae en el grupo del ejercicio** salvo los 8 abreviados documentados (abductores que el catálogo archiva como `pierna` y la semilla como `gluteal`; `volumeGroup` ya los overridea al glúteo).
 - [x] **153.7 — Lotes 2..N**: resto del catálogo por grupos de mayor uso. **Completo (2026-11-19)**: los **812** ejercicios sin `muscles` que quedaban tras el lote 1 quedaron auditados — 557 de los 4 grupos grandes (lote 2), 241 de grupos chicos (lote 3) y 14 de trapecios (lote 4, sin cambios). **27 correcciones** aplicadas: patadas de glúteo, bíceps fuera del cruce de bandas, `upper-back`/`biceps`/`hamstring` faltantes y **16 oblicuos** primarios. Catálogo `v5`, `SEED_VERSION 28`, manuales 61 → **88**. Lo que queda no es auditoría sino decisiones propias: estiramientos/SMR (**157.6**), `forearm` sistemático (producto), multi-primario (**#3**) y ejercicios mal agrupados por el dataset (**157.4**). Docs: `docs/muscle-audit-lote2-2026-11-19.md` y `...-lote3-...`.
 - [ ] **153.8 — Los 3 huérfanos**: revisar candidatos reales para `tibialis`, `hip-flexors` y `serratus` con fuente anatómica y verificar que no sean estiramiento/SMR. Para `tibialis`, no inventar un ejercicio si no existe uno válido; proponer alta de catálogo y esperar aprobación si hace falta. Para `hip-flexors`, separar la asignación muscular de su exclusión actual del volumen por movilidad: no afirmar que aumenta volumen sin cambiar y probar esa regla en una fase autorizada. Para `serratus`, verificar `Dominada escapular`. Fijar por id los casos aceptados en `manualMuscles.test.ts`/`muscleSeed.test.ts` y recalcular cobertura sin incluir estiramientos.
-- [x] **153.9 — Medidor de cobertura** en Ajustes: sección «Cobertura muscular» con `muscleCoverage` (precisos = semilla + manual). **Medido el 2026-11-21 (catálogo v7)**: **802 / 807 (99 %)**. El denominador excluye **66** estiramientos/SMR (no 65: el 66.º, `1406`, cae por el nombre traducido «Estiramiento de ingle tumbado», no por el nombre TS) y los precisos son **90 manuales + 712 por semilla**; quedan **5 por grupo**, que son los `neck` no-estiramiento (3 de los 8 `neck` son estiramientos y salen del denominador).
+- [x] **153.9 — Medidor de cobertura** en Ajustes: sección «Cobertura muscular» con `muscleCoverage` (precisos = semilla + manual). **Medido el 2026-11-21 (catálogo v7)**: **802 / 807 (99 %)**. El denominador excluye **66** estiramientos/SMR (no 65: el 66.º, `1406`, cae por el nombre traducido «Estiramiento de ingle tumbado», no por el nombre TS) y los precisos son **90 manuales + 712 por semilla**; quedan **5 por grupo**, que son los `neck` no-estiramiento (3 de los 8 `neck` son estiramientos y salen del denominador). **Ratchet (2026-11-21)**: `catalogRuntime.test.ts` fija **873 / 66 / 807 / 802** con el mismo camino que la app (`applyCatalogNames` + `isStretchExercise` + `musclesOf`).
 - [x] **153.10 — Aplicar las correcciones aprobadas del pase ciego**: solo después del visto bueno del usuario, añadir `hip-flexors: 0.4` al id `1006` y `calves: 0.4` al id `1344`; no aplicar por inferencia los demás desacuerdos secundarios. Fijar ambos resultados en `tests/unit/data/manualMuscles.test.ts` y volver a ejecutar los invariantes. Si se aprueban y cambian datos de ejercicios ≥1000, regenerar el catálogo runtime como v6, subir `CATALOG_VERSION` y `SEED_VERSION` a 29, y comprobar paridad en `catalogRuntime.test.ts`. Ejecutar `npm test -- tests/unit/data/manualMuscles.test.ts tests/unit/data/muscleSeed.test.ts tests/unit/data/catalogRuntime.test.ts`. Las cuatro instrucciones rotas enumeradas en 157.4 se corrigen allí, no en esta tarea. **Hecho (2026-11-21)**: los dos `muscles` quedaron escritos en `exercisesExtra` y en `exercises-v6.json` (v5 retirado); `CATALOG_VERSION 'v6'`, `SEED_VERSION '29'`, manuales **89**, pins nuevos. Build limpio; dirigidos **14/14**; suite **279 archivos / 2449 passed + 1 skipped**; assess **medium / under_budget**.
 
 #### Criterio de aceptación
@@ -650,7 +650,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [ ] **154.5 — Re-indexar `attributeVolume`** de 12 `VolumeGroup` a 18 slugs: **diferido.** Solo lo necesita el modo volumen y toca F137 entero (targets, cobertura, señales).
 - [ ] **154.6 — kg real en peso corporal / asistidas / unilaterales**: **pendiente, sí es más exacto.** Pero afecta volumen y 1RM, no la fatiga.
 - [ ] **154.7 — Modo fuerza**: **diferido.** No pedido.
-- [ ] **154.8 — Alinear y fijar el contrato de “sin datos”**: los tests de dominio ya fijan `null` sin historial y el decaimiento con el descanso (`tests/unit/domain/muscleFatigueByMuscle.test.ts`); esta tarea es la **presentación visible** de «Sin datos» en las superficies de fatiga (mapa, leyenda y detalle), sin duplicar el test de cálculo. Comprobar que `null` se pinta «Sin datos» y que una fatiga medida `0` se distingue. Ejecutar la prueba de presentación pertinente y `npm test -- tests/unit/domain/muscleFatigue.test.ts tests/unit/domain/muscleFatigueByMuscle.test.ts`.
+- [x] **154.8 — Alinear y fijar el contrato de “sin datos”**: los tests de dominio ya fijan `null` sin historial y el decaimiento con el descanso (`tests/unit/domain/muscleFatigueByMuscle.test.ts`); esta tarea es la **presentación visible** de «Sin datos» en las superficies de fatiga (mapa, leyenda y detalle), sin duplicar el test de cálculo. Comprobar que `null` se pinta «Sin datos» y que una fatiga medida `0` se distingue. Ejecutar la prueba de presentación pertinente y `npm test -- tests/unit/domain/muscleFatigue.test.ts tests/unit/domain/muscleFatigueByMuscle.test.ts`. **Hecho (2026-11-21)**: el mapa pinta `fresh` (`fill-muted/25`) distinto de «sin datos» (`fill-muted/10`); la leyenda y el detalle ya estaban cubiertos (`cuerpoSelected`: «sin datos de fatiga no inventa un estado recuperado»). Test nuevo en `muscleDummy.test.tsx`.
 
 #### Criterio de aceptación
 
@@ -886,4 +886,3 @@ progressPhotos, workoutTemplates, periodizationPlans
 `.opencode/skills/`: frontend-design, ui-ux-pro-max, site-architecture, software-architecture, accessibility, seo, webapp-testing.
 
 Skills remota (*installed on demand*): **`mobile-app-ui-design`** (https://github.com/ceorkm/mobile-app-ui-design) — metodología de UI/UX móvil (paleta 60/30/10, grid 8-pt, sombras tintadas, Peak-End, Trojano Horse/Vanity Mirror/Comfort Trap). Referenciada desde la Fase 31.
-

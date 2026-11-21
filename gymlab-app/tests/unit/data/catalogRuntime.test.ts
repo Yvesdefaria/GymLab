@@ -4,8 +4,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATALOG_VERSION } from '@/data/catalogLoader'
+import { seedExercises } from '@/data/seed/exercises'
 import { seedExercisesExtra } from '@/data/seed/exercisesExtra'
-import { CATALOG_NAME_OVERRIDES } from '@/data/seed/translations'
+import { CATALOG_NAME_OVERRIDES, applyCatalogNames } from '@/data/seed/translations'
+import { musclesOf } from '@/data/exerciseMuscles'
+import { withCategory } from '@/domain/exerciseCategory'
+import { isStretchExercise, muscleCoverage } from '@/domain/muscleMap'
+import type { Exercise } from '@/domain/types'
 
 const rows = JSON.parse(
   readFileSync(`public/catalog/exercises-${CATALOG_VERSION}.json`, 'utf8'),
@@ -61,5 +66,21 @@ describe('catálogo runtime', () => {
   it('no confunde abductor con aductor en los nombres (F157.4)', () => {
     expect(CATALOG_NAME_OVERRIDES['thigh-abductor']).toBe('Abductor de muslo')
     expect(CATALOG_NAME_OVERRIDES['thigh-adductor']).toBe('Aductor de muslo')
+  })
+
+  // F153.9: el medidor depende de los nombres traducidos (1406 es el 66.º estiramiento).
+  it('fija el total, los estiramientos y la cobertura del runtime', () => {
+    const runtime = [...seedExercises, ...rows].map((row) =>
+      applyCatalogNames(withCategory(row as unknown as Exercise)),
+    )
+    const stretches = runtime.filter((exercise) => isStretchExercise(exercise))
+    const denominator = runtime.filter((exercise) => !isStretchExercise(exercise))
+    const coverage = muscleCoverage(denominator.map((exercise) => musclesOf(exercise).source))
+
+    expect(runtime).toHaveLength(873)
+    expect(stretches).toHaveLength(66)
+    expect(denominator).toHaveLength(807)
+    expect(coverage).toMatchObject({ total: 807, precise: 802, manual: 90, seed: 712, group: 5 })
+    expect(stretches.some((exercise) => exercise.id === 1406)).toBe(true)
   })
 })
