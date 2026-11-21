@@ -161,9 +161,9 @@ Notas origen: **#3, #5**
 
 **Overlap:** el pulido de F66/F67 excluyó explícitamente reclasificar `otro` y ampliar el enum (WP0 solo agregó `banco`). Consumidores a tocar: chips de `EquipmentFilter`, `filterExercises` (regla de subconjunto), i18n es/en y seed (reclasificación + `SEED_VERSION`).
 
-- [ ] **115.1 — Medir de nuevo `otro`** y decidir los valores nuevos del enum con criterio de uso real (sin taxonomía infinita).
-- [ ] **115.2 — Reclasificar los ejercicios afectados** + consumidores + migración/re-siembra.
-- [ ] **115.3 — Test de cobertura** que fije que no quedan ejercicios sin clasificación real donde aplique.
+- [ ] **115.1 — Medir de nuevo `otro`**: generar una tabla por id con nombre, categoría, equipo actual y propuesta; contar valores y candidatos por tipo de equipo. Proponer un enum finito basado en uso real y obtener aprobación antes de editar seeds.
+- [ ] **115.2 — Reclasificar con el enum aprobado**: actualizar opciones/tipos, etiquetas i18n ES/EN, filtros y cada seed afectado; conservar el comportamiento de subconjunto del filtro y actualizar `SEED_VERSION` solo si los datos persistidos deben resembrarse.
+- [ ] **115.3 — Fijar cobertura del catálogo**: probar que cada token de equipo tenga etiqueta/filtro, que los ids reclasificados tengan el valor aprobado y que solo permanezcan en `otro` los casos documentados como excepciones; ejecutar el filtro con una y varias opciones.
 
 ### Fase 116 — Sustitución automática de ejercicios por equipamiento faltante — PENDIENTE
 
@@ -171,9 +171,9 @@ Notas origen: **#3, #5**
 
 **Overlap:** declarado fuera de alcance desde la spec original de F66/F67 y repetido en la del pulido. Toca `src/domain/routineResolution.ts` (contratos de `RoutinePlan`/cobertura) y las superficies del plan (planificador + resumen del onboarding).
 
-- [ ] **116.1 — Decisión de producto**: automática vs sugerida; qué se reporta al usuario.
-- [ ] **116.2 — Contrato de dominio + tests**: sustituto determinista, mismo grupo, sin repetir en el día.
-- [ ] **116.3 — UI + e2e.**
+- [ ] **116.1 — Decisión de producto**: elegir sustitución automática o propuesta aceptable por el usuario; fijar qué se muestra y confirmar que, mientras no se decida, se conserva el comportamiento actual de omitir/reportar.
+- [ ] **116.2 — Contrato de dominio + tests**: sustituto determinista de categoría `strength`, mismo grupo/subzona y equipo ⊆ equipo disponible; no repetir en el día. Si no existe candidato, conservar `coverage.omittedGroups`; fijar desempate estable y probar candidato disponible, repetido, equipo insuficiente y sin sustituto.
+- [ ] **116.3 — UI + e2e**: mostrar sustitución y grupo omitido de forma accesible; si se elige modo sugerido, no cambiar la rutina hasta que el usuario acepte. Probar aceptar/descartar, volver atrás y guardar el plan final.
 
 ### Fase 117 — Rediseño de flujo del planificador y onboarding (más allá de lo visual) — PENDIENTE
 
@@ -191,9 +191,9 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - **Clon del onboarding**: al terminar, el onboarding guarda el plan como rutina custom con `basedOnId` (`OnboardingWizard.tsx:192-211`), no como referencia viva. Los usuarios que ya lo hicieron conservan su copia; los nuevos reciben el contenido corregido. T0 hace que ese clon se traduzca.
 - **Decisión pendiente para F117**: ¿la recomendación debe priorizar casa, calidad o duración? ¿Debe evitar clonar y referenciar la predefinida? ¿Qué hacemos con los clones existentes? No se decide en F114.
 
-- [ ] **117.1 — Diseño del flujo** (brainstorming + mockups).
-- [ ] **117.2 — Implementación + e2e.**
-- [ ] **117.3 — Revisión de la recomendación del onboarding** (matcher, prioridad casa/calidad/duración, clon vs referencia, fences de cobertura).
+- [ ] **117.1 — Diseño del flujo**: brainstorming + mockups del wizard y resumen; documentar pasos, estados vacíos/parciales, accesibilidad y decisiones de navegación. No implementar hasta aprobación del diseño.
+- [ ] **117.2 — Implementación + e2e**: implementar exactamente el flujo aprobado; probar navegación atrás/adelante, no-match, errores y generación de plan en el e2e del flujo completo.
+- [ ] **117.3 — Revisión de la recomendación del onboarding**: decidir prioridad casa/calidad/duración, clon vs referencia y tratamiento de clones existentes. Actualizar las fences con valores medidos tras F114 y fijar la decisión con tests del matcher; no cambiar el matcher por preferencia sin registrar la decisión.
 
 ---
 
@@ -280,6 +280,8 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [ ] **DNSSEC**: activar en Cloudflare **y** cargar el DS en DonDominio (sin DS el dominio deja de resolver). **(Sigue abierto: falta el DS en DonDominio.)**
 - [ ] **Decidir** Bot Fight Mode y AI Labyrinth (el primero puede desafiar scrapers y previews). **(Decisión de producto pendiente.)**
 
+**Límite de ejecución**: MFA, DNSSEC y Bot Fight Mode son acciones del owner en Cloudflare/DonDominio. No acceder ni modificar esas cuentas sin autorización explícita para el dominio, la operación y la sesión/credencial; registrar evidencia y comprobar resolución/TLS después del cambio.
+
 ---
 
 ## Fase 133 — Cuentas + sync multi-dispositivo — REFERENCIA HISTÓRICA (reemplazada por F147–F150)
@@ -316,7 +318,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 | M4 — Suscripción (Fase 129) | Depende de F148/F150; necesita fase propia (billing, entitlement, restore, compra anónima → reclamar) |
 | Fase 126 — Legal | Actualizar datos de cuenta/borrado después de decisiones y tareas de F148.2/F148.8 |
 | Fase 130 — Play | Declaraciones y verificación de login/sync dependen de F148–F150 y del contenido del release |
-| Sección Producto — “Supabase en fase social” | Queda vieja: Supabase entra ahora para cuentas/sync; social lo reutiliza |
+| Sección Producto — “Supabase en fase social” | Actualizada: Supabase entra para cuentas/sync en F148–F150; social puede reutilizarlo después |
 | Modelo Dexie (sección Producto) | Actualizado a las 29 tablas reales |
 | AGENTS.md — “no auth/backend en MVP sin pedirlo” | Cumplido: esta fase lo pide explícitamente |
 
@@ -383,10 +385,10 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ### Subtareas
 
-- [ ] **135.0 — Cerrar decisiones** (próxima sesión): Plan A vs B definitivo, throttle de render, regla de reconciliación con Health Connect, alcance/texto de la notificación permanente, comportamiento si el usuario apaga el servicio.
+- [ ] **135.0 — Cerrar decisiones restantes** (próxima sesión): Plan A ya es el principal y Plan B el fallback según las condiciones de arriba; no reabrir esa decisión sin evidencia nueva. Definir throttle de render, lectura inicial/reconciliación con Health Connect, copy de la notificación permanente y comportamiento si el usuario apaga el servicio.
 - [ ] **135.1 — Servicio en primer plano** (`FOREGROUND_SERVICE_HEALTH`): ciclo de vida, `START_STICKY`, arranque desde Ajustes, parada explícita, sobrevivir a reinicio si quedó activo.
-- [ ] **135.2 — Sensor** (`TYPE_STEP_COUNTER` + `ACTIVITY_RECOGNITION`): baseline del día, delta desde el arranque del servicio, throttle, batería.
-- [ ] **135.3 — Reconciliación**: `aggregate` de Health Connect cada 15 min para no perder pasos de reloj/apps; Health Connect manda como fuente de verdad.
+- [ ] **135.2 — Sensor** (`TYPE_STEP_COUNTER` + `ACTIVITY_RECOGNITION`): obtener primero el total de Health Connect del día como baseline, luego sumar el delta desde el arranque del servicio. Si todavía no hay baseline, marcar el conteo como provisional y no mostrar el delta como total diario. Probar arranque a mitad del día y reinicio/reset del contador.
+- [ ] **135.3 — Reconciliación**: `aggregate` de Health Connect cada 15 min para incluir reloj/apps; usarlo como fuente de verdad y reconciliar idempotentemente, sin sumar dos veces datos ya contados por el sensor. Probar llegada tardía de datos y el cruce de medianoche.
 - [ ] **135.4 — Widget + notificación**: render throttled, estados (activo / inactivo / sin permiso), deep link a `/pasos`, copy es/en.
 - [ ] **135.5 — Ajustes → Permisos**: sumar `ACTIVITY_RECOGNITION` y el estado del servicio al lugar único ya existente.
 - [ ] **135.6 — Play Console**: declaración de FGS de salud y de `ACTIVITY_RECOGNITION`; actualizar Data safety.
@@ -394,7 +396,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ### Criterios de aceptación (borrador)
 
-- Con el servicio activo, el widget refleja un cambio de pasos en ≤60 s con la app cerrada y la pantalla apagada.
+- Con el servicio activo y baseline establecido, el widget refleja un nuevo paso en ≤60 s con la app cerrada y la pantalla apagada; antes del baseline muestra estado provisional, no un total falso.
 - El número del widget converge con `/pasos` (Health Connect) después de la reconciliación.
 - Apagar el servicio devuelve el comportamiento best-effort de 15–30 min sin romper nada.
 - Consumo: el servicio no aparece en el top de batería en 24 h.
@@ -413,7 +415,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ### Tareas
 
-- [ ] **145.1 — Verificar la instalación**: `opencode plugin list` debe mostrar `ponytail 5.3.3`, y las seis skills (`ponytail`, `-review`, `-audit`, `-debt`, `-gain`, `-help`) deben estar disponibles.
+- [ ] **145.1 — Verificar la instalación existente**: `opencode plugin list` debe mostrar `ponytail 5.3.3`, y las seis skills (`ponytail`, `-review`, `-audit`, `-debt`, `-gain`, `-help`) deben cargar. Registrar el comando y el resultado; si ya están disponibles, cerrar la tarea sin reinstalar ni actualizar versiones.
 - [ ] **145.2 — Escribir el contrato de precedencia** en el `AGENTS.md` del proyecto: ponytail gobierna la autoría, ODD el alcance/los `S#`/la política test-first, RDD la aprobación. `/ponytail-review` y `/ponytail-audit` son consejo, nunca reemplazo de `gentle-ai review`.
 - [ ] **145.3 — Verificación en una tarea real**: ejecutar un cambio chico con las dos reglas activas y registrar si ponytail recortó un `S#`, si salteó el RED de ODD o si generó ruido.
 
@@ -421,7 +423,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ## Fase 146 — Movida al repo web (2026-11-14)
 
-Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **T18**: copia de las funciones puras, `calculators.vectors.json` y test de paridad en su CI. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`.
+Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **T18**: copia de las funciones puras, `calculators.vectors.json` y test de paridad en su CI. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`. Para cerrar F146, registrar el repo/commit de WebGymLab y el resultado del test de paridad en su CI; esta tarea no se cierra solo por cambiar el plan local.
 
 ---
 
@@ -442,6 +444,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 - [x] **147.3 — Migración v20 → v21**: `backfillUidV7` reasigna los v4 y rellena los ausentes; upgrade real con `fake-indexeddb` + idempotencia probada.
 - [x] **147.4 — Aislar el `id` numérico**: verificado que no existe serializador de sync, `id` sigue PK y `deviceId` aún no existe (F148).
 - [x] **147.5 — Documentar la dependencia**: sin dependencia nueva; suite 256 / 2335 passed + 1 skipped; build 0.
+- [ ] **147.6 — Validación en teléfono físico**: instalar la actualización con `adb install -r` sin desinstalar la app; comprobar que los `uid` v7 preexistentes se conservan, la migración v20→v21 no pierde ni duplica filas y un segundo arranque no reasigna ids. Guardar el resultado como evidencia de cierre; si no hay dispositivo disponible, mantener la fase como pendiente.
 
 ---
 
@@ -451,7 +454,9 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 **Origen (verbatim)**: «añadir en la app, tener un modo sin conexion pero asociado a una cuenta para que cuando haya internet se actualice los datos, por tanto puede usar la app sin conexion pero debe estar logueada en la app,la app debe tener un modo sin conexion como steam, al principio debe poder usarse sin registar pero pudiendo hacer login en mas, mas adelante sera obligatorio el login pero tendra modo sin coneixon»
 
-**Decisiones**: instalaciones nuevas exigen cuenta desde el primer arranque; la cohorte legacy conserva el modo anónimo **solo** durante la ventana; migración aditiva con backup previo y export siempre disponible; adopción automática si la cuenta está vacía, elección explícita si ya tiene datos; al día 91 solo-lectura con mensaje que explica el motivo; auditoría de las 29 tablas y cierre de C1–C14 **antes** de escribir código.
+**Decisiones base**: las versiones anteriores a F148 permiten uso anónimo; en el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque y la cohorte legacy conserva el modo anónimo **solo** durante tres meses. Migración aditiva con backup previo/export disponible; adopción automática si la cuenta está vacía y elección explícita si ya tiene datos; al día 91 solo-lectura con explicación. Auditar las 29 tablas y cerrar C1–C14 antes de escribir código.
+
+**Rollout confirmado por el usuario (C15)**: desde el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque; la cohorte legacy conserva el uso anónimo durante tres meses desde el corte. Registrar en el release la versión/fecha exacta y probar ambas cohortes.
 
 **Depende de**: 147. **Supersede**: Fase 133.
 
@@ -460,12 +465,13 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 ### Tareas
 
 - [x] **148.1 — Auditoría de las 29 tablas**: hecha (2026-11-14); toda fila admite uid v7, las FKs sobreviven al upgrade pero no a un merge, y hay 3 mecanismos de huérfanos + 3 de duplicados. Detalle en `odd/tasks/fase-148-0-auditoria-tablas.md`.
-- [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión.
-- [ ] **148.3 — Detección legacy/nueva**: base con filas = legacy (conserva el modo anónimo durante la ventana); base vacía = instalación nueva (cuenta obligatoria desde el primer arranque).
+- [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión antes de escribir código. C15 ya está confirmado; registrar la versión/fecha de corte al preparar el release F148.
+- [ ] **148.3 — Detección legacy/nueva**: no usar la mera existencia de filas como detector, porque el seed crea ejercicios y rutinas en una instalación nueva. Detectar la cohorte antes del seed o distinguir filas de usuario de filas sembradas con un marcador fiable. Aplicar C15: desde el release F148, las instalaciones nuevas requieren cuenta; la cohorte legacy mantiene acceso anónimo tres meses desde el corte. Probar base limpia después del seed y base legacy con datos reales; ninguna debe clasificarse como legacy por filas de catálogo.
 - [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro.
 - [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a **v22** (la v21 es de F147).
-- [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada.
+- [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada. Antes de habilitar merge, mapear cada FK numérica local al padre ya fusionado y remapear las relaciones en una transacción. Probar dos bases con ids numéricos coincidentes pero `uid` distintos, incluyendo `workoutSets→workouts`, `routineDays→routines` y `routineItems→routineDays`; no debe haber huérfanos, cruces entre usuarios ni pérdida de filas. Si una relación no puede remapearse sin pérdida, detener el merge automático y usar la opción explícita de conservar/exportar.
 - [ ] **148.7 — Ventana y cierre**: tres meses con recordatorios; al día 91, solo-lectura con un mensaje que explique el motivo y la salida. El prompt nunca aparece en medio de un entrenamiento.
+- [ ] **148.8 — Borrado de cuenta end-to-end**: borrar datos locales y remotos, revocar/invalidar la sesión y retirar la identidad/contexto de PostHog y Sentry. Coordinar tombstones con F150.2 y publicar la URL web de eliminación para Play. Probar que una sincronización posterior no resucita registros borrados; no declarar el borrado terminado hasta verificar el flujo in-app y la URL.
 
 ---
 
@@ -475,7 +481,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 **Decisiones**: login online una vez; revalidación cada 30 días con aviso a los 7; escritura offline limitada a entrenos terminados (append-only, sin editar rutinas); outbox con `pending`/`sent`/`failed`; refresh token en almacenamiento seguro (Keychain/Keystore).
 
-**Depende de**: 148. **Doc**: `odd/tasks/fase-149-offline-real.md`
+**Depende de**: cerrar F148.2–148.5 y tener sesión/token persistidos de forma segura en 148.4. **Doc**: `odd/tasks/fase-149-offline-real.md`. No empezar el flujo offline antes de aprobar el gate de cuenta y la detección legacy/nueva.
 
 ### Tareas
 
@@ -494,7 +500,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 **Decisiones**: LWW con `updated_at` asignado por el servidor; `client_updated_at` guardado aparte y usado solo para mostrar; tombstones para borrados; push/pull con cursor; cierre con prueba de dos dispositivos reales.
 
-**Depende de**: 147, 149. **Doc**: `odd/tasks/fase-150-sync-multidispositivo.md`
+**Depende de**: 147, 149 y los contratos de merge/borrado de 148.6/148.8. **Doc**: `odd/tasks/fase-150-sync-multidispositivo.md`.
 
 ### Tareas
 
@@ -502,7 +508,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 - [ ] **150.2 — Tombstones**: borrados que se propagan como marca, con test de no-resurrección.
 - [ ] **150.3 — Push/pull con cursor**: subida de la outbox y bajada desde el último cursor, idempotente por `uid`.
 - [ ] **150.4 — Colisiones**: resolución por `uid`; solo ante colisión real se ofrece el flujo de elección de 148.6.
-- [ ] **150.5 — Prueba de dos dispositivos**: ambos offline, ambos escriben, ambos reconectan, ambas bases idénticas.
+- [ ] **150.5 — Prueba de dos dispositivos**: ambos offline, ambos escriben y reconectan; comparar la misma proyección normalizada de datos de usuario sincronizados por `uid` y sus relaciones. Excluir `client_updated_at`, ids locales, cursores, outbox y estado propio del dispositivo; no exigir igualdad byte a byte de las bases Dexie. Verificar además que no queden FKs huérfanas ni tombstones que resuciten.
 
 ---
 
@@ -510,8 +516,8 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 > **Estado y handoff:** `docs/muscle-dummy-handoff-2026-11-17.md`. Ahí está qué se hizo, los números de referencia, lo pendiente en orden, las decisiones abiertas y la receta del emulador. Leer eso primero.
 
-**Entregado**: 151.1-151.8, 152.1-152.7, 153.4/153.6/153.7/153.9, 154.2/154.8, 155.1-155.6, 156.1-156.4, 157.4 y 157.6. F153.5 cerró con el criterio medido sobre primarios y F153.10 aplicó sus 2 correcciones aprobadas.
-**Pendiente de cierre**: 151.9, 153.1-153.3/153.8, 156.5 y 157.1-157.3/157.5.
+**Entregado**: 151.1-151.9, 152.1-152.7, 153.4/153.6/153.7/153.9, 154.2/154.8, 155.1-155.6, 156.1-156.5 y 157.4/157.6. F153.5 cerró con el criterio medido sobre primarios y F153.10 aplicó sus 2 correcciones aprobadas.
+**Pendiente de cierre**: 153.1-153.3/153.8 y 157.1-157.3/157.5.
 
 **Objetivo**: sustituir el muñeco de rectángulos por un mapa anatómico de **18 músculos**, con el color significando **fatiga por músculo** — no por grupo. El dibujo deja de mentir: «pierna» deja de ser un solo color para cuádriceps, isquios, gemelos y aductores.
 
@@ -562,7 +568,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 - [x] **151.6 — Cinco niveles con tokens de GymLab**: se reutiliza `fatigueColorClass`, que pasó a ser **solo relleno** (el contorno lo pone el mapa); hairline `stroke-bg` de 2,5 unidades separa músculos vecinos y el seleccionado sube a 6. Sin CSS copiado.
 - [x] **151.7 — Test de componente**: 4 tests en `tests/unit/components/body/muscleDummy.test.tsx`, incluido el que exige que las dos vistas dibujen los 18 slugs (no recortar).
 - [x] **151.8 — Completar pruebas de teclado y accesibilidad del mapa**: en `tests/unit/components/body/muscleDummy.test.tsx`, comprobar activación con Enter y Espacio, etiquetas accesibles por músculo, `aria-pressed` seleccionado/no seleccionado y modo no interactivo (`role="img"` sin botones). Probar las cuatro combinaciones `male`/`female` × `front`/`back` y verificar que la unión de cada par frontal/posterior conserva los 18 slugs. Ejecutar `npm test -- tests/unit/components/body/muscleDummy.test.tsx`. **Hecho (2026-11-21)**: 9 tests en el archivo; Enter y Espacio (con `preventDefault`), nombre accesible y `aria-pressed`, las 4 combinaciones con los 18 slugs y `role="img"` sin botones. Dirigido **9/9**.
-- [ ] **151.9 — Cerrar verificación visual pendiente**: en emulador o dispositivo, revisar las **6 paletas** (`gold`, `energy`, `crimson`, `electric`, `violet`, `gray`) × 2 temas; registrar evidencia de que los 18 músculos y sus contornos se distinguen, no se recortan y no producen saltos de layout. Incluir una comprobación de scroll fluido en el mapa.
+- [x] **151.9 — Cerrar verificación visual pendiente**: en emulador o dispositivo, revisar las **6 paletas** (`gold`, `energy`, `crimson`, `electric`, `violet`, `gray`) × 2 temas; registrar evidencia de que los 18 músculos y sus contornos se distinguen, no se recortan y no producen saltos de layout. Incluir una comprobación de scroll fluido en el mapa. **Hecho (2026-11-21)** en Pixel_10 (API 37): 12 combinaciones, ambas vistas por combinación (24 capturas), unión frente/espalda = 18 slugs, los 18 paths dentro del `viewBox`, SVG entero en viewport, contorno visible y sin `pageerror`; scroll avanzó 216 px. `PerformanceObserver` registró **CLS 0** al cargar la geometría. Revisión visual de `night-matrix.jpg` y `day-matrix.jpg` en `%TEMP%\opencode\f1519`; los músculos se distinguen también en el tema claro.
 
 #### Criterio de aceptación
 
@@ -610,9 +616,9 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 #### Tareas
 
-- [ ] **153.1 — Script de join** con Free Exercise DB por `externalId` normalizado (guion bajo → espacio, minúsculas, sin acentos). Fijar versión/commit del dataset; emitir el resultado a un archivo de informe, sin escribir en el catálogo. Verificar que dos ejecuciones con la misma entrada produzcan los mismos matches y conteos.
-- [ ] **153.2 — Informe de match** para revisión del usuario: cuántos matchean exacto, cuántos con fuzzy, cuántos quedan sin semilla, y una muestra de 20 pares para auditar el join a mano. **Nada se escribe al catálogo antes de este visto bueno.**
-- [ ] **153.3 — Conversión de vocabulario**: `primaryMuscles`/`secondaryMuscles` del dataset → `MuscleSlug`, con la tabla de alias propia. Los que no mapean se descartan, no se adivinan. Añadir pruebas por alias soportado y por slug desconocido; comprobar primarios `1.0`, secundarios `0.4` y que un token desconocido no se convierta en otro músculo.
+- [ ] **153.1 — Script de join** con Free Exercise DB por `externalId` normalizado (guion bajo → espacio, minúsculas, sin acentos). Fijar versión/commit del dataset; emitir el resultado a un archivo de informe, sin escribir en el catálogo. Definir antes de correr el join cómo clasificar exacto/fuzzy/ambiguo/no-match, cómo resolver colisiones y qué pasa con empates; dos ejecuciones con la misma entrada deben producir el mismo resultado.
+- [ ] **153.2 — Informe de match** para revisión del usuario: conteos separados de exactos, candidatos fuzzy, ambiguos y sin semilla; documentar el algoritmo/umbral fuzzy y una muestra reproducible de 20 pares con entrada, candidato y razón. Los fuzzy/empatados no se convierten en asignaciones automáticas; **nada se escribe al catálogo antes del visto bueno del usuario**.
+- [ ] **153.3 — Conversión de vocabulario**: `primaryMuscles`/`secondaryMuscles` del dataset → `MuscleSlug`, con tabla explícita de alias asociada al script de 153.1. Los tokens sin alias se descartan y se reportan, no se adivinan. Añadir pruebas por alias soportado, token desconocido y colisión; comprobar primarios `1.0`, secundarios `0.4` y salida estable.
 - [x] **153.4 — Lote 1 (los 114)**: auditar los ejercicios que usan las rutinas del seed, arrancando de la semilla. Contrato del campo: motor principal `1.0` (admite varios), asistencia real `0.4`, «el catálogo lo sugiere pero no lo trabaja» `0` explícito, irrelevante omitido. **Aplicada 2026-11-17**: 114/114 auditados, **59 `muscles`** escritos (48 manuales + 11 correcciones), 1 sin auditar (1587), cobertura **864/873 (99 %)**; invariantes en `tests/unit/data/manualMuscles.test.ts`. Detalle y evidencia en `docs/muscle-audit-lote1-2026-11-17.md`.
 - [x] **153.5 — Revisión a ciegas**: segundo pase sobre el 20 % del lote, sin ver la propuesta anterior. Se registra el desacuerdo; si supera el 20 %, se revisa el criterio antes de seguir. **Ejecutado 2026-11-21** sobre **23 de 114** (uno de cada cinco por id) con una sesión CLI independiente que solo vio metadatos e instrucciones: **13/23 de desacuerdo total (56,5 %) → umbral superado**, pero el **primario coincide en 22/23 (4,3 %)** — el único caso (1742, step-up) es la decisión #3 con el mismo conjunto. El desacuerdo es de **secundarios en 12 de 13 casos y en las dos direcciones**, así que lo que falta es el criterio (`forearm` sistemático, #4, #3), no reescribir el catálogo. **Nada se escribió al catálogo.** Hallazgo colateral para 157.4: instrucciones cruzadas en 1104, 1573, 1742 y 1767. Doc: `docs/muscle-audit-blind-pass-2026-11-21.md`. **Revisión con evidencia (2026-11-21)**: el umbral se mide sobre el **primario** → 1/23 (4,3 %; 1742 diferido a #3) y pasa; de los 12 desacuerdos de secundarios, 10 se rechazan con evidencia de convención interna y quedan **2 correcciones** (1006 `+hip-flexors 0.4`, 1344 `+calves 0.4`) más **4 instrucciones rotas** (1104, 1573, 1742, 1767) que se corrigen en 157.4. Las **2 correcciones de músculos quedaron aplicadas en 153.10** (catálogo v6 / seed 29). **Límite metodológico**: el pase usó el mismo modelo que la auditoría original; valida **consistencia del criterio**, no anatomía de forma independiente, y no habilita los secundarios sin su propio criterio.
 - [x] **153.6 — Invariantes automáticos**: `tests/unit/data/muscleSeed.test.ts` (6 tests): slugs válidos, sin duplicados ni solapamiento primario/secundario, ≤4 primarios y ≤12 secundarios, pesos exactos 1.0/0.4, los únicos sin primario son los 8 de `neck`, todos los ids existen en el catálogo y **el primario cae en el grupo del ejercicio** salvo los 8 abreviados documentados (abductores que el catálogo archiva como `pierna` y la semilla como `gluteal`; `volumeGroup` ya los overridea al glúteo).
@@ -695,7 +701,7 @@ Las superficies que muestran atribución muscular (cobertura planeada y explorad
 - [x] **156.2 — Rendimiento**: medir el render del mapa en un dispositivo real, no en dev. Hecho el 2026-11-19 en **RMX5085 (Android 16 / API 36, build release firmado)**: 5 corridas de `/mas` → `/cuerpo` dieron **331–435 ms, mediana 353 ms**, **0 longtasks**; las mismas 4 rutas con `root=1` y 0 `pageerror`. Referencia del emulador: mediana 217 ms. Para medir por CDP se habilitó `webContentsDebuggingEnabled` solo en ese build y se revirtió.
 - [x] **156.3 — `CHANGELOG.md`** con lo entregado y **`PLAN.md`** con los checkboxes marcados. Hecho: entrada de cierre F156 en `[Unreleased] → Changed` y checkboxes 156.1/156.3 actualizados con la evidencia del emulador.
 - [x] **156.4 — Nota de licencias** actualizada con lo efectivamente incorporado y **pantalla de licencias dentro de la app** (Ajustes → Acerca de): MIT de MuscleMap y Unlicense de Free Exercise DB, con el aviso de `legal/TERCEROS.md`. Hecho el 2026-11-18: `legal/TERCEROS.md` (MuscleMap MIT con su copyright, Free Exercise DB Unlicense, OpenGym AGPL **no** incorporado) y sección **«Acerca de»** al final de Ajustes con créditos, **texto MIT completo** desplegable y links a MuscleMap y a la Unlicense.
-- [ ] **156.5 — Revalidar el candidato de cierre en emulador/dispositivo**: con 151.8-151.9, 152.7, 153.10, 155.7 y 157.4 cerradas y los datos de catálogo al día (**v7 / seed 30**), ejecutar `npm run build` y `npm test`; revisar en emulador las rutas `/cuerpo`, `/ejercicios/:slug`, `/musculos/:slug`, `/calendario` y Ajustes → Acerca de. En cada ruta comprobar `root.children > 0`, texto visible y 0 `pageerror`. **Rendimiento informativo, no gate**: repetir la medición de `/mas` → `/cuerpo`, registrar las 5 corridas, la mediana y los `longtasks`, y compararlas con la línea base de F156.2 (mediana 353 ms en RMX5085) sin umbral cuantitativo. **Fuera de alcance**: lo que dependa de decisiones abiertas (#2/#3/#4/`forearm`, 153.8 y 157.1-157.3/157.5); si alguna se cierra antes, entra al smoke solo a pedido del usuario. Seguir la receta de `AGENTS.md`; no desinstalar ni borrar datos al instalar el build.
+- [x] **156.5 — Revalidar el candidato de cierre en emulador/dispositivo**: con 151.8-151.9, 152.7, 153.10, 155.7 y 157.4 cerradas y los datos de catálogo al día (**v7 / seed 30**), ejecutar `npm run build` y `npm test`; revisar en emulador las rutas `/cuerpo`, `/ejercicios/:slug`, `/musculos/:slug`, `/calendario` y Ajustes → Acerca de. En cada ruta comprobar `root.children > 0`, texto visible y 0 `pageerror`. **Rendimiento informativo, no gate**: repetir la medición de `/mas` → `/cuerpo`, registrar las 5 corridas, la mediana y los `longtasks`, y compararlas con la línea base de F156.2 (mediana 353 ms en RMX5085) sin umbral cuantitativo. **Fuera de alcance**: lo que dependa de decisiones abiertas (#2/#3/#4/`forearm`, 153.8 y 157.1-157.3/157.5); si alguna se cierra antes, entra al smoke solo a pedido del usuario. Seguir la receta de `AGENTS.md`; no desinstalar ni borrar datos al instalar el build. **Hecho (2026-11-21)**: build exit 0; suite **280 archivos / 2463 passed + 1 skipped**. Pixel_10 API 37: smoke nativo **12 rutas**, incluidas `/musculos/chest` y `/calendario`, con `root=1`, texto visible y 0 `pageerror`; Ajustes verificó `/807`, «Acerca de» y Unlicense. RMX5085 (Android 16 / API 36, release firmado): 5 corridas **390, 393, 417, 443, 462 ms**, mediana **417 ms**, peor **462 ms**, **0 longtasks** y 0 `pageerror` en todas las rutas. La mediana queda 64 ms (~18 %) por encima de la referencia de 353 ms de F156.2; dato informativo, sin gate. `webContentsDebuggingEnabled` se habilitó solo para medir, y luego se restauró la config, se generó y reinstaló el release con `adb install -r` (datos conservados); el flag no está en el config final.
 
 #### Criterio de aceptación
 
@@ -714,8 +720,8 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 #### Tareas
 
 - [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): obtener y registrar la decisión del usuario entre mapear `neck → trapezius` o dejarlos sin dato para que caigan al grupo. No asignar peso por inferencia. Después, editar solo los ids autorizados y añadir pins por id a `muscleSeed.test.ts`; comprobar el mapa y la cobertura de los 8.
-- [ ] **157.2 — Multi-primario en los 464 compuestos**: armar una tabla revisable de candidatos; para cada uno registrar el movimiento, evidencia del motor principal y si el segundo músculo justifica peso `1.0`. Obtener decisión para los casos abiertos (#3), aplicar solo los aprobados y fijar casos positivos/negativos en pruebas, manteniendo el límite de primarios y evitando asignarlos solo porque el músculo participa.
-- [ ] **157.3 — `obliques`**: definir con evidencia el criterio para rotación y flexión lateral, diferenciándolo de crunches y ejercicios abdominales que no trabajan oblicuos como motor. Revisar las 16 asignaciones aplicadas en el lote 3 y el resto de candidatos; registrar decisiones, actualizar solo los aprobados y añadir pins positivos/negativos en `manualMuscles.test.ts`.
+- [ ] **157.2 — Multi-primario en los 464 compuestos**: registrar en `docs/muscle-seed-edge-cases-2026-11-21.md` una fila por id con movimiento, evidencia del motor, primarios propuestos y decisión/aprobación. Resolver los casos abiertos (#3) con el usuario; cerrar la revisión cuando los 464 estén aprobados, rechazados o explícitamente diferidos. Aplicar solo los aprobados, fijar casos positivos/negativos en pruebas y no asignar `1.0` solo porque el músculo participa.
+- [ ] **157.3 — `obliques`**: definir con evidencia el criterio para rotación y flexión lateral, diferenciándolo de crunches y ejercicios abdominales que no trabajan oblicuos como motor. Usar el mismo informe de 157.2, listar candidatos por id y marcar cada uno aprobado/rechazado/diferido. Revisar las 16 asignaciones del lote 3; añadir pins positivos y negativos en `manualMuscles.test.ts` para que el criterio tenga casos de frontera.
 - [x] **157.4 — Errores y contradicciones del dataset**: para cada caso, contrastar nombre, slug, `externalId`, grupo, instrucciones y músculos contra la fuente canónica; no forzar la semilla a coincidir con un grupo que también podría estar mal. Resolver y documentar con evidencia antes de editar:
   - `1104` («Cadera adducción con polea»): instrucciones de crunch; verificar y corregir instrucciones y grupo/músculo si corresponde.
   - `1767` («Muslo abductor»): instrucciones de crunch; verificar el patrón y conservar `gluteal` solo con evidencia.
@@ -763,7 +769,7 @@ App web mobile-first de entrenamiento:
 - Offline PWA → Capacitor Android
 - **Cimiento** de red social (schema/repos; UI feed futura)
 
-Datos: **local-first (Dexie)**. Repositorios desacoplados → Supabase entra en la **Fase 133** (cuentas + sync); la fase social lo reutiliza.
+Datos: **local-first (Dexie)**. Repositorios desacoplados → Supabase entra en las **Fases 148–150** (cuentas, offline y sync); la fase social puede reutilizarlo.
 
 ---
 
@@ -854,7 +860,7 @@ foods, mealEntries, supplements,
 progressPhotos, workoutTemplates, periodizationPlans
 ```
 
-- **29 tablas**. El sync de la Fase 133 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
+- **29 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
 
 - Fechas de negocio en **local** `YYYY-MM-DD`.
 - Seed versionado (`meta.seedVersion`).
@@ -874,7 +880,7 @@ progressPhotos, workoutTemplates, periodizationPlans
 |-------|--------|
 | Dev | `npm run dev` |
 | Build | `npm run build` |
-| Types | `npx tsc --noEmit` |
+| Typecheck + production build | `npm run build` (ejecuta `tsc -b`; no usar `npx tsc --noEmit` como evidencia) |
 | Streak/calendario | fechas locales correctas |
 | Media | offline en public/exercises |
 | Mobile | 375×812 |

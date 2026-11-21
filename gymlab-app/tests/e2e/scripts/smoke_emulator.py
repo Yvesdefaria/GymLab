@@ -22,6 +22,8 @@ ROUTES = [
     "/estadisticas",
     "/ejercicios",
     "/cuerpo",
+    "/musculos/chest",
+    "/calendario",
     "/ejercicios/press-de-pecho-con-barra",
     "/ajustes",
 ]
@@ -98,15 +100,24 @@ def main():
             assert len(body_text) > 20, f"sin contenido en {route}"
 
         # Mapa muscular (F151/F154): los 18 músculos se dibujan de verdad en la WebView.
-        page.goto("https://localhost/cuerpo", wait_until="domcontentloaded")
+        page.goto("https://localhost/cuerpo?vista=front", wait_until="domcontentloaded")
         wait_ready(page)
         page.wait_for_timeout(800)
-        muscles = page.evaluate("document.querySelectorAll('[data-muscle]').length")
+        front_slugs = page.evaluate(
+            "[...new Set([...document.querySelectorAll('[data-muscle]')].map((e) => e.dataset.muscle))]"
+        )
         has_chest = page.evaluate(
             "document.querySelectorAll('[data-muscle=\"chest\"]').length"
         )
-        print(f"mapa muscular: {muscles} paths, chest={has_chest}")
-        assert muscles >= 18, f"el mapa no dibujó los músculos ({muscles})"
+        page.goto("https://localhost/cuerpo?vista=back", wait_until="domcontentloaded")
+        wait_ready(page)
+        page.wait_for_timeout(800)
+        back_slugs = page.evaluate(
+            "[...new Set([...document.querySelectorAll('[data-muscle]')].map((e) => e.dataset.muscle))]"
+        )
+        muscles = set(front_slugs) | set(back_slugs)
+        print(f"mapa muscular: {len(muscles)} slugs, front={len(front_slugs)}, back={len(back_slugs)}")
+        assert len(muscles) == 18, f"el mapa no dibujó los 18 músculos ({len(muscles)})"
         assert has_chest >= 1, "falta el path de pecho en la vista frontal"
 
         # Ficha de ejercicio: el mapa resalta los músculos reales del ejercicio (F152).
@@ -133,7 +144,9 @@ def main():
         has_coverage = "cobertura muscular" in ajustes_text.lower()
         print("cobertura:", "SÍ" if has_coverage else "NO")
         assert has_coverage, "falta el medidor de cobertura"
-        assert "/873" in ajustes_text, "el medidor no muestra el total del catálogo"
+        assert "/807" in ajustes_text, "el medidor no muestra el total elegible sin estiramientos"
+        assert "acerca de" in ajustes_text.lower(), "falta la sección de licencias"
+        assert "unlicense" in ajustes_text.lower(), "falta el crédito de Free Exercise DB"
 
         assert not errors, f"pageerror: {errors}"
         print(f"OK smoke nativo: {len(ROUTES)} rutas, 0 pageerror")
