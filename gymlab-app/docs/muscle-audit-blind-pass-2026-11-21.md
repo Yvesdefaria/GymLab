@@ -1,7 +1,7 @@
 # Pase ciego de la auditoría muscular — F153.5
 
 - **Fecha:** 2026-11-21
-- **Estado:** **pase ejecutado · umbral superado → revisión de criterio pendiente**. No se escribió nada al catálogo.
+- **Estado:** **pase ejecutado · criterio revisado (primarios) · 2 correcciones aplicadas (F153.10)**. Las 4 instrucciones rotas pasan a 157.4.
 - **Alcance:** **23 de los 114** ejercicios del lote 1 (20,2 %): uno de cada cinco por `id` ascendente (`114[::5]`).
 - **Independencia:** el auditor recibió **solo** `id`, nombre, grupo muscular, equipamiento e instrucciones del catálogo. No vio la propuesta aprobada, ni la semilla, ni `muscles`, ni los docs de auditoría.
 - **Runtime:** el subagente del runtime sigue denegado (`permission.rejected: subagent`). El pase se corrió por CLI con una sesión aparte: `opencode run --agent explore --model opencode-go/deepseek-v4.1-flash` sobre un único archivo saneado y con la instrucción de no abrir nada más. **Límite honesto:** es el mismo modelo del autor de la auditoría; mide **consistencia del criterio**, no verdad anatómica.
@@ -89,7 +89,7 @@ Propuesta para 157.4: corregir estas 4 instrucciones y dejar el procedimiento de
 
 ## Próximo paso
 
-1. **Aprobar o rechazar las 2 correcciones** (1006 `+hip-flexors 0.4`, 1344 `+calves 0.4`) y las 4 instrucciones rotas (1104, 1573, 1742, 1767). Con eso se aplica en un candidato chico (catálogo v6 / seed 29).
+1. **Hecho**: las 2 correcciones se aplicaron en **F153.10** (1006, 1344; catálogo v6 / seed 29). Las 4 instrucciones rotas pasan a **157.4**, que además suma 1403, 1098 y Cargada.
 2. El **criterio de secundarios** (`forearm` sistemático, #4, #3) sigue abierto como decisión de producto; este pase ya no lo bloquea porque la métrica quedó definida sobre el primario.
 3. El 20 % restante del lote puede correr cuando (2) esté escrito, o antes midiendo solo el primario.
 

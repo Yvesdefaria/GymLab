@@ -11,7 +11,7 @@ const manual = catalog.filter((e) => e.muscles)
 
 describe('muscles manuales del catálogo', () => {
   it('todo `muscles` usa slugs válidos y pesos del contrato', () => {
-    expect(manual.length).toBeGreaterThanOrEqual(88)
+    expect(manual.length).toBeGreaterThanOrEqual(89)
     for (const ex of manual) {
       const entries = Object.entries(ex.muscles!)
       expect(entries.length).toBeGreaterThan(0)
@@ -44,6 +44,13 @@ describe('muscles manuales del catálogo', () => {
     expect(of(1576)).toEqual({ obliques: 1, abs: 0.4 })
     expect(of(1583)).toEqual({ obliques: 1, abs: 0.4 })
     expect(of(1623)).toEqual({ obliques: 1, abs: 0.4 })
+  })
+
+  // Aprobadas tras el pase ciego de F153.5: contradicciones internas, no inferencias.
+  it('pinnea las correcciones aprobadas del pase ciego (F153.10)', () => {
+    const of = (id: number) => catalog.find((e) => e.id === id)?.muscles
+    expect(of(1006)).toEqual({ abs: 1, obliques: 0.4, 'hip-flexors': 0.4 })
+    expect(of(1344)).toEqual({ quadriceps: 1, calves: 0.4, gluteal: 0.4, hamstring: 0.4 })
   })
 
   it('pinnea las correcciones del lote 2', () => {
