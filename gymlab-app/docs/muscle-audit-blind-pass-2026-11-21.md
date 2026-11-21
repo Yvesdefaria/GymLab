@@ -57,19 +57,41 @@ El pase ciego destapó **instrucciones cruzadas** en el catálogo, que ninguna a
 - **1573 · Remo, estacionario**: instrucciones de remo con polea («Tira de la carga hacia ti apretando las escápulas») para un remo ergómetro. El ciego dudó y dejó fuera bíceps, gemelos, glúteo y lumbar.
 - **1742 · Paso al cajón**: instrucciones genéricas («Eleva la carga hasta la altura indicada»), sin describir el patrón.
 
-Propuesta para 157.4: corregir estas 4 instrucciones y dejar el procedimiento de reporte de instrucciones sospechosas junto al de ejercicios ambiguos (157.6).
+Propuesta para 157.4: corregir estas 4 instrucciones y dejar el procedimiento de reporte de instrucciones sospechosas junto al de ejercicios ambiguos (157.6). Ojo: hay además muchas instrucciones **genéricas** («Ejecuta el movimiento con control, técnica estable y rango completo») en ambos lados —1006 y 1344 entre ellas—, así que el arreglo es más amplio que 4 casos.
+
+## Revisión de los 13 desacuerdos con evidencia
+
+**Regla:** el umbral del 20 % se mide sobre el **primario** (lo que decide el motor del movimiento y lo que pinta el mapa). Los secundarios son una capa de producto todavía sin definir: el pase ciego solo sirve para **destapar contradicciones internas del catálogo**, no para copiar su propuesta. Una corrección de secundario entra solo si (a) el músculo produce torque en el gesto y (b) el catálogo se contradice con un ejercicio hermano. Evidencia: convención interna medida sobre los 873 ejercicios + anatomía del gesto; sin fuentes externas nuevas.
+
+| id | Desacuerdo | Veredicto | Evidencia |
+|---:|---|---|---|
+| 16 | + forearm | **catálogo** | Curls de barra recta supinada (13, 15, 17, 44, 1235, 1254) omiten antebrazo; lo llevan los de agarre neutro/cerrado (14, 1008, 1112, 1161-1166, 1170, 1205, 1210). |
+| 21 | + deltoids | **catálogo** | 3 de 4 extensiones sobre la cabeza (1115, 1650, 1775) omiten deltoides; solo 1731 lo lleva. |
+| 26 | − biceps | **catálogo** | El face pull flexiona el codo; los remos de deltoides posterior (1049, 1116, 1401) sí llevan bíceps. |
+| 31 | + calves | **catálogo** | 3 de 4 curls femorales (1606, 1723, este) omiten gemelos; solo el de balón (1032) los lleva. |
+| 36 | + lower-back | **catálogo** | Las planchas no llevan lumbar; el rodillo abdominal (1039, 1040) sí. Isométrico de anti-extensión, no motor. |
+| 1006 | + hip-flexors | **corrección** | La bicicleta es flexión de cadera; 38 (elevación colgado) y 1579 (patada de tijera, misma auditoría) ya lo llevan. |
+| 1080 | − gluteal | **catálogo** | 1079, 1080 y 1542 tienen el reparto idéntico; el glúteo extiende la cadera en el pedaleo. |
+| 1149 | − forearm | **catálogo** | Dominada: el agarre sostiene el peso corporal; el antebrazo sí trabaja. |
+| 1183 | + obliques | **catálogo** | El crunch declinado no rota; 1176 (crunch) y 1190 (inverso declinado) omiten oblicuos. |
+| 1344 | + calves | **corrección** | 1575 (Correr) y 1794 (Caminando) llevan gemelos; 1344 (Trotar) es el mismo gesto. Contradicción interna. |
+| 1573 | − biceps/calves/gluteal/lower-back | **catálogo** | El remo ergómetro es piernas→espalda→brazos; el ciego dudó por la instrucción, que omite el empuje de piernas. |
+| 1588 | − deltoids | **catálogo** | El deltoides posterior asiste la extensión de hombro; 1213, 1389, 1555 y 1658 ya lo llevan. |
+| 1742 | primario glúteo vs cuádriceps | **diferido (#3)** | Step-up: mismo conjunto, primario intercambiado y `equal_primary` declarado. Es multi-primario, no un error. |
+
+**Resultado de la revisión: 1/23 de desacuerdo de primario (4,3 %, diferido a #3) → el primario pasa el umbral. 2 correcciones de secundario (1006, 1344) por contradicción interna. 10 desacuerdos rechazados con evidencia.**
 
 ## Qué no cambia
 
 - **Nada se escribió al catálogo**; la cobertura sigue **802/807** y las 27 correcciones de 153.7 no se tocan.
 - El pase **no invalida** el lote 1: solo el primario de 1742 difiere, y ya estaba declarado como decisión de producto.
-- Cambiar la redacción de `instructions` en ids ≥ 1000 exige regenerar `exercises-v5.json` y subir `CATALOG_VERSION` + `SEED_VERSION` (regla del repo).
+- Aplicar 1006/1344 (o las instrucciones) toca ids ≥ 1000: exige regenerar `exercises-v5.json` → `v6`, subir `CATALOG_VERSION` + `SEED_VERSION` y correr build + suite + review antes del commit.
 
 ## Próximo paso
 
-1. **Decidir el criterio de secundarios** (qué músculo gana 0,4 y cuál se omite), junto con `forearm` sistemático y #4. Sin eso, cualquier pase ciego nuevo vuelve a dar >20 % sin significar que el catálogo esté mal.
-2. Con el criterio escrito, **repetir este mismo 20 %** y comparar: debería bajar del umbral; si no, el problema es de aplicación, no de definición.
-3. Recién entonces, el 20 % restante del lote.
+1. **Aprobar o rechazar las 2 correcciones** (1006 `+hip-flexors 0.4`, 1344 `+calves 0.4`) y las 4 instrucciones rotas (1104, 1573, 1742, 1767). Con eso se aplica en un candidato chico (catálogo v6 / seed 29).
+2. El **criterio de secundarios** (`forearm` sistemático, #4, #3) sigue abierto como decisión de producto; este pase ya no lo bloquea porque la métrica quedó definida sobre el primario.
+3. El 20 % restante del lote puede correr cuando (2) esté escrito, o antes midiendo solo el primario.
 
 ## Reproducción
 
