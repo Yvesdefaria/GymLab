@@ -27,7 +27,9 @@ const entries = Object.entries(MUSCLE_SEED)
 // son abducciones/estiramientos que el catálogo archiva como `pierna` y el dataset como
 // `abductors` → `gluteal`. La semilla es más fina: `volumeGroup` ya los overridea al glúteo
 // (monster walk, elevaciones laterales de pierna). Se revisan en 153.4.
-const KNOWN_GROUP_MISMATCHES = [1300, 1309, 1310, 1412, 1437, 1719, 1767, 1812]
+// 1403: el dataset declara `abdominals` para una extensión lumbar; el grupo es `espalda`
+// y el `muscles` manual (`lower-back`) es la fuente de verdad (F157.4).
+const KNOWN_GROUP_MISMATCHES = [1300, 1309, 1310, 1403, 1412, 1437, 1719, 1767, 1812]
 
 describe('semilla muscular — forma', () => {
   it('solo usa slugs del vocabulario y no repite músculos', () => {

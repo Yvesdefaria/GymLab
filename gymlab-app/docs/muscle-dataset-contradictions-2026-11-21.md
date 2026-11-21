@@ -1,7 +1,7 @@
 # Contradicciones del dataset muscular — propuesta para 157.4
 
 - **Fecha:** 2026-11-21
-- **Estado:** **propuesta, sin editar datos**. Cada cambio queda pendiente del visto bueno del usuario.
+- **Estado:** **aplicada (2026-11-21)** — catálogo runtime **v7**, `SEED_VERSION 30`, manuales **90**. Build limpio; suite **279 / 2452 + 1 skipped**; assess **medium / under_budget**.
 - **Fuente canónica:** `yuhonas/free-exercise-db` (The Unlicense), commit **`f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5`** (2026-09-27). Se leyó el JSON por ejercicio (`exercises/<externalId>.json`); el recorte local (`scripts/data/free-exercise-db.trim.json`) no trae nombre ni instrucciones.
 - **Método:** para cada caso se comparó el **runtime real** (`applyCatalogNames(withCategory(...))` + `musclesOf`) contra el canónico: nombre, instrucciones, `primaryMuscles`/`secondaryMuscles`, mecánica, fuerza y categoría. El dataset es **evidencia, no autoridad**: tiene errores conocidos (p. ej. `Cable_Hip_Adduction` declara `quadriceps`).
 - **Alcance:** los 7 casos listados en 157.4. No se tocan los otros desacuerdos secundarios del pase ciego (153.5) ni se re-audita el catálogo.
@@ -89,8 +89,8 @@ Muchos extras tienen instrucciones genéricas («Ejecuta el movimiento con contr
 6. **Aplicar en un solo candidato**: editar TS + regenerar `exercises-vN.json` + subir `CATALOG_VERSION`/`SEED_VERSION` + pins por id. Si cambia el grupo, revisar `KNOWN_GROUP_MISMATCHES` de `muscleSeed.test.ts`.
 7. **Verificar**: build, suite completa y las pruebas de datos (`manualMuscles`, `muscleSeed`, `catalogRuntime`); después, la regresión de superficies (155.7) y la revalidación final (156.5).
 
-## Qué no hace esta propuesta
+## Qué no hace este cambio
 
-- No edita catálogo, traducciones, grupos ni tests.
 - No aplica los 10 desacuerdos secundarios rechazados en 153.5.
 - No resuelve #2 (`neck`), #3 (multi-primario), #4 (0,4 vs 0,5) ni 157.5 (`abductors` → glúteo/zona).
+- No corrige las instrucciones genéricas del resto de los extras (fuera de alcance).

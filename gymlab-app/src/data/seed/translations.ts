@@ -70,7 +70,7 @@ export const CATALOG_NAME_OVERRIDES: Record<string, string> = {
   'stretch-lunge': 'Zancada con estiramiento',
   'sumo-deadlift': 'Peso muerto sumo',
   'tate-press': 'Press Tate',
-  'thigh-abductor': 'Aductor de muslo',
+  'thigh-abductor': 'Abductor de muslo',
   'thigh-adductor': 'Aductor de muslo',
   'thruster': 'Thruster',
   'tire-flip': 'Voltereta de rueda',

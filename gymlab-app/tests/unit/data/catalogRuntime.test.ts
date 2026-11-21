@@ -5,10 +5,17 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATALOG_VERSION } from '@/data/catalogLoader'
 import { seedExercisesExtra } from '@/data/seed/exercisesExtra'
+import { CATALOG_NAME_OVERRIDES } from '@/data/seed/translations'
 
 const rows = JSON.parse(
   readFileSync(`public/catalog/exercises-${CATALOG_VERSION}.json`, 'utf8'),
-) as { id: number; muscles?: Record<string, number> }[]
+) as {
+  id: number
+  name?: string
+  instructions?: string
+  muscleGroup?: string
+  muscles?: Record<string, number>
+}[]
 
 describe('catálogo runtime', () => {
   it('lleva exactamente los muscles manuales de los extras', () => {
@@ -37,5 +44,22 @@ describe('catálogo runtime', () => {
     for (const id of [1055, 1109, 1117, 1576, 1583, 1623]) {
       expect(byId.get(id)?.muscles).toEqual({ obliques: 1, abs: 0.4 })
     }
+  })
+
+  it('pinnea las correcciones del dataset (F157.4)', () => {
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    expect(byId.get(1098)?.name).toBe('Plancha en pico')
+    expect(byId.get(1403)?.name).toBe('Extensión lumbar boca abajo')
+    expect(byId.get(1403)?.muscleGroup).toBe('espalda')
+    expect(byId.get(1403)?.muscles).toEqual({ 'lower-back': 1 })
+    expect(byId.get(1104)?.instructions).toContain('aductores')
+    expect(byId.get(1767)?.instructions).toContain('abducción')
+    expect(byId.get(1573)?.instructions).toContain('ergómetro')
+    expect(byId.get(1742)?.instructions).toContain('cajón')
+  })
+
+  it('no confunde abductor con aductor en los nombres (F157.4)', () => {
+    expect(CATALOG_NAME_OVERRIDES['thigh-abductor']).toBe('Abductor de muslo')
+    expect(CATALOG_NAME_OVERRIDES['thigh-adductor']).toBe('Aductor de muslo')
   })
 })
