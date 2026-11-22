@@ -5,6 +5,7 @@
 // Las excepciones son un baseline explícito (ratchet): si aparece una nueva, el test falla
 // y hay que decidirla, no dejarla pasar.
 import { describe, expect, it } from 'vitest'
+import { musclesOf } from '@/data/exerciseMuscles'
 import { MUSCLE_SEED } from '@/data/seed/muscles/muscleSeed'
 import { seedExercises } from '@/data/seed/exercises'
 import { seedExercisesExtra } from '@/data/seed/exercisesExtra'
@@ -20,6 +21,8 @@ const catalog = [...seedExercises, ...seedExercisesExtra]
 // Los 8 ejercicios cuyo único primario en el dataset es `neck`, que no es dibujable.
 // Diferidos a la Fase 157 del PLAN.md.
 const NECK_ONLY = [1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627]
+const NECK_STRENGTH = [1335, 1336, 1414, 1415, 1605]
+const NECK_MOBILITY = [1150, 1446, 1627]
 
 const entries = Object.entries(MUSCLE_SEED)
 
@@ -67,6 +70,23 @@ describe('semilla muscular — forma', () => {
       .map(([id]) => Number(id))
       .sort((a, b) => a - b)
     expect(withoutPrimary).toEqual(NECK_ONLY)
+  })
+
+  it('no convierte `neck` en trapecio: fuerza cae al grupo y movilidad sigue excluida', () => {
+    const byId = new Map(catalog.map((exercise) => [exercise.id, exercise]))
+    const backFallback = {
+      weights: { 'upper-back': 0.5, 'lower-back': 0.5 },
+      source: 'group',
+    }
+
+    for (const id of NECK_STRENGTH) {
+      expect(MUSCLE_SEED[id]).toEqual({ p: [], s: [] })
+      expect(musclesOf(byId.get(id)!)).toEqual(backFallback)
+    }
+
+    for (const id of NECK_MOBILITY) {
+      expect(musclesOf(byId.get(id)!)).toEqual({ weights: {}, source: 'none' })
+    }
   })
 })
 

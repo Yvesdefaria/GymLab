@@ -516,8 +516,8 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 > **Estado y handoff:** `docs/muscle-dummy-handoff-2026-11-17.md`. Ahí está qué se hizo, los números de referencia, lo pendiente en orden, las decisiones abiertas y la receta del emulador. Leer eso primero.
 
-**Entregado**: 151.1-151.9, 152.1-152.7, 153.4/153.6/153.7/153.9, 154.2/154.8, 155.1-155.6, 156.1-156.5 y 157.4/157.6. F153.5 cerró con el criterio medido sobre primarios y F153.10 aplicó sus 2 correcciones aprobadas.
-**Pendiente de cierre**: 153.1-153.3/153.8 y 157.1-157.3/157.5.
+**Entregado**: 151.1-151.9, 152.1-152.7, 153.4/153.6/153.7/153.9, 154.2/154.8, 155.1-155.6, 156.1-156.5, 157.1/157.4/157.6. F153.5 cerró con el criterio medido sobre primarios y F153.10 aplicó sus 2 correcciones aprobadas.
+**Pendiente de cierre**: 153.1-153.3/153.8 y 157.2-157.3/157.5.
 
 **Objetivo**: sustituir el muñeco de rectángulos por un mapa anatómico de **18 músculos**, con el color significando **fatiga por músculo** — no por grupo. El dibujo deja de mentir: «pierna» deja de ser un solo color para cuádriceps, isquios, gemelos y aductores.
 
@@ -719,7 +719,7 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 
 #### Tareas
 
-- [ ] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): obtener y registrar la decisión del usuario entre mapear `neck → trapezius` o dejarlos sin dato para que caigan al grupo. No asignar peso por inferencia. Después, editar solo los ids autorizados y añadir pins por id a `muscleSeed.test.ts`; comprobar el mapa y la cobertura de los 8.
+- [x] **157.1 — Los 8 ejercicios sin primario** (ids `1150, 1335, 1336, 1414, 1415, 1446, 1605, 1627`): **decisión del usuario (2026-11-22): no mapear `neck → trapezius`; conservar el fallback a `espalda` para los cinco ejercicios de fuerza y `{}`/fuera del cómputo para los tres de estiramiento/SMR (F157.6).** Motivo: trapecio superior puede contribuir a extensión/flexión lateral cervical con la clavícula fija, pero los ejercicios incluyen flexión cervical y reclutan SCM, escalenos, erectores y flexores profundos; una asignación uniforme inventaría precisión. Evidencia: Camargo & Neumann 2019 (PMC6849087) y Borisut et al. 2013 (PMC3818764); los ocho JSON canónicos de Free Exercise DB están en el commit `f00c92c7`. No se modificaron pesos ni catálogo. Pins por id en `tests/unit/data/muscleSeed.test.ts`: los cinco activos resuelven a `upper-back/lower-back` por grupo; `1150`, `1446` y `1627` devuelven `source: none`. Cobertura permanece **802/807**. Dirigidos **13/13**; suite **280 archivos / 2464 passed + 1 skipped**.
 - [ ] **157.2 — Multi-primario en los 464 compuestos**: registrar en `docs/muscle-seed-edge-cases-2026-11-21.md` una fila por id con movimiento, evidencia del motor, primarios propuestos y decisión/aprobación. Resolver los casos abiertos (#3) con el usuario; cerrar la revisión cuando los 464 estén aprobados, rechazados o explícitamente diferidos. Aplicar solo los aprobados, fijar casos positivos/negativos en pruebas y no asignar `1.0` solo porque el músculo participa.
 - [ ] **157.3 — `obliques`**: definir con evidencia el criterio para rotación y flexión lateral, diferenciándolo de crunches y ejercicios abdominales que no trabajan oblicuos como motor. Usar el mismo informe de 157.2, listar candidatos por id y marcar cada uno aprobado/rechazado/diferido. Revisar las 16 asignaciones del lote 3; añadir pins positivos y negativos en `manualMuscles.test.ts` para que el criterio tenga casos de frontera.
 - [x] **157.4 — Errores y contradicciones del dataset**: para cada caso, contrastar nombre, slug, `externalId`, grupo, instrucciones y músculos contra la fuente canónica; no forzar la semilla a coincidir con un grupo que también podría estar mal. Resolver y documentar con evidencia antes de editar:
