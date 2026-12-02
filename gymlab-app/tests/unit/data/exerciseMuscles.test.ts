@@ -50,6 +50,14 @@ describe('musclesForWorkoutExercise', () => {
     expect(musclesForWorkoutExercise({ 9999: { hamstring: 1 } }, stretch)).toEqual({})
   })
 
+  it('los estiramientos de flexor de cadera canónicos no cuentan en snapshots históricos', () => {
+    for (const id of [1371, 1720]) {
+      const exercise = byId(id)
+      expect(musclesForWorkoutExercise({ [id]: { quadriceps: 1 } }, exercise)).toEqual({})
+      expect(musclesOf(exercise).weights).toEqual({})
+    }
+  })
+
   it('un ejercicio real con nombre parecido conserva su resolución', () => {
     const roller = byId(1039)
     expect(roller.name).toBe('Rodillo abdominal con barra')

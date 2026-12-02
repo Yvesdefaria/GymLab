@@ -68,7 +68,7 @@ describe('catálogo runtime', () => {
     expect(CATALOG_NAME_OVERRIDES['thigh-adductor']).toBe('Aductor de muslo')
   })
 
-  // F153.9: el medidor depende de los nombres traducidos (1406 es el 66.º estiramiento).
+  // F153.9/F157.6: nombres traducidos e IDs canónicos explícitos definen los excluidos.
   it('fija el total, los estiramientos y la cobertura del runtime', () => {
     const runtime = [...seedExercises, ...rows].map((row) =>
       applyCatalogNames(withCategory(row as unknown as Exercise)),
@@ -78,9 +78,11 @@ describe('catálogo runtime', () => {
     const coverage = muscleCoverage(denominator.map((exercise) => musclesOf(exercise).source))
 
     expect(runtime).toHaveLength(873)
-    expect(stretches).toHaveLength(66)
-    expect(denominator).toHaveLength(807)
-    expect(coverage).toMatchObject({ total: 807, precise: 802, manual: 90, seed: 712, group: 5 })
-    expect(stretches.some((exercise) => exercise.id === 1406)).toBe(true)
+    expect(stretches).toHaveLength(68)
+    expect(denominator).toHaveLength(805)
+    expect(coverage).toMatchObject({ total: 805, precise: 800, manual: 90, seed: 710, group: 5 })
+    for (const id of [1371, 1406, 1720]) {
+      expect(stretches.some((exercise) => exercise.id === id)).toBe(true)
+    }
   })
 })

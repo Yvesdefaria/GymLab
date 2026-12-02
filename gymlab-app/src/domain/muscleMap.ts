@@ -176,9 +176,9 @@ const evenWeights = (slugs: readonly MuscleSlug[]): Partial<Record<MuscleSlug, n
 
 // Estiramientos y SMR (F157.6): estiran el músculo pero no son trabajo de hipertrofia.
 // El predicado es deliberadamente angosto: «rodillo abdominal» es un rollout, no SMR.
-// 1587 «Bíceps sentado» viene del dataset como `stretching` y no lo dice en el nombre.
+// Estos IDs son `stretching` en la fuente canónica aunque sus nombres no lo indiquen.
 const STRETCH_PATTERN = /\b(estiramiento|stretch|smr|myofascial|foam[- ]?roll(?:er)?)\b/i
-const STRETCH_IDS = new Set([1587])
+const STRETCH_IDS = new Set([1371, 1587, 1720])
 
 export const isStretchExercise = (exercise: { name?: string; id?: number }): boolean =>
   (exercise.id !== undefined && STRETCH_IDS.has(exercise.id)) ||

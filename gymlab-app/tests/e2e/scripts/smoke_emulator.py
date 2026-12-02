@@ -144,7 +144,7 @@ def main():
         has_coverage = "cobertura muscular" in ajustes_text.lower()
         print("cobertura:", "SÍ" if has_coverage else "NO")
         assert has_coverage, "falta el medidor de cobertura"
-        assert "/807" in ajustes_text, "el medidor no muestra el total elegible sin estiramientos"
+        assert "/805" in ajustes_text, "el medidor no muestra el total elegible sin estiramientos"
         assert "acerca de" in ajustes_text.lower(), "falta la sección de licencias"
         assert "unlicense" in ajustes_text.lower(), "falta el crédito de Free Exercise DB"
 
