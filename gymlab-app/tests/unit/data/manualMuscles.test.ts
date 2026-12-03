@@ -11,7 +11,7 @@ const manual = catalog.filter((e) => e.muscles)
 
 describe('muscles manuales del catálogo', () => {
   it('todo `muscles` usa slugs válidos y pesos del contrato', () => {
-    expect(manual.length).toBeGreaterThanOrEqual(90)
+    expect(manual.length).toBeGreaterThanOrEqual(91)
     for (const ex of manual) {
       const entries = Object.entries(ex.muscles!)
       expect(entries.length).toBeGreaterThan(0)
@@ -51,6 +51,11 @@ describe('muscles manuales del catálogo', () => {
     const of = (id: number) => catalog.find((e) => e.id === id)?.muscles
     expect(of(1006)).toEqual({ abs: 1, obliques: 0.4, 'hip-flexors': 0.4 })
     expect(of(1344)).toEqual({ quadriceps: 1, calves: 0.4, gluteal: 0.4, hamstring: 0.4 })
+  })
+
+  it('pinnea el primario de flexores de cadera aprobado para 1302 (F153.8)', () => {
+    const of = (id: number) => catalog.find((e) => e.id === id)?.muscles
+    expect(of(1302)).toEqual({ 'hip-flexors': 1 })
   })
 
   // F157.4: el dataset declaraba `abs` para una extensión lumbar; el override manda.

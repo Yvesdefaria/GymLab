@@ -37,11 +37,12 @@ export const ensureSeeded = async () => {
     return
   }
 
-  // Antes de vaciar: guarda lo personalizado, metadatos y el catálogo ampliado.
+  // Antes de vaciar: guarda rutinas personalizadas, metadatos y el catálogo ampliado.
   const preserved = await preserveCustom()
   const metaRows = await db.meta.toArray()
   const { loadCatalog } = await import('@/data/catalogLoader')
   const catalog = await loadCatalog()
+  const seededExerciseIds = new Set([...seedExercises, ...catalog].map(({ id }) => id))
 
   // Vacía tablas sembrables y reinserta seed + catálogo en una transacción atómica.
   await db.transaction(
@@ -57,6 +58,10 @@ export const ensureSeeded = async () => {
       db.profile,
     ],
     async () => {
+      // Lee los ejercicios extra dentro de la transacción antes de limpiar la tabla.
+      const customExercises = (await db.exercises.toArray()).filter(
+        ({ id }) => !seededExerciseIds.has(id)
+      )
       await db.exercises.clear()
       await db.routines.clear()
       await db.routineDays.clear()
@@ -66,6 +71,7 @@ export const ensureSeeded = async () => {
 
       await db.exercises.bulkAdd(seedExercises.map(withCategory))
       await db.exercises.bulkAdd(catalog)
+      await db.exercises.bulkAdd(customExercises)
       await db.routines.bulkAdd(seedRoutines)
       await db.routineDays.bulkAdd(seedRoutineDays)
       await db.routineItems.bulkAdd(seedRoutineItems)

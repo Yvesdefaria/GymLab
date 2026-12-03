@@ -1,15 +1,15 @@
 # Revisión de los músculos huérfanos — F153.8
 
 - **Fecha:** 2026-11-22
-- **Estado:** auditoría con evidencia; **no se añadieron ejercicios ni repartos musculares**. Queda pendiente aprobar o diferir las asignaciones propuestas.
-- **Catálogo revisado:** 873 ejercicios (52 base + `exercises-v7.json`); fuentes del dataset fijadas en `docs/muscle-seed-join-audit-2026-11-22.md`.
+- **Estado:** auditoría con evidencia; no se añadieron ejercicios nuevos. El usuario aprobó para 1302 `hip-flexors: 1` como único primario.
+- **Catálogo revisado:** 873 ejercicios (52 base + `exercises-v7.json`); fuentes del dataset fijadas en `docs/muscle-seed-join-audit-2026-11-22.md`. El candidato aplicado es v8.
 
 ## Resultado por slug
 
 | Slug | Candidato revisado | Hallazgo | Propuesta |
 |---|---|---|---|
 | `tibialis` | `1021 Anterior Tibialis-SMR`, `1513 Estiramiento de tibial posterior` | Son SMR/estiramiento; no hay un ejercicio activo de dorsiflexión en el catálogo. | Mantener sin dato por ahora. Si se quiere cubrirlo, proponer un ejercicio nuevo de dorsiflexión de tobillo con banda; no se crea sin aprobación. |
-| `hip-flexors` | `1302 Flexión de cadera con banda` | Es fuerza: eleva la rodilla contra banda. La fuente declara `quadriceps` primario; el runtime hoy resuelve `quadriceps: 1`. `attributeVolume` lo excluye por el patrón `hip-flexion`. | Candidato válido para `hip-flexors`, pero no escribir un peso hasta resolver el primario de este ID (#3) y la ponderación secundaria (#4). Una asignación no implica volumen con la regla actual. |
+| `hip-flexors` | `1302 Flexión de cadera con banda` | Es fuerza: eleva la rodilla contra banda. La fuente declara `quadriceps` primario; la decisión de producto aprobada cambia el override manual. `attributeVolume` lo excluye por el patrón `hip-flexion`. | Aplicado: `{ 'hip-flexors': 1 }` como único primario; sin secundarios. La exclusión de volumen no cambia. |
 | `serratus` | `1578 Dominada escapular` | No es una asignación primaria de serrato: el canónico declara `traps` primario y `lats`/`middle back` secundarios; describe una depresión escapular tipo reverse shrug. No se encontró un push-up plus ni un ejercicio explícito de protracción escapular en el catálogo. | No mapear `1578` a `serratus`. Un push-up plus sería un candidato de contenido nuevo, sujeto a aprobación. |
 
 ## Corrección de estiramientos detectada
@@ -24,7 +24,7 @@
 | Estiramientos/SMR excluidos | 66 | **68** |
 | Denominador elegible | 807 | **805** |
 | Precisión | 802 | **800** |
-| Manual / semilla / grupo | 90 / 712 / 5 | **90 / 710 / 5** |
+| Manual / semilla / grupo | 90 / 712 / 5 | **91 / 709 / 5** |
 
 ## Evidencia
 
@@ -45,6 +45,7 @@
 ## Estado de aprobación
 
 - Los estiramientos `1371` y `1720` quedan excluidos según la decisión de producto ya aprobada.
-- **Pendiente para 1302:** aprobar o diferir un override de `hip-flexors`; la fuente dice `quadriceps`, por lo que el reparto toca #3/#4.
+- **1302:** aprobado y aplicado el 2026-12-02 como `hip-flexors: 1` único primario; no se añadió secundario.
 - `tibialis` y `serratus` no reciben asignación automática. Cualquier alta de ejercicio nuevo requiere aprobación previa.
-- Tests actuales fijan la exclusión histórica y el nuevo denominador en `exerciseMuscles.test.ts`, `stretchExercise.test.ts` y `catalogRuntime.test.ts`.
+- La resembra v31 conserva, dentro de la transacción, ejercicios existentes con IDs ausentes del seed y del catálogo nuevo. `reseeder.test.ts` verifica una fila personalizada conservada y la asignación runtime de 1302.
+- Tests fijan la exclusión histórica, cobertura y reparto en `exerciseMuscles.test.ts`, `stretchExercise.test.ts`, `catalogRuntime.test.ts`, `manualMuscles.test.ts` y `reseeder.test.ts`.

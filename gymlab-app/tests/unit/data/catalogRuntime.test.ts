@@ -51,6 +51,11 @@ describe('catálogo runtime', () => {
     }
   })
 
+  it('lleva la asignación aprobada de flexores de cadera en el runtime (F153.8)', () => {
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    expect(byId.get(1302)?.muscles).toEqual({ 'hip-flexors': 1 })
+  })
+
   it('pinnea las correcciones del dataset (F157.4)', () => {
     const byId = new Map(rows.map((row) => [row.id, row]))
     expect(byId.get(1098)?.name).toBe('Plancha en pico')
@@ -80,7 +85,7 @@ describe('catálogo runtime', () => {
     expect(runtime).toHaveLength(873)
     expect(stretches).toHaveLength(68)
     expect(denominator).toHaveLength(805)
-    expect(coverage).toMatchObject({ total: 805, precise: 800, manual: 90, seed: 710, group: 5 })
+    expect(coverage).toMatchObject({ total: 805, precise: 800, manual: 91, seed: 709, group: 5 })
     for (const id of [1371, 1406, 1720]) {
       expect(stretches.some((exercise) => exercise.id === id)).toBe(true)
     }
