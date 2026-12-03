@@ -2,6 +2,7 @@
 // mapa, pesos del contrato y los casos que la auditoría corrigió. El mínimo es un
 // ratchet: los lotes siguientes solo pueden sumar.
 import { describe, expect, it } from 'vitest'
+import { musclesOf } from '@/data/exerciseMuscles'
 import { seedExercises } from '@/data/seed/exercises'
 import { seedExercisesExtra } from '@/data/seed/exercisesExtra'
 import { MUSCLE_SLUGS, type MuscleSlug } from '@/domain/muscleMap'
@@ -44,6 +45,20 @@ describe('muscles manuales del catálogo', () => {
     expect(of(1576)).toEqual({ obliques: 1, abs: 0.4 })
     expect(of(1583)).toEqual({ obliques: 1, abs: 0.4 })
     expect(of(1623)).toEqual({ obliques: 1, abs: 0.4 })
+  })
+
+  it('pinnea el criterio de oblicuos y sus casos de frontera (F157.3)', () => {
+    const of = (id: number) => catalog.find((e) => e.id === id)?.muscles
+    const direct = [1055, 1088, 1109, 1117, 1188, 1228, 1367, 1432, 1448, 1449, 1454, 1508, 1576, 1583, 1623, 1796]
+    for (const id of direct) expect(of(id), `oblicuo directo ${id}`).toEqual({ obliques: 1, abs: 0.4 })
+
+    // Flexión sagital o combinada: el recto manda y el oblicuo solo asiste.
+    expect(of(1006)).toEqual({ abs: 1, obliques: 0.4, 'hip-flexors': 0.4 })
+    expect(of(1169)).toEqual({ abs: 1, obliques: 0.4 })
+    expect(of(1579)).toEqual({ abs: 1, obliques: 0.4, 'hip-flexors': 0.4 })
+
+    const plainCrunch = catalog.find((e) => e.id === 1176)!
+    expect(musclesOf(plainCrunch).weights.obliques).toBeUndefined()
   })
 
   // Aprobadas tras el pase ciego de F153.5: contradicciones internas, no inferencias.

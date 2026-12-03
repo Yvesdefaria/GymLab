@@ -88,6 +88,16 @@ describe('semilla muscular — forma', () => {
       expect(musclesOf(byId.get(id)!)).toEqual({ weights: {}, source: 'none' })
     }
   })
+
+  it('mapea los abductores al único glúteo del mapa (F157.5)', () => {
+    const abductorIds = [1300, 1309, 1310, 1412, 1437, 1719, 1767, 1812]
+
+    expect(MUSCLE_SLUGS.filter((slug) => slug.includes('glute'))).toEqual(['gluteal'])
+    expect(SLUG_GROUP.gluteal).toBe('gluteo')
+    for (const id of abductorIds) {
+      expect(MUSCLE_SEED[id].p, `abductor ${id}`).toContain('gluteal')
+    }
+  })
 })
 
 describe('semilla muscular — coherencia con el catálogo', () => {

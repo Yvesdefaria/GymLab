@@ -89,12 +89,12 @@ const runRepositoryGenerator = () => {
   const dir = mkdtempSync(join(tmpdir(), 'gymlab-muscle-seed-current-'))
   fixtures.push(dir)
   const outputPath = join(dir, 'muscleSeed.ts')
-  execFileSync(
+  const log = execFileSync(
     process.execPath,
-    [join(root, 'scripts', 'build-muscle-seed.mjs'), '--out', outputPath, '--quiet'],
+    [join(root, 'scripts', 'build-muscle-seed.mjs'), '--out', outputPath],
     { cwd: root, encoding: 'utf8' },
   )
-  return readFileSync(outputPath, 'utf8')
+  return { generated: readFileSync(outputPath, 'utf8'), log }
 }
 
 afterEach(() => {
@@ -103,9 +103,13 @@ afterEach(() => {
 
 describe('build-muscle-seed', () => {
   it('reproduces the checked-in seed from the versioned dataset', () => {
-    expect(runRepositoryGenerator()).toBe(
+    expect(runRepositoryGenerator().generated).toBe(
       readFileSync(join(root, 'src', 'data', 'seed', 'muscles', 'muscleSeed.ts'), 'utf8'),
     )
+  })
+
+  it('mantiene los 464 compuestos de la revisión F157.2', () => {
+    expect(runRepositoryGenerator().log).toMatch(/compuestos a revisar\s+464/)
   })
 
   it('joins exact externalIds only and is reproducible for identical input', () => {
