@@ -97,7 +97,7 @@ share: {
     volumeLabel: 'Volume',
     prsLabel: 'PRs',
     exercisesLabel: 'Exercises',
-    footer: 'Train with GymLab 💪',
+    footer: 'Train with GymLab',
     // F95.2: session photo name and card templates.
     freeWorkout: 'Free workout',
     templateLabel: 'Template',

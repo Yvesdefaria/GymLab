@@ -97,7 +97,7 @@ share: {
     volumeLabel: 'Volumen',
     prsLabel: 'PRs',
     exercisesLabel: 'Ejercicios',
-    footer: 'Entrena con GymLab 💪',
+    footer: 'Entrena con GymLab',
     // F95.2: nombre del entreno y plantillas de la foto de sesión.
     freeWorkout: 'Entreno libre',
     templateLabel: 'Plantilla',

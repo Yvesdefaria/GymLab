@@ -31,27 +31,25 @@ Contexto: la web ya publica la política de privacidad y los términos en `https
 
 ---
 
-## Fase 94 — Imágenes generadas por IA (sustituir emojis y símbolos de la UI) — PENDIENTE
+## Fase 94 — Limpieza de emojis y checks textuales de UI — CERRADA (2026-12-03)
 
-**Objetivo**: eliminar de la UI renderizable todos los emojis/símbolos decorativos y sustituirlos por **assets estáticos generados con IA**, coherentes con el design system GymLab, manteniendo la app 100% offline-first (sin backend, sin API keys en runtime, sin costo por llamada).
+**Objetivo**: retirar los emojis y glifos de check usados como marca/icono en la interfaz, sin convertir flechas tipográficas en iconos ni cambiar el comportamiento accesible de los controles. No generar assets IA por defecto.
 
-**Decisión de pipeline (aprobada)**: assets estáticos en build. Las imágenes se generan fuera de la app (herramienta/prompt de IA), se guardan en `public/`, y se bundlan con Vite. La app nunca llama a una API de imágenes en runtime.
+**Pipeline si se aprueba una marca gráfica**: únicamente asset local, incluido en build; nunca llamadas a una API de imágenes en runtime. Ese asset requiere aprobación explícita aparte.
 
-### Inventario (evidencia recolectada 2026-09-12)
+### Inventario actualizado (escaneo de `src/`, 2026-12-03)
 
-Escaneo de `src/` + `public/` con rango Unicode de emojis/símbolos (fé1f0–fé1faff, 2600–27bf, 2b00–2bff, fe0f, etc.):
-- Archivos escaneados: **474** (src) — archivos con emoji: **8** — total emojis: **10**
-- `src/data/**` (seeds de ejercicios, rutinas, guías, logros): **0 emojis**
+El inventario de 2026-09 quedó obsoleto. El escaneo actual encontró cuatro ocurrencias renderizables: dos `💪` en el texto localizado del footer de la imagen de sesión y dos `✓` usados como checks visuales. Los demás caracteres direccionales (`→`, `↔`, `↑`, `↓`) son contenido tipográfico y se mantienen.
 
-| Emoji/símbolo | Dónde | Renderiza | Acción propuesta |
-|---|---|---|---|
-| `💪` Flexed Biceps | `src/i18n/locales/es/features.ts` L77 — `footer: 'Entrena con GymLab 💪'` | Sí — footer de la app | Sustituir por imagen/marca IA o eliminar (marca limpia) |
-| `💪` Flexed Biceps | `src/i18n/locales/en/features.ts` L77 — `footer: 'Train with GymLab 💪'` | Sí — footer (EN) | Ídem |
-| `✓` Check mark | `src/components/workout/WorkoutExerciseBlock.tsx` L80 | Sí — marca de serie completada | Sustituir por icono lucide (`Check`) o image asset; **decisión pendiente en brainstorm de implementación** |
-| `↔` Left Right Arrow | `src/i18n/locales/es/core.ts` L185, L216; `en/core.ts` L185, L216 | Sí — título del conversor (texto, no icono) | **Mantener** — es símbolo tipográfico de texto (flecha), no emoji; no renderiza como glifo emoji |
-| `↔` (comentarios) | `src/domain/calculators/converter.ts` L1, `src/lib/duration.ts` L1, `src/pages/ConversorPage.tsx` L1 | No — comentarios | No tocar |
+| Glyph | Ubicación y contexto real | Tratamiento propuesto |
+|---|---|---|
+| `💪` ES/EN | `src/i18n/locales/{es,en}/features.ts:100`, `share.footer`; `SessionImageExport.tsx:58-65` lo pasa a `sessionTemplates.ts:80,150,203,248`, que dibuja el texto en un canvas exportable. No es un footer DOM. | **Aprobado y aplicado:** retirar `💪` y dejar texto limpio. No se agregó un asset ni se creó un `<img>` DOM. |
+| `✓` serie completada | `src/components/workout/WorkoutExerciseBlock.tsx:81-84`, detalle de sesión guardada; el `span` ya conserva `aria-label`. No es la pantalla activa de entrenamiento. | Reemplazar el carácter por Lucide `Check` decorativo (`aria-hidden`), manteniendo el nombre accesible existente. |
+| `✓` modo Auto | `src/components/workout/RestTimerOptions.tsx:54-75`, indicador del modo seleccionado; botón con `aria-pressed` y `aria-label`. | Reemplazar el carácter por Lucide `Check` (`aria-hidden`), manteniendo `aria-pressed`, etiqueta y lógica. |
 
-**Re-verificación 2026-10-08:** los 3 puntos renderizables siguen presentes (líneas actualizadas en la tabla); no se agregaron emojis nuevos en `src/`.
+**Fuera de alcance**: flechas en copy/conversor y comentarios; iconos Lucide ya existentes. No es objetivo eliminar todos los símbolos Unicode de prosa.
+
+**Auditoría completada**: no se hallaron otros emoji pictográficos renderizables en `src/` en el escaneo de esta pasada. El conteo histórico global de emoji en `PLAN.md`, docs y skills no es parte de F94.
 
 ### Contexto de la convención
 
@@ -61,43 +59,27 @@ Escaneo de `src/` + `public/` con rango Unicode de emojis/símbolos (fé1f0–f�
 
 ### Tareas
 
-- [ ] **94.1 — Inventario definitivo por componente** (detalle fino)
-  - [ ] Verificar con grep/script el estado de los 3 puntos de emoji reales (footer es/en, check set), confirmando que no haya nuevos emojis añadidos desde este inventario.
-  - [ ] Decidir caso a caso: (a) sustituir el footer por marca/asset aprobada, (b) usar el icono Lucide existente para el check, (c) mantener símbolos tipográficos.
-  - [ ] Documentar la lista final en esta sección (checkboxes).
+- [x] **94.1 — Reauditar el inventario real** (2026-12-03): 2 textos `💪` usados en el footer del canvas de compartir (ES/EN) y 2 checks textuales `✓` (`WorkoutExerciseBlock.tsx`, `RestTimerOptions.tsx`). El footer no es DOM; se dibuja con `fillText`. Los controles ya tienen `aria-label`/`aria-pressed`. Las flechas `→`, `↔`, `↑`, `↓` son copy tipográfico y no se convierten en iconos.
 
-- [ ] **94.2 — Generación de asset de marca (solo si se elige conservar el gesto visual)** (fuera de la app, una sola vez)
-  - [ ] Definir prompt y estilo coherente con GymLab (`#121214`, acento `#D9B384`/`#FDDDB4`), fondo transparente y tamaño/peso objetivo.
-  - [ ] Generar solo el asset de marca/footer aprobado, guardarlo en `public/images/` con nombre descriptivo y verificar peso `<50 KB`.
-  - [ ] Registrar herramienta, prompt, licencia y procedencia. No generar un check de set: la UI debe reutilizar Lucide `Check`.
-
-- [ ] **94.3 — Integración en la UI**
-  - [ ] Footer: reemplazar `💪` en los strings i18n (`features.ts` es/en) por el componente de imagen/marca (con `alt` accesible o `aria-hidden` según sea decorativo).
-  - [ ] Check de set (`WorkoutExerciseBlock.tsx`): sustituir `✓` por el icono Lucide `Check` existente; no crear un asset duplicado para esta acción.
-  - [ ] i18n: si el emoji vive en strings, mover el asset fuera del texto traducible (la imagen no se traduce).
-  - [ ] Accesibilidad: `alt` descriptivo para imágenes informativas; `aria-hidden` + rol decorativo si es puramente decorativo; preservar estados `aria-pressed`/`aria-live` existentes.
-
-- [ ] **94.4 — Verificación y cierre**
-  - [ ] `npm run build` → exit 0; incluye el typecheck válido del proyecto (`tsc -b`). No usar `npx tsc --noEmit` como evidencia.
-  - [ ] Escaneo de regresión: repetir el inventario de emojis y confirmar 0 emojis/símbolos residuales renderizables (salvo los decididos como tipográficos tipo `↔`).
-  - [ ] Crear/ejecutar un smoke Playwright Python en `tests/e2e/` para footer y sesión activa (check de set), usando `tests/e2e/scripts/with_server.py`; comprobar copy ES/EN, 0 emojis renderizables en esos puntos y 0 errores de consola.
-  - [ ] `CHANGELOG.md` bajo `[Unreleased] → Added/Changed`.
-  - [ ] Commit sin push (`feat: imágenes IA sustituyen emojis de footer y check (F94)` o similar; separado por tarea según convención).
+- [x] **94.2 — Resolver el copy del footer antes del código**: el usuario aprobó quitar `💪` y dejar `Entrena con GymLab` / `Train with GymLab`. No se generó ni agregó ningún asset; el canvas conserva una sola línea de texto localizada.
+- [x] **94.3 — Tests RED de los símbolos que sí son iconos**: los tres tests nuevos/actualizados fallaron antes del cambio (footer con `💪`, y checks sin `svg.lucide-check`). Ver `workoutExerciseBlock.test.tsx`, `restTimerOptions.test.tsx` y `f94ShareFooter.test.ts`.
+- [x] **94.4 — Reemplazo mínimo**: `WorkoutExerciseBlock` y `RestTimerOptions` usan `Check` de Lucide con `aria-hidden`; se preservaron `aria-label`, `aria-pressed` y la lógica de selección. El footer ES/EN quedó en texto limpio.
+- [x] **94.5 — Verificación y cierre**: `git grep -n -e '💪' -e '✓' -- src` sin coincidencias; tests focalizados **6/6**; `npm run build` exit 0; suite **284 archivos / 2479 passed + 1 skipped**; `test_f75.py` **ALL OK** (copy EN; el test unitario fija ES/EN). Se ajustó `test_f75.py` para abrir el disclosure «Share as image», que ya existía y hacía fallar la expectativa antigua del canvas inline. `CHANGELOG.md` actualizado.
 
 ### Criterio de aceptación
 
-1. **0 emojis renderizables** en la app (escaneo fuente repetible, excluyendo símbolos tipográficos acordados).
-2. Accesibilidad preservada o mejorada (alt/aria correctos, touch targets intactos).
-3. Peso acotado: assets pequeños (< 50 KB cada uno salvo justificación), sin afectar el bundle crítico (lazy/`preload` según criterio de 91).
-4. Offline-first intacto: sin llamadas de red en runtime para imágenes; todo en `public/` bundlado.
-5. CHANGELOG al día y build limpio.
+1. No queda `💪` en los dos textos ES/EN; los dos checks de UI se dibujan con Lucide, no con el carácter `✓`.
+2. Se preservan el `aria-label` del set, `aria-pressed`/`aria-label` del modo Auto y su lógica de selección.
+3. Las flechas tipográficas permanecen intactas; el footer del canvas conserva su localización y disposición.
+4. No se añadió peso/asset ni petición de red; la marca visual queda fuera de esta fase.
+5. Tests, build, suite y e2e indicados pasan; `CHANGELOG.md` actualizado; commit sin push.
 
 ### Riesgos / decisiones abiertas
 
-- Decidir si el footer conserva alguna marca visual IA o queda texto limpio (la marca «GymLab 💪» es copy histórica — validar con el usuario si quiere mantener el gesto visual).
-- Decidir el reemplazo del `✓`: probablemente lucide `Check` es lo correcto (norma del repo), y el asset IA se reserva para elementos de marca — confirmar en el brainstorm de implementación.
-- Los `↔` del conversor son flechas tipográficas en strings (no iconos); mantenerlos salvo que el usuario pida pasarlos a icono lucide `ArrowLeftRight`.
-- Herramienta de generación IA: elegir y fijar en 94.2 (reproducibilidad) — fuera de este repo, no requiere backend.
+- **Decisión cerrada:** footer de texto limpio; no se conserva el gesto `💪` ni se agrega una marca visual en esta fase.
+- El check de serie completada aparece en el historial/detalle de sesión, no en la pantalla activa; el otro check marca Auto en la hoja del temporizador.
+- Las flechas `→`, `↔`, `↑`, `↓` se mantienen como texto, no son iconos de esta fase.
+- No se generó ningún asset IA; si en el futuro se quiere una marca visual, requiere una fase/aprobación aparte.
 
 ---
 

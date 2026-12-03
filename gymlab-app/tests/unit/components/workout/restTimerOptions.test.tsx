@@ -35,6 +35,21 @@ describe('RestTimerOptions (F144.8b2)', () => {
     expect(screen.getByRole('switch', { name: 'Vibración' })).toBeTruthy()
   })
 
+  it('marca Auto con Lucide Check sin glifo textual (F94)', () => {
+    const { rerender } = render(<RestTimerOptions {...baseProps} />)
+    const selected = screen.getByTestId('rest-mode-auto')
+
+    expect(selected.getAttribute('aria-pressed')).toBe('true')
+    expect(selected.querySelector('svg.lucide-check')).not.toBeNull()
+    expect(selected.textContent).not.toContain('✓')
+
+    rerender(<RestTimerOptions {...baseProps} isAuto={false} />)
+    const notSelected = screen.getByTestId('rest-mode-auto')
+
+    expect(notSelected.getAttribute('aria-pressed')).toBe('false')
+    expect(notSelected.querySelector('svg.lucide-check')).toBeNull()
+  })
+
   it('emite el preset, el switch y el cierre', () => {
     const onSelectMode = vi.fn()
     const updateSettings = vi.fn()

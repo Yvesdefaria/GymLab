@@ -90,8 +90,17 @@ def main():
             page.screenshot(path=os.path.join(SHOT_DIR, "f75-mobile-detail.png"), full_page=True)
             print("OK: f75-mobile-detail.png")
 
-            # El export se renderiza inline (SessionImageExport): canvas de vista previa
-            # + acciones Descargar/Compartir. Ya no existe un boton que lo abra.
+            # El detalle guardado esconde la exportación detrás de un disclosure.
+            # Abrirlo antes de buscar el canvas (el resumen de sesión también lo hace).
+            share_toggle = page.locator('button', has_text='Share as image')
+            if share_toggle.count() == 0:
+                share_toggle = page.locator('button', has_text='Compartir como imagen')
+            if share_toggle.count() > 0:
+                share_toggle.first.click()
+                page.wait_for_timeout(500)
+
+            # El export se renderiza inline tras abrir el panel: canvas de vista previa
+            # + acciones Descargar/Compartir.
             canvas_preview = page.locator('canvas[role="img"]')
             has_actions = (
                 page.locator("button", has_text="Descargar").count() > 0

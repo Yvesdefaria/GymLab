@@ -2,7 +2,7 @@
 // Recibe el estado ya derivado por RestTimer; no toca el store directamente.
 import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Sparkles } from 'lucide-react'
+import { Check, Sparkles } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { RestAlertNotice } from '@/components/workout/RestAlertNotice'
@@ -71,7 +71,7 @@ export const RestTimerOptions = ({
             {recommendationReason ? ` · ${recommendationReason}` : ''}
           </span>
         </span>
-        {isAuto && <span className="text-xs text-gold">✓</span>}
+        {isAuto && <Check className="size-3.5 text-gold" aria-hidden />}
       </button>
 
       <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.18em] text-muted">

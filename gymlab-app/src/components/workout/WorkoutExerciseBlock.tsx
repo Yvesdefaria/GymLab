@@ -1,6 +1,7 @@
 // F132.2/Q2 — fila de ejercicio read-only del detalle guardado: hairline, sin tarjeta.
 // Conserva el PR, las series con RPE/RIR, cardio y el check/dash de completada.
 import { useTranslation } from 'react-i18next'
+import { Check } from 'lucide-react'
 import { formatDuration } from '@/lib/duration'
 import { formatWeight } from '@/domain/settings'
 import type { WorkoutSet } from '@/domain/types'
@@ -80,7 +81,7 @@ export const WorkoutExerciseBlock = ({ name, sets, pr, units, isCardio, note }: 
               )}
               {set.completed ? (
                 <span className="w-5 shrink-0 text-right text-xs text-success" aria-label={t('workout.completada')}>
-                  ✓
+                  <Check className="size-3.5" strokeWidth={3} aria-hidden />
                 </span>
               ) : (
                 <span className="w-5 shrink-0 text-right text-xs text-muted" aria-label={t('workout.sinCompletar')}>
