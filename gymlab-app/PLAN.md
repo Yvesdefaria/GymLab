@@ -31,7 +31,9 @@ Contexto: la web ya publica la política de privacidad y los términos en `https
 
 ---
 
-## Fase 94 — Limpieza de emojis y checks textuales de UI — CERRADA (2026-12-03)
+## Fase 94 — Limpieza de emojis y checks textuales de UI — CERRADA (alcance actual, 2026-12-03) · auditoría ampliada pendiente
+
+> **Handoff y próxima sesión:** `docs/f94-handoff-2026-12-03.md`. La implementación del alcance identificado está cerrada; **94.6** queda abierta para buscar casos omitidos por el inventario original.
 
 **Objetivo**: retirar los emojis y glifos de check usados como marca/icono en la interfaz, sin convertir flechas tipográficas en iconos ni cambiar el comportamiento accesible de los controles. No generar assets IA por defecto.
 
@@ -65,6 +67,8 @@ El inventario de 2026-09 quedó obsoleto. El escaneo actual encontró cuatro ocu
 - [x] **94.3 — Tests RED de los símbolos que sí son iconos**: los tres tests nuevos/actualizados fallaron antes del cambio (footer con `💪`, y checks sin `svg.lucide-check`). Ver `workoutExerciseBlock.test.tsx`, `restTimerOptions.test.tsx` y `f94ShareFooter.test.ts`.
 - [x] **94.4 — Reemplazo mínimo**: `WorkoutExerciseBlock` y `RestTimerOptions` usan `Check` de Lucide con `aria-hidden`; se preservaron `aria-label`, `aria-pressed` y la lógica de selección. El footer ES/EN quedó en texto limpio.
 - [x] **94.5 — Verificación y cierre**: `git grep -n -e '💪' -e '✓' -- src` sin coincidencias; tests focalizados **6/6**; `npm run build` exit 0; suite **284 archivos / 2479 passed + 1 skipped**; `test_f75.py` **ALL OK** (copy EN; el test unitario fija ES/EN). Se ajustó `test_f75.py` para abrir el disclosure «Share as image», que ya existía y hacía fallar la expectativa antigua del canvas inline. `CHANGELOG.md` actualizado.
+
+- [ ] **94.6 — Auditoría ampliada (otra sesión)**: re-escanear `src`, `public` e `index.html` para emoji pictográficos y `✓`, excluyendo flechas tipográficas y assets binarios; revisar UI nueva desde 2026-12-03 y strings de canvas. No usar `android/app/src/main/assets/public` como fuente: es una copia generada del build anterior y todavía contiene `💪`/`✓` hasta el próximo `android:sync`. Si aparece un caso, clasificarlo, añadir test RED→GREEN, ejecutar focalizados/build/suite/e2e y actualizar plan/changelog. Detalle: `docs/f94-handoff-2026-12-03.md`.
 
 ### Criterio de aceptación
 
