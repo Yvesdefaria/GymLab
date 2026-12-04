@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { exerciseRepo } from '@/data/repositories'
 import { useLiveList } from './useLiveList'
 import { COMMON_EXERCISE_SLUGS } from '@/domain/catalog'
+import { fits } from '@/domain/equipmentMatch'
 import type { Equipment, Exercise, ExerciseCategory, MuscleGroup, MuscleZone } from '@/domain/types'
 
 export type ExerciseCatalogFilters = {
@@ -64,9 +65,9 @@ export const filterExercises = (
     const matchCategory = !filters.category || (ex.category ?? 'strength') === filters.category
     // Consulta: al menos uno de los equipos del ejercicio coincide.
     const matchEquipmentQuery = !filters.equipmentQuery || ex.equipment.includes(filters.equipmentQuery)
-    // Disponibilidad: SUBCONJUNTO. Con barra y sin banco, ['barra','banco'] NO es disponible.
-    const matchEquipment =
-      availableEquipment.length === 0 || ex.equipment.every((e) => availableEquipment.includes(e))
+    // Disponibilidad: SUBCONJUNTO (regla única en `fits`). Con barra y sin banco,
+    // ['barra','banco'] NO es disponible; el peso corporal siempre lo es (F116).
+    const matchEquipment = fits(ex.equipment, availableEquipment)
     const matchFav = !filters.onlyFavorites || favorites.has(ex.id)
     const matchCommon = !filters.onlyCommon || commonSet.has(ex.slug)
     return (

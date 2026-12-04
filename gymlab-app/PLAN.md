@@ -202,15 +202,35 @@ Notas origen: **#3, #5**
 4. El catálogo generado concuerda con sus fuentes; versiones públicas/seed solo avanzan cuando sus datos cambiaron. Las preferencias existentes, ejercicios custom y rutinas custom sobreviven al upgrade simulado.
 5. Las diferencias de selección de rutinas antes/después están medidas y explicadas; suites, build y e2e indicados pasan; `CHANGELOG.md` y este plan registran la evidencia.
 
-### Fase 116 — Sustitución automática de ejercicios por equipamiento faltante — PENDIENTE
+### Fase 116 — Peso corporal implícito en la disponibilidad de equipamiento — IMPLEMENTACIÓN COMPLETA (2026-12-04) · revisión/entrega pendiente
 
-**Objetivo**: cuando el equipamiento declarado no cubre un grupo, hoy el generador **omite y reporta** (`coverage.omittedGroups`). Decidir e implementar si se ofrece una **sustitución** por un ejercicio equivalente disponible (mismo grupo muscular/subzona, categoría strength, equipamiento ⊆ disponible) en vez de omitir — y con qué UX (automática o sugerida en el plan).
+**Objetivo**: que la app no reporte como imposible un grupo que sí se puede entrenar sin material. `peso corporal` deja de ser un requisito de disponibilidad: no es equipo que se pueda no tener.
 
-**Overlap:** declarado fuera de alcance desde la spec original de F66/F67 y repetido en la del pulido. Toca `src/domain/routineResolution.ts` (contratos de `RoutinePlan`/cobertura) y las superficies del plan (planificador + resumen del onboarding).
+**Origen y corrección de alcance (2026-12-04)**: la fase se escribió como «sustitución automática por equipamiento faltante» con el criterio *mismo grupo muscular/subzona, categoría strength, equipamiento ⊆ disponible*. La verificación previa mostró que ese criterio es **tautológico**, así que quedó retirado:
 
-- [ ] **116.1 — Decisión de producto**: elegir sustitución automática o propuesta aceptable por el usuario; fijar qué se muestra y confirmar que, mientras no se decida, se conserva el comportamiento actual de omitir/reportar.
-- [ ] **116.2 — Contrato de dominio + tests**: sustituto determinista de categoría `strength`, mismo grupo/subzona y equipo ⊆ equipo disponible; no repetir en el día. Si no existe candidato, conservar `coverage.omittedGroups`; fijar desempate estable y probar candidato disponible, repetido, equipo insuficiente y sin sustituto.
-- [ ] **116.3 — UI + e2e**: mostrar sustitución y grupo omitido de forma accesible; si se elige modo sugerido, no cambiar la rutina hasta que el usuario acepte. Probar aceptar/descartar, volver atrás y guardar el plan final.
+1. El generador omite un grupo exactamente cuando no existe ejercicio con ese grupo, categoría strength y equipo ⊆ disponible (`routineResolution.ts:193-203`). Un sustituto con el mismo predicado no puede existir: no hay nada que sustituir.
+2. `muscleZones` existe en **20 de 873** ejercicios (0 en el catálogo ampliado): la «subzona» no es un criterio utilizable.
+3. Ningún ejercicio del seed declara `category`, así que el filtro de categoría es inerte en los 873.
+4. «No repetir en el día» ya es más débil que el dedupe **plan-wide** de `fitPlanToDuration` (`66c14943`).
+
+**Causa real medida**: `peso corporal` se modela como un token opcional. Medición sobre el catálogo v9 (821 + 52) antes del cambio: `maquina` omitía glúteo (8/9), `banda` bíceps (8/9) y `kettlebell` bíceps, tríceps y glúteo (6/9), aunque existen **8 ejercicios de glúteo a peso corporal**. Después: todo set con equipo real cubre 9/9 y solo queda el hueco genuino de **trapecios**, el único grupo sin ningún ejercicio sin implemento en el catálogo (queda fuera de alcance).
+
+#### Tareas
+
+- [x] **116.1 — Decisión de producto (2026-12-04)**: el usuario eligió «peso corporal implícito» y descartó la sustitución entre grupos. Sin tocar datos: ningún ejercicio cambia de `equipment`.
+- [x] **116.2 — Regla + tests**: `fits` (`src/domain/equipmentMatch.ts`) trata `peso corporal` como siempre disponible; `filterExercises` reutiliza `fits` en vez de duplicar el subconjunto. RED observado en 9 tests antes del cambio; GREEN después. Tests nuevos: `equipmentMatch.test.ts` (4) y `pesoCorporalImplicito.test.ts` (3, con filas reales `butt-lift-bridge` y `press-inclinado-mancuernas`); casos nuevos en `routineResolution` (matcher y generador) y expectativas actualizadas en `filterExercises`.
+- [x] **116.3 — Verificación y cierre**: build limpio; suite **289 archivos / 2503 passed + 1 skipped**; e2e `test_f66_equipamiento.py` y `test_f66_f67_planificador.py` **ALL OK** en modo preview sobre el build.
+
+**Criterio de aceptación**
+
+1. Declarar solo un implemento no oculta los ejercicios que solo piden peso corporal; el equipo real sigue exigiendo el subconjunto completo.
+2. `peso corporal` se conserva en datos y etiquetas: no se migran ejercicios ni preferencias.
+3. Un grupo sin ningún ejercicio disponible sigue reportándose en `omittedGroups`.
+4. Suite, build y e2e indicados pasan; `CHANGELOG.md` actualizado.
+
+**Riesgo**: la regla es compartida por el generador, el matcher de predefinidas y el filtro del catálogo; el cambio amplía lo que aparece con cualquier selección no vacía. Cubierto por tests de la regla y por la medición antes/después.
+
+**Pendiente declarado (no es F116)**: `trapecios` no tiene ningún ejercicio sin implemento en el catálogo; cubrirlo con peso corporal es una tarea de catálogo con fuente, no de matching.
 
 ### Fase 117 — Rediseño de flujo del planificador y onboarding (más allá de lo visual) — PENDIENTE
 

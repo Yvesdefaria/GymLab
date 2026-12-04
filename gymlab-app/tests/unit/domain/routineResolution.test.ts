@@ -147,6 +147,15 @@ describe('findPredefinedRoutine', () => {
     )
     expect(r?.id).toBe(1)
   })
+
+  it('una rutina que solo pide peso corporal calza sin declararlo (F116)', () => {
+    const reqPeso = new Map<number, Equipment[]>([[1, ['peso corporal']]])
+    const r = findPredefinedRoutine(
+      { objective: 'volumen', level: 'intermedio', daysPerWeek: 4, equipment: ['barra'] },
+      routines, reqPeso,
+    )
+    expect(r?.id).toBe(1)
+  })
 })
 
 describe('cobertura del catálogo curado (se mide, no se asume)', () => {
@@ -272,6 +281,19 @@ describe('generateRoutinePlan', () => {
     )
     expect(plan.coverage.omittedGroups).toContain('pecho')
     expect(plan.days.length).toBeGreaterThan(0)
+  })
+
+  it('no omite un grupo cuyos únicos ejercicios son de peso corporal (F116)', () => {
+    const barra = ['pecho', 'espalda', 'pierna', 'hombro', 'biceps', 'triceps', 'abdomen'] as const
+    const catalogo = [
+      ...barra.flatMap((g, i) => [exG(100 + i * 10 + 1, g, ['barra']), exG(100 + i * 10 + 2, g, ['barra'])]),
+      exG(900, 'gluteo', ['peso corporal']),
+    ]
+    const plan = generateRoutinePlan(
+      { level: 'principiante', objective: 'volumen', daysPerWeek: 2, equipment: ['barra'] },
+      catalogo,
+    )
+    expect(plan.coverage.omittedGroups).not.toContain('gluteo')
   })
 
   it('no explota ni propaga NaN si el nivel o el objetivo llegan fuera del tipo', () => {

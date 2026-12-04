@@ -50,8 +50,9 @@ describe('filterExercises por equipamiento disponible', () => {
   })
 
   it('filtra a los ejercicios cuyo equipo está en la lista disponible', () => {
+    // F116: el peso corporal (13) no es equipo, así que también entra.
     const r = filterExercises(catalog, EMPTY_FILTERS, new Set(), ['barra', 'mancuernas'])
-    expect(r.map((e) => e.id).sort()).toEqual([10, 11])
+    expect(r.map((e) => e.id).sort()).toEqual([10, 11, 13])
   })
 
   it('un solo equipo disponible deja solo sus ejercicios', () => {
@@ -72,8 +73,9 @@ describe('filterExercises por equipamiento disponible', () => {
   })
 
   it('un equipamiento no disponible no vacía la lista si hay otros válidos', () => {
+    // F116: el peso corporal (13) siempre está disponible.
     const r = filterExercises(catalog, EMPTY_FILTERS, new Set(), ['kettlebell', 'banda'])
-    expect(r.map((e) => e.id)).toEqual([12])
+    expect(r.map((e) => e.id)).toEqual([12, 13])
   })
 
   it('un ejercicio que exige DOS equipos no es disponible con solo uno (subconjunto)', () => {
