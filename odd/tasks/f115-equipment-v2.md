@@ -1,6 +1,6 @@
 # F115 — Equipamiento v2: clasificación, disponibilidad y catálogo
 
-Objetivo: aplicar el mapeo de equipo aprobado, sin alterar silenciosamente matching, preferencias o datos custom. Implementación aplicada el 2026-12-04; pendiente revisión nativa/entrega.
+Objetivo: aplicar el mapeo de equipo aprobado, sin alterar silenciosamente matching, preferencias o datos custom. Implementación aplicada el 2026-12-04; revisión/entrega en `gymlab-app/docs/f115-handoff-2026-12-04.md`.
 Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runner: `npm test` + `npm run build` + e2e Python de F66. Forecast inicial: ~200 líneas authored más catálogo generado; revisar antes de implementar.
 
 ## Specs
@@ -47,7 +47,7 @@ Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runn
   2. `npm run build` limpio.
   3. E2E F66 equipamiento, rutina guiada y planificador: **ALL OK**. Se fijó español en el test de equipamiento y se adaptó el de rutina guiada al onboarding vigente de 7 pasos.
   4. Upgrade aislado verificado: custom exercise, rutinas custom y preferencia conservados; `1147` recibe `fitball`.
-  5. Audit regenerado con 237 filas, 28 implementadas y 209 conservadas; PLAN y CHANGELOG actualizados.
+  5. Audit regenerado con 237 filas, 28 implementadas y 209 conservadas; PLAN y CHANGELOG actualizados. Handoff de revisión: `gymlab-app/docs/f115-handoff-2026-12-04.md`.
   6. Cierre: commits `ad4175e0` + `bc3685df`; verifier independiente **0 blockers**; sin push/PR.
 
 ### Allowed edit surfaces (T2)
@@ -84,6 +84,7 @@ gymlab-app/CHANGELOG.md
 gymlab-app/PLAN.md
 gymlab-app/docs/f115-equipment-audit.md
 gymlab-app/docs/f115-equipment-audit.csv
+gymlab-app/docs/f115-handoff-2026-12-04.md
 odd/tasks/f115-equipment-v2.md
 
 ### Read-only references for T2
