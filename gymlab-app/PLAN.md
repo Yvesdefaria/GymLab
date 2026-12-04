@@ -141,15 +141,76 @@ Notas origen: **#3, #5**
 - [x] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences (30/75 y 70/75 medidos, sin cambios), CHANGELOG y re-siembra v23→v24 en emulador con custom preservada. Commit `89f8580d`.
 - [x] **114.7 — Sincronizar el handoff**: actualizar `odd/tasks/f114-reautoria-rutinas.md` para quitar el “Próximo: T3” ya completado y enlazar el estado actual. No reabrir tareas de contenido ni cambiar la semilla. **Hecho (2026-12-03)**: el doc cierra con L27 y enlaza `odd/tasks/sesion-2026-11-16-f114.md`; sin cambios de contenido ni semilla.
 
-### Fase 115 — Equipamiento v2: re-clasificar `otro` y ampliar la taxonomía — PENDIENTE
+### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — PENDIENTE
 
-**Objetivo**: dejar de perder señal de equipamiento. `EQUIPMENT_OPTIONS` tiene 9 valores y ~237 ejercicios (29%, medido el 2026-09-16) están taggeados `otro` (estiramientos, movilidad, máquinas raras); fitball / pelota medicinal / rodillo no existen como valores.
+**Objetivo**: representar con precisión el equipo que requiere cada ejercicio y dejar de agrupar casos distintos bajo `otro`, sin cambiar silenciosamente qué ejercicios aparecen en el catálogo, en los filtros ni en los planes.
 
-**Overlap:** el pulido de F66/F67 excluyó explícitamente reclasificar `otro` y ampliar el enum (WP0 solo agregó `banco`). Consumidores a tocar: chips de `EquipmentFilter`, `filterExercises` (regla de subconjunto), i18n es/en y seed (reclasificación + `SEED_VERSION`).
+**Línea base de F115.1**: `EQUIPMENT_OPTIONS` contiene nueve tokens: `barra`, `mancuernas`, `maquina`, `polea`, `peso corporal`, `banco`, `kettlebell`, `banda` y `otro`. El seed total combina 52 filas curadas de `src/data/seed/exercises.ts` y 821 filas ampliadas de `public/catalog/exercises-v8.json` (`CATALOG_VERSION = 'v8'`); `SEED_VERSION = '31'`. **Recuento, 2026-12-04**: 873 ejercicios totales; 237 contienen `otro` (27,1%). Los 52 curados contienen cero filas `otro`; las 237 están en el catálogo ampliado (28,9% de esas 821 filas). Ocurrencias por token en el total: `barra` 178, `mancuernas` 124, `maquina` 67, `polea` 81, `peso corporal` 112, `banco` 117, `kettlebell` 52, `banda` 20 y `otro` 237. Los conteos de tokens se solapan porque un ejercicio puede requerir varios equipos. Se comprobó paridad exacta de las 821 filas ampliadas entre `exercisesExtra/` y el JSON runtime por `id + slug + externalId`: 0 faltantes, extra o distintos; las 237 con `otro` coinciden exactamente. El valor antiguo ~237 / 29%, medido el **2026-09-16**, usaba el subconjunto ampliado, no el total de 873. `otro` mezcla casos distintos (por ejemplo, rodillo abdominal, pelota de ejercicio, balón medicinal y un estiramiento); son ejemplos, no el inventario completo.
 
-- [ ] **115.1 — Medir de nuevo `otro`**: generar una tabla por id con nombre, categoría, equipo actual y propuesta; contar valores y candidatos por tipo de equipo. Proponer un enum finito basado en uso real y obtener aprobación antes de editar seeds.
-- [ ] **115.2 — Reclasificar con el enum aprobado**: actualizar opciones/tipos, etiquetas i18n ES/EN, filtros y cada seed afectado; conservar el comportamiento de subconjunto del filtro y actualizar `SEED_VERSION` solo si los datos persistidos deben resembrarse.
-- [ ] **115.3 — Fijar cobertura del catálogo**: probar que cada token de equipo tenga etiqueta/filtro, que los ids reclasificados tengan el valor aprobado y que solo permanezcan en `otro` los casos documentados como excepciones; ejecutar el filtro con una y varias opciones.
+**Contrato actual que no se debe confundir**
+
+- `Exercise.equipment` es un conjunto de requisitos del ejercicio. `fits(required, available)` usa subconjunto: cada equipo requerido debe estar disponible; disponibilidad vacía significa “sin filtro”. No representa alternativas OR.
+- Hay dos filtros distintos: la consulta puntual de equipo usa coincidencia exacta (`includes`); la disponibilidad guardada por el usuario usa el subconjunto anterior. No unificarlos ni invertir su semántica.
+- La selección de disponibilidad persiste en Zustand/localStorage (`gymlab-equipment`). El reseeder preserva ejercicios y rutinas custom; por eso un cambio de seed no autoriza limpiar preferencias ni reescribir datos custom.
+- La versión del catálogo público (`CATALOG_VERSION`, URL/archivo `exercises-vN.json`) y la versión de re-siembra local (`SEED_VERSION`) tienen propósitos distintos. Un cambio de valores no es por sí mismo una migración de esquema Dexie.
+
+**Comparativa externa, fuentes oficiales consultadas (2026-12-03)**
+
+- [Fitbod: cómo elige ejercicios](https://help.fitbod.me/hc/en-us/articles/43489509474455-How-does-Fitbod-choose-which-exercises-to-give-me) describe el equipo disponible como filtro duro; [sus ejercicios personalizados](https://help.fitbod.me/hc/en-us/articles/28062570249623-Custom-Exercises) permiten registrar movimientos que faltan, pero no los incorporan a las recomendaciones automáticas.
+- [Hevy Trainer](https://www.hevyapp.com/features/workout-plan-generator/) toma el equipo disponible como entrada del plan; [Hevy Custom Exercises](https://www.hevyapp.com/features/custom-exercises/) documenta filtros de equipo y el campo “Required equipment (if any)”.
+- Strong documenta crear ejercicios personalizados, pero la página consultada no establece un contrato de equipo. JEFIT menciona filtros de equipo en texto indexado, pero sus páginas devolvieron una pantalla de cookies; no usar ese texto como evidencia confirmada.
+- La comparación respalda mantener separados **requisitos del ejercicio** y **disponibilidad del usuario**. No documenta una convención común para alternativas OR, equipo vacío, alias ni equipos personalizados; esas decisiones deben basarse en el contrato de GymLab y aprobarse aquí, no copiarse por inferencia.
+
+**Fuera de alcance**: sustitución automática de ejercicios (F116), agregar ejercicios nuevos, cambiar el flujo del planificador/onboarding, redefinir reglas de fuerza/músculo o crear equipo personalizado. Si el catálogo actualizado cambia qué rutina coincide, medir y explicar el efecto; no esconderlo ajustando fences sin evidencia.
+
+#### Tareas
+
+- [x] **115.1 — Inventario actual, propuesta y aprobación (solo documentación)** — **Hecho 2026-12-04**:
+  1. Se fijó la entrada: `CATALOG_VERSION = 'v8'`, `SEED_VERSION = '31'`, 52 ejercicios curados + 821 ampliados = 873 en total.
+  2. Se comparó `exercisesExtra/` con `public/catalog/exercises-v8.json` por `id + slug + externalId`: 821/821 coincidencias; 0 filas faltantes, extra o distintas. Las 237 filas con `otro` coinciden exactamente; los 52 curados no usan `otro`.
+  3. Se produjo el inventario completo en `docs/f115-equipment-audit.csv` y el resumen/criterio en `docs/f115-equipment-audit.md`: 237 filas únicas, 84 grupos candidatos y 153 sin evidencia suficiente para proponer otro token.
+  4. **Aprobación del usuario (2026-12-04)**: añadir `fitball` (5 IDs), `balón medicinal` (5), `trineo` (8) y `disco` (7); reasignar 3 IDs al token existente `banda`; conservar los otros 209 como `otro`, sin convertirlo en comodín y sin token genérico `rodillo`.
+  5. La aprobación no incluye cambios a presets de casa ni a la clasificación “doméstico / solo gimnasio”. No se modificaron código, tipos, seeds, catálogo, preferencias ni datos persistidos.
+
+- [ ] **115.2 — Aplicar el contrato aprobado de extremo a extremo (código, datos y tests juntos)**:
+  1. **Preflight sin escrituras**: registrar base commit, rama, versiones y estado del árbol. Simular los 28 cambios aprobados con los helpers actuales; medir qué cambia en `equipmentQuery`, `fits`, `MATERIAL_PRESETS`, las 75 combinaciones de rutinas y la cobertura del generador. El preset `Gimnasio` deriva de `EQUIPMENT_OPTIONS`, por lo que incluye los cuatro tokens nuevos; los presets de casa y preferencias ya guardadas se mantienen sin cambios. Guardar la tabla antes/después en el audit. Si aparece un efecto distinto a esta consecuencia directa, detenerse y pedir decisión antes de editar.
+  2. **Aislar la implementación**: si el trabajo sigue en `main`, crear la rama de feature antes del primer cambio de código. No crear un worktree salvo que el usuario pida aislamiento. Mantener juntos el cambio de datos, sus consumidores, tests y docs en el mismo candidato.
+  3. **Escribir primero las pruebas y observar RED**: fijar los 28 IDs aprobados y los 209 que permanecen `otro`; probar consulta exacta (`includes`), disponibilidad por subconjunto (`fits`), disponibilidad vacía y paridad de fuentes/JSON. Incluir pruebas de UI para chips, etiquetas e iconos; no duplicar la regla de `fits` en producción.
+  4. **Actualizar el enum y las superficies**:
+     - Agregar los tokens `fitball`, `balón medicinal`, `trineo` y `disco` a `EQUIPMENT_OPTIONS`; `Equipment` se deriva de esa lista.
+     - Añadir etiquetas en `src/i18n/locales/es/routines.ts` y `src/i18n/locales/en/routines.ts`, y labels del catálogo en `src/domain/catalog.ts`, `src/i18n/catalog/en.ts` y `src/i18n/catalog/index.ts`.
+     - Completar el mapa exhaustivo de iconos de `src/components/equipment/EquipmentFilter.tsx`; comprobar también `ExerciseFilterBar`.
+     - Reasignar solo los IDs del CSV: 5 a `fitball`, 5 a `balón medicinal`, 8 a `trineo`, 7 a `disco` y 3 a `banda` existente. No tocar los otros 209, sus instrucciones, sus slugs, sus IDs ni `externalId`.
+  5. **Mantener compatibilidad**: conservar el token `otro` y su coincidencia exacta actual; no tratarlo como wildcard. No limpiar ni reescribir `gymlab-equipment`, ejercicios custom o rutinas custom. Los nuevos valores son aditivos, así que no requieren migración de formato ni versión de esquema Dexie.
+  6. **Regenerar y versionar los datos**:
+     - Actualizar las fuentes TypeScript aprobadas, no el JSON manualmente.
+     - `scripts/tools/genCatalog.cjs` usa `v2` por defecto; establecer explícitamente `$env:CATALOG_VERSION = 'v9'` antes de `node scripts/tools/genCatalog.cjs` para generar `public/catalog/exercises-v9.json`. Confirmar el número de filas y dejar `v8` intacto para clientes con caché anterior.
+     - Cambiar `CATALOG_VERSION` de `v8` a `v9` en `src/data/catalogLoader.ts`. Subir `SEED_VERSION` de `31` a `32` una sola vez si la base no avanzó entretanto; volver a leer la versión justo antes del cambio para no pisar trabajo posterior.
+  7. **Revisar presets y calidad del seed**: comprobar `src/domain/onboarding.ts`, `src/domain/seedQuality.rules.ts`, `routineResolution.ts` y `planDuration.ts`. El preset `Gimnasio` incluye las nuevas opciones por su regla actual; no agregar estos tokens a presets explícitos de casa ni cambiar la regla “doméstico / solo gimnasio”. Si `seedQuality.rules.ts` necesita una nueva clasificación que afecte esa política, detenerse y preguntarle al usuario antes de editarla. Documentar el efecto aprobado del preset de gimnasio y no modificar fences para ocultar diferencias.
+  8. **Cerrar RED→GREEN**: hacer pasar los tests del paso 3; actualizar `catalogRuntime.test.ts` para fijar paridad de `equipment`; verificar exactamente 28 filas reclasificadas y 209 restantes con `otro`. Incluir el cambio con tests, generador y traducciones en el mismo work-unit commit. **Risk: item 1** — el reseed toca filas persistidas; un `SEED_VERSION` omitido deja el catálogo anterior y una migración incorrecta puede descartar datos custom.
+
+- [ ] **115.3 — Verificación y cierre**:
+  1. Ejecutar las suites focalizadas `tests/unit/domain/filterExercises.test.ts`, `tests/unit/domain/routineResolution.test.ts`, `tests/unit/domain/planDuration.test.ts` y `tests/unit/data/catalogRuntime.test.ts`; leer el resultado de cada una.
+  2. Ejecutar `npm test` y `npm run build` desde `gymlab-app`; registrar el número de tests y cualquier fallo, sin afirmar que `npx tsc --noEmit` es evidencia de typecheck.
+  3. Ejecutar los e2e con el runner oficial Python:
+     - `python tests/e2e/scripts/with_server.py tests/e2e/test_f66_equipamiento.py`
+     - `python tests/e2e/scripts/with_server.py tests/e2e/test_f66_f67_rutina_guiada.py`
+     - `python tests/e2e/scripts/with_server.py tests/e2e/test_f66_f67_planificador.py`
+     No hace falta emulador si no cambian rutas ni código nativo.
+  4. Probar en estado aislado el upgrade desde `SEED_VERSION = '31'` a `'32'`: las 28 filas aprobadas reciben su valor nuevo; las otras filas seeded siguen iguales; ejercicios custom, rutinas custom y la preferencia almacenada `gymlab-equipment` sobreviven. No usar ni limpiar la base real del usuario.
+  5. Verificar que la versión pública se solicita como `exercises-v9.json`, que `exercises-v8.json` sigue presente y que fuente, JSON y type union no tienen IDs/tokens inesperados.
+  6. Comparar y documentar las diferencias observadas en los presets y en `routineResolution`; cada cambio debe derivar únicamente de los 28 IDs aprobados. Si aparecen cambios no explicados, no marcar F115 completa: volver al análisis del candidato y pedir decisión si afecta producto.
+  7. Actualizar `CHANGELOG.md`, este plan y el inventario con resultados reales; stagear solo archivos de F115, verificar `git diff --cached --name-only` y crear el commit de cierre según la convención del repo. Marcar F115 completa solo después de todos los checks.
+
+**Riesgo principal**: una reclasificación incorrecta puede ocultar un ejercicio disponible o recomendar uno imposible; una versión de seed omitida deja a usuarios existentes con el catálogo viejo. La aprobación previa, el test de subconjunto y la prueba de upgrade son las barreras para ambos casos.
+
+**Criterio de aceptación de F115**
+
+1. La propuesta auditó cada fila actual con `otro`, documentó los casos ambiguos y recibió aprobación explícita antes de tocar datos.
+2. Todo token entregado tiene tipo, etiqueta ES/EN e icono; cada fila reclasificada coincide con el mapeo aprobado y todo `otro` restante aparece como excepción justificada.
+3. La consulta exacta por equipo y la disponibilidad por subconjunto conservan su semántica; no se introducen alternativas OR ni sustituciones automáticas.
+4. El catálogo generado concuerda con sus fuentes; versiones públicas/seed solo avanzan cuando sus datos cambiaron. Las preferencias existentes, ejercicios custom y rutinas custom sobreviven al upgrade simulado.
+5. Las diferencias de selección de rutinas antes/después están medidas y explicadas; suites, build y e2e indicados pasan; `CHANGELOG.md` y este plan registran la evidencia.
 
 ### Fase 116 — Sustitución automática de ejercicios por equipamiento faltante — PENDIENTE
 
