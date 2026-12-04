@@ -12,6 +12,8 @@ import {
   Circle,
   Waves,
   HelpCircle,
+  Truck,
+  Disc,
 } from 'lucide-react'
 import { EQUIPMENT_OPTIONS } from '@/domain/catalog'
 import type { Equipment } from '@/domain/types'
@@ -28,6 +30,10 @@ const equipmentIcon: Record<Equipment, typeof Dumbbell> = {
   banco: Armchair,
   kettlebell: Circle,
   banda: Waves,
+  fitball: CircleDot,
+  'balón medicinal': Circle,
+  trineo: Truck,
+  disco: Disc,
   otro: HelpCircle,
 }
 

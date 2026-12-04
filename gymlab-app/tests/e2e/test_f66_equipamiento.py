@@ -15,6 +15,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 
 from playwright.sync_api import sync_playwright
+from scripts.seed_locale import seed_spanish
 
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
@@ -46,6 +47,8 @@ def main():
         try:
             page.goto(BASE, wait_until="networkidle")
             page.wait_for_timeout(1500)
+            # El default de producto es inglés; este test histórico usa copy es-ES.
+            seed_spanish(page)
 
             skip_ob = page.locator("button", has_text="Ya entreno aquí")
             if skip_ob.count() > 0:

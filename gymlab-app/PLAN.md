@@ -145,6 +145,8 @@ Notas origen: **#3, #5**
 
 **Objetivo**: representar con precisión el equipo que requiere cada ejercicio y dejar de agrupar casos distintos bajo `otro`, sin cambiar silenciosamente qué ejercicios aparecen en el catálogo, en los filtros ni en los planes.
 
+**Estado de ejecución (2026-12-04)**: 115.1 terminó con el mapeo aprobado y la auditoría registrada. El usuario levantó la pausa («ahora con f115 corregida, empieza a implementar»); 115.2 y 115.3 se aplicaron y verificaron. Pendiente: commit, assessment/review nativo y entrega.
+
 **Línea base de F115.1**: `EQUIPMENT_OPTIONS` contiene nueve tokens: `barra`, `mancuernas`, `maquina`, `polea`, `peso corporal`, `banco`, `kettlebell`, `banda` y `otro`. El seed total combina 52 filas curadas de `src/data/seed/exercises.ts` y 821 filas ampliadas de `public/catalog/exercises-v8.json` (`CATALOG_VERSION = 'v8'`); `SEED_VERSION = '31'`. **Recuento, 2026-12-04**: 873 ejercicios totales; 237 contienen `otro` (27,1%). Los 52 curados contienen cero filas `otro`; las 237 están en el catálogo ampliado (28,9% de esas 821 filas). Ocurrencias por token en el total: `barra` 178, `mancuernas` 124, `maquina` 67, `polea` 81, `peso corporal` 112, `banco` 117, `kettlebell` 52, `banda` 20 y `otro` 237. Los conteos de tokens se solapan porque un ejercicio puede requerir varios equipos. Se comprobó paridad exacta de las 821 filas ampliadas entre `exercisesExtra/` y el JSON runtime por `id + slug + externalId`: 0 faltantes, extra o distintos; las 237 con `otro` coinciden exactamente. El valor antiguo ~237 / 29%, medido el **2026-09-16**, usaba el subconjunto ampliado, no el total de 873. `otro` mezcla casos distintos (por ejemplo, rodillo abdominal, pelota de ejercicio, balón medicinal y un estiramiento); son ejemplos, no el inventario completo.
 
 **Contrato actual que no se debe confundir**
@@ -172,35 +174,23 @@ Notas origen: **#3, #5**
   4. **Aprobación del usuario (2026-12-04)**: añadir `fitball` (5 IDs), `balón medicinal` (5), `trineo` (8) y `disco` (7); reasignar 3 IDs al token existente `banda`; conservar los otros 209 como `otro`, sin convertirlo en comodín y sin token genérico `rodillo`.
   5. La aprobación no incluye cambios a presets de casa ni a la clasificación “doméstico / solo gimnasio”. No se modificaron código, tipos, seeds, catálogo, preferencias ni datos persistidos.
 
-- [ ] **115.2 — Aplicar el contrato aprobado de extremo a extremo (código, datos y tests juntos)**:
-  1. **Preflight sin escrituras**: registrar base commit, rama, versiones y estado del árbol. Simular los 28 cambios aprobados con los helpers actuales; medir qué cambia en `equipmentQuery`, `fits`, `MATERIAL_PRESETS`, las 75 combinaciones de rutinas y la cobertura del generador. El preset `Gimnasio` deriva de `EQUIPMENT_OPTIONS`, por lo que incluye los cuatro tokens nuevos; los presets de casa y preferencias ya guardadas se mantienen sin cambios. Guardar la tabla antes/después en el audit. Si aparece un efecto distinto a esta consecuencia directa, detenerse y pedir decisión antes de editar.
-  2. **Aislar la implementación**: si el trabajo sigue en `main`, crear la rama de feature antes del primer cambio de código. No crear un worktree salvo que el usuario pida aislamiento. Mantener juntos el cambio de datos, sus consumidores, tests y docs en el mismo candidato.
-  3. **Escribir primero las pruebas y observar RED**: fijar los 28 IDs aprobados y los 209 que permanecen `otro`; probar consulta exacta (`includes`), disponibilidad por subconjunto (`fits`), disponibilidad vacía y paridad de fuentes/JSON. Incluir pruebas de UI para chips, etiquetas e iconos; no duplicar la regla de `fits` en producción.
-  4. **Actualizar el enum y las superficies**:
-     - Agregar los tokens `fitball`, `balón medicinal`, `trineo` y `disco` a `EQUIPMENT_OPTIONS`; `Equipment` se deriva de esa lista.
-     - Añadir etiquetas en `src/i18n/locales/es/routines.ts` y `src/i18n/locales/en/routines.ts`, y labels del catálogo en `src/domain/catalog.ts`, `src/i18n/catalog/en.ts` y `src/i18n/catalog/index.ts`.
-     - Completar el mapa exhaustivo de iconos de `src/components/equipment/EquipmentFilter.tsx`; comprobar también `ExerciseFilterBar`.
-     - Reasignar solo los IDs del CSV: 5 a `fitball`, 5 a `balón medicinal`, 8 a `trineo`, 7 a `disco` y 3 a `banda` existente. No tocar los otros 209, sus instrucciones, sus slugs, sus IDs ni `externalId`.
-  5. **Mantener compatibilidad**: conservar el token `otro` y su coincidencia exacta actual; no tratarlo como wildcard. No limpiar ni reescribir `gymlab-equipment`, ejercicios custom o rutinas custom. Los nuevos valores son aditivos, así que no requieren migración de formato ni versión de esquema Dexie.
-  6. **Regenerar y versionar los datos**:
-     - Actualizar las fuentes TypeScript aprobadas, no el JSON manualmente.
-     - `scripts/tools/genCatalog.cjs` usa `v2` por defecto; establecer explícitamente `$env:CATALOG_VERSION = 'v9'` antes de `node scripts/tools/genCatalog.cjs` para generar `public/catalog/exercises-v9.json`. Confirmar el número de filas y dejar `v8` intacto para clientes con caché anterior.
-     - Cambiar `CATALOG_VERSION` de `v8` a `v9` en `src/data/catalogLoader.ts`. Subir `SEED_VERSION` de `31` a `32` una sola vez si la base no avanzó entretanto; volver a leer la versión justo antes del cambio para no pisar trabajo posterior.
-  7. **Revisar presets y calidad del seed**: comprobar `src/domain/onboarding.ts`, `src/domain/seedQuality.rules.ts`, `routineResolution.ts` y `planDuration.ts`. El preset `Gimnasio` incluye las nuevas opciones por su regla actual; no agregar estos tokens a presets explícitos de casa ni cambiar la regla “doméstico / solo gimnasio”. Si `seedQuality.rules.ts` necesita una nueva clasificación que afecte esa política, detenerse y preguntarle al usuario antes de editarla. Documentar el efecto aprobado del preset de gimnasio y no modificar fences para ocultar diferencias.
-  8. **Cerrar RED→GREEN**: hacer pasar los tests del paso 3; actualizar `catalogRuntime.test.ts` para fijar paridad de `equipment`; verificar exactamente 28 filas reclasificadas y 209 restantes con `otro`. Incluir el cambio con tests, generador y traducciones en el mismo work-unit commit. **Risk: item 1** — el reseed toca filas persistidas; un `SEED_VERSION` omitido deja el catálogo anterior y una migración incorrecta puede descartar datos custom.
+- [x] **115.2 — Aplicar el contrato aprobado de extremo a extremo (código, datos y tests juntos)** — **Hecho 2026-12-04**:
+  1. Preflight de solo lectura: se verificó que `Gimnasio` deriva de `EQUIPMENT_OPTIONS`; los presets de casa no cambian. Solo el ejercicio `1061` aparece en una rutina predefinida y pasa de `otro` a `trineo`.
+  2. Se preservó `gymlab-equipment` sin migración: `selected=['otro']` no desbloquea los nuevos tokens; la persona debe elegir el equipo específico.
+  3. RED observado en `equipmentMapping`, `catalogRuntime` y los nuevos casos de `filterExercises`; después GREEN con el mapeo, labels e iconos.
+  4. Se añadieron `fitball`, `balón medicinal`, `trineo` y `disco`; `banda` se reutilizó. Labels ES/EN y mapa exhaustivo de iconos completos.
+  5. Se reasignaron exactamente 28 IDs en `exercisesExtra/`; los otros 209 conservan `otro`. No se tocó `src/data/seed/exercises.ts`.
+  6. `public/catalog/exercises-v9.json` generado con 821 filas (`$env:CATALOG_VERSION='v9'`); `exercises-v8.json` intacto.
+  7. `CATALOG_VERSION='v9'`, `SEED_VERSION='32'`. La versión de esquema Dexie no cambió.
+  8. Resultado: build limpio; suite completa **285 archivos / 2488 passed + 1 skipped**; reseed aislado preserva custom y aplica `[1147] → ['fitball']`.
+  9. Commit de código/tests/catálogo: pendiente al cerrar este bloque.
 
-- [ ] **115.3 — Verificación y cierre**:
-  1. Ejecutar las suites focalizadas `tests/unit/domain/filterExercises.test.ts`, `tests/unit/domain/routineResolution.test.ts`, `tests/unit/domain/planDuration.test.ts` y `tests/unit/data/catalogRuntime.test.ts`; leer el resultado de cada una.
-  2. Ejecutar `npm test` y `npm run build` desde `gymlab-app`; registrar el número de tests y cualquier fallo, sin afirmar que `npx tsc --noEmit` es evidencia de typecheck.
-  3. Ejecutar los e2e con el runner oficial Python:
-     - `python tests/e2e/scripts/with_server.py tests/e2e/test_f66_equipamiento.py`
-     - `python tests/e2e/scripts/with_server.py tests/e2e/test_f66_f67_rutina_guiada.py`
-     - `python tests/e2e/scripts/with_server.py tests/e2e/test_f66_f67_planificador.py`
-     No hace falta emulador si no cambian rutas ni código nativo.
-  4. Probar en estado aislado el upgrade desde `SEED_VERSION = '31'` a `'32'`: las 28 filas aprobadas reciben su valor nuevo; las otras filas seeded siguen iguales; ejercicios custom, rutinas custom y la preferencia almacenada `gymlab-equipment` sobreviven. No usar ni limpiar la base real del usuario.
-  5. Verificar que la versión pública se solicita como `exercises-v9.json`, que `exercises-v8.json` sigue presente y que fuente, JSON y type union no tienen IDs/tokens inesperados.
-  6. Comparar y documentar las diferencias observadas en los presets y en `routineResolution`; cada cambio debe derivar únicamente de los 28 IDs aprobados. Si aparecen cambios no explicados, no marcar F115 completa: volver al análisis del candidato y pedir decisión si afecta producto.
-  7. Actualizar `CHANGELOG.md`, este plan y el inventario con resultados reales; stagear solo archivos de F115, verificar `git diff --cached --name-only` y crear el commit de cierre según la convención del repo. Marcar F115 completa solo después de todos los checks.
+- [x] **115.3 — Verificación y cierre** — **Hecho 2026-12-04**:
+  1. Focused, full suite y build verdes.
+  2. Los tres e2e F66 pasan (`ALL OK`). Se fijó español en `test_f66_equipamiento.py` y se adaptó `test_f66_f67_rutina_guiada.py` al onboarding actual de 7 pasos; eran fallos preexistentes de infraestructura, no del cambio de equipamiento.
+  3. Upgrade aislado comprobado desde seed 30/31: custom exercise, rutinas custom y `gymlab-equipment` se preservan; `1147` recibe `fitball`.
+  4. Se regeneró el audit CSV con 237 filas, 28 implementadas y 209 conservadas; se actualizaron PLAN, CHANGELOG y task doc.
+  5. Pendiente de cierre: commit, assessment/review nativo y entrega; sin push/PR.
 
 **Riesgo principal**: una reclasificación incorrecta puede ocultar un ejercicio disponible o recomendar uno imposible; una versión de seed omitida deja a usuarios existentes con el catálogo viejo. La aprobación previa, el test de subconjunto y la prueba de upgrade son las barreras para ambos casos.
 

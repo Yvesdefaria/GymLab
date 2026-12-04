@@ -16,6 +16,7 @@ import {
   CATEGORY_LABELS_EN,
   CATEGORY_LABELS_ES,
   EQUIPMENT_LABELS_EN,
+  EQUIPMENT_LABELS_ES,
   LEVEL_LABELS_EN,
   LEVEL_LABELS_ES,
   MUSCLE_GROUP_LABELS_EN,
@@ -73,7 +74,7 @@ export function localizeMuscleZone(value: string, lang: AppLanguage): string {
 }
 
 export function localizeEquipment(value: string, lang: AppLanguage): string {
-  return (lang === 'en' ? EQUIPMENT_LABELS_EN[value as Equipment] : undefined) ?? value
+  return (lang === 'en' ? EQUIPMENT_LABELS_EN : EQUIPMENT_LABELS_ES)[value as Equipment] ?? value
 }
 
 export function localizeCategory(value: string, lang: AppLanguage): string {

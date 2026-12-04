@@ -152,6 +152,10 @@ export const routines = {
     banco: 'Bench',
     kettlebell: 'Kettlebell',
     banda: 'Bands',
+    fitball: 'Stability ball',
+    'balón medicinal': 'Medicine ball',
+    trineo: 'Sled',
+    disco: 'Weight plate',
     otro: 'Other',
   },
 

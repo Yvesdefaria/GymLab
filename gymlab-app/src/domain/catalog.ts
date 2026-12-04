@@ -11,7 +11,8 @@ export const MUSCLE_GROUPS = [
 
 export const EQUIPMENT_OPTIONS = [
   'barra', 'mancuernas', 'maquina', 'polea', 'peso corporal',
-  'banco', 'kettlebell', 'banda', 'otro',
+  'banco', 'kettlebell', 'banda', 'fitball', 'balón medicinal',
+  'trineo', 'disco', 'otro',
 ] as const
 
 export const CATEGORY_OPTIONS = ['strength', 'stretch', 'cardio', 'mobility'] as const
@@ -175,7 +176,29 @@ export const EQUIPMENT_LABELS_EN: Record<Equipment, string> = {
   banco: 'Bench',
   kettlebell: 'Kettlebell',
   banda: 'Band',
+  fitball: 'Stability ball',
+  'balón medicinal': 'Medicine ball',
+  trineo: 'Sled',
+  disco: 'Weight plate',
   otro: 'Other',
+}
+
+// Las nueve etiquetas históricas conservan la salida ES actual (el token crudo).
+// Los tokens nuevos sí reciben copy localizado.
+export const EQUIPMENT_LABELS_ES: Record<Equipment, string> = {
+  barra: 'barra',
+  mancuernas: 'mancuernas',
+  maquina: 'maquina',
+  polea: 'polea',
+  'peso corporal': 'peso corporal',
+  banco: 'banco',
+  kettlebell: 'kettlebell',
+  banda: 'banda',
+  fitball: 'Pelota de estabilidad',
+  'balón medicinal': 'Balón medicinal',
+  trineo: 'Trineo',
+  disco: 'Disco de peso',
+  otro: 'otro',
 }
 
 export const CATEGORY_LABELS_ES: Record<ExerciseCategory, string> = {

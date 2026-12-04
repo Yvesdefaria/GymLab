@@ -113,3 +113,25 @@ describe('filterExercises por consulta efímera de equipo', () => {
     expect(r.map((e) => e.id)).toEqual([10])
   })
 })
+
+describe('F115 equipment tokens', () => {
+  const fitball = mk(30, 'pecho', undefined, ['fitball'])
+  const trineo = mk(31, 'pierna', undefined, ['trineo'])
+  const catalog = [fitball, trineo]
+
+  it('a legacy otro selection does not unlock a reclassified exercise', () => {
+    const r = filterExercises(catalog, EMPTY_FILTERS, new Set(), ['otro'])
+    expect(r).toHaveLength(0)
+  })
+
+  it('the specific token unlocks its exercise', () => {
+    const r = filterExercises(catalog, EMPTY_FILTERS, new Set(), ['fitball'])
+    expect(r.map((e) => e.id)).toEqual([30])
+  })
+
+  it('the exact query resolves the new token', () => {
+    const f: ExerciseCatalogFilters = { ...EMPTY_FILTERS, equipmentQuery: 'trineo' }
+    const r = filterExercises(catalog, f, new Set())
+    expect(r.map((e) => e.id)).toEqual([31])
+  })
+})

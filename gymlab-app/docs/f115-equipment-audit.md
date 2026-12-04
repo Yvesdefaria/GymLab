@@ -1,6 +1,6 @@
 # F115 — Inventario y propuesta de equipamiento
 
-> Estado: **F115.1 completo; mapeo aprobado por el usuario el 2026-12-04; implementación pendiente**. La aprobación no incluye cambios a presets de casa ni a la regla de qué equipo se considera “solo gimnasio”. Todavía no se modificaron tipos, preferencias ni seeds.
+> Estado: **implementado y verificado localmente el 2026-12-04; pendiente de revisión nativa y entrega**. El mapeo aprobado se aplicó; los 209 casos ambiguos o fuera de alcance se conservaron en `otro`. La aprobación no incluyó cambios a presets de casa ni a la regla “doméstico / solo gimnasio”.
 > Corte inicial: 2026-12-04 · catálogo ampliado `public/catalog/exercises-v8.json` · `CATALOG_VERSION = 'v8'` · `SEED_VERSION = '31'`.
 
 ## Línea base observada
@@ -25,6 +25,16 @@ El conteo por token incluye las 52 filas curadas; el recuento de tags puede supe
 
 Se compararon sin escribir archivos las 821 filas de `exercisesExtra/` contra el JSON runtime por la clave `id + slug + externalId`: **821 coincidencias; 0 faltantes, extra o distintas**. Las 237 filas con `otro` coinciden exactamente entre fuente y JSON. Las 52 filas curadas se contabilizaron aparte; 0 tienen `otro`.
 
+## Implementación aplicada (2026-12-04)
+
+- Se añadieron los tokens `fitball`, `balón medicinal`, `trineo` y `disco`; `banda` ya existía.
+- Se aplicaron exactamente las 28 reasignaciones aprobadas en las fuentes de `exercisesExtra/` y se regeneró `public/catalog/exercises-v9.json` con **821 filas**.
+- `CATALOG_VERSION` pasó a `v9` y `SEED_VERSION` a `32`; `public/catalog/exercises-v8.json` se conserva.
+- Los otros **209** registros mantienen `otro`. Las preferencias persistidas no se migran: `selected = ['otro']` sigue siendo exacto y no desbloquea los 28 ejercicios reasignados.
+- Conteo final en el catálogo ampliado: `barra` 164, `mancuernas` 107, `maquina` 60, `polea` 75, `peso corporal` 106, `banco` 114, `kettlebell` 52, `banda` 23, `fitball` 5, `balón medicinal` 5, `trineo` 8, `disco` 7 y `otro` 209.
+- Conteo final sobre las 873 filas totales: `otro` queda en 209/873 (23,9%).
+- Verificación: build limpio; suite completa **285 archivos / 2488 passed + 1 skipped**; e2e F66 de equipamiento, rutina guiada y planificador **ALL OK**; reseed preserva custom y aplica `[1147] → ['fitball']` en base aislada.
+
 El recuento 237 / 29% anotado en `PLAN.md` el 2026-09-16 se refería al subconjunto ampliado de 821, no al total 873. La base actual ya distingue ambos denominadores.
 
 ## Método y límites
@@ -33,11 +43,11 @@ El recuento 237 / 29% anotado en `PLAN.md` el 2026-09-16 se refería al subconju
 - Registrar requisito de equipo, equipo alternativo, peso corporal y ejercicio sin equipo por separado. El array actual expresa requisitos simultáneos; no equivale a una lista OR.
 - Mantener cualquier caso sin evidencia suficiente como excepción `otro`; no inferir por nombre solamente.
 - Los datos de Fitbod y Hevy sirven como comparación del producto, no como prueba de la taxonomía correcta para GymLab.
-- El usuario aprobó la propuesta de la sección “Decisión aprobada”. No se modificaron seeds, catálogo, preferencias ni tipos durante este inventario.
+- El usuario aprobó la propuesta de la sección “Decisión aprobada”; la implementación aplicada está registrada arriba y los 209 casos restantes conservan `otro`.
 
 ## Clasificación por fila
 
-La primera pasada sobre los archivos de `src/data/seed/exercisesExtra/` encuentra estos **grupos candidatos**. Son categorías para revisar, no tokens ni reasignaciones aprobados. Los recuentos suman 84; las otras 153 filas siguen sin clasificar. La paridad fila-a-fila con el JSON runtime se verificó por `id + slug + externalId`: 237 de 237 matches.
+La primera pasada sobre los archivos de `src/data/seed/exercisesExtra/` encontró estos **grupos candidatos**. No todos se convirtieron en tokens: solo se aplicó el subconjunto aprobado de la sección siguiente. Los recuentos suman 84; las otras 153 filas siguen sin clasificar. La paridad fila-a-fila con el JSON runtime se verificó por `id + slug + externalId`: 237 de 237 matches.
 
 | Grupo candidato | N | IDs | Evidencia y límite |
 |---|---:|---|---|
@@ -63,9 +73,9 @@ La primera pasada sobre los archivos de `src/data/seed/exercisesExtra/` encuentr
 
 No apareció evidencia directa de “sin equipo”. Los dos IDs `Bodyweight` no bastan para afirmar que no se requiere equipo.
 
-Los 153 sin propuesta se distribuyen así por `muscleGroup`: pierna 72, espalda 34, pecho 15, hombro 13, abdomen 8, glúteo 4, tríceps 3, antebrazo 2, bíceps 1 y trapecios 1. `docs/f115-equipment-audit.csv` contiene una fila por los 237 registros —ID, slug, nombre, grupo muscular, equipo actual, `externalId`, instrucciones, archivo/línea de fuente, clase candidata, confianza y estado de aprobación— para revisar cada mapeo sin perder filas.
+Los 153 sin propuesta se distribuyen así por `muscleGroup`: pierna 72, espalda 34, pecho 15, hombro 13, abdomen 8, glúteo 4, tríceps 3, antebrazo 2, bíceps 1 y trapecios 1. `docs/f115-equipment-audit.csv` contiene una fila por los 237 registros —ID, slug, nombre, grupo muscular, equipo antes/después, `externalId`, instrucciones, archivo/línea de fuente, clase candidata, confianza, token y estado de implementación— para revisar cada mapeo sin perder filas.
 
-## Decisión aprobada por el usuario (2026-12-04)
+## Decisión aprobada y aplicada (2026-12-04)
 
 La aprobación cubre exclusivamente estas asignaciones por ID:
 
@@ -77,10 +87,10 @@ La aprobación cubre exclusivamente estas asignaciones por ID:
 | `disco` | Weight plate/disco explícito | `1272, 1414, 1415, 1507, 1508, 1559, 1727` | Nuevo token, 7 filas |
 | `banda` | Resistance band explícita | `1033, 1581, 1801` | Reutiliza token existente, 3 filas |
 
-No propongo un token genérico `rodillo` en esta pasada: el conjunto actual mezcla abdominal roller, rodillo SMR de tipo no especificado y wrist roller, que no necesariamente son intercambiables. Suspensión, anillas, cadena, cuerda, paralelas, caja/obstáculos e implementos especiales se quedan bajo `otro` provisionalmente hasta decidir si la granularidad merece tokens propios. Los 153 sin clasificar se conservan también. La propuesta mantiene la semántica actual de disponibilidad de `otro`: coincidencia exacta con ejercicios etiquetados `otro`, nunca comodín para otros tokens.
+No se creó un token genérico `rodillo`: el conjunto mezclaba abdominal roller, rodillo SMR de tipo no especificado y wrist roller, que no son necesariamente intercambiables. Suspensión, anillas, cadena, cuerda, paralelas, caja/obstáculos e implementos especiales se conservan bajo `otro`. Los 153 sin clasificar también se conservan. La disponibilidad de `otro` mantiene coincidencia exacta, nunca comodín para otros tokens.
 
-La decisión reclasifica 25 filas mediante cuatro tokens nuevos y otras 3 al token existente `banda`; las 209 restantes siguen en `otro` en F115. No se crea un token genérico `rodillo`; `otro` conserva su semántica actual de coincidencia exacta y no es un comodín. La aprobación no autoriza agregar equipo nuevo a presets de casa ni cambiar `seedQuality` para clasificarlo como doméstico o exclusivo de gimnasio. La diferencia de conteos debe medirse sobre las 873 filas totales, no solo sobre el JSON ampliado.
+La implementación reclasificó 25 filas mediante cuatro tokens nuevos y otras 3 al token existente `banda`; las 209 restantes siguen en `otro` en F115. No se creó un token genérico `rodillo`; `otro` conserva coincidencia exacta. No se agregó equipo nuevo a presets de casa ni se cambió `seedQuality` para clasificarlo como doméstico o exclusivo de gimnasio.
 
-## Estado y límite de la aprobación
+## Estado de cierre
 
-La lista y los 28 mapeos ya están aprobados. Antes de escribir código, F115.2 debe ejecutar el preflight de presets y resultados de rutinas descrito en `PLAN.md`; si requiere cambiar elegibilidad para casa/gimnasio, debe detenerse y pedir una decisión adicional. La aprobación no autoriza cambiar el modelo de requisitos, crear sustituciones ni migrar datos custom.
+La lista y los 28 mapeos están aplicados y cubiertos por tests. La semántica de `otro` y la preferencia persistida se conservaron; no se migraron datos custom. Queda pendiente la revisión nativa/entrega, no otra implementación funcional. La aprobación no cubrió redefinir la elegibilidad casa/gimnasio ni crear sustituciones.

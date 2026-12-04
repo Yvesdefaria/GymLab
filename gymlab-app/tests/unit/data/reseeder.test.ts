@@ -3,6 +3,7 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, SEED_VERSION } from '@/data/repositories/dexie/db'
 import { ensureSeeded } from '@/data/seed/reseeder'
+import type { Exercise } from '@/domain/types'
 
 const DB_NAME = 'GymLabDB'
 const customExercise = {
@@ -10,7 +11,7 @@ const customExercise = {
   slug: 'user-created-exercise',
   name: 'User-created exercise',
   muscleGroup: 'pierna' as const,
-  equipment: [],
+  equipment: ['otro'] as Exercise['equipment'],
   instructions: 'User-authored instructions',
   imageUrls: [],
   category: 'strength' as const,
@@ -41,6 +42,8 @@ describe('ensureSeeded', () => {
 
     expect(await db.exercises.get(customExercise.id)).toEqual(customExercise)
     expect((await db.exercises.get(1302))?.muscles).toEqual({ 'hip-flexors': 1 })
+    expect((await db.exercises.get(1147))?.equipment).toEqual(['fitball'])
+    expect((await db.exercises.get(1002))?.equipment).toEqual(['otro'])
     expect(await db.meta.get('seedVersion')).toEqual({
       key: 'seedVersion',
       value: SEED_VERSION,

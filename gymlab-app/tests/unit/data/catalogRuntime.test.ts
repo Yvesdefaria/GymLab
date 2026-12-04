@@ -20,6 +20,7 @@ const rows = JSON.parse(
   instructions?: string
   muscleGroup?: string
   muscles?: Record<string, number>
+  equipment?: string[]
 }[]
 
 describe('catálogo runtime', () => {
@@ -89,5 +90,24 @@ describe('catálogo runtime', () => {
     for (const id of [1371, 1406, 1720]) {
       expect(stretches.some((exercise) => exercise.id === id)).toBe(true)
     }
+  })
+
+  it('lleva exactamente el equipment de los extras (F115)', () => {
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    for (const exercise of seedExercisesExtra) {
+      expect(byId.get(exercise.id)?.equipment).toEqual(exercise.equipment)
+    }
+  })
+
+  it('fija los tokens aprobados de F115', () => {
+    const count = (token: string) =>
+      rows.filter((row) => row.equipment?.includes(token)).length
+
+    expect(count('fitball')).toBe(5)
+    expect(count('balón medicinal')).toBe(5)
+    expect(count('trineo')).toBe(8)
+    expect(count('disco')).toBe(7)
+    expect(count('banda')).toBe(23)
+    expect(count('otro')).toBe(209)
   })
 })

@@ -89,14 +89,18 @@ def run_onboarding(page):
     # Paso 2 — Objetivo (nivel por defecto: principiante).
     page.get_by_role("button", name="Fuerza", exact=True).click()
     page.get_by_role("button", name="Continuar").click()
-    # Paso 3 — Semana: 4 días y el bucket de peso corporal.
-    page.get_by_role("button", name="4", exact=True).click()
+    # Paso 3 — Días.
+    page.get_by_role("button", name=re.compile(r"4 días")).click()
+    page.get_by_role("button", name="Continuar").click()
+    # Paso 4 — Sesión: el bucket siembra el equipamiento y los chips lo afinan.
     page.locator("button[aria-pressed]", has_text=BUCKET).first.click()
     page.wait_for_timeout(150)
     page.get_by_role("button", name="Continuar").click()
-    # Paso 4 — Perfil.
+    # Paso 5 — Identidad.
     page.get_by_role("button", name="Hombre").click()
     page.get_by_label("Nombre", exact=True).fill("Ana")
+    page.get_by_role("button", name="Continuar").click()
+    # Paso 6 — Medidas.
     page.get_by_label("Fecha de nacimiento").fill("1996-01-15")
     page.get_by_label("Altura en centímetros").fill("175")
     page.get_by_label("Peso en kg").fill("75")
