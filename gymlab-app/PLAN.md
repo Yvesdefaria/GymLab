@@ -221,6 +221,17 @@ Notas origen: **#3, #5**
 - [x] **116.2 — Regla + tests**: `fits` (`src/domain/equipmentMatch.ts`) trata `peso corporal` como siempre disponible; `filterExercises` reutiliza `fits` en vez de duplicar el subconjunto. RED observado en 9 tests antes del cambio; GREEN después. Tests nuevos: `equipmentMatch.test.ts` (4) y `pesoCorporalImplicito.test.ts` (3, con filas reales `butt-lift-bridge` y `press-inclinado-mancuernas`); casos nuevos en `routineResolution` (matcher y generador) y expectativas actualizadas en `filterExercises`.
 - [x] **116.3 — Verificación y cierre**: build limpio; suite **289 archivos / 2503 passed + 1 skipped**; e2e `test_f66_equipamiento.py` y `test_f66_f67_planificador.py` **ALL OK** en modo preview sobre el build.
 
+**Verificación física (2026-12-04, RMX5085 · Android 16/API 36)**: release firmado instalado sobre el existente (misma firma, datos conservados) y medido por CDP con el bundle de F116:
+
+- `[maquina]` → **171 de 873** ejercicios; `[maquina, peso corporal]` → **171 de 873**. Idénticos: el peso corporal dejó de ser un requisito real en el dispositivo.
+- `[barra]` → **240**; `[barra, banco]` → **292**. Estrictamente mayor: el subconjunto de equipo real sigue vigente.
+- Planificador con `[maquina]` en `/rutinas/planificador`: genera el plan y el aviso de cobertura queda **sin omisiones** (antes reportaba glúteo).
+- **0 `pageerrors`** en las rutas medidas.
+- La app quedó con el release limpio (sin `webContentsDebuggingEnabled`) instalado y funcionando.
+- Efecto colateral: la verificación dejó `mi equipamiento` en `['maquina']`; sin debugging ya no se puede revertir por CDP, así que el usuario debe tocar «Mostrar todo» en los chips. El entreno #28 que creó una ruta mal escrita (`/planificador` en vez de `/rutinas/planificador`) se borró por el flujo de la app (28 → 27, 0 series huérfanas).
+
+Detalle completo: `docs/f116-handoff-2026-12-04.md`.
+
 **Criterio de aceptación**
 
 1. Declarar solo un implemento no oculta los ejercicios que solo piden peso corporal; el equipo real sigue exigiendo el subconjunto completo.
