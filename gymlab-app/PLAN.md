@@ -141,7 +141,7 @@ Notas origen: **#3, #5**
 - [x] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences (30/75 y 70/75 medidos, sin cambios), CHANGELOG y re-siembra v23→v24 en emulador con custom preservada. Commit `89f8580d`.
 - [x] **114.7 — Sincronizar el handoff**: actualizar `odd/tasks/f114-reautoria-rutinas.md` para quitar el “Próximo: T3” ya completado y enlazar el estado actual. No reabrir tareas de contenido ni cambiar la semilla. **Hecho (2026-12-03)**: el doc cierra con L27 y enlaza `odd/tasks/sesion-2026-11-16-f114.md`; sin cambios de contenido ni semilla.
 
-### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — PENDIENTE
+### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — IMPLEMENTACIÓN COMPLETA (2026-12-04) · revisión/entrega pendiente
 
 **Objetivo**: representar con precisión el equipo que requiere cada ejercicio y dejar de agrupar casos distintos bajo `otro`, sin cambiar silenciosamente qué ejercicios aparecen en el catálogo, en los filtros ni en los planes.
 
@@ -175,22 +175,22 @@ Notas origen: **#3, #5**
   5. La aprobación no incluye cambios a presets de casa ni a la clasificación “doméstico / solo gimnasio”. No se modificaron código, tipos, seeds, catálogo, preferencias ni datos persistidos.
 
 - [x] **115.2 — Aplicar el contrato aprobado de extremo a extremo (código, datos y tests juntos)** — **Hecho 2026-12-04**:
-  1. Preflight de solo lectura: se verificó que `Gimnasio` deriva de `EQUIPMENT_OPTIONS`; los presets de casa no cambian. Solo el ejercicio `1061` aparece en una rutina predefinida y pasa de `otro` a `trineo`.
+  1. Preflight de solo lectura: se verificó que `Gimnasio` deriva de `EQUIPMENT_OPTIONS`; los presets de casa no cambian. La intersección entre los 28 IDs reasignados y los `exerciseId` de `items.ts` es **vacía**: el `1061` de `items.ts:1023` es un id de ítem, no un ejercicio, así que ninguna rutina predefinida cambia de elegibilidad.
   2. Se preservó `gymlab-equipment` sin migración: `selected=['otro']` no desbloquea los nuevos tokens; la persona debe elegir el equipo específico.
   3. RED observado en `equipmentMapping`, `catalogRuntime` y los nuevos casos de `filterExercises`; después GREEN con el mapeo, labels e iconos.
   4. Se añadieron `fitball`, `balón medicinal`, `trineo` y `disco`; `banda` se reutilizó. Labels ES/EN y mapa exhaustivo de iconos completos.
   5. Se reasignaron exactamente 28 IDs en `exercisesExtra/`; los otros 209 conservan `otro`. No se tocó `src/data/seed/exercises.ts`.
   6. `public/catalog/exercises-v9.json` generado con 821 filas (`$env:CATALOG_VERSION='v9'`); `exercises-v8.json` intacto.
   7. `CATALOG_VERSION='v9'`, `SEED_VERSION='32'`. La versión de esquema Dexie no cambió.
-  8. Resultado: build limpio; suite completa **285 archivos / 2488 passed + 1 skipped**; reseed aislado preserva custom y aplica `[1147] → ['fitball']`.
-  9. Commit de código/tests/catálogo: pendiente al cerrar este bloque.
+  8. Resultado: build limpio; suite completa **287 archivos / 2494 passed + 1 skipped**; reseed aislado preserva custom y aplica `[1147] → ['fitball']`.
+  9. Commits de código/tests/catálogo: `ad4175e0` + probes durables `bc3685df`; verifier independiente: **0 blockers, 6 advisories corregidas**.
 
 - [x] **115.3 — Verificación y cierre** — **Hecho 2026-12-04**:
   1. Focused, full suite y build verdes.
   2. Los tres e2e F66 pasan (`ALL OK`). Se fijó español en `test_f66_equipamiento.py` y se adaptó `test_f66_f67_rutina_guiada.py` al onboarding actual de 7 pasos; eran fallos preexistentes de infraestructura, no del cambio de equipamiento.
   3. Upgrade aislado comprobado desde seed 30/31: custom exercise, rutinas custom y `gymlab-equipment` se preservan; `1147` recibe `fitball`.
   4. Se regeneró el audit CSV con 237 filas, 28 implementadas y 209 conservadas; se actualizaron PLAN, CHANGELOG y task doc.
-  5. Pendiente de cierre: commit, assessment/review nativo y entrega; sin push/PR.
+  5. Cierre: commits `ad4175e0` + `bc3685df`; assessment nativo `medium/under_budget`; verifier independiente **0 blockers**. Sin push/PR.
 
 **Riesgo principal**: una reclasificación incorrecta puede ocultar un ejercicio disponible o recomendar uno imposible; una versión de seed omitida deja a usuarios existentes con el catálogo viejo. La aprobación previa, el test de subconjunto y la prueba de upgrade son las barreras para ambos casos.
 

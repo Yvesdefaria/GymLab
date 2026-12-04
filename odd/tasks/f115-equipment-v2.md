@@ -30,8 +30,8 @@ Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runn
   4. Obtener y registrar aprobación exacta del mapeo.
   5. Mantener el espejo Engram pendiente hasta resolver la identidad del proyecto; no escribir en un proyecto ambiguo.
 
-- **T2 — 115.2 Implementación end-to-end con TDD** · Ruta: inline ODD por defecto; superficies preparadas para delegación futura · Riesgo: item 1 (datos seed persistidos y preferencias del usuario) · Estado: **complete** · Commit: pending.
-  1. **Preflight de solo lectura**: se confirmó que `Gimnasio` deriva de `EQUIPMENT_OPTIONS`, los presets de casa no cambian y solo el ID `1061` aparece en una rutina predefinida.
+- **T2 — 115.2 Implementación end-to-end con TDD** · Ruta: inline ODD por defecto; superficies preparadas para delegación futura · Riesgo: item 1 (datos seed persistidos y preferencias del usuario) · Estado: **complete** · Commit: `ad4175e0`.
+  1. **Preflight de solo lectura**: se confirmó que `Gimnasio` deriva de `EQUIPMENT_OPTIONS`, los presets de casa no cambian. La intersección entre los 28 IDs reasignados y los `exerciseId` de `items.ts` es vacía: el `1061` de `items.ts:1023` es un id de ítem, no un ejercicio; el delta de rutinas predefinidas es cero.
   2. **Gate de preferencias**: se conservó `selected=['otro']` sin migración; no desbloquea los 28 IDs reasignados. Cubierto en `filterExercises`.
   3. **TDD RED**: fallaron el mapeo de IDs, los conteos y los tokens/labels antes de implementar.
   4. **Vocabulario**: tokens nuevos + `banda`, `Equipment` derivado y labels ES/EN; se mantuvo la salida ES histórica de los nueve tokens anteriores.
@@ -40,15 +40,15 @@ Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runn
   7. **Catálogo**: `exercises-v9.json` generado con 821 filas; `v8` intacto.
   8. **Versiones**: `CATALOG_VERSION='v9'`, `SEED_VERSION='32'`; sin bump de esquema Dexie.
   9. **GREEN**: focused + suite + build verdes; reseed aislado verifica `1147 → fitball`, `1002 → otro` y preservación custom.
-  10. **Work-unit**: pendiente el commit de código/tests/catálogo/changelog. Risk: item 1.
+  10. **Work-unit**: `ad4175e0`; verifier independiente **0 blockers**. Risk: item 1.
 
-- **T3 — 115.3 Verificación y cierre** · Ruta: inline · Estado: **complete** · Commit: pending.
-  1. Suites focalizadas y completas verdes: **285 archivos / 2488 passed + 1 skipped**.
+- **T3 — 115.3 Verificación y cierre** · Ruta: inline · Estado: **complete** · Commits: `ad4175e0`, `bc3685df`.
+  1. Suites focalizadas y completas verdes: **287 archivos / 2494 passed + 1 skipped**; incluye los probes durables con filas reales (`filterExercisesF115Rows`) y rutinas custom (`reseederCustomRoutine`).
   2. `npm run build` limpio.
   3. E2E F66 equipamiento, rutina guiada y planificador: **ALL OK**. Se fijó español en el test de equipamiento y se adaptó el de rutina guiada al onboarding vigente de 7 pasos.
   4. Upgrade aislado verificado: custom exercise, rutinas custom y preferencia conservados; `1147` recibe `fitball`.
   5. Audit regenerado con 237 filas, 28 implementadas y 209 conservadas; PLAN y CHANGELOG actualizados.
-  6. Pendiente: commit de cierre y evaluación/review nativo; sin push/PR.
+  6. Cierre: commits `ad4175e0` + `bc3685df`; verifier independiente **0 blockers**; sin push/PR.
 
 ### Allowed edit surfaces (T2)
 gymlab-app/src/domain/catalog.ts
@@ -74,12 +74,12 @@ gymlab-app/tests/unit/domain/routineResolution.test.ts
 gymlab-app/tests/unit/domain/planDuration.test.ts
 gymlab-app/tests/unit/data/catalogRuntime.test.ts
 gymlab-app/tests/unit/data/reseeder.test.ts
+gymlab-app/tests/unit/data/reseederCustomRoutine.test.ts
 gymlab-app/tests/unit/data/equipmentMapping.test.ts
+gymlab-app/tests/unit/domain/filterExercisesF115Rows.test.ts
 gymlab-app/tests/unit/i18n/catalogCoverage.test.ts
 gymlab-app/tests/e2e/test_f66_equipamiento.py
 gymlab-app/tests/e2e/test_f66_f67_rutina_guiada.py
-gymlab-app/tests/unit/components/equipment/EquipmentFilter.test.tsx
-gymlab-app/tests/unit/components/exercises/ExerciseFilterBar.test.tsx
 gymlab-app/CHANGELOG.md
 gymlab-app/PLAN.md
 gymlab-app/docs/f115-equipment-audit.md
@@ -90,7 +90,8 @@ odd/tasks/f115-equipment-v2.md
 gymlab-app/src/i18n/catalog/index.ts
 gymlab-app/src/domain/equipmentMatch.ts
 gymlab-app/src/domain/onboarding.ts
-gymlab-app/src/domain/seedQuality.rules.ts
+gymlab-app/tests/unit/domain/seedQuality.rules.ts
+gymlab-app/tests/unit/domain/seedQuality.baseline.ts
 gymlab-app/src/domain/routineResolution.ts
 gymlab-app/src/domain/planDuration.ts
 gymlab-app/src/hooks/useExerciseCatalog.ts
@@ -110,3 +111,4 @@ gymlab-app/scripts/tools/genCatalog.cjs
 - **L7 (2026-12-04)** — Scope correction: «no hagas codigo aun»
 - **L8 (2026-12-04)** — Scope correction: «solo quiero que revises el plan de accion, y que quede todo muy bien explicado, para delegar esa tarea y que no de errores o malinterpretaciones»
 - **L9 (2026-12-04)** — Implementación autorizada: «ahora con f115 corregida, empieza a implementar». Se aplicó el mapping aprobado, se regeneró `exercises-v9.json`, se actualizaron versiones y se verificó con build, suite y e2e.
+- **L10 (2026-12-04)** — Verifier independiente sobre `ad4175e0`: **0 blockers**. Confirmó 28 reasignaciones exactas, paridad 821/821, regeneración byte-idéntica, RED real en baseline, build, focused tests, e2e F66 ×3 y preservación de rutinas custom. Se corrigieron las advisories documentales y se añadieron `filterExercisesF115Rows.test.ts` y `reseederCustomRoutine.test.ts` en `bc3685df`.

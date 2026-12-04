@@ -31,9 +31,9 @@ Se compararon sin escribir archivos las 821 filas de `exercisesExtra/` contra el
 - Se aplicaron exactamente las 28 reasignaciones aprobadas en las fuentes de `exercisesExtra/` y se regeneró `public/catalog/exercises-v9.json` con **821 filas**.
 - `CATALOG_VERSION` pasó a `v9` y `SEED_VERSION` a `32`; `public/catalog/exercises-v8.json` se conserva.
 - Los otros **209** registros mantienen `otro`. Las preferencias persistidas no se migran: `selected = ['otro']` sigue siendo exacto y no desbloquea los 28 ejercicios reasignados.
-- Conteo final en el catálogo ampliado: `barra` 164, `mancuernas` 107, `maquina` 60, `polea` 75, `peso corporal` 106, `banco` 114, `kettlebell` 52, `banda` 23, `fitball` 5, `balón medicinal` 5, `trineo` 8, `disco` 7 y `otro` 209.
+- Conteo final **sobre las 821 filas del catálogo ampliado** (no sobre las 873 totales): `barra` 164, `mancuernas` 107, `maquina` 60, `polea` 75, `peso corporal` 106, `banco` 114, `kettlebell` 52, `banda` 23, `fitball` 5, `balón medicinal` 5, `trineo` 8, `disco` 7 y `otro` 209. Al sumar las 52 filas curadas, `barra` sube a 178, `mancuernas` a 124, `maquina` a 67, `polea` a 81, `peso corporal` a 112 y `banco` a 117.
 - Conteo final sobre las 873 filas totales: `otro` queda en 209/873 (23,9%).
-- Verificación: build limpio; suite completa **285 archivos / 2488 passed + 1 skipped**; e2e F66 de equipamiento, rutina guiada y planificador **ALL OK**; reseed preserva custom y aplica `[1147] → ['fitball']` en base aislada.
+- Verificación: build limpio; suite completa **287 archivos / 2494 passed + 1 skipped**; e2e F66 de equipamiento, rutina guiada y planificador **ALL OK**; reseed preserva custom y aplica `[1147] → ['fitball']` en base aislada.
 
 El recuento 237 / 29% anotado en `PLAN.md` el 2026-09-16 se refería al subconjunto ampliado de 821, no al total 873. La base actual ya distingue ambos denominadores.
 
