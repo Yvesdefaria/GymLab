@@ -141,7 +141,7 @@ Notas origen: **#3, #5**
 - [x] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences (30/75 y 70/75 medidos, sin cambios), CHANGELOG y re-siembra v23→v24 en emulador con custom preservada. Commit `89f8580d`.
 - [x] **114.7 — Sincronizar el handoff**: actualizar `odd/tasks/f114-reautoria-rutinas.md` para quitar el “Próximo: T3” ya completado y enlazar el estado actual. No reabrir tareas de contenido ni cambiar la semilla. **Hecho (2026-12-03)**: el doc cierra con L27 y enlaza `odd/tasks/sesion-2026-11-16-f114.md`; sin cambios de contenido ni semilla.
 
-### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — CERRADA (2026-12-05; push hecho, merge pendiente)
+### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — CERRADA (2026-12-05; merge y deploy en `main`)
 
 **Objetivo**: representar con precisión el equipo que requiere cada ejercicio y dejar de agrupar casos distintos bajo `otro`, sin cambiar silenciosamente qué ejercicios aparecen en el catálogo, en los filtros ni en los planes.
 
@@ -202,7 +202,7 @@ Notas origen: **#3, #5**
 4. El catálogo generado concuerda con sus fuentes; versiones públicas/seed solo avanzan cuando sus datos cambiaron. Las preferencias existentes, ejercicios custom y rutinas custom sobreviven al upgrade simulado.
 5. Las diferencias de selección de rutinas antes/después están medidas y explicadas; suites, build y e2e indicados pasan; `CHANGELOG.md` y este plan registran la evidencia.
 
-### Fase 116 — Peso corporal implícito en la disponibilidad de equipamiento — CERRADA (2026-12-05; push hecho, merge pendiente)
+### Fase 116 — Peso corporal implícito en la disponibilidad de equipamiento — CERRADA (2026-12-05; merge y deploy en `main`)
 
 **Objetivo**: que la app no reporte como imposible un grupo que sí se puede entrenar sin material. `peso corporal` deja de ser un requisito de disponibilidad: no es equipo que se pueda no tener.
 
