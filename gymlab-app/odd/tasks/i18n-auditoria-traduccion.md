@@ -29,6 +29,8 @@
 - Fase 2: `Routine.titleAuto`/`RoutineDay.nameAuto` (aditivo), `localizeRoutine`/`localizeRoutineDay` reconstruyen planes y días automáticos e infieren filas viejas; `cloneRoutineDraft`, `routineDraftFrom`, `planRoutine`, `planToRoutineDraft`, `routineRepo`, `routineDraftStore`, `useRoutineDraft`, `OnboardingWizard` propagan los flags; builder localiza título/días y limpia el flag al editar.
 - Tests nuevos: `tests/unit/i18n/translationGaps.test.ts` (13 casos).
 
-**L4 (verificación):** `tsc -b` OK; `npm run build` OK; `npm test` 2516 passed / 1 skipped.
+**L4 (verificación):** `tsc -b` OK; `npm run build` OK; `npm test` 2521 passed / 1 skipped.
 
-**L5 (pendiente / fuera de alcance):** nombres de planes de periodización (`PeriodizationSection`) se localizan al generarse pero no al cambiar idioma; fallback `Ejercicio #id` en dominio solo si el ejercicio ya no existe en el catálogo. Documentado como follow-up.
+**L5 (review):** primer candidato `review-8f5ca719b4e37983` → finding crítico R3-1 corroborado por el refuter; el validador rechazó la primera corrección (la descripción localizada se persistía al editar sólo el título). Corrección: el builder vuelve a guardar la descripción cruda y `localizeSourceText` acepta filas mixtas (título EN + descripción ES). Candidato nuevo `review-d665978b1c94e5ff` → **aprobado**; findings restantes informativos (días con índice desplazado si el planificador descarta un día, tests de productores, relleno de descripción vacía).**
+
+**L6 (pendiente / fuera de alcance):** nombres de planes de periodización (`PeriodizationSection`) se localizan al generarse pero no al cambiar idioma; fallback `Ejercicio #id` en dominio solo si el ejercicio ya no existe en el catálogo. Documentado como follow-up.
