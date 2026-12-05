@@ -156,6 +156,9 @@ export const routines = {
     'balón medicinal': 'Medicine ball',
     trineo: 'Sled',
     disco: 'Weight plate',
+    'barra de dominadas': 'Pull-up bar',
+    'barras paralelas': 'Dip bars',
+    cajón: 'Plyo box / step',
     otro: 'Other',
   },
 

@@ -138,6 +138,10 @@ const CON_BANCO = new Set([
   'press-inclinado-mancuernas',
   'wide-grip-decline-barbell-bench-press',
   'standing-one-arm-dumbbell-curl-over-incline-bench',
+  // Añadidos al corregir las 12 filas etiquetadas sólo como peso corporal (F116 follow-up):
+  // el salto al banco y el jalón de piernas plano exigen un banco libre.
+  'bench-jump',
+  'flat-bench-leg-pull-in',
 ])
 
 const all = [...seedExercises, ...seedExercisesExtra]

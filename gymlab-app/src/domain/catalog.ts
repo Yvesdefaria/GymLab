@@ -12,7 +12,7 @@ export const MUSCLE_GROUPS = [
 export const EQUIPMENT_OPTIONS = [
   'barra', 'mancuernas', 'maquina', 'polea', 'peso corporal',
   'banco', 'kettlebell', 'banda', 'fitball', 'balón medicinal',
-  'trineo', 'disco', 'otro',
+  'trineo', 'disco', 'barra de dominadas', 'barras paralelas', 'cajón', 'otro',
 ] as const
 
 export const CATEGORY_OPTIONS = ['strength', 'stretch', 'cardio', 'mobility'] as const
@@ -180,6 +180,9 @@ export const EQUIPMENT_LABELS_EN: Record<Equipment, string> = {
   'balón medicinal': 'Medicine ball',
   trineo: 'Sled',
   disco: 'Weight plate',
+  'barra de dominadas': 'Pull-up bar',
+  'barras paralelas': 'Dip bars',
+  cajón: 'Plyo box / step',
   otro: 'Other',
 }
 
@@ -198,6 +201,9 @@ export const EQUIPMENT_LABELS_ES: Record<Equipment, string> = {
   'balón medicinal': 'Balón medicinal',
   trineo: 'Trineo',
   disco: 'Disco de peso',
+  'barra de dominadas': 'Barra de dominadas',
+  'barras paralelas': 'Barras paralelas',
+  cajón: 'Cajón / step',
   otro: 'otro',
 }
 

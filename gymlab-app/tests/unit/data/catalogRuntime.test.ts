@@ -110,4 +110,23 @@ describe('catálogo runtime', () => {
     expect(count('banda')).toBe(23)
     expect(count('otro')).toBe(209)
   })
+
+  it('incluye el equipo real de los ejercicios etiquetados como peso corporal', () => {
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    const expected: Record<number, string[]> = {
+      1064: ['peso corporal', 'banco'],
+      1149: ['peso corporal', 'barra de dominadas'],
+      1196: ['peso corporal', 'barras paralelas'],
+      1252: ['peso corporal', 'banco'],
+      1283: ['peso corporal', 'barra de dominadas'],
+      1296: ['peso corporal', 'barra de dominadas'],
+      1742: ['peso corporal', 'cajón'],
+      1792: ['peso corporal', 'barra de dominadas'],
+      1807: ['peso corporal', 'barra de dominadas'],
+    }
+
+    for (const [id, equipment] of Object.entries(expected)) {
+      expect(byId.get(Number(id))?.equipment, `exercise ${id}`).toEqual(equipment)
+    }
+  })
 })

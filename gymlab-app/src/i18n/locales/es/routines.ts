@@ -156,6 +156,9 @@ export const routines = {
     'balón medicinal': 'Balón medicinal',
     trineo: 'Trineo',
     disco: 'Disco de peso',
+    'barra de dominadas': 'Barra de dominadas',
+    'barras paralelas': 'Barras paralelas',
+    cajón: 'Cajón / step',
     otro: 'Otro',
   },
 

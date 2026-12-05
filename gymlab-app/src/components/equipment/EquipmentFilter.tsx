@@ -14,6 +14,7 @@ import {
   HelpCircle,
   Truck,
   Disc,
+  Square,
 } from 'lucide-react'
 import { EQUIPMENT_OPTIONS } from '@/domain/catalog'
 import type { Equipment } from '@/domain/types'
@@ -34,6 +35,9 @@ const equipmentIcon: Record<Equipment, typeof Dumbbell> = {
   'balón medicinal': Circle,
   trineo: Truck,
   disco: Disc,
+  'barra de dominadas': Dumbbell,
+  'barras paralelas': Waves,
+  cajón: Square,
   otro: HelpCircle,
 }
 

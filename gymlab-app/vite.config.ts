@@ -120,12 +120,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Solo shell + datos (incluye el catálogo exercises-v3.json para offline).
+        // Solo shell + datos (incluye el catálogo exercises-v10.json para offline).
         // Las fotos (antes ~1.800 jpg / ~100 MB en precache) ya no entran acá (F103/T7).
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2,json}'],
         // `public/` se publica tal cual, así que una página de test entraría al
         // precache y gastaría una entrada por una utilidad de desarrollo.
-        globIgnores: ['**/test-*.html'],
+        globIgnores: [
+          '**/test-*.html',
+          // Catálogos anteriores: se conservan en disco como rollback, pero no
+          // se precachean (solo la versión actual la pide el runtime).
+          '**/catalog/exercises-v8.json',
+          '**/catalog/exercises-v9.json',
+        ],
         maximumFileSizeToCacheInBytes: 5_000_000,
         runtimeCaching: [
           {
