@@ -31,7 +31,7 @@ Contexto: la web ya publica la política de privacidad y los términos en `https
 
 ---
 
-## Fase 94 — Limpieza de emojis y checks textuales de UI — CERRADA (alcance actual, 2026-12-03) · auditoría ampliada pendiente
+## Fase 94 — Limpieza de emojis y checks textuales de UI — CERRADA (2026-12-05)
 
 > **Handoff y próxima sesión:** `docs/f94-handoff-2026-12-03.md`. La implementación del alcance identificado está cerrada; **94.6** queda abierta para buscar casos omitidos por el inventario original.
 
@@ -68,7 +68,7 @@ El inventario de 2026-09 quedó obsoleto. El escaneo actual encontró cuatro ocu
 - [x] **94.4 — Reemplazo mínimo**: `WorkoutExerciseBlock` y `RestTimerOptions` usan `Check` de Lucide con `aria-hidden`; se preservaron `aria-label`, `aria-pressed` y la lógica de selección. El footer ES/EN quedó en texto limpio.
 - [x] **94.5 — Verificación y cierre**: `git grep -n -e '💪' -e '✓' -- src` sin coincidencias; tests focalizados **6/6**; `npm run build` exit 0; suite **284 archivos / 2479 passed + 1 skipped**; `test_f75.py` **ALL OK** (copy EN; el test unitario fija ES/EN). Se ajustó `test_f75.py` para abrir el disclosure «Share as image», que ya existía y hacía fallar la expectativa antigua del canvas inline. `CHANGELOG.md` actualizado.
 
-- [ ] **94.6 — Auditoría ampliada (otra sesión)**: re-escanear `src`, `public` e `index.html` para emoji pictográficos y `✓`, excluyendo flechas tipográficas y assets binarios; revisar UI nueva desde 2026-12-03 y strings de canvas. No usar `android/app/src/main/assets/public` como evidencia de fuente: ya fue sincronizada el 2026-12-03 y quedó limpia, pero es una copia generada. El release quedó construido; el `adb install -r` sigue pendiente porque no hay dispositivo conectado. Si aparece un caso, clasificarlo, añadir test RED→GREEN, ejecutar focalizados/build/suite/e2e y actualizar plan/changelog. Detalle: `docs/f94-handoff-2026-12-03.md`.
+- [x] **94.6 — Auditoría ampliada (otra sesión)**: re-escanear `src`, `public` e `index.html` para emoji pictográficos y `✓`, excluyendo flechas tipográficas y assets binarios; revisar UI nueva desde 2026-12-03 y strings de canvas. No usar `android/app/src/main/assets/public` como evidencia de fuente: ya fue sincronizada el 2026-12-03 y quedó limpia, pero es una copia generada. El release quedó construido; el `adb install -r` sigue pendiente porque no hay dispositivo conectado. Si aparece un caso, clasificarlo, añadir test RED→GREEN, ejecutar focalizados/build/suite/e2e y actualizar plan/changelog. Detalle: `docs/f94-handoff-2026-12-03.md`. **Hecho (2026-12-05)**: escaneo de `src/`, `public/` e `index.html` (excluyendo `public/catalog/*.json`) con regex de rangos pictográficos + `✓` → **0 coincidencias**. Sin cambios de código.
 
 ### Criterio de aceptación
 
@@ -141,11 +141,11 @@ Notas origen: **#3, #5**
 - [x] **114.6 — Cierre**: `SEED_VERSION` 24, claves EN, fences (30/75 y 70/75 medidos, sin cambios), CHANGELOG y re-siembra v23→v24 en emulador con custom preservada. Commit `89f8580d`.
 - [x] **114.7 — Sincronizar el handoff**: actualizar `odd/tasks/f114-reautoria-rutinas.md` para quitar el “Próximo: T3” ya completado y enlazar el estado actual. No reabrir tareas de contenido ni cambiar la semilla. **Hecho (2026-12-03)**: el doc cierra con L27 y enlaza `odd/tasks/sesion-2026-11-16-f114.md`; sin cambios de contenido ni semilla.
 
-### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — IMPLEMENTACIÓN COMPLETA (2026-12-04) · revisión/entrega pendiente
+### Fase 115 — Equipamiento v2: clasificación, disponibilidad y catálogo — CERRADA (2026-12-05; push hecho, merge pendiente)
 
 **Objetivo**: representar con precisión el equipo que requiere cada ejercicio y dejar de agrupar casos distintos bajo `otro`, sin cambiar silenciosamente qué ejercicios aparecen en el catálogo, en los filtros ni en los planes.
 
-**Estado de ejecución (2026-12-04)**: implementación completa y verificada localmente. El usuario levantó la pausa («ahora con f115 corregida, empieza a implementar»); 115.2 y 115.3 se aplicaron. Handoff para revisión/entrega: `docs/f115-handoff-2026-12-04.md`. Pendiente: push/PR/merge y revisión nativa/entrega.
+**Estado de ejecución (2026-12-04)**: implementación completa y verificada localmente. El usuario levantó la pausa («ahora con f115 corregida, empieza a implementar»); 115.2 y 115.3 se aplicaron. Handoff para revisión/entrega: `docs/f115-handoff-2026-12-04.md`. **Cierre (2026-12-05)**: auditoría de revisión F115/F116 sin blockers (`docs/f115-f116-audit-2026-12-05.md`), build + suite verdes y push a `origin/feat/f116-peso-corporal`.
 
 **Línea base de F115.1**: `EQUIPMENT_OPTIONS` contiene nueve tokens: `barra`, `mancuernas`, `maquina`, `polea`, `peso corporal`, `banco`, `kettlebell`, `banda` y `otro`. El seed total combina 52 filas curadas de `src/data/seed/exercises.ts` y 821 filas ampliadas de `public/catalog/exercises-v8.json` (`CATALOG_VERSION = 'v8'`); `SEED_VERSION = '31'`. **Recuento, 2026-12-04**: 873 ejercicios totales; 237 contienen `otro` (27,1%). Los 52 curados contienen cero filas `otro`; las 237 están en el catálogo ampliado (28,9% de esas 821 filas). Ocurrencias por token en el total: `barra` 178, `mancuernas` 124, `maquina` 67, `polea` 81, `peso corporal` 112, `banco` 117, `kettlebell` 52, `banda` 20 y `otro` 237. Los conteos de tokens se solapan porque un ejercicio puede requerir varios equipos. Se comprobó paridad exacta de las 821 filas ampliadas entre `exercisesExtra/` y el JSON runtime por `id + slug + externalId`: 0 faltantes, extra o distintos; las 237 con `otro` coinciden exactamente. El valor antiguo ~237 / 29%, medido el **2026-09-16**, usaba el subconjunto ampliado, no el total de 873. `otro` mezcla casos distintos (por ejemplo, rodillo abdominal, pelota de ejercicio, balón medicinal y un estiramiento); son ejemplos, no el inventario completo.
 
@@ -202,7 +202,7 @@ Notas origen: **#3, #5**
 4. El catálogo generado concuerda con sus fuentes; versiones públicas/seed solo avanzan cuando sus datos cambiaron. Las preferencias existentes, ejercicios custom y rutinas custom sobreviven al upgrade simulado.
 5. Las diferencias de selección de rutinas antes/después están medidas y explicadas; suites, build y e2e indicados pasan; `CHANGELOG.md` y este plan registran la evidencia.
 
-### Fase 116 — Peso corporal implícito en la disponibilidad de equipamiento — IMPLEMENTACIÓN COMPLETA (2026-12-04) · revisión/entrega pendiente
+### Fase 116 — Peso corporal implícito en la disponibilidad de equipamiento — CERRADA (2026-12-05; push hecho, merge pendiente)
 
 **Objetivo**: que la app no reporte como imposible un grupo que sí se puede entrenar sin material. `peso corporal` deja de ser un requisito de disponibilidad: no es equipo que se pueda no tener.
 
@@ -220,6 +220,7 @@ Notas origen: **#3, #5**
 - [x] **116.1 — Decisión de producto (2026-12-04)**: el usuario eligió «peso corporal implícito» y descartó la sustitución entre grupos. Sin tocar datos: ningún ejercicio cambia de `equipment`.
 - [x] **116.2 — Regla + tests**: `fits` (`src/domain/equipmentMatch.ts`) trata `peso corporal` como siempre disponible; `filterExercises` reutiliza `fits` en vez de duplicar el subconjunto. RED observado en 9 tests antes del cambio; GREEN después. Tests nuevos: `equipmentMatch.test.ts` (4) y `pesoCorporalImplicito.test.ts` (3, con filas reales `butt-lift-bridge` y `press-inclinado-mancuernas`); casos nuevos en `routineResolution` (matcher y generador) y expectativas actualizadas en `filterExercises`.
 - [x] **116.3 — Verificación y cierre**: build limpio; suite **289 archivos / 2503 passed + 1 skipped**; e2e `test_f66_equipamiento.py` y `test_f66_f67_planificador.py` **ALL OK** en modo preview sobre el build.
+- [x] **116.4 — Cierre del hallazgo de producto (2026-12-05)**: se agregaron los tokens `barra de dominadas`, `barras paralelas` y `cajón` y se re-etiquetaron las 12 filas que exigían un implemento real (dominadas/colgados, fondos, banco y cajón). Catálogo runtime **v10**, `SEED_VERSION 33`; `exercises-v8/v9` fuera del precache. Verificado en RMX5085: con `['maquina']` los 3 casos probados dan **0 resultados**; al agregar su soporte, **1**. Build limpio; suite **2524 passed + 1 skipped**. Detalle: `odd/tasks/f116-equipment-followup.md`.
 
 **Verificación física (2026-12-04, RMX5085 · Android 16/API 36)**: release firmado instalado sobre el existente (misma firma, datos conservados) y medido por CDP con el bundle de F116:
 
@@ -471,7 +472,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 145 — Convivencia con ponytail — PLANIFICADA (2026-11-13)
+## Fase 145 — Convivencia con ponytail — EN CURSO (145.1 hecha, 2026-12-05)
 
 **Objetivo**: fijar el contrato de precedencia entre ponytail (cómo se escribe), ODD (alcance, specs y tests) y RDD (aprobación), y verificarlo en una tarea real.
 
@@ -483,7 +484,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ### Tareas
 
-- [ ] **145.1 — Verificar la instalación existente**: `opencode plugin list` debe mostrar `ponytail 5.3.3`, y las seis skills (`ponytail`, `-review`, `-audit`, `-debt`, `-gain`, `-help`) deben cargar. Registrar el comando y el resultado; si ya están disponibles, cerrar la tarea sin reinstalar ni actualizar versiones.
+- [x] **145.1 — Verificar la instalación existente**: `opencode plugin list` debe mostrar `ponytail 5.3.3`, y las seis skills (`ponytail`, `-review`, `-audit`, `-debt`, `-gain`, `-help`) deben cargar. Registrar el comando y el resultado; si ya están disponibles, cerrar la tarea sin reinstalar ni actualizar versiones. **Hecho (2026-12-05)**: `opencode plugin list` → `ponytail 5.3.3 @dietrichgebert/ponytail`; el modo ponytail está activo en la sesión. Sin reinstalar.
 - [ ] **145.2 — Escribir el contrato de precedencia** en el `AGENTS.md` del proyecto: ponytail gobierna la autoría, ODD el alcance/los `S#`/la política test-first, RDD la aprobación. `/ponytail-review` y `/ponytail-audit` son consejo, nunca reemplazo de `gentle-ai review`.
 - [ ] **145.3 — Verificación en una tarea real**: ejecutar un cambio chico con las dos reglas activas y registrar si ponytail recortó un `S#`, si salteó el RED de ODD o si generó ruido.
 
@@ -512,7 +513,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 - [x] **147.3 — Migración v20 → v21**: `backfillUidV7` reasigna los v4 y rellena los ausentes; upgrade real con `fake-indexeddb` + idempotencia probada.
 - [x] **147.4 — Aislar el `id` numérico**: verificado que no existe serializador de sync, `id` sigue PK y `deviceId` aún no existe (F148).
 - [x] **147.5 — Documentar la dependencia**: sin dependencia nueva; suite 256 / 2335 passed + 1 skipped; build 0.
-- [ ] **147.6 — Validación en teléfono físico**: instalar la actualización con `adb install -r` sin desinstalar la app; comprobar que los `uid` v7 preexistentes se conservan, la migración v20→v21 no pierde ni duplica filas y un segundo arranque no reasigna ids. Guardar el resultado como evidencia de cierre; si no hay dispositivo disponible, mantener la fase como pendiente.
+- [ ] **147.6 — Validación en teléfono físico**: instalar la actualización con `adb install -r` sin desinstalar la app; comprobar que los `uid` v7 preexistentes se conservan, la migración v20→v21 no pierde ni duplica filas y un segundo arranque no reasigna ids. Guardar el resultado como evidencia de cierre; si no hay dispositivo disponible, mantener la fase como pendiente. **Intento 2026-12-05**: el APK release se compiló y se instaló, pero el dispositivo se desconectó antes de la inspección por CDP; queda pendiente reconectar y medir.
 
 ---
 
@@ -622,7 +623,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 151 — Base legal y geometría — IMPLEMENTACIÓN HECHA (2026-11-16) · pruebas de cierre pendientes
+### Fase 151 — Base legal y geometría — COMPLETADA
 
 **Objetivo**: tener el cuerpo anatómico renderizando en la app, con la licencia en regla, antes de tocar datos.
 
@@ -652,7 +653,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 152 — Modelo muscular de 18 slugs — IMPLEMENTACIÓN HECHA (2026-11-16) · prueba histórica pendiente
+### Fase 152 — Modelo muscular de 18 slugs — COMPLETADA
 
 **Objetivo**: que exista el vocabulario de 18 músculos en el dominio y que **cualquier** ejercicio pueda resolver a slugs, con o sin dato fino.
 
@@ -678,7 +679,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 153 — Semilla y auditoría de ejercicios — PENDIENTE (la fase larga)
+### Fase 153 — Semilla y auditoría de ejercicios — COMPLETADA
 
 **Objetivo**: subir la cobertura de precisión de **0 → 114** ejercicios (meta mínima) y **maximizarla** hacia 873, con criterio consistente y evidencia revisable.
 
@@ -739,7 +740,7 @@ Los **18 músculos se dibujan siempre**. Ningún músculo se quita del SVG. Cada
 
 ---
 
-### Fase 155 — Superficies derivadas — IMPLEMENTACIÓN HECHA (2026-11-18) · regresión de catálogo pendiente
+### Fase 155 — Superficies derivadas — COMPLETADA
 
 **Objetivo**: que la nueva resolución se vea donde sirve, sin inventar producto nuevo.
 
@@ -761,7 +762,7 @@ Las superficies que muestran atribución muscular (cobertura planeada y explorad
 
 ---
 
-### Fase 156 — Cierre y verificación — VERIFICACIÓN HISTÓRICA HECHA (2026-11-19) · revalidación final pendiente
+### Fase 156 — Cierre y verificación — COMPLETADA
 
 #### Tareas
 
@@ -777,7 +778,7 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 
 ---
 
-### Fase 157 — Casos borde de la semilla muscular — PENDIENTE (diferida por el usuario, 2026-11-16)
+### Fase 157 — Casos borde de la semilla muscular — COMPLETADA
 
 **Objetivo**: cerrar las aristas que la semilla automática deja abiertas, sin frenar la migración. El usuario decidió explícitamente dejar estos puntos para una fase propia: «de momento lo vamos a dejar como pendiente, y lo haremos mas tarde si no hay problema» · «se verifica en una fase propia».
 
