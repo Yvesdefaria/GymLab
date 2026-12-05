@@ -107,7 +107,7 @@ export const RutinaDetailPage = () => {
     await startRoutineDay(
       dayItems.map((it) => ({
         exerciseId: it.exerciseId,
-        exerciseName: it.exerciseName ?? `Ejercicio ${it.exerciseId}`,
+        exerciseName: it.exerciseName ?? t('rutinas.day.ejercicioNum', { id: it.exerciseId }),
         restSec: it.restSec,
         supersetGroup: it.supersetGroup,
         targetSets: it.targetSets,

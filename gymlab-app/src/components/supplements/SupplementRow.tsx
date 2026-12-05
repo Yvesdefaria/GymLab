@@ -5,6 +5,7 @@ import { Check, X } from 'lucide-react'
 import type { SupplementEntry } from '@/domain/types'
 import type { I18nKey } from '@/i18n'
 import { isCheckedToday } from '@/domain/supplements'
+import { SUPPLEMENT_NAME_KEYS } from '@/i18n/catalog/supplements'
 
 type SupplementFrequency = SupplementEntry['frequency']
 
@@ -26,6 +27,8 @@ export const SupplementRow = ({
 }) => {
   const { t } = useTranslation()
   const checked = isCheckedToday(supplement)
+  const nameKey = SUPPLEMENT_NAME_KEYS[supplement.name]
+  const displayName = nameKey ? t(nameKey) : supplement.name
 
   return (
     <div
@@ -46,7 +49,7 @@ export const SupplementRow = ({
 
       <div className="min-w-0 flex-1">
         <p className={`truncate text-[13px] font-medium ${checked ? 'text-fg/80' : 'text-fg'}`}>
-          {supplement.name}
+          {displayName}
         </p>
         <p className="mt-0.5 text-[9px] uppercase tracking-[0.1em] text-muted">
           {t(freqKey[supplement.frequency])}
@@ -57,7 +60,7 @@ export const SupplementRow = ({
       <button
         type="button"
         onClick={() => onDelete(supplement.id)}
-        aria-label={t('supplement.delete', { name: supplement.name })}
+        aria-label={t('supplement.delete', { name: displayName })}
         className="flex size-11 shrink-0 items-center justify-center text-muted transition-colors hover:text-danger"
       >
         <X className="size-4" />

@@ -63,6 +63,9 @@ export interface Routine {
   imageUrl?: string
   // Id de la rutina predefinida origen (para clonar). No indexado; badge lo resuelve en memoria.
   basedOnId?: number
+  // Origen del título automático: 'plan' (generado por el planificador) o 'source'
+  // (clon/predefinida). Ausente = título escrito por el usuario, no se traduce.
+  titleAuto?: 'plan' | 'source'
   uid?: string
   updatedAt?: string
 }
@@ -74,6 +77,9 @@ export interface RoutineDay {
   name: string
   // Día del seed que originó este día al clonar una predefinida (para localizar el nombre).
   basedOnDayId?: number
+  // Origen del nombre automático: 'day' ("Día N") o 'source' (día del seed).
+  // Ausente = nombre escrito por el usuario, no se traduce.
+  nameAuto?: 'day' | 'source'
   uid?: string
   updatedAt?: string
 }

@@ -36,8 +36,13 @@ export const ReportBugSection = () => {
       return
     }
     setError(null)
-    const body = buildReportBody(type, description, email)
-    const subject = `Reporte: ${type}`
+    const typeLabel = t(REPORT_TYPES.find((r) => r.value === type)?.key ?? 'ajustes.reporteTipoOtro')
+    const body = buildReportBody(type, description, email, {
+      type: t('ajustes.reporteTipo'),
+      description: t('ajustes.reporteDescripcion'),
+      contact: t('ajustes.reporteContacto'),
+    })
+    const subject = t('ajustes.reporteAsunto', { tipo: typeLabel })
     track('report_bug_submitted', { type })
     // Abre el cliente de correo con el reporte ya preformateado (placeholder #30).
     window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`

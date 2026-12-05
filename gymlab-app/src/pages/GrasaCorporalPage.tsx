@@ -21,11 +21,14 @@ import { useAgePrefill } from '@/hooks/useAgePrefill'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
 import { BODY_SEX_KEY } from '@/domain/profileMeta'
 import { SKINFOLD_SITES } from '@/domain/bodyMeasurements'
+import { localizeBodyGuide } from '@/i18n/catalog/bodyGuidesEn'
 import { calcJacksonPollock, latestBodyFat, optionalSkinfolds } from '@/domain/calculators/bodyComposition'
+import type { AppLanguage } from '@/domain/onboarding'
 import type { Sex, SkinfoldSite } from '@/domain/types'
 
 export const GrasaCorporalPage = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const { entries, saveToday, today } = useSkinfolds()
   const [age, setAge] = useState<number | undefined>(undefined)
   const [weight, setWeight] = useState<number | undefined>(undefined)
@@ -184,7 +187,7 @@ export const GrasaCorporalPage = () => {
               id={`pliegue-${site.key}`}
               label={t(`grasa.sitios.${site.key}`)}
               guideTip={t('grasa.comoMedir', { label: t(`grasa.sitios.${site.key}`) })}
-              guide={site.guide}
+              guide={localizeBodyGuide('fold', site.key, lang) ?? site.guide}
               value={sites[site.key]}
               suffix="mm"
               tag={optional.has(site.key) ? 'opt' : 'min'}

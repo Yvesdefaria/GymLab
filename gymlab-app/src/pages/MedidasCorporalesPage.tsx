@@ -20,13 +20,16 @@ import { useMetaValue } from '@/hooks/useMetaValue'
 import { useMetaActions } from '@/hooks/useMetaActions'
 import { BODY_SEX_KEY, HEIGHT_KEY } from '@/domain/profileMeta'
 import { BODY_ZONES, MINIMAL_BODY_ZONES } from '@/domain/bodyMeasurements'
+import { localizeBodyGuide } from '@/i18n/catalog/bodyGuidesEn'
+import type { AppLanguage } from '@/domain/onboarding'
 import type { BodyZone, Sex } from '@/domain/types'
 
 // Zonas mínimas (alimentan los ratios WHtR/WHR); el resto son opcionales.
 const MINIMAL_ZONES = new Set<BodyZone>(MINIMAL_BODY_ZONES)
 
 export const MedidasCorporalesPage = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const { entries, saveToday, today } = useBodyMeasurements()
   const { setJson } = useMetaActions()
   const [values, setValues] = useState<Partial<Record<BodyZone, number>>>({})
@@ -124,7 +127,7 @@ export const MedidasCorporalesPage = () => {
                   id={`medida-${zone.key}`}
                   label={t(`cuerpo.zonas.${zone.key}`)}
                   guideTip={t('cuerpo.medidas.comoMedir', { zona: t(`cuerpo.zonas.${zone.key}`) })}
-                  guide={zone.guide}
+                  guide={localizeBodyGuide('zone', zone.key, lang) ?? zone.guide}
                   value={values[zone.key]}
                   suffix="cm"
                   tag={MINIMAL_ZONES.has(zone.key) ? 'min' : 'opt'}

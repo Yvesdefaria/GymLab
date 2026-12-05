@@ -8,6 +8,8 @@ import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
 import { useLastWorkout } from '@/hooks/useLastWorkout'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { buildRepeatItems } from '@/domain/workoutRepeat'
+import { localizeExercise } from '@/i18n/catalog'
+import type { AppLanguage } from '@/domain/onboarding'
 
 interface RepeatLastButtonProps {
   routineId: number
@@ -16,7 +18,8 @@ interface RepeatLastButtonProps {
 }
 
 export const RepeatLastButton = ({ routineId, dayId, disabled }: RepeatLastButtonProps) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const navigate = useNavigate()
   const loadRoutineDay = useActiveWorkoutStore((s) => s.loadRoutineDay)
   const { lastWorkout, lastSets } = useLastWorkout(dayId)
@@ -30,7 +33,7 @@ export const RepeatLastButton = ({ routineId, dayId, disabled }: RepeatLastButto
 
   // Repite la última sesión exacta (mismos pesos/reps) para el día seleccionado.
   const handleRepeat = async () => {
-    const nameMap = new Map(exercises.map((e) => [e.id, e.name]))
+    const nameMap = new Map(exercises.map((e) => [e.id, localizeExercise(e, lang).name]))
     const items = buildRepeatItems(lastSets, (id) => nameMap.get(id))
     loadRoutineDay(items, routineId, dayId)
     navigate('/entrenamiento/active')

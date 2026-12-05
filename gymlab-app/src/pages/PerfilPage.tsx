@@ -27,9 +27,11 @@ import { buildVolumeByWorkout } from '@/domain/volume'
 import { firstWorkoutDate, profileSections } from '@/domain/profile'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/domain/onboarding'
+import { localizeExercise } from '@/i18n/catalog'
 
 export const PerfilPage = () => {
   const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const { settings } = useSettings()
   const { exercises } = useExerciseCatalog()
 
@@ -46,8 +48,13 @@ export const PerfilPage = () => {
   } = useAchievementsData()
   const { age, bodySex, heightCm, weightKg } = useBodyProfile(bodyWeights)
 
-  const nameById = useMemo(() => new Map(exercises.map((e) => [e.id, e.name])), [exercises])
-  const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
+  // Nombres del catálogo localizados: las marcas se muestran en el idioma activo.
+  const localizedExercises = useMemo(
+    () => exercises.map((e) => localizeExercise(e, lang)),
+    [exercises, lang]
+  )
+  const nameById = useMemo(() => new Map(localizedExercises.map((e) => [e.id, e.name])), [localizedExercises])
+  const exerciseById = useMemo(() => new Map(localizedExercises.map((e) => [e.id, e])), [localizedExercises])
   const chapaVariants = useMemo(() => latestVariants(achievementVariants), [achievementVariants])
   const volumes = useMemo(() => buildVolumeByWorkout(completedSets), [completedSets])
   const weeklyVolumeValue = useMemo(
@@ -64,7 +71,6 @@ export const PerfilPage = () => {
   const hasPersonalData =
     age != null || heightCm != null || bodySex != null || weightKg != null
 
-  const lang = i18n.language as AppLanguage
   const { units } = settings
   const stats = [
     {

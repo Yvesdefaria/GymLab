@@ -69,6 +69,7 @@
     imcSinDatos: 'Registra tu peso para calcular tu IMC.',
     composicionCorporal: 'Composición corporal',
     compAria: 'Evolución de masa grasa y masa magra',
+    compAriaDetalle: 'Composición corporal: {{grasa}} de grasa, {{hueso}} de hueso y {{musculo}} de músculo',
     compSinDatos: 'Registra peso y grasa corporal para ver la composición.',
     compFaltaAltura: 'Falta altura para estimar hueso y músculo.',
     compDonutAria: 'Composición corporal actual: {{grasa}} {{unidad}} de masa grasa y {{magra}} {{unidad}} de masa magra ({{pct}} de grasa)',

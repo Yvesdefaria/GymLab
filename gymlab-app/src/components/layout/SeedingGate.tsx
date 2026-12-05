@@ -17,7 +17,8 @@ export const SeedingGate = ({ status, error, onRetry }: SeedingGateProps) => {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-bg p-6 text-center">
       <p className="text-sm font-medium text-fg">{t('errorBoundary.titulo')}</p>
-      <p className="max-w-[280px] text-xs text-muted">{error ?? t('errorBoundary.cuerpo')}</p>
+      <p className="max-w-[280px] text-xs text-muted">{t('errorBoundary.cuerpo')}</p>
+      {error && <p className="max-w-[280px] text-[10px] text-muted/60">{error}</p>}
       <button
         type="button"
         onClick={onRetry}

@@ -249,6 +249,16 @@
     heroAllDone: 'Todo tomado',
     progressAria: '{{taken}} de {{total}} suplementos tomados hoy',
     delete: 'Eliminar {{name}}',
+    names: {
+      creatine: 'Creatina monohidratada',
+      whey: 'Proteína whey',
+      caffeine: 'Cafeína',
+      vitaminD3: 'Vitamina D3',
+      omega3: 'Omega-3',
+      multivitamin: 'Multivitamínico',
+      bcaa: 'BCAA',
+      citrulline: 'Citrulina malato',
+    },
     freq: {
       diario: 'Diario',
       pre_entreno: 'Pre-entreno',

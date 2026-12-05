@@ -22,6 +22,8 @@ import {
   pickFeaturedGoal,
 } from '@/domain/goalProjection'
 import { applyUnits, parseWeightToKg } from '@/domain/settings'
+import { localizeExercise } from '@/i18n/catalog'
+import type { AppLanguage } from '@/domain/onboarding'
 
 interface Draft {
   mode: 'create' | 'edit'
@@ -30,11 +32,17 @@ interface Draft {
 }
 
 export const ObjetivosPage = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const navigate = useNavigate()
   const { settings } = useSettings()
   const units = settings.units
-  const { exercises } = useExerciseCatalog()
+  const { exercises: catalogExercises } = useExerciseCatalog()
+  // El catálogo se localiza una vez: nombres y picker en el idioma activo.
+  const exercises = useMemo(
+    () => catalogExercises.map((e) => localizeExercise(e, lang)),
+    [catalogExercises, lang]
+  )
   const { completedSets } = useAchievementsData()
   const goals = useGoalStore((s) => s.goals)
   const setGoal = useGoalStore((s) => s.setGoal)

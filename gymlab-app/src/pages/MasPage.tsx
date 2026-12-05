@@ -30,6 +30,8 @@ import { useAvatar } from '@/hooks/useAvatar'
 import { isSafeAvatarUri } from '@/lib/avatar'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { usePeriodization } from '@/hooks/usePeriodization'
+import { localizeRoutine } from '@/i18n/catalog'
+import type { AppLanguage } from '@/domain/onboarding'
 import { calculateTotalWeeks, getCurrentWeek, type PeriodizationPlan } from '@/domain/periodization'
 
 // Claves de etiqueta: se reutilizan las de la pantalla dueña cuando existe
@@ -155,7 +157,8 @@ const HubRow = ({ link, stagger }: { link: HubLink; stagger?: number }) => {
 }
 
 export const MasPage = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const { name } = useProfileName()
   const { avatarUri } = useAvatar()
   const { routine } = useActiveProgram()
@@ -179,7 +182,9 @@ export const MasPage = () => {
         n: getCurrentWeek(plan, new Date().toISOString()),
         total: plan.totalWeeks,
       })}`
-    : routine?.title ?? t('mas.verPerfil')
+    : routine
+      ? localizeRoutine(routine, lang).title
+      : t('mas.verPerfil')
 
   return (
     <div>

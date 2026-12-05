@@ -20,7 +20,7 @@ import { useActiveProgram } from "@/hooks/useActiveProgram";
 import { useRoutineDaysWithItems } from "@/hooks/useRoutines";
 import type { RoutineItemWithNames } from "@/hooks/useRoutines";
 import type { ExerciseCategory, MuscleGroup, RoutineItem } from "@/domain/types";
-import { localizeRoutine } from "@/i18n/catalog";
+import { localizeExercise, localizeRoutine } from "@/i18n/catalog";
 import { resolveDayStart } from "@/domain/routines";
 import { isSafeRoutineCover } from "@/domain/safeAssetUrl";
 import { useStartSession } from "@/hooks/useStartSession";
@@ -83,6 +83,11 @@ export const EntrenarPage = () => {
   const { workouts } = useWorkouts();
   const { sets } = useWorkoutSets();
   const { exercises: catalogExercises } = useExerciseCatalog();
+  // Overlay EN del catálogo para los widgets que muestran nombres de ejercicio.
+  const localizedCatalogExercises = useMemo(
+    () => catalogExercises.map((e) => localizeExercise(e, lang)),
+    [catalogExercises, lang],
+  );
   const { entries: bodyWeightEntries } = useBodyWeight();
   const { program, routine } = useActiveProgram();
   // Fuente única de días + items del selector (F103/T8): devuelve también los días
@@ -368,7 +373,7 @@ export const EntrenarPage = () => {
 
         <PlateauAlerts
           sets={sets}
-          exercises={catalogExercises}
+          exercises={localizedCatalogExercises}
           setsByExercise={setsByExercise}
         />
 
@@ -385,7 +390,7 @@ export const EntrenarPage = () => {
           />
         )}
 
-        <QuickTemplates exercises={catalogExercises} />
+        <QuickTemplates exercises={localizedCatalogExercises} />
 
         <HomeMiscLinks calendarAnchor={!showWeek} />
       </div>

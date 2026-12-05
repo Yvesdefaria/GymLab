@@ -23,12 +23,30 @@ export const validateReport = (description: string, _type: ReportType): ReportVa
   return { valid: true }
 }
 
+// Etiquetas del cuerpo del reporte; por defecto español (dominio puro, sin i18n).
+export interface ReportBodyLabels {
+  type: string
+  description: string
+  contact: string
+}
+
+const DEFAULT_REPORT_LABELS: ReportBodyLabels = {
+  type: 'Tipo',
+  description: 'Descripción',
+  contact: 'Contacto',
+}
+
 // Cuerpo del correo con el reporte preformateado (tipo, descripción, email).
-export const buildReportBody = (type: ReportType, description: string, email?: string): string => {
+export const buildReportBody = (
+  type: ReportType,
+  description: string,
+  email?: string,
+  labels: ReportBodyLabels = DEFAULT_REPORT_LABELS
+): string => {
   const lines = [
-    `Tipo: ${type}`,
-    `Descripción: ${description.trim()}`,
+    `${labels.type}: ${type}`,
+    `${labels.description}: ${description.trim()}`,
   ]
-  if (email?.trim()) lines.push(`Contacto: ${email.trim()}`)
+  if (email?.trim()) lines.push(`${labels.contact}: ${email.trim()}`)
   return lines.join('\n')
 }

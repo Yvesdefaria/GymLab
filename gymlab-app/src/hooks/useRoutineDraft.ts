@@ -2,7 +2,7 @@
 // edición y guardado (crear/actualizar). El borrador vive en un store con `persist`
 // para que salir de la pantalla —o que el back de Android la desmonte— no borre el
 // trabajo a medias; el storage diferido agrupa las escrituras del tecleo.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { exerciseRepo, routineRepo } from '@/data/repositories'
 import type { RoutineDraft } from '@/data/repositories/types'
@@ -14,7 +14,7 @@ import {
   reorderDays as reorderDaysList,
   type RoutineDraftDay,
 } from '@/domain/routines'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise, localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
 import type { AppLanguage } from '@/domain/onboarding'
 import { useRoutineSlugs } from '@/hooks/useRoutines'
 import {
@@ -26,22 +26,27 @@ import {
 // Valores editables del borrador (sin scope, id ni marcas internas).
 type DraftValues = Pick<
   PersistedRoutineDraft,
-  'title' | 'objective' | 'level' | 'description' | 'days' | 'basedOnId'
+  'title' | 'objective' | 'level' | 'description' | 'days' | 'basedOnId' | 'titleAuto'
 >
 
-const DEFAULT_VALUES: DraftValues = {
-  title: '',
-  objective: 'volumen',
-  level: 'principiante',
-  description: '',
-  days: [{ name: 'Día 1', items: [] }],
-  basedOnId: undefined,
-}
-
 export const useRoutineDraft = (slug?: string) => {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
   const scope = routineDraftScopeFor(slug)
+
+  // Defaults del alta: el nombre del primer día se localiza en el idioma activo.
+  const defaultValues = useMemo<DraftValues>(
+    () => ({
+      title: '',
+      objective: 'volumen',
+      level: 'principiante',
+      description: '',
+      days: [{ name: t('planner.dayNumber', { n: 1 }), nameAuto: 'day', items: [] }],
+      basedOnId: undefined,
+      titleAuto: undefined,
+    }),
+    [t]
+  )
 
   const storedDraft = useRoutineDraftStore((s) => s.draft)
   const setDraft = useRoutineDraftStore((s) => s.setDraft)
@@ -49,7 +54,7 @@ export const useRoutineDraft = (slug?: string) => {
 
   // Solo el borrador de este scope se muestra: el de otra rutina queda ignorado.
   const activeDraft = storedDraft?.scope === scope ? storedDraft : null
-  const values: DraftValues = activeDraft ?? DEFAULT_VALUES
+  const values: DraftValues = activeDraft ?? defaultValues
 
   // El aviso se decide en el primer render: un borrador sucio que ya existía al
   // entrar. Si se recalculara después, aparecería con la primera tecla.
@@ -71,7 +76,7 @@ export const useRoutineDraft = (slug?: string) => {
   const patch = useCallback(
     (next: Partial<DraftValues>) => {
       const current = useRoutineDraftStore.getState().draft
-      const base = current?.scope === scope ? current : DEFAULT_VALUES
+      const base = current?.scope === scope ? current : defaultValues
       setDraft({
         ...base,
         ...next,
@@ -81,7 +86,7 @@ export const useRoutineDraft = (slug?: string) => {
         updatedAt: Date.now(),
       })
     },
-    [scope, setDraft]
+    [scope, setDraft, defaultValues]
   )
 
   // En modo edición carga la rutina propia: solo si el borrador no tiene cambios
@@ -111,25 +116,34 @@ export const useRoutineDraft = (slug?: string) => {
           const ex = exById.get(item.exerciseId)
           return {
             exerciseId: item.exerciseId,
-            exerciseName: ex ? localizeExercise(ex, lang).name : `Ejercicio ${item.exerciseId}`,
+            exerciseName: ex ? localizeExercise(ex, lang).name : t('rutinas.day.ejercicioNum', { id: item.exerciseId }),
             targetSets: item.targetSets,
             targetReps: item.targetReps,
             restSec: item.restSec,
             supersetGroup: item.supersetGroup,
           }
         })
-        draftDays.push({ name: day.name, basedOnDayId: day.basedOnDayId, items: draftItems })
+        draftDays.push({
+          name: localizeRoutineDay(day, lang).name,
+          basedOnDayId: day.basedOnDayId,
+          nameAuto: day.nameAuto,
+          items: draftItems,
+        })
       }
       if (cancelled) return
+      const localized = localizeRoutine(routine, lang)
       setDraft({
         scope,
-        title: routine.title,
+        title: localized.title,
         objective: routine.objective,
         level: routine.level,
+        // La descripción se conserva cruda: si el usuario edita el título, el flag
+        // automático se limpia y no hay forma de re-localizarla sin perder su idioma.
         description: routine.description,
         days: draftDays,
         routineId: routine.id,
         basedOnId: routine.basedOnId,
+        titleAuto: routine.titleAuto,
         dirty: false,
         updatedAt: Date.now(),
       })
@@ -143,13 +157,18 @@ export const useRoutineDraft = (slug?: string) => {
 
   const { slugs: allSlugs } = useRoutineSlugs()
 
-  const setTitle = (title: string) => patch({ title })
+  const setTitle = (title: string) => patch({ title, titleAuto: undefined })
   const setObjective = (objective: Objective) => patch({ objective })
   const setLevel = (level: Level) => patch({ level })
   const setDescription = (description: string) => patch({ description })
 
   const addDay = () =>
-    patch({ days: [...values.days, { name: `Día ${values.days.length + 1}`, items: [] }] })
+    patch({
+      days: [
+        ...values.days,
+        { name: t('planner.dayNumber', { n: values.days.length + 1 }), nameAuto: 'day', items: [] },
+      ],
+    })
 
   // Impide quedarse sin ningún día: con un solo día no toca el borrador (marcarlo
   // sucio haría aparecer el aviso de restauración sin ningún cambio real).
@@ -159,7 +178,7 @@ export const useRoutineDraft = (slug?: string) => {
   }
 
   const updateDayName = (index: number, name: string) =>
-    patch({ days: values.days.map((d, i) => (i === index ? { ...d, name } : d)) })
+    patch({ days: values.days.map((d, i) => (i === index ? { ...d, name, nameAuto: undefined } : d)) })
 
   // Añade un ejercicio al día con valores por defecto de series, reps y descanso.
   const addItemToDay = (dayIndex: number, exercise: Exercise) =>
@@ -235,6 +254,7 @@ export const useRoutineDraft = (slug?: string) => {
         description: payload.description,
         days: payload.days,
         basedOnId: values.basedOnId,
+        titleAuto: payload.titleAuto,
       }
       if (target) await routineRepo.updateRoutine(target.id, draft)
       else await routineRepo.createRoutine(draft)

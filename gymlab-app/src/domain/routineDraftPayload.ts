@@ -10,12 +10,14 @@ export interface RoutineDraft {
   description: string
   days: RoutineDayDraft[]
   basedOnId?: number
+  titleAuto?: 'plan' | 'source'
 }
 
 export interface RoutineDayDraft {
   name: string
   // Día del seed de origen cuando el borrador viene de clonar una predefinida.
   basedOnDayId?: number
+  nameAuto?: 'day' | 'source'
   items: {
     exerciseId: number
     targetSets: number

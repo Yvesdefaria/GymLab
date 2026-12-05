@@ -1,5 +1,6 @@
 // DrillDownPanel: panel expandible que muestra detalles al tocar un punto del gráfico.
 import { useRef, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 
 export type DrillDownData = {
@@ -14,6 +15,7 @@ type Props = {
 }
 
 export const DrillDownPanel = ({ data, onClose }: Props) => {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
   const prefersReduced = useRef(
@@ -47,7 +49,7 @@ export const DrillDownPanel = ({ data, onClose }: Props) => {
           <button
             onClick={onClose}
             className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-bg-elevated hover:text-fg"
-            aria-label="Cerrar detalle"
+            aria-label={t('layout.confirm.closeDetail')}
           >
             <X className="size-4" />
           </button>

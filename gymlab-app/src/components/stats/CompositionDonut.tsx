@@ -73,7 +73,7 @@ export const CompositionDonut = ({ point }: Props) => {
       <div
         className="stats-donut relative"
         role="img"
-        aria-label={`${fatMass} grasa, ${boneMass} hueso, ${muscleMass} músculo`}
+        aria-label={t('stats.compAriaDetalle', { grasa: fatMass, hueso: boneMass, musculo: muscleMass })}
       >
         <AnimatedDonut width="100%" height={CHART_HEIGHTS.donut}>
           <Pie data={data} dataKey="value" nameKey="name" innerRadius={54} outerRadius={80} paddingAngle={1.5} stroke="none">

@@ -218,6 +218,7 @@ export const routines = {
     day4: 'Day 4',
     day5: 'Day 5',
     day6: 'Day 6',
+    dayNumber: 'Day {{n}}',
   },
 
   quickTemplates: {

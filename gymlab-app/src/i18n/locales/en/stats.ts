@@ -69,6 +69,7 @@
     imcSinDatos: 'Log your weight to calculate your BMI.',
     composicionCorporal: 'Body composition',
     compAria: 'Fat mass and lean mass trend',
+    compAriaDetalle: 'Body composition: {{grasa}} fat, {{hueso}} bone and {{musculo}} muscle',
     compSinDatos: 'Log weight and body fat to see your composition.',
     compFaltaAltura: 'Height is required to estimate bone and muscle mass.',
     compDonutAria: 'Current body composition: {{grasa}} {{unidad}} fat mass and {{magra}} {{unidad}} lean mass ({{pct}} fat)',

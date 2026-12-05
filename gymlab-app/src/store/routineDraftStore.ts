@@ -25,6 +25,8 @@ export interface PersistedRoutineDraft {
   routineId: number | null
   // Rutina predefinida de origen (clones): se conserva para poder localizar título/días.
   basedOnId?: number
+  // Origen del título automático (planificador o clon); ausente = título del usuario.
+  titleAuto?: 'plan' | 'source'
   // `false` mientras el borrador es solo la copia cargada de Dexie; `true` en cuanto
   // el usuario toca algo. El aviso de restauración solo mira borradores sucios.
   dirty: boolean

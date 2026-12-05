@@ -28,6 +28,7 @@
     rpeSerie: 'RPE of the set',
     rpeValor: 'RPE {{rpe}}',
     peso: 'Weight ({{unidad}})',
+    pesoShort: 'Weight',
     pesoEn: 'Weight in {{unidad}}',
     pesoObjetivo: 'Target weight ({{unidad}})',
     prTexto: 'PR: {{peso}} × {{reps}} reps ({{e1rm}} e1RM)',

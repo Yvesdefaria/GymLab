@@ -13,8 +13,11 @@ export const planToRoutineDraft = (plan: RoutinePlan, overrides: { slug: string;
   level: plan.level,
   description: overrides.description ?? '',
   basedOnId: plan.basedOnId,
+  titleAuto: plan.titleAuto,
   days: plan.days.map((day) => ({
     name: day.name,
+    basedOnDayId: day.basedOnDayId,
+    nameAuto: day.nameAuto,
     items: day.items.map((item, index) => ({
       exerciseId: item.exerciseId,
       targetSets: item.targetSets,

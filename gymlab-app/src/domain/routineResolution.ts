@@ -95,6 +95,9 @@ export interface PlannedItem {
 export interface PlannedDay {
   dayNumber: number
   name: string
+  // Día del seed de origen (predefinidas): permite re-localizar el nombre.
+  basedOnDayId?: number
+  nameAuto?: 'day' | 'source'
   items: PlannedItem[]
   estimatedMinutes: number
 }
@@ -108,6 +111,7 @@ export interface RoutinePlan {
   source: 'predefined' | 'generated'
   basedOnId?: number
   title: string
+  titleAuto?: 'plan' | 'source'
   objective: Objective
   level: Level
   daysPerWeek: number
@@ -220,12 +224,13 @@ export const generateRoutinePlan = (request: PlanRequest, catalog: readonly Exer
       }
     }
     // Un día sin ejercicios cae: reportarlo es más honesto que entregarlo vacío.
-    if (items.length > 0) planned.push({ dayNumber: index + 1, name: naming.dayName(index + 1), items, estimatedMinutes: estimateWorkoutMinutes(items) })
+    if (items.length > 0) planned.push({ dayNumber: index + 1, name: naming.dayName(index + 1), nameAuto: 'day', items, estimatedMinutes: estimateWorkoutMinutes(items) })
   })
 
   return {
     source: 'generated',
     title: naming.title(request.objective, days),
+    titleAuto: 'plan',
     objective: request.objective,
     level: request.level,
     daysPerWeek: days,
@@ -276,6 +281,8 @@ export const planRoutine = (
       return {
         dayNumber: day.dayIndex + 1,
         name: predefinedDayName?.(day) ?? day.name,
+        basedOnDayId: day.id,
+        nameAuto: 'source' as const,
         items,
         estimatedMinutes: estimateWorkoutMinutes(items),
       }
@@ -287,6 +294,7 @@ export const planRoutine = (
       source: 'predefined',
       basedOnId: match.id,
       title: match.title,
+      titleAuto: 'source',
       objective: match.objective,
       level: match.level,
       daysPerWeek: request.daysPerWeek,

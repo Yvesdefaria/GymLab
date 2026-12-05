@@ -51,6 +51,8 @@ export interface RoutineDraftDay {
   name: string
   // Día del seed de origen (clones de predefinidas); permite localizar el nombre en EN.
   basedOnDayId?: number
+  // 'day' = nombre automático "Día N"; 'source' = día del seed. Ausente = editado.
+  nameAuto?: 'day' | 'source'
   items: RoutineDraftItem[]
 }
 
@@ -71,15 +73,18 @@ export const routineDraftFrom = (input: {
   level: string
   description: string
   days: RoutineDraftDay[]
+  titleAuto?: 'plan' | 'source'
 }): {
   slug: string
   title: string
   objective: string
   level: string
   description: string
+  titleAuto?: 'plan' | 'source'
   days: {
     name: string
     basedOnDayId?: number
+    nameAuto?: 'day' | 'source'
     items: (Omit<RoutineDraftItem, 'exerciseName'> & { order: number })[]
   }[]
 } => ({
@@ -88,9 +93,11 @@ export const routineDraftFrom = (input: {
   objective: input.objective,
   level: input.level,
   description: input.description.trim(),
+  ...(input.titleAuto ? { titleAuto: input.titleAuto } : {}),
   days: input.days.map((d, di) => ({
     name: d.name.trim() || `Día ${di + 1}`,
     basedOnDayId: d.basedOnDayId,
+    nameAuto: d.nameAuto,
     items: d.items.map((item, i) => ({
       exerciseId: item.exerciseId,
       targetSets: item.targetSets,
@@ -124,11 +131,13 @@ export const cloneRoutineDraft = (
     level: source.level as Level,
     description: source.description,
     basedOnId: source.id,
+    titleAuto: 'source',
     days: days.map((day) => {
       const dayItems = itemsByDay.get(day.id) ?? []
       return {
         name: day.name,
         basedOnDayId: day.id,
+        nameAuto: 'source',
         items: dayItems.map((item, i) => ({
           exerciseId: item.exerciseId,
           targetSets: item.targetSets,

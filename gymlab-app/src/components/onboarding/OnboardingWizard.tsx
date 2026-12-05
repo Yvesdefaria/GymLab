@@ -197,8 +197,11 @@ export const OnboardingWizard = () => {
           level: plan.level,
           description: '',
           basedOnId: plan.basedOnId,
+          titleAuto: plan.titleAuto,
           days: plan.days.map((d) => ({
             name: d.name,
+            basedOnDayId: d.basedOnDayId,
+            nameAuto: d.nameAuto,
             items: d.items.map((it, index) => ({
               exerciseId: it.exerciseId,
               targetSets: it.targetSets,

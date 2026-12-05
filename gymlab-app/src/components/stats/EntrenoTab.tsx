@@ -11,16 +11,24 @@ import { useAchievementsData } from '@/hooks/useAchievementsData'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useSessionJournals } from '@/hooks/useSessionJournal'
 import { useProfile } from '@/hooks/useProfile'
+import { localizeExercise } from '@/i18n/catalog'
+import type { AppLanguage } from '@/domain/onboarding'
 import type { MuscleGroup } from '@/domain/types'
 
 export const EntrenoTab = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const summary = useWorkoutSummary()
   const { workouts } = summary
   // F91/L3a: las series salen de la capa única (solo completadas, scan único
   // compartido, F103/T6) en vez de una lectura propia de workoutSets.
   const { completedSets: sets } = useAchievementsData()
-  const { exercises } = useExerciseCatalog()
+  const { exercises: catalogExercises } = useExerciseCatalog()
+  // Nombre localizado para las superficies de estadísticas que lo muestran.
+  const exercises = useMemo(
+    () => catalogExercises.map((e) => localizeExercise(e, lang)),
+    [catalogExercises, lang]
+  )
   const journals = useSessionJournals()
   const profile = useProfile()
 

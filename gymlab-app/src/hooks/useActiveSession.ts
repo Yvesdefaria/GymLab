@@ -328,9 +328,9 @@ export const useActiveSession = (
   // (tareas 91.2/F98.2). Sustituyen al overlay retirado.
   const handleApplyWeight = useCallback((exerciseId: number, targetKg: number) => {
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
-    pushUndo(ex ? `${ex.exerciseName} (${targetKg} kg)` : 'Peso')
+    pushUndo(ex ? `${ex.exerciseName} (${targetKg} kg)` : t('workout.pesoShort'))
     useActiveWorkoutStore.getState().applyWeightToRemaining(exerciseId, targetKg)
-  }, [pushUndo])
+  }, [pushUndo, t])
   const handleAddWarmup = useCallback((exerciseId: number, warmupWeightKg: number) => {
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     pushUndo(ex ? `${ex.exerciseName} (warmup)` : 'Warmup')
