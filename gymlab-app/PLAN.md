@@ -33,7 +33,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - [x] **T0 — Diseño, builder-check y plan** (commit `1a62bbd0`): spec revisada, builder-check sin preguntas bloqueantes y plan bite-sized.
 - [x] **T1 — Dominio puro de claims** (commit `5660882d`): `src/domain/achievementClaims.ts`, `src/domain/achievementCycleStats.ts` y 18 tests. Suite completa 292 archivos / 2.544 passed + 1 skipped; `npm run build` exit 0. Review `review-54fb5c536de3b1c2` aprobado tras 1 corrección acotada (racha semanal a mitad de semana) y acknowledged.
 - [x] **T2 — Tabla Dexie + repositorio idempotente** (commit `bb3e3368`): `achievementClaims` v22 con `&claimKey`, `AchievementClaimRow`, `AchievementClaimRepository`/`ClaimInsertResult` y `achievementClaimRepo` con `claimIfAbsent` atómico; incluida en `ALL_TABLES`. 39 tests dirigidos y suite completa 293 / 2.553 passed + 1 skipped; build exit 0. El review nativo quedó bloqueado por el defecto de transporte de Gentle AI #6368 (comentario de ocurrencia publicado); los 2 hallazgos del reviewer se corrigieron antes del commit (backup + lote mixto/lista vacía).
-- [ ] **T3 — Bootstrap legacy + activación**: claims legacy idempotentes que preservan `×N`/variantes; `achievementClaimsActivatedAt`; tests de doble ejecución.
+- [x] **T3 — Bootstrap legacy + activación** (commit `963cda49`): `domain/achievementKeys.ts`, `data/achievementClaimsBootstrap.ts` con `legacyClaimsFromState` + `ensureAchievementClaimsBootstrapped`; repetibles preservan `legacy:1..N`, hitos únicos usan `once`, counts inválidos caen a 1 y se clampean a 100; activación escrita antes de los claims y reutilizada en reintentos. 18 tests dirigidos; suite **294 / 2.571 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (el review nativo sigue bloqueado por #6368).
 - [ ] **T4 — Backup, restore y reset**: `achievementClaims` en `ALL_TABLES`; replace-import de backup viejo reconstruye claims legacy; merge-import no duplica; reset limpia.
 - [ ] **T5 — Provider y evaluación**: el provider deriva ids/counters/collectibles de claims; el hook inserta solo claims faltantes y celebra solo los nuevos (incluye repeticiones); elimina el camino de escritura de snapshots.
 - [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
@@ -56,7 +56,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
-**Próximo paso**: implementar T3 (bootstrap legacy idempotente que preserve `×N`/variantes y fije la activación), correr suite/build, pasar el review nativo y commitear. Después T4.
+**Próximo paso**: implementar T4 (semántica de backup replace/merge para claims y rebuild legacy en importaciones viejas), correr suite/build y verificar. Después T5.
 
 ---
 

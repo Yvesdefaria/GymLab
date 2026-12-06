@@ -60,8 +60,8 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 | T0 | S1–S5 | Approve reviewed design; write implementation plan after approval. | inline | done | `1a62bbd0` (plan) |
 | T1 | S1–S2 | Define pure claim contract, repeat policies, deterministic period/run keys, and current-cycle progress; add domain tests. | inline | done | `5660882d` |
 | T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | done | `bb3e3368` |
-| T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | next | — |
-| T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | not started | — |
+| T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | done | `963cda49` |
+| T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | next | — |
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | not started | — |
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | not started | — |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | not started | — |
@@ -120,6 +120,24 @@ T2 added the Dexie claim table, repository contract/adapter, v22 migration, and 
 - Commit `bb3e3368` holds T2.
 - Review attempt: the reviewer returned 2 findings (backup coverage gap; missing mixed-batch/zero-candidate tests), but the OpenCode transport refused the result with `reviewer_result_not_admissible` and then `lens_already_in_progress` on every relaunch. The canonical defect is `Gentleman-Programming/gentle-ai#6368` (same 5.1.0, same observable); an occurrence comment with sanitized evidence was added: https://github.com/Gentleman-Programming/gentle-ai/issues/6368#issuecomment-7466871461. The candidate review was declined per the user's explicit choice to report and continue.
 - The two reviewer findings were fixed before commit: `achievementClaims` is now in `ALL_TABLES` (30 backup tables) and the repository suite covers a mixed batch plus the empty-candidate path.
+
+### L10 — T3 execution and verification
+
+T3 added the legacy bootstrap and the activation boundary.
+
+- Observed checks: focused bootstrap **18 tests green**; full suite **294 files / 2571 passed + 1 skipped**; `npm run build` exit 0.
+- Implemented: `domain/achievementKeys.ts` (keys moved out of hooks; re-exported for compatibility), `data/achievementClaimsBootstrap.ts` with `legacyClaimsFromState` and `ensureAchievementClaimsBootstrapped`.
+- Legacy policy: repeatables keep `legacy:1..N`; one-time achievements use `${id}:once` so the future `once` evaluation cannot re-award them; extra counts are preserved as `legacy:2..N`. Missing/zero/negative/non-finite counts fall back to 1; a huge finite count is clamped to `MAX_LEGACY_CLAIMS=100`.
+- Activation is written before claims, reused on retry, and never overwritten; a fresh install sets activation without inserting claims.
+- Native review unavailable: the known Gentle AI #6368 transport defect still blocks the OpenCode review cycle. No new occurrence comment was added (already reported). Independent read-only verification with `gentle-ai-verify` found **no blockers**; its A1–A4 advisories were fixed (clamp, invalid counts, retry-after-failure, `once`-key coupling test).
+- Commit `963cda49` holds T3.
+
+## Follow-ups from the T2/T3 verification
+
+- `T3.f1` (A5) `MetaRepository` is imported as a type from the Dexie adapter. Move that interface to a neutral types module when the future backend adapter lands; type-only today, no runtime Dexie.
+- `T3.f2` (A6/T5) The bootstrap is idempotent while `achievementCounts` stays frozen. T5 must stop writing/updating counts and use claims as the read model; otherwise a rerun could append `legacy:(N+1)`.
+- `T3.f3` (T5) Wire `ensureAchievementClaimsBootstrapped` into `AchievementsDataProvider` before evaluation; it has no production caller yet (expected for T3).
+- `T3.f4` (A7) Production behavior is unexercised until T5; no user-visible effect yet.
 
 ## Follow-ups from the T1 review
 
