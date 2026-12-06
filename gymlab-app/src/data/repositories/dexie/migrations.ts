@@ -506,4 +506,10 @@ db.version(20).upgrade(async (tx) => {
 // v21: F147 — el uid pasa a UUID v7 (ordenable por creación) antes de que las
 // cuentas construyan identidad encima. Reasigna los v4 existentes y es idempotente.
 db.version(21).upgrade(backfillUidV7)
+
+// v22: F158 — claims durables de logros repetibles. `claimKey` es la clave
+// natural determinista y única; `uid`/`updatedAt` quedan listos para sync local.
+db.version(22).stores({
+  achievementClaims: '++id, achievementId, &claimKey, earnedLocalDate, &uid, updatedAt',
+})
 }

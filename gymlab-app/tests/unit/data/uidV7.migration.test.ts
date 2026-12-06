@@ -1,4 +1,4 @@
-// F147 S4/S2/S1 — upgrade real v20 → v21 sobre las 7 tablas de sync, aislamiento
+// F147 S4/S2/S1 — upgrade real v20 → v22 (v21 incluida) sobre las 7 tablas de sync, aislamiento
 // del id numérico y generación v7 en las filas nuevas. `updatedAt` se conserva:
 // asignar uid no es una edición de contenido (syncHooks).
 import 'fake-indexeddb/auto'
@@ -93,13 +93,13 @@ afterEach(async () => {
   await Dexie.delete(DB)
 })
 
-describe('F147 S4 — v20 → v21 sobre las 7 tablas de sync', () => {
+describe('F147 S4 — v20 → v22 (v21 incluida) sobre las 7 tablas de sync', () => {
   it('asigna v7 a todas, conserva payload, updatedAt y el v7 ya asignado', async () => {
     await seedV20()
 
     await db.open()
 
-    expect(db.verno).toBe(21)
+    expect(db.verno).toBe(22)
     for (const name of SYNC_TABLES) {
       const table = await rows(name)
       expect(table).toHaveLength(seed[name].length)

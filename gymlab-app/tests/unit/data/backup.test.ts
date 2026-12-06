@@ -67,7 +67,7 @@ const { ALL_TABLES, downloadBackup, exportBackup, importBackup, parseBackup } = 
 const { Filesystem } = await import('@capacitor/filesystem')
 const { Share } = await import('@capacitor/share')
 
-// Las 28 tablas del schema Dexie (db.ts v13). El orden replica la declaración de
+// Las 30 tablas del schema Dexie. El orden replica la declaración de
 // db.ts (referencia de auditoría); las aserciones comparan como conjunto (sort),
 // así que el orden de esta lista no es normativo.
 const EXPECTED_TABLES = [
@@ -100,6 +100,7 @@ const EXPECTED_TABLES = [
   'progressPhotos',
   'workoutTemplates',
   'periodizationPlans',
+  'achievementClaims',
 ]
 
 const backupWith = (tables: Record<string, unknown[]>): BackupFile => ({
@@ -135,12 +136,12 @@ describe('backup (F112 §6)', () => {
     nativeState.value = false
   })
 
-  it('ALL_TABLES cubre exactamente las 29 tablas del schema', () => {
-    expect(ALL_TABLES).toHaveLength(29)
+  it('ALL_TABLES cubre las 30 tablas del backup', () => {
+    expect(ALL_TABLES).toHaveLength(30)
     expect([...ALL_TABLES].sort()).toEqual([...EXPECTED_TABLES].sort())
   })
 
-  it('exportBackup vuelca las 29 tablas aunque estén vacías', async () => {
+  it('exportBackup vuelca las 30 tablas aunque estén vacías', async () => {
     const backup = await exportBackup()
     expect(Object.keys(backup.tables).sort()).toEqual([...EXPECTED_TABLES].sort())
     expect(backup.app).toBe('GymLab')

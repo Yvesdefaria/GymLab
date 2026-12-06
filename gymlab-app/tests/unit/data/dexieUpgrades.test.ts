@@ -29,7 +29,7 @@ const exerciseRow = (
   imageUrls: [],
 })
 
-const seedLegacy = async (version: 18 | 19, rows: Array<Record<string, unknown>>) => {
+const seedLegacy = async (version: 18 | 19 | 21, rows: Array<Record<string, unknown>>) => {
   const legacy = new Dexie(DB_NAME)
   legacy.version(version).stores({ exercises: 'id, slug' })
   await legacy.open()
@@ -71,5 +71,29 @@ describe('F143 — upgrades reales de Dexie', () => {
 
     const rows = await db.exercises.bulkGet([1076, 1146])
     expect(rows.map((row) => row?.category)).toEqual(['strength', 'strength'])
+  })
+
+  it('la v22 crea achievementClaims con claimKey único', async () => {
+    await seedLegacy(21, [exerciseRow(1, 'Press banca', 'press-banca', 'strength')])
+
+    await db.open()
+
+    expect(db.tables.map((table) => table.name)).toContain('achievementClaims')
+
+    const claim = {
+      uid: '0190f000-0000-7000-8000-000000000001',
+      achievementId: 'diez-mil-dia',
+      claimKey: 'diez-mil-dia:day:2026-12-06',
+      cycleKey: 'day:2026-12-06',
+      earnedLocalDate: '2026-12-06',
+      criteriaVersion: '1',
+      createdAt: '2026-12-06T10:00:00.000Z',
+      updatedAt: '2026-12-06T10:00:00.000Z',
+    }
+    await db.achievementClaims.add(claim as never)
+
+    await expect(
+      db.achievementClaims.add({ ...claim, uid: '0190f000-0000-7000-8000-000000000002' } as never),
+    ).rejects.toThrow()
   })
 })

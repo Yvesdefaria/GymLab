@@ -21,9 +21,10 @@ export interface BackupFile {
   tables: Record<string, unknown[]>
 }
 
-// Lista explícita de tablas incluidas en el backup: las 29 del schema Dexie
-// (F112 §6 + alias de ejercicios). Al agregar una tabla al schema, sumarla acá:
-// exportBackup la cubre y las tablas ausentes de un backup viejo se ignoran al importar.
+// Lista explícita de tablas incluidas en el backup: las 30 del schema (F158/T2
+// incluye achievementClaims; la semántica legacy de import se completa en T4).
+// Al agregar una tabla al schema, sumarla acá: exportBackup la cubre y las tablas
+// ausentes de un backup viejo se ignoran al importar.
 export const ALL_TABLES = [
   'exercises',
   'routines',
@@ -54,6 +55,7 @@ export const ALL_TABLES = [
   'progressPhotos',
   'workoutTemplates',
   'periodizationPlans',
+  'achievementClaims',
 ] as const
 
 // Vuelca todas las tablas conocidas a un objeto { tabla: filas } para el backup.

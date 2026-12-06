@@ -472,3 +472,18 @@ export interface PeriodizationPlanRow {
   isActive: boolean
   createdAt: string
 }
+
+// Claim durable de un logro (F158): una instancia ganada por ciclo/racha.
+// `claimKey` es la clave natural determinista (achievementId:cycleKey) y es la
+// unicidad local y el futuro contrato del backend; `uid` es la identidad de sync.
+export interface AchievementClaimRow {
+  id: number
+  uid: string
+  achievementId: string
+  claimKey: string
+  cycleKey: string
+  earnedLocalDate: string
+  criteriaVersion: string
+  createdAt: string
+  updatedAt: string
+}

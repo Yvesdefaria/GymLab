@@ -29,7 +29,9 @@ import type {
   SupplementEntry,
   PeriodizationPlanRow,
   ProgressPhotoEntry,
+  AchievementClaimRow,
 } from '@/domain/types'
+import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { RoutineDraft, RoutineDayDraft, RoutineItemDraft } from '@/domain/routineDraftPayload'
 
 // El payload de rutinas vive en domain (F144.4); se re-exporta para no romper a
@@ -260,4 +262,16 @@ export interface PeriodizationRepository {
   update(id: number, changes: Partial<PeriodizationPlanRow>): Promise<unknown>
   delete(id: number): Promise<unknown>
   setActive(id: number): Promise<unknown>
+}
+
+// Claims durables de logros (F158): inserción idempotente por clave natural.
+export interface ClaimInsertResult {
+  inserted: AchievementClaimRow[]
+  existing: AchievementClaimRow[]
+}
+
+export interface AchievementClaimRepository {
+  getAll(): Promise<AchievementClaimRow[]>
+  claimIfAbsent(candidates: AchievementClaimCandidate[]): Promise<ClaimInsertResult>
+  clear(): Promise<void>
 }

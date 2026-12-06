@@ -1,4 +1,4 @@
-// Reset de fábrica (F112, 112.1): orden congelado (D4), las 28 tablas reales del
+// Reset de fábrica (F112, 112.1): orden congelado (D4), las 30 tablas reales del
 // schema, claves exactas de storage y comportamiento ante fallos. Deps dobles;
 // del `db` real solo se lee `db.tables` (no requiere IndexedDB).
 // El reset de los stores en memoria vive en app/resetStores (F144.4) y se prueba ahí.
@@ -41,7 +41,7 @@ const {
   RESET_SESSION_STORAGE_KEYS,
 } = await import('@/data/factoryReset')
 
-// Las 28 tablas del schema Dexie (db.ts v13). El orden replica la declaración de
+// Las 30 tablas del schema Dexie. El orden replica la declaración de
 // db.ts (referencia de auditoría); las aserciones comparan como conjunto (sort),
 // así que el orden de esta lista no es normativo. El harness de abajo construye
 // las tablas en este orden para ejercitar el wipe sin IndexedDB.
@@ -75,6 +75,7 @@ const EXPECTED_TABLES = [
   'progressPhotos',
   'workoutTemplates',
   'periodizationPlans',
+  'achievementClaims',
 ]
 
 const makeHarness = () => {
@@ -130,7 +131,7 @@ describe('performFactoryReset', () => {
     ])
   })
 
-  it('limpia dentro de una única transacción las 28 tablas reales de Dexie', async () => {
+  it('limpia dentro de una única transacción las 30 tablas reales de Dexie', async () => {
     const h = makeHarness()
     await performFactoryReset(h.deps)
     // La verdad de runtime: db.tables (nunca ALL_TABLES, que es del backup).

@@ -31,6 +31,7 @@ import type {
   ProgressPhotoEntry,
   WorkoutTemplate,
   PeriodizationPlanRow,
+  AchievementClaimRow,
 } from '@/domain/types'
 
 export type GymLabDB = Dexie & {
@@ -63,6 +64,7 @@ export type GymLabDB = Dexie & {
   progressPhotos: EntityTable<ProgressPhotoEntry, 'id'>
   workoutTemplates: EntityTable<WorkoutTemplate, 'id'>
   periodizationPlans: EntityTable<PeriodizationPlanRow, 'id'>
+  achievementClaims: EntityTable<AchievementClaimRow, 'id'>
 }
 
 // Tablas que mantienen identidad estable y timestamp para el sync (F133).
