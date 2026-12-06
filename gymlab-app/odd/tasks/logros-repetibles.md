@@ -59,8 +59,8 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 |---|---|---|---|---|---|
 | T0 | S1–S5 | Approve reviewed design; write implementation plan after approval. | inline | done | `1a62bbd0` (plan) |
 | T1 | S1–S2 | Define pure claim contract, repeat policies, deterministic period/run keys, and current-cycle progress; add domain tests. | inline | done | `5660882d` |
-| T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | next | — |
-| T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | not started | — |
+| T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | done | `bb3e3368` |
+| T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | next | — |
 | T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | not started | — |
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | not started | — |
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | not started | — |
@@ -109,6 +109,17 @@ The user approved the written design and asked to start task by task. T1 impleme
 - Native review `review-54fb5c536de3b1c2` (reliability, medium): one CRITICAL deterministic finding (`currentRunLength` reset weekly runs mid-week). Refuter corroborated; one bounded correction fixed the weekly reference to `weekStartKey(today)` and added the Tuesday regression assertion. Targeted validator passed; review **approved + acknowledged** (authority burned).
 - Commit `5660882d` holds T1. Plan commit `1a62bbd0`.
 - Advisory findings (non-blocking, informational) are recorded below as follow-ups; they never reopen this candidate.
+
+### L9 — T2 execution and review
+
+T2 added the Dexie claim table, repository contract/adapter, v22 migration, and backup coverage.
+
+- Observed checks: focused repo/backup/upgrade/reset/uid tests **39 green**; full suite **293 files / 2553 passed + 1 skipped**; `npm run build` exit 0.
+- Implemented: `AchievementClaimRow`, `AchievementClaimRepository`/`ClaimInsertResult`, `achievementClaims` in the Dexie schema, v22 migration with `&claimKey`, `achievementClaimRepo` with atomic `claimIfAbsent`, and `achievementClaims` in `ALL_TABLES`.
+- **Deviation:** `achievementClaims` is **not** in `SYNC_TABLES`. `backfillUidV7` (v21) iterates that list and the table is born in v22, so including it breaks the v21 upgrade transaction. The repository sets `uid`/`updatedAt`; a future sync list can include it after the v22 boundary.
+- Commit `bb3e3368` holds T2.
+- Review attempt: the reviewer returned 2 findings (backup coverage gap; missing mixed-batch/zero-candidate tests), but the OpenCode transport refused the result with `reviewer_result_not_admissible` and then `lens_already_in_progress` on every relaunch. The canonical defect is `Gentleman-Programming/gentle-ai#6368` (same 5.1.0, same observable); an occurrence comment with sanitized evidence was added: https://github.com/Gentleman-Programming/gentle-ai/issues/6368#issuecomment-7466871461. The candidate review was declined per the user's explicit choice to report and continue.
+- The two reviewer findings were fixed before commit: `achievementClaims` is now in `ALL_TABLES` (30 backup tables) and the repository suite covers a mixed batch plus the empty-candidate path.
 
 ## Follow-ups from the T1 review
 

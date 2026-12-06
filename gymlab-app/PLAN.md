@@ -32,7 +32,7 @@ Fuente de contenido offline: `../content/training-library/`.
 **Estado por tarea**
 - [x] **T0 — Diseño, builder-check y plan** (commit `1a62bbd0`): spec revisada, builder-check sin preguntas bloqueantes y plan bite-sized.
 - [x] **T1 — Dominio puro de claims** (commit `5660882d`): `src/domain/achievementClaims.ts`, `src/domain/achievementCycleStats.ts` y 18 tests. Suite completa 292 archivos / 2.544 passed + 1 skipped; `npm run build` exit 0. Review `review-54fb5c536de3b1c2` aprobado tras 1 corrección acotada (racha semanal a mitad de semana) y acknowledged.
-- [ ] **T2 — Tabla Dexie + repositorio idempotente — EN ROJO**: tests escritos y fallando (`tests/unit/data/achievementClaimRepo.test.ts` y caso v22 en `tests/unit/data/dexieUpgrades.test.ts`); falta implementar `achievementClaims` (v22), `AchievementClaimRow`, `AchievementClaimRepository` y `achievementClaimRepo`.
+- [x] **T2 — Tabla Dexie + repositorio idempotente** (commit `bb3e3368`): `achievementClaims` v22 con `&claimKey`, `AchievementClaimRow`, `AchievementClaimRepository`/`ClaimInsertResult` y `achievementClaimRepo` con `claimIfAbsent` atómico; incluida en `ALL_TABLES`. 39 tests dirigidos y suite completa 293 / 2.553 passed + 1 skipped; build exit 0. El review nativo quedó bloqueado por el defecto de transporte de Gentle AI #6368 (comentario de ocurrencia publicado); los 2 hallazgos del reviewer se corrigieron antes del commit (backup + lote mixto/lista vacía).
 - [ ] **T3 — Bootstrap legacy + activación**: claims legacy idempotentes que preservan `×N`/variantes; `achievementClaimsActivatedAt`; tests de doble ejecución.
 - [ ] **T4 — Backup, restore y reset**: `achievementClaims` en `ALL_TABLES`; replace-import de backup viejo reconstruye claims legacy; merge-import no duplica; reset limpia.
 - [ ] **T5 — Provider y evaluación**: el provider deriva ids/counters/collectibles de claims; el hook inserta solo claims faltantes y celebra solo los nuevos (incluye repeticiones); elimina el camino de escritura de snapshots.
@@ -56,7 +56,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
-**Próximo paso**: implementar T2 hasta verde (tabla v22 + repo con `claimIfAbsent` atómico), correr suite/build, pasar el review nativo y commitear. Después T3.
+**Próximo paso**: implementar T3 (bootstrap legacy idempotente que preserve `×N`/variantes y fije la activación), correr suite/build, pasar el review nativo y commitear. Después T4.
 
 ---
 
@@ -536,11 +536,11 @@ exerciseAlias, socialProfiles, posts, postMedia,        # social stub (sin uso)
 bodyWeight, bodyMeasurements, skinfolds, exerciseNotes,
 dailySteps, sessionJournals, benchmarkResults,
 foods, mealEntries, supplements,
-progressPhotos, workoutTemplates, periodizationPlans
+progressPhotos, workoutTemplates, periodizationPlans, achievementClaims
 ```
 
-- **29 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
-- **Pendiente F158/T2**: sumar `achievementClaims` (v22, índice único `claimKey`) al schema y al backup. Hoy el schema sigue en v21 y los tests de T2 están en RED; no marcar como implementado hasta el commit de T2.
+- **30 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
+- **F158/T2 implementado**: `achievementClaims` (v22, índice único `claimKey`) ya está en el schema y en `ALL_TABLES`; `achievementClaimRepo` hace inserción idempotente. La tabla no está en `SYNC_TABLES` porque `backfillUidV7` (v21) itera esa lista y la tabla nace en v22; el repo setea `uid`/`updatedAt`. La semántica de import legacy se completa en T4.
 
 - Fechas de negocio en **local** `YYYY-MM-DD`.
 - Seed versionado (`meta.seedVersion`).
