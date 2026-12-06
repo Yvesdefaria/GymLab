@@ -24,7 +24,10 @@ final class WidgetRender {
     private static final String KEY_GOAL = "goal";
     private static final String KEY_DATE = "date";
     private static final String KEY_UPDATED_AT = "updatedAt";
+    private static final String KEY_STRIDE_CM = "strideCm";
     private static final int DEFAULT_GOAL = 10_000;
+    // Zancada por defecto, espejo de defaultStrideFromHeight(null) del dominio.
+    private static final float DEFAULT_STRIDE_CM = 70f;
     // Override de E2E: solo se lee/escribe con la app debuggable.
     private static final String DEBUG_PREFS = "gymlab_widget_debug";
     private static final String DEBUG_KEY_STEPS = "steps";
@@ -97,19 +100,22 @@ final class WidgetRender {
         return localDateOf(new Date());
     }
 
-    // Refresco nativo: actualiza pasos y fecha sin tocar la meta que empujó la app.
+    // Refresco nativo: actualiza pasos y fecha sin tocar la meta ni la zancada que
+    // empujó la app. Kcal y km se derivan al pintar, así que también se actualizan.
     static void saveSteps(Context context, int steps, String date) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int goal = prefs.getInt(KEY_GOAL, DEFAULT_GOAL);
-        saveSnapshot(context, clampSteps(steps), goal > 0 ? goal : DEFAULT_GOAL, date);
+        float stride = prefs.getFloat(KEY_STRIDE_CM, DEFAULT_STRIDE_CM);
+        saveSnapshot(context, clampSteps(steps), goal > 0 ? goal : DEFAULT_GOAL, date, stride);
     }
 
     // Único punto de escritura del snapshot (lo llama el plugin; los providers solo leen).
-    static void saveSnapshot(Context context, int steps, int goal, String date) {
+    static void saveSnapshot(Context context, int steps, int goal, String date, float strideCm) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_STEPS, steps)
             .putInt(KEY_GOAL, goal)
             .putString(KEY_DATE, date)
+            .putFloat(KEY_STRIDE_CM, strideCm > 0 ? strideCm : DEFAULT_STRIDE_CM)
             .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
             .apply();
     }
@@ -126,8 +132,9 @@ final class WidgetRender {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_steps);
         int color = r.met ? context.getColor(R.color.widget_success) : context.getColor(R.color.widget_accent);
         views.setTextViewText(R.id.widget_steps, formatNumber(r.steps));
-        views.setTextViewText(R.id.widget_goal, "of " + formatNumber(r.goal));
         views.setTextViewText(R.id.widget_pct, String.format(Locale.US, "%d%%", r.displayPct));
+        views.setTextViewText(R.id.widget_kcal, formatNumber(r.calories));
+        views.setTextViewText(R.id.widget_km, formatKm(r.distanceKm));
         views.setTextColor(R.id.widget_pct, color);
         views.setProgressBar(R.id.widget_progress, 100, r.fillPct, false);
         // RemoteViews solo puede transportar tints de forma reflexiva desde API 31 (setColorStateList).
@@ -153,21 +160,44 @@ final class WidgetRender {
     private static Resolved resolve(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         boolean fresh = todayLocalDate().equals(prefs.getString(KEY_DATE, null));
-        return resolveValues(fresh, prefs.getInt(KEY_STEPS, 0), prefs.getInt(KEY_GOAL, DEFAULT_GOAL));
+        float stride = prefs.getFloat(KEY_STRIDE_CM, DEFAULT_STRIDE_CM);
+        return resolveValues(fresh, prefs.getInt(KEY_STEPS, 0), prefs.getInt(KEY_GOAL, DEFAULT_GOAL), stride);
     }
 
     // Reglas del spec sobre valores crudos (fecha vieja → 0; pasos negativos → 0,
-    // 84d.followups e; meta inválida → default). Puro y testeado en JVM: el wiring
-    // del clamp en la rama fresca deja de ser invisible para el suite (lote 32).
+    // 84d.followups e; meta inválida → default; zancada inválida → default). Puro y
+    // testeado en JVM: el wiring del clamp en la rama fresca deja de ser invisible
+    // para el suite (lote 32).
     static Resolved resolveValues(boolean fresh, int stepsRaw, int goalRaw) {
+        return resolveValues(fresh, stepsRaw, goalRaw, DEFAULT_STRIDE_CM);
+    }
+
+    static Resolved resolveValues(boolean fresh, int stepsRaw, int goalRaw, float strideRaw) {
         int steps = fresh ? clampSteps(stepsRaw) : 0;
         int goal = goalRaw <= 0 ? DEFAULT_GOAL : goalRaw;
-        return new Resolved(steps, goal);
+        float stride = strideRaw > 0 ? strideRaw : DEFAULT_STRIDE_CM;
+        return new Resolved(steps, goal, stride);
+    }
+
+    // Kcal aproximadas: 0.04 por paso, misma fórmula de calculateCalories() en el dominio.
+    static int caloriesForSteps(int steps) {
+        return Math.round(steps * 0.04f);
+    }
+
+    // Km desde pasos y zancada (cm), misma fórmula de calculateDistance() en el dominio.
+    static float distanceKmForSteps(int steps, float strideCm) {
+        float stride = strideCm > 0 ? strideCm : DEFAULT_STRIDE_CM;
+        return steps * stride / 100f / 1000f;
     }
 
     // Formato inglés para el copy del widget (decisión de producto), sin importar el locale del device.
     private static String formatNumber(int value) {
         return String.format(Locale.US, "%,d", value);
+    }
+
+    // Km con un decimal (5.1), sin agrupar: el 2×2 no tiene ancho para miles.
+    private static String formatKm(float km) {
+        return String.format(Locale.US, "%.1f", km);
     }
 
     // Tap → abrir la app en /pasos (el scheme ya está declarado en strings.xml y el manifest).
@@ -182,20 +212,25 @@ final class WidgetRender {
         );
     }
 
-    // Valores ya resueltos para pintar: tope 100% en la barra, % real, verde si steps >= goal.
+    // Valores ya resueltos para pintar: tope 100% en la barra, % real, verde si steps >= goal,
+    // y kcal/km derivadas de pasos + zancada.
     static final class Resolved {
         final int steps;
         final int goal;
         final int fillPct;
         final int displayPct;
         final boolean met;
+        final int calories;
+        final float distanceKm;
 
-        Resolved(int steps, int goal) {
+        Resolved(int steps, int goal, float strideCm) {
             this.steps = steps;
             this.goal = goal;
             this.met = steps >= goal;
             this.fillPct = Math.min(100, Math.round(steps * 100f / goal));
             this.displayPct = Math.round(steps * 100f / goal);
+            this.calories = caloriesForSteps(steps);
+            this.distanceKm = distanceKmForSteps(steps, strideCm);
         }
     }
 }

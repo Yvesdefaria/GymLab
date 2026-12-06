@@ -14,6 +14,8 @@
     <string name="widget_steps_name">GymLab · Steps</string>
     <string name="widget_steps_mini_name">GymLab · Steps mini</string>
     <string name="widget_label_steps">STEPS</string>
+    <string name="widget_label_kcal">KCAL</string>
+    <string name="widget_label_km">KM</string>
     <string name="widget_steps_description">Steps today and goal progress</string>
     <string name="widget_steps_mini_description">Just today\'s step count</string>
 </resources>

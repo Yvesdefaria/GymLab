@@ -13,19 +13,21 @@ const PUSH_DEBOUNCE_MS = 1000
 export const useWidgetSyncHost = (): void => {
   const entry = useLiveQuery(() => stepRepo.getByDate(toLocalDateStr()), [])
   const goal = useLiveQuery(() => stepRepo.getGoal(), [])
+  // Zancada: el worker nativo la usa para recomputar km/kcal con la app cerrada.
+  const strideCm = useLiveQuery(() => stepRepo.getStrideLengthCm(), [])
 
   // Debounce: un sync + un registro seguidos generan un solo push.
   useEffect(() => {
-    if (goal === undefined) return
+    if (goal === undefined || strideCm === undefined) return
     const timer = window.setTimeout(() => {
-      void pushWidgetSnapshot(buildWidgetSnapshot(entry?.steps, goal, toLocalDateStr()))
+      void pushWidgetSnapshot(buildWidgetSnapshot(entry?.steps, goal, toLocalDateStr(), strideCm))
     }, PUSH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
-  }, [entry?.steps, goal])
+  }, [entry?.steps, goal, strideCm])
 
   // Al volver a la app: re-empuja (cubre el cambio de día con la app en background).
   useEffect(() => {
-    if (goal === undefined) return
+    if (goal === undefined || strideCm === undefined) return
     if (Capacitor.getPlatform() !== 'android') return
     const listener = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) return
@@ -33,7 +35,7 @@ export const useWidgetSyncHost = (): void => {
       // Fire-and-forget sin unhandled (84d.followups c): el fresh read traga su rechazo.
       void stepRepo
         .getByDate(today)
-        .then((fresh) => pushWidgetSnapshot(buildWidgetSnapshot(fresh?.steps, goal, today)))
+        .then((fresh) => pushWidgetSnapshot(buildWidgetSnapshot(fresh?.steps, goal, today, strideCm)))
         .catch(() => undefined)
     })
       // lote 29 (R3-3): el rechazo del propio addListener también es fire-and-forget;
@@ -42,5 +44,5 @@ export const useWidgetSyncHost = (): void => {
     return () => {
       void listener.then((handle) => handle?.remove()).catch(() => undefined)
     }
-  }, [goal])
+  }, [goal, strideCm])
 }

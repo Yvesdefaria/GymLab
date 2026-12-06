@@ -90,4 +90,40 @@ public class WidgetRenderTest {
         cal.set(2026, Calendar.JANUARY, 2, 0, 5, 0);
         assertEquals("2026-01-02", WidgetRender.localDateOf(cal.getTime()));
     }
+
+    // Rediseño opción 2: el widget deriva kcal y km del snapshot nativo, con la
+    // misma fórmula del dominio (calorías = pasos × 0.04; km = pasos × zancada).
+    @Test
+    public void calorias_derivan_de_los_pasos_con_004_por_paso() {
+        assertEquals(0, WidgetRender.caloriesForSteps(0));
+        assertEquals(400, WidgetRender.caloriesForSteps(10_000));
+        assertEquals(290, WidgetRender.caloriesForSteps(7_240));
+    }
+
+    @Test
+    public void distancia_deriva_de_pasos_y_zancada() {
+        assertEquals(7.0f, WidgetRender.distanceKmForSteps(10_000, 70f), 0.001f);
+        assertEquals(5.068f, WidgetRender.distanceKmForSteps(7_240, 70f), 0.001f);
+        assertEquals(8.0f, WidgetRender.distanceKmForSteps(10_000, 80f), 0.001f);
+    }
+
+    @Test
+    public void zancada_invalida_cae_al_default_de_70_cm() {
+        assertEquals(7.0f, WidgetRender.distanceKmForSteps(10_000, 0f), 0.001f);
+        assertEquals(7.0f, WidgetRender.distanceKmForSteps(10_000, -3f), 0.001f);
+    }
+
+    @Test
+    public void resolveValues_con_zancada_puebla_kcal_y_km() {
+        WidgetRender.Resolved r = WidgetRender.resolveValues(true, 10_000, 10_000, 70f);
+        assertEquals(400, r.calories);
+        assertEquals(7.0f, r.distanceKm, 0.001f);
+        assertTrue(r.met);
+    }
+
+    @Test
+    public void resolveValues_sin_zancada_explicita_usa_el_default() {
+        WidgetRender.Resolved r = WidgetRender.resolveValues(true, 10_000, 10_000);
+        assertEquals(7.0f, r.distanceKm, 0.001f);
+    }
 }

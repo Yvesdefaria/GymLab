@@ -24,10 +24,11 @@ type AddListenerImpl = (event: string, cb: unknown) => Promise<ListenerHandle>
 // rechazos de las promesas que devuelve un spy (settledResults), así que el rechazo
 // de `addListener` jamás se vería como unhandled y el caso quedaría inobservable.
 // Con una función común + impl por ref, el rechazo real se emite y el test muerde.
-const { getByDateSpy, getGoalSpy, getLaunchUrlSpy, getPlatformSpy, addListenerCalls, addListenerImplRef } =
+const { getByDateSpy, getGoalSpy, getStrideSpy, getLaunchUrlSpy, getPlatformSpy, addListenerCalls, addListenerImplRef } =
   vi.hoisted(() => ({
     getByDateSpy: vi.fn(async (_date: string): Promise<{ steps?: number } | undefined> => undefined),
     getGoalSpy: vi.fn(async (): Promise<number> => 10_000),
+    getStrideSpy: vi.fn(async (): Promise<number> => 70),
     getLaunchUrlSpy: vi.fn(async () => undefined),
     getPlatformSpy: vi.fn(() => 'android'),
     addListenerCalls: [] as Array<{ event: string; cb: unknown }>,
@@ -37,7 +38,7 @@ const { getByDateSpy, getGoalSpy, getLaunchUrlSpy, getPlatformSpy, addListenerCa
   }))
 
 vi.mock('@/data/repositories', () => ({
-  stepRepo: { getByDate: getByDateSpy, getGoal: getGoalSpy },
+  stepRepo: { getByDate: getByDateSpy, getGoal: getGoalSpy, getStrideLengthCm: getStrideSpy },
 }))
 vi.mock('@capacitor/app', () => ({
   App: {
@@ -77,6 +78,8 @@ beforeEach(() => {
   getByDateSpy.mockResolvedValue(undefined)
   getGoalSpy.mockReset()
   getGoalSpy.mockResolvedValue(10_000)
+  getStrideSpy.mockReset()
+  getStrideSpy.mockResolvedValue(70)
   addListenerCalls.length = 0
   addListenerImplRef.current = () => Promise.resolve({ remove: async () => undefined })
   getLaunchUrlSpy.mockReset()

@@ -13,11 +13,13 @@ public class GymLabWidgetPlugin extends Plugin {
         Integer steps = call.getInt("steps");
         Integer goal = call.getInt("goal");
         String date = call.getString("date");
+        Double strideCm = call.getDouble("strideCm");
         if (steps == null || goal == null || date == null) {
             call.reject("steps, goal and date are required");
             return;
         }
-        WidgetRender.saveSnapshot(getContext(), steps, goal, date);
+        // strideCm es opcional para no rechazar un snapshot viejo (default 70 en WidgetRender).
+        WidgetRender.saveSnapshot(getContext(), steps, goal, date, strideCm == null ? 0f : strideCm.floatValue());
         WidgetRender.refreshAll(getContext());
         call.resolve();
     }
