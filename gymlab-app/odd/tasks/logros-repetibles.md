@@ -57,9 +57,9 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 
 | ID | Spec | Task | Route | Status | Commit |
 |---|---|---|---|---|---|
-| T0 | S1–S5 | Approve reviewed design; write implementation plan after approval. | inline | builder-check passed; pending user approval | — |
-| T1 | S1–S2 | Define pure claim contract, repeat policies, deterministic period/run keys, and current-cycle progress; add domain tests. | inline | not started | — |
-| T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | not started | — |
+| T0 | S1–S5 | Approve reviewed design; write implementation plan after approval. | inline | done | `1a62bbd0` (plan) |
+| T1 | S1–S2 | Define pure claim contract, repeat policies, deterministic period/run keys, and current-cycle progress; add domain tests. | inline | done | `5660882d` |
+| T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | next | — |
 | T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | not started | — |
 | T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | not started | — |
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | not started | — |
@@ -100,3 +100,25 @@ The current `SYNC_TABLES` installs local `uid`/`updatedAt` hooks only; it is not
 ### L7 — Builder check
 
 A fresh read-only builder-check reviewed the complete spec and found no unanswered questions that would materially change the implementation plan. The reviewer did not inspect source feasibility; the parent spot-checked the cited domain, persistence, backup, and sync-hook contracts against the repository. Spec remains pending user approval; no source code has been changed.
+
+### L8 — T1 execution and review
+
+The user approved the written design and asked to start task by task. T1 implemented the pure claim contract, repeat policies, deterministic cycle/run keys, and current-cycle progress.
+
+- Observed checks: focused `achievementCycleStats` + `achievementClaims` **18 tests green**; full suite **292 files / 2544 passed + 1 skipped**; `npm run build` exit 0 (real `tsc -b`).
+- Native review `review-54fb5c536de3b1c2` (reliability, medium): one CRITICAL deterministic finding (`currentRunLength` reset weekly runs mid-week). Refuter corroborated; one bounded correction fixed the weekly reference to `weekStartKey(today)` and added the Tuesday regression assertion. Targeted validator passed; review **approved + acknowledged** (authority burned).
+- Commit `5660882d` holds T1. Plan commit `1a62bbd0`.
+- Advisory findings (non-blocking, informational) are recorded below as follow-ups; they never reopen this candidate.
+
+## Follow-ups from the T1 review
+
+- `T1.f1` `R3-PREACTIVATION-RUN-DROP`: `runCandidates` drops whole runs whose start precedes activation. Decide whether to clip blocks whose block start is before activation (more fair) instead of dropping the whole run; add a run with 4+ post-activation weeks.
+- `T1.f2` `R3-PROGRESS-IGNORES-ACTIVATION`: `currentCycleProgress` does not apply `firstEligibleStart`; align the displayed progress with claim eligibility and add a consistency test.
+- `T1.f3` `R3-DUPLICATE-STEPS-SUM`: `stepsByDay` sums duplicate rows. Align with the step table’s one-row-per-day/last-write-wins contract and add a 5,000+5,000 case.
+- `T1.f4` `R3-TARGET-LOWER-BOUND`: add sub-target cases (9,999 kg / 9,999 steps / 199,999 steps) asserting no claim.
+- `T1.f5` `R3-ACTIVATION-WEEK-MONTH`: add week and month activation-exclusion fixtures with goal-meeting data.
+- `T1.f6` `R3-EXACT-MULTIPLE-PROGRESS`: decide whether an exact block multiple shows `0` toward the next block or the completed block; pin with tests.
+- `T1.f7` `R3-MONTHLY-OVERLAP-ASSERTION`: assert the full candidate set (daily + monthly), not only `toContain`.
+- `T1.f8` `R3-CALENDAR-BOUNDARIES`: add December rollover, 31-day month, February common/leap-year, and December→January fixtures.
+- `T1.f9` `R3-EMPTY-INPUTS`: assert empty maps/runs directly.
+- Validator follow-up: add a `currentCycleProgress` regression test at the claims level for the mid-week weekly-run case.
