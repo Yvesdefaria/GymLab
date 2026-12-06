@@ -1,0 +1,313 @@
+// Política declarativa de logros repetibles y candidatos de claim (dominio puro).
+// Un candidato se identifica por una clave natural determinista; el repositorio
+// garantiza que esa clave se persiste una sola vez. Sin Dexie, React ni reloj.
+import { ACHIEVEMENTS } from './achievements'
+import { progressForAll, type AchievementStats } from './achievementProgress'
+import { addLocalDays, weekStartKey } from './dates'
+import {
+  currentRunLength,
+  maximalRuns,
+  qualifyingMealDates,
+  qualifyingWeekStarts,
+  stepsByDay,
+  stepsByMonth,
+  stepsByWeek,
+  volumeByWeek,
+} from './achievementCycleStats'
+import type { DailyStepsEntry, MealEntry, Workout, WorkoutSet } from './types'
+
+export type RepeatUnit = 'day' | 'week' | 'month'
+export type CycleMeasure = 'volume' | 'steps'
+export type RunMeasure = 'workoutWeeks' | 'mealDays'
+
+export type RepeatPolicy =
+  | {
+      kind: 'period'
+      unit: RepeatUnit
+      measure: CycleMeasure
+      target: number
+      criteriaVersion: string
+    }
+  | {
+      kind: 'run'
+      unit: 'day' | 'week'
+      measure: RunMeasure
+      blockSize: number
+      criteriaVersion: string
+    }
+
+// Piloto aprobado: cinco logros de constancia con señal disponible.
+export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
+  'volumen-semanal': {
+    kind: 'period',
+    unit: 'week',
+    measure: 'volume',
+    target: 10_000,
+    criteriaVersion: '1',
+  },
+  'diez-mil-dia': {
+    kind: 'period',
+    unit: 'day',
+    measure: 'steps',
+    target: 10_000,
+    criteriaVersion: '1',
+  },
+  'doscientos-mil-mes': {
+    kind: 'period',
+    unit: 'month',
+    measure: 'steps',
+    target: 200_000,
+    criteriaVersion: '1',
+  },
+  'consistencia-4s': {
+    kind: 'run',
+    unit: 'week',
+    measure: 'workoutWeeks',
+    blockSize: 4,
+    criteriaVersion: '1',
+  },
+  'nutricion-semana': {
+    kind: 'run',
+    unit: 'day',
+    measure: 'mealDays',
+    blockSize: 7,
+    criteriaVersion: '1',
+  },
+}
+
+export interface AchievementClaimCandidate {
+  achievementId: string
+  claimKey: string
+  cycleKey: string
+  earnedLocalDate: string
+  criteriaVersion: string
+}
+
+export interface ClaimEvaluationFacts {
+  workouts: Workout[]
+  completedSets: WorkoutSet[]
+  stepDays: DailyStepsEntry[]
+  meals: MealEntry[]
+  stats: AchievementStats
+  activationLocalDate: string
+  todayLocalDate: string
+}
+
+export interface CycleProgress {
+  unit: RepeatUnit | 'run'
+  current: number
+  target: number
+  labelKey: string
+}
+
+const CYCLE_LABEL_KEY: Record<RepeatUnit, string> = {
+  day: 'achievements.cycle.day',
+  week: 'achievements.cycle.week',
+  month: 'achievements.cycle.month',
+}
+
+const claimKey = (achievementId: string, cycleKey: string): string =>
+  `${achievementId}:${cycleKey}`
+
+const firstOfNextMonth = (date: string): string => {
+  const [year, month] = date.split('-').map(Number)
+  return month === 12
+    ? `${year + 1}-01-01`
+    : `${year}-${String(month + 1).padStart(2, '0')}-01`
+}
+
+const lastOfMonth = (month: string): string => {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const days = new Date(year, monthNumber, 0).getDate()
+  return `${month}-${String(days).padStart(2, '0')}`
+}
+
+const firstEligibleStart = (policy: RepeatPolicy, activation: string): string => {
+  if (policy.unit === 'day') return addLocalDays(activation, 1)
+  if (policy.unit === 'week') return addLocalDays(weekStartKey(activation), 7)
+  return firstOfNextMonth(activation)
+}
+
+const periodStart = (unit: RepeatUnit, date: string): string => {
+  if (unit === 'day') return date
+  if (unit === 'week') return weekStartKey(date)
+  return `${date.slice(0, 7)}-01`
+}
+
+const periodEnd = (unit: RepeatUnit, start: string): string => {
+  if (unit === 'day') return start
+  if (unit === 'week') return addLocalDays(start, 6)
+  return lastOfMonth(start.slice(0, 7))
+}
+
+const cycleKeyFor = (unit: RepeatUnit, start: string): string => {
+  if (unit === 'day') return `day:${start}`
+  if (unit === 'week') return `week:${start}`
+  return `month:${start.slice(0, 7)}`
+}
+
+const periodStarts = (unit: RepeatUnit, first: string, today: string): string[] => {
+  const starts: string[] = []
+  let cursor = first
+  // Tope defensivo: una activación corrupta no debe generar un bucle sin fin.
+  for (let i = 0; i < 5_000 && cursor <= today; i++) {
+    starts.push(cursor)
+    cursor =
+      unit === 'day'
+        ? addLocalDays(cursor, 1)
+        : unit === 'week'
+          ? addLocalDays(cursor, 7)
+          : firstOfNextMonth(cursor)
+  }
+  return starts
+}
+
+interface PeriodMaps {
+  volume: Map<string, number>
+  stepsDay: Map<string, number>
+  stepsWeek: Map<string, number>
+  stepsMonth: Map<string, number>
+}
+
+const periodMeasure = (
+  policy: Extract<RepeatPolicy, { kind: 'period' }>,
+  start: string,
+  maps: PeriodMaps,
+): number => {
+  if (policy.measure === 'volume') return maps.volume.get(weekStartKey(start)) ?? 0
+  if (policy.unit === 'day') return maps.stepsDay.get(start) ?? 0
+  if (policy.unit === 'week') return maps.stepsWeek.get(weekStartKey(start)) ?? 0
+  return maps.stepsMonth.get(start.slice(0, 7)) ?? 0
+}
+
+const periodCandidates = (
+  achievementId: string,
+  policy: Extract<RepeatPolicy, { kind: 'period' }>,
+  facts: ClaimEvaluationFacts,
+  maps: PeriodMaps,
+): AchievementClaimCandidate[] => {
+  const first = firstEligibleStart(policy, facts.activationLocalDate)
+  const candidates: AchievementClaimCandidate[] = []
+  for (const start of periodStarts(policy.unit, first, facts.todayLocalDate)) {
+    if (periodMeasure(policy, start, maps) < policy.target) continue
+    const end = periodEnd(policy.unit, start)
+    const cycleKey = cycleKeyFor(policy.unit, start)
+    candidates.push({
+      achievementId,
+      claimKey: claimKey(achievementId, cycleKey),
+      cycleKey,
+      earnedLocalDate: end <= facts.todayLocalDate ? end : facts.todayLocalDate,
+      criteriaVersion: policy.criteriaVersion,
+    })
+  }
+  return candidates
+}
+
+const runDates = (policy: Extract<RepeatPolicy, { kind: 'run' }>, facts: ClaimEvaluationFacts) =>
+  policy.measure === 'workoutWeeks'
+    ? qualifyingWeekStarts(facts.workouts)
+    : qualifyingMealDates(facts.meals)
+
+const runCandidates = (
+  achievementId: string,
+  policy: Extract<RepeatPolicy, { kind: 'run' }>,
+  facts: ClaimEvaluationFacts,
+): AchievementClaimCandidate[] => {
+  const first = firstEligibleStart(policy, facts.activationLocalDate)
+  const gapDays = policy.unit === 'week' ? 7 : 1
+  const unitDays = policy.unit === 'week' ? 7 : 1
+  const runs = maximalRuns(runDates(policy, facts), gapDays).filter(
+    (run) => run.start >= first,
+  )
+
+  const candidates: AchievementClaimCandidate[] = []
+  for (const run of runs) {
+    const blocks = Math.floor(run.length / policy.blockSize)
+    for (let block = 1; block <= blocks; block++) {
+      const end = addLocalDays(run.start, block * policy.blockSize * unitDays - 1)
+      if (end > facts.todayLocalDate) continue
+      const cycleKey = `run:${policy.unit}:${run.start}:${block}`
+      candidates.push({
+        achievementId,
+        claimKey: claimKey(achievementId, cycleKey),
+        cycleKey,
+        earnedLocalDate: end,
+        criteriaVersion: policy.criteriaVersion,
+      })
+    }
+  }
+  return candidates
+}
+
+const onceCandidates = (facts: ClaimEvaluationFacts): AchievementClaimCandidate[] => {
+  const progress = progressForAll(facts.stats)
+  const candidates: AchievementClaimCandidate[] = []
+  for (const achievement of ACHIEVEMENTS) {
+    if (REPEAT_POLICIES[achievement.id]) continue
+    if (!progress[achievement.id]?.completed) continue
+    candidates.push({
+      achievementId: achievement.id,
+      claimKey: claimKey(achievement.id, 'once'),
+      cycleKey: 'once',
+      earnedLocalDate: facts.todayLocalDate,
+      criteriaVersion: '1',
+    })
+  }
+  return candidates
+}
+
+export const evaluateClaimCandidates = (
+  facts: ClaimEvaluationFacts,
+): AchievementClaimCandidate[] => {
+  const maps: PeriodMaps = {
+    volume: volumeByWeek(facts.workouts, facts.completedSets),
+    stepsDay: stepsByDay(facts.stepDays),
+    stepsWeek: stepsByWeek(facts.stepDays),
+    stepsMonth: stepsByMonth(facts.stepDays),
+  }
+
+  const candidates: AchievementClaimCandidate[] = []
+  for (const [achievementId, policy] of Object.entries(REPEAT_POLICIES)) {
+    candidates.push(
+      ...(policy.kind === 'period'
+        ? periodCandidates(achievementId, policy, facts, maps)
+        : runCandidates(achievementId, policy, facts)),
+    )
+  }
+  candidates.push(...onceCandidates(facts))
+  return candidates
+}
+
+export const currentCycleProgress = (
+  achievementId: string,
+  facts: ClaimEvaluationFacts,
+): CycleProgress | null => {
+  const policy = REPEAT_POLICIES[achievementId]
+  if (!policy) return null
+
+  if (policy.kind === 'period') {
+    const start = periodStart(policy.unit, facts.todayLocalDate)
+    const maps: PeriodMaps = {
+      volume: volumeByWeek(facts.workouts, facts.completedSets),
+      stepsDay: stepsByDay(facts.stepDays),
+      stepsWeek: stepsByWeek(facts.stepDays),
+      stepsMonth: stepsByMonth(facts.stepDays),
+    }
+    return {
+      unit: policy.unit,
+      current: periodMeasure(policy, start, maps),
+      target: policy.target,
+      labelKey: CYCLE_LABEL_KEY[policy.unit],
+    }
+  }
+
+  const gapDays = policy.unit === 'week' ? 7 : 1
+  const length = currentRunLength(runDates(policy, facts), gapDays, facts.todayLocalDate)
+  const remainder = length === 0 ? 0 : length % policy.blockSize || policy.blockSize
+  return {
+    unit: 'run',
+    current: remainder,
+    target: policy.blockSize,
+    labelKey: CYCLE_LABEL_KEY[policy.unit],
+  }
+}

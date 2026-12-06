@@ -1,0 +1,95 @@
+// Agrupaciones puras del histórico para las medidas de ciclo de logros:
+// volumen por semana, pasos por día/semana/mes y runs de fechas consecutivas.
+// No conoce logros, Dexie ni React; solo fechas locales y series completadas.
+import { diffLocalDays, weekStartKey } from './dates'
+import { buildVolumeByWorkout, volumeOf } from './volume'
+import type { DailyStepsEntry, MealEntry, Workout, WorkoutSet } from './types'
+
+export interface DateRun {
+  start: string
+  end: string
+  length: number
+}
+
+const sortedUnique = (dates: string[]): string[] => [...new Set(dates)].sort()
+
+export const volumeByWeek = (
+  workouts: Workout[],
+  completedSets: WorkoutSet[],
+): Map<string, number> => {
+  const volumes = buildVolumeByWorkout(completedSets)
+  const byWeek = new Map<string, number>()
+  for (const workout of workouts) {
+    const key = weekStartKey(workout.localDate)
+    byWeek.set(key, (byWeek.get(key) ?? 0) + volumeOf(workout, volumes))
+  }
+  return byWeek
+}
+
+export const stepsByDay = (stepDays: DailyStepsEntry[]): Map<string, number> => {
+  const byDay = new Map<string, number>()
+  for (const day of stepDays) {
+    byDay.set(day.localDate, (byDay.get(day.localDate) ?? 0) + day.steps)
+  }
+  return byDay
+}
+
+export const stepsByWeek = (stepDays: DailyStepsEntry[]): Map<string, number> => {
+  const byWeek = new Map<string, number>()
+  for (const [date, steps] of stepsByDay(stepDays)) {
+    const key = weekStartKey(date)
+    byWeek.set(key, (byWeek.get(key) ?? 0) + steps)
+  }
+  return byWeek
+}
+
+export const stepsByMonth = (stepDays: DailyStepsEntry[]): Map<string, number> => {
+  const byMonth = new Map<string, number>()
+  for (const [date, steps] of stepsByDay(stepDays)) {
+    const key = date.slice(0, 7)
+    byMonth.set(key, (byMonth.get(key) ?? 0) + steps)
+  }
+  return byMonth
+}
+
+export const qualifyingWeekStarts = (workouts: Workout[]): string[] =>
+  sortedUnique(workouts.map((workout) => weekStartKey(workout.localDate)))
+
+export const qualifyingMealDates = (meals: MealEntry[]): string[] =>
+  sortedUnique(meals.map((meal) => meal.localDate))
+
+// Runs maximales de fechas separadas exactamente por `gapDays` (7 semanas, 1 día).
+export const maximalRuns = (dates: string[], gapDays: number): DateRun[] => {
+  const sorted = sortedUnique(dates)
+  if (sorted.length === 0) return []
+
+  const runs: DateRun[] = []
+  let start = sorted[0]!
+  let previous = sorted[0]!
+  let length = 1
+
+  for (let i = 1; i < sorted.length; i++) {
+    const current = sorted[i]!
+    if (diffLocalDays(previous, current) === gapDays) {
+      length++
+    } else {
+      runs.push({ start, end: previous, length })
+      start = current
+      length = 1
+    }
+    previous = current
+  }
+  runs.push({ start, end: previous, length })
+  return runs
+}
+
+// Longitud del run que sigue vigente hoy (o la semana anterior, si la actual aún no cerró).
+// En runs semanales la referencia es el lunes de la semana en curso: martes a domingo
+// siguen contando la semana anterior mientras la actual está abierta.
+export const currentRunLength = (dates: string[], gapDays: number, today: string): number => {
+  const runs = maximalRuns(dates, gapDays)
+  const last = runs[runs.length - 1]
+  if (!last) return 0
+  const reference = gapDays === 7 ? weekStartKey(today) : today
+  return diffLocalDays(last.end, reference) <= gapDays ? last.length : 0
+}
