@@ -25,6 +25,12 @@ import {
   type AchievementStats,
 } from '@/domain/achievementProgress'
 import { type Collectible } from '@/domain/achievements'
+import {
+  ACHIEVEMENT_COUNTS_KEY,
+  ACHIEVEMENT_SNAPSHOT_KEY,
+  COLLECTIBLES_KEY,
+  UNLOCKED_ACHIEVEMENTS_KEY,
+} from '@/domain/achievementKeys'
 import type {
   BodyWeightEntry,
   DailyStepsEntry,
@@ -40,10 +46,14 @@ import { calcStreak } from '@/domain/streak'
 import { localDateOf } from '@/domain/dates'
 import { useLiveListState } from './useLiveList'
 
-export const UNLOCKED_ACHIEVEMENTS_KEY = 'unlockedAchievements'
-export const ACHIEVEMENT_COUNTS_KEY = 'achievementCounts'
-export const ACHIEVEMENT_SNAPSHOT_KEY = 'achievementSnapshot'
-export const COLLECTIBLES_KEY = 'collectibles'
+// Re-export de compatibilidad: las claves viven en domain/achievementKeys para
+// que la capa de datos no dependa de hooks (F158/T3).
+export {
+  ACHIEVEMENT_COUNTS_KEY,
+  ACHIEVEMENT_SNAPSHOT_KEY,
+  COLLECTIBLES_KEY,
+  UNLOCKED_ACHIEVEMENTS_KEY,
+}
 
 const EMPTY_LIST: never[] = []
 const EMPTY_COUNTS: Record<string, number> = {}
