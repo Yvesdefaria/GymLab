@@ -11,6 +11,55 @@ Fuente de contenido offline: `../content/training-library/`.
 
 ---
 
+## Fase 158 — Logros repetibles por ciclo — EN CURSO (2026-12-06)
+
+**Objetivo**: que un set acotado de logros de constancia se pueda ganar más de una vez, una vez por ciclo/período, con claims durables y progreso del ciclo actual; sin perder desbloqueos, contadores ni chapas existentes, y con un contrato portable a un futuro backend.
+
+**Documentos de la fase**
+- Spec aprobada: `docs/superpowers/specs/2026-12-06-logros-repetibles-por-ciclo-design.md`
+- Plan de implementación: `docs/superpowers/plans/2026-12-06-logros-repetibles.md`
+- Doc ODD, evidencia y follow-ups: `odd/tasks/logros-repetibles.md`
+- Rama: `feat/logros-repetibles`
+
+**Decisiones cerradas**
+- El estado pasa a ser un registro de **claims** con clave natural determinista (`achievementId:cycleKey`); un ciclo no se cobra dos veces.
+- El claim es **durable**: borrar/editar la actividad de origen no lo revoca. Reset de fábrica lo limpia; replace-import restaura el estado del backup.
+- Los usuarios existentes reciben claims legacy que preservan `max(1, ×N)` y sus variantes; los ciclos nuevos cuentan desde la activación (sin premios retroactivos).
+- Piloto: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s`, `nutricion-semana`.
+- Fuera de alcance: `guias-completas` (sin señal de completado), `racha-4` (umbral dependiente del plan activo) y `entreno-5-dias` (premia días consecutivos); niveles/prestige quedan para otra fase.
+- `SYNC_TABLES` solo instala hooks locales de `uid`/`updatedAt`: **no** implementa sync remoto. El backend sigue siendo trabajo futuro.
+
+**Estado por tarea**
+- [x] **T0 — Diseño, builder-check y plan** (commit `1a62bbd0`): spec revisada, builder-check sin preguntas bloqueantes y plan bite-sized.
+- [x] **T1 — Dominio puro de claims** (commit `5660882d`): `src/domain/achievementClaims.ts`, `src/domain/achievementCycleStats.ts` y 18 tests. Suite completa 292 archivos / 2.544 passed + 1 skipped; `npm run build` exit 0. Review `review-54fb5c536de3b1c2` aprobado tras 1 corrección acotada (racha semanal a mitad de semana) y acknowledged.
+- [ ] **T2 — Tabla Dexie + repositorio idempotente — EN ROJO**: tests escritos y fallando (`tests/unit/data/achievementClaimRepo.test.ts` y caso v22 en `tests/unit/data/dexieUpgrades.test.ts`); falta implementar `achievementClaims` (v22), `AchievementClaimRow`, `AchievementClaimRepository` y `achievementClaimRepo`.
+- [ ] **T3 — Bootstrap legacy + activación**: claims legacy idempotentes que preservan `×N`/variantes; `achievementClaimsActivatedAt`; tests de doble ejecución.
+- [ ] **T4 — Backup, restore y reset**: `achievementClaims` en `ALL_TABLES`; replace-import de backup viejo reconstruye claims legacy; merge-import no duplica; reset limpia.
+- [ ] **T5 — Provider y evaluación**: el provider deriva ids/counters/collectibles de claims; el hook inserta solo claims faltantes y celebra solo los nuevos (incluye repeticiones); elimina el camino de escritura de snapshots.
+- [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
+- [ ] **T7 — E2E y cierre**: flujo ganar → reload sin duplicado → ciclo nuevo suma; suite/build; CHANGELOG, PLAN y doc ODD actualizados.
+
+**Follow-ups abiertos del review de T1** (no bloquean T1; cerrar antes o durante T5/T6)
+- `T1.f1` decidir si un run que empezó antes de la activación se recorta por bloque o se descarta entero.
+- `T1.f2` alinear `currentCycleProgress` con `firstEligibleStart` (hoy puede mostrar progreso no cobrable).
+- `T1.f3` alinear `stepsByDay` con el contrato una-fila-por-día/last-wins y probar 5.000+5.000.
+- `T1.f4` casos sub-target (9.999 kg / 9.999 pasos / 199.999 pasos) sin claim.
+- `T1.f5` exclusión de la semana/mes de activación con datos que cumplan la meta.
+- `T1.f6` decidir qué muestra un múltiplo exacto de bloque (0 o bloque completo) y fijarlo con tests.
+- `T1.f7` afirmar el set completo de candidatos (diario + mensual), no solo `toContain`.
+- `T1.f8` bordes de calendario: diciembre→enero, mes de 31 días, febrero común/bisiesto.
+- `T1.f9` entradas vacías: mapas/runs vacíos y longitud actual 0.
+- `T1.f10` test de regresión de `currentCycleProgress` para la racha semanal a mitad de semana (pedido por el validador).
+
+**Notas operativas**
+- El review nativo pide una declaración explícita de untracked cuando el repo tiene archivos no versionados: usar `--untracked-scope=select --intended-untracked=<ruta repo-relative> --expected-untracked-inventory=<hash>`.
+- El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
+- La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
+
+**Próximo paso**: implementar T2 hasta verde (tabla v22 + repo con `claimIfAbsent` atómico), correr suite/build, pasar el review nativo y commitear. Después T3.
+
+---
+
 ## Play Store — revisión de políticas (2026-10-19 · código cerrado 2026-10-21)
 
 Contexto: la web ya publica la política de privacidad y los términos en `https://gymlab.dev/privacidad` y `/terminos` (repo `WebGymLab`, T9/T10). Estado de cada punto para la revisión de Play Console:
@@ -491,6 +540,7 @@ progressPhotos, workoutTemplates, periodizationPlans
 ```
 
 - **29 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
+- **Pendiente F158/T2**: sumar `achievementClaims` (v22, índice único `claimKey`) al schema y al backup. Hoy el schema sigue en v21 y los tests de T2 están en RED; no marcar como implementado hasta el commit de T2.
 
 - Fechas de negocio en **local** `YYYY-MM-DD`.
 - Seed versionado (`meta.seedVersion`).
