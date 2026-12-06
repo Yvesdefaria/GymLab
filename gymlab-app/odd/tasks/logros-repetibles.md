@@ -132,6 +132,24 @@ T3 added the legacy bootstrap and the activation boundary.
 - Native review unavailable: the known Gentle AI #6368 transport defect still blocks the OpenCode review cycle. No new occurrence comment was added (already reported). Independent read-only verification with `gentle-ai-verify` found **no blockers**; its A1–A4 advisories were fixed (clamp, invalid counts, retry-after-failure, `once`-key coupling test).
 - Commit `963cda49` holds T3.
 
+### L11 — Session close and resume (2026-12-06)
+
+- Branch `feat/logros-repetibles`; no uncommitted changes. T1–T3 code: `5660882d`, `bb3e3368`, `963cda49`. Docs: `1a62bbd0` (plan), `baf4fbcc` (T1), `3901164a` (T2), `4217609d` (T3).
+- Current evidence: full suite **294 files / 2571 passed + 1 skipped**; `npm run build` exit 0.
+- Next task: **T4**. Open product decision before code: merge-import from a legacy backup without a claims table — rebuild legacy claims from its meta or only union claims present. Document the decision here first.
+- T4 touch points: `src/data/backup.ts`, `src/data/achievementClaimsBootstrap.ts` if a rebuild helper is needed, `tests/unit/data/backup.test.ts`; factory reset already clears `db.tables`.
+- Known blocker: Gentle AI #6368 (`reviewer_result_not_admissible` → `lens_already_in_progress`) on OpenCode 5.1.0. Occurrence: https://github.com/Gentleman-Programming/gentle-ai/issues/6368#issuecomment-7466871461. Do not add another occurrence per task; use independent verification and record the result.
+- Resume commands:
+
+```bash
+cd gymlab-app
+git switch feat/logros-repetibles
+git status --short
+npx vitest run tests/unit/data/backup.test.ts tests/unit/data/achievementClaimsBootstrap.test.ts
+npm test
+npm run build
+```
+
 ## Follow-ups from the T2/T3 verification
 
 - `T3.f1` (A5) `MetaRepository` is imported as a type from the Dexie adapter. Move that interface to a neutral types module when the future backend adapter lands; type-only today, no runtime Dexie.

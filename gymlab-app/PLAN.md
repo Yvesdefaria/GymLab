@@ -51,12 +51,60 @@ Fuente de contenido offline: `../content/training-library/`.
 - `T1.f9` entradas vacías: mapas/runs vacíos y longitud actual 0.
 - `T1.f10` test de regresión de `currentCycleProgress` para la racha semanal a mitad de semana (pedido por el validador).
 
+**Follow-ups abiertos de T3** (no bloquean T3; cerrar en T5)
+- `T3.f1` mover el tipo `MetaRepository` a un módulo neutral cuando llegue el adapter de backend; hoy es type-only desde Dexie.
+- `T3.f2` T5 debe congelar `achievementCounts` y usar claims como fuente de verdad; el bootstrap asume counts congelados.
+- `T3.f3` cablear `ensureAchievementClaimsBootstrapped` en `AchievementsDataProvider` antes de evaluar.
+- `T3.f4` el bootstrap no tiene caller de producción hasta T5.
+
 **Notas operativas**
 - El review nativo pide una declaración explícita de untracked cuando el repo tiene archivos no versionados: usar `--untracked-scope=select --intended-untracked=<ruta repo-relative> --expected-untracked-inventory=<hash>`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
 **Próximo paso**: implementar T4 (semántica de backup replace/merge para claims y rebuild legacy en importaciones viejas), correr suite/build y verificar. Después T5.
+
+**Handoff para retomar (2026-12-06)**
+
+- Rama: `feat/logros-repetibles`. No hay cambios sin commitear; los untracked de la raíz (`.claude/`, `.config/`, `reports/`, etc.) son preexistentes y ajenos a esta fase.
+- Últimos commits: `963cda49` (T3), `4217609d` (docs T3), `bb3e3368` (T2), `3901164a` (docs T2), `5660882d` (T1), `baf4fbcc` (docs T1), `1a62bbd0` (plan), `9cfe8190` (spec).
+- Evidencia vigente: suite **294 archivos / 2.571 passed + 1 skipped**; `npm run build` exit 0.
+- Espejo en Engram: `odd/logros-repetibles/tasks` (doc completo) y `odd/logros-repetibles/progress` (hitos).
+
+**T4 — siguiente (riesgo alto, backups/restore)**
+- Archivos: `src/data/backup.ts`, `src/data/achievementClaimsBootstrap.ts` (si hace falta exponer rebuild), `tests/unit/data/backup.test.ts`; `src/data/factoryReset.ts` no cambia (limpia `db.tables`).
+- Objetivo: replace-import de un backup nuevo restaura **sus** claims; replace-import de un backup viejo **no conserva** claims actuales, reconstruye solo legacy desde el meta importado y fija una activación nueva; merge-import une por `claimKey` sin duplicar; reset limpia.
+- Decisión abierta de T4: qué hace merge-import con un backup **viejo** (sin tabla de claims). La spec pide no duplicar; decidir si se reconstruyen legacy claims desde su meta o solo se unen claims presentes. Documentar la decisión en el ODD antes de codear.
+- Tests mínimos: roundtrip nuevo; replace viejo (claims actuales no sobreviven); merge nuevo sin duplicados; backup con schema futuro rechazado; reset limpia claims.
+- Comandos: `npx vitest run tests/unit/data/backup.test.ts`, `npm test`, `npm run build`.
+- Después: T5 (provider + evaluación), T6 (UI/copy), T7 (e2e/cierre).
+
+**T5 — notas que no se pueden perder**
+- `ensureAchievementClaimsBootstrapped` todavía no tiene caller de producción; T5 lo cablea en `AchievementsDataProvider` antes de evaluar.
+- T5 debe dejar de escribir `achievementCounts` y usar claims como fuente de verdad; el bootstrap asume counts congelados.
+- `savedIds`/`counts`/`collectibles` deben derivarse de claims; el modal celebra solo claims **insertados** (incluye repeticiones).
+- Cerrar T1.f1–f10 (activación, duplicados de pasos, sub-target, bordes de calendario, exact-multiple, etc.).
+
+**T6 — notas**
+- `/logros` debe mostrar progreso del ciclo actual y el intervalo de repetición; conservar medallas, accesibilidad, tour y paridad es/en.
+
+**T7 — notas**
+- e2e: ganar → reload sin duplicado → ciclo nuevo suma; suite/build; actualizar CHANGELOG/PLAN/ODD.
+
+**Defecto de Gentle AI**
+- El review nativo de OpenCode sigue bloqueado por #6368 (misma versión 5.1.0): `reviewer_result_not_admissible` y luego `lens_already_in_progress`. Ocurrencia publicada: https://github.com/Gentleman-Programming/gentle-ai/issues/6368#issuecomment-7466871461.
+- No agregar otra ocurrencia por cada tarea. Seguir con verificación independiente (`gentle-ai-verify`) y documentar el resultado; el review es informativo y no autoriza entrega.
+
+**Comandos de reanudación**
+
+```bash
+cd gymlab-app
+git switch feat/logros-repetibles
+git status --short
+npx vitest run tests/unit/data/backup.test.ts tests/unit/data/achievementClaimsBootstrap.test.ts
+npm test
+npm run build
+```
 
 ---
 

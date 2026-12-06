@@ -102,6 +102,10 @@ Use the existing IDs and thresholds, but evaluate the active period/run instead 
 - “revisa este plan en busqueda de fallos o mejoras antes de implementarlo”
 - “haz los cambios necesarias para hacer el spec y empezar a implementar”
 
-## Next step
+## Implementation status
 
-Builder-check complete: no material unanswered question was identified. Ask the user to approve this written spec, including its stated product defaults. Only after approval, write the bite-sized implementation plan and start code changes.
+Approved on 2026-12-06. The implementation plan is `docs/superpowers/plans/2026-12-06-logros-repetibles.md`; the living task log is `odd/tasks/logros-repetibles.md`.
+
+- T1–T3 done: pure claim contract, Dexie v22 claim table + idempotent repository, legacy bootstrap + activation.
+- Next: T4 (backup replace/merge + legacy rebuild), then T5 (provider/evaluation), T6 (UI/copy), T7 (e2e/close).
+- Native OpenCode review is unavailable in the current environment due to Gentle AI #6368; independent verification and suite/build evidence are recorded in the ODD task log.
