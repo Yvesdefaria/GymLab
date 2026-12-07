@@ -1,4 +1,4 @@
-# GymLab App — Plan de implementación
+﻿# GymLab App — Plan de implementación
 
 Stack: **Vite + React 18 + TypeScript + Tailwind + Dexie + Zustand + Recharts + PWA → Capacitor (Android)**
 
@@ -8,103 +8,6 @@ Fuente de contenido offline: `../content/training-library/`.
 
 > **Fases totalmente cerradas → `COMPLETED.md`** (no requieren revisión).
 > **Este archivo contiene SOLO lo pendiente o por revisar.**
-
----
-
-## Fase 158 — Logros repetibles por ciclo — COMPLETA (2026-12-07)
-
-**Objetivo**: que un set acotado de logros de constancia se pueda ganar más de una vez, una vez por ciclo/período, con claims durables y progreso del ciclo actual; sin perder desbloqueos, contadores ni chapas existentes, y con un contrato portable a un futuro backend.
-
-**Documentos de la fase**
-- Spec aprobada: `docs/superpowers/specs/2026-12-06-logros-repetibles-por-ciclo-design.md`
-- Plan de implementación: `docs/superpowers/plans/2026-12-06-logros-repetibles.md`
-- Doc ODD, evidencia y follow-ups: `odd/tasks/logros-repetibles.md`
-- Rama: `feat/logros-repetibles`
-
-**Decisiones cerradas**
-- El estado pasa a ser un registro de **claims** con clave natural determinista (`achievementId:cycleKey`); un ciclo no se cobra dos veces.
-- El claim es **durable**: borrar/editar la actividad de origen no lo revoca. Reset de fábrica lo limpia; replace-import restaura el estado del backup.
-- Los usuarios existentes reciben claims legacy que preservan `max(1, ×N)` y sus variantes; los ciclos nuevos cuentan desde la activación (sin premios retroactivos).
-- Piloto: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s`, `nutricion-semana`.
-- Fuera de alcance: `guias-completas` (sin señal de completado), `racha-4` (umbral dependiente del plan activo) y `entreno-5-dias` (premia días consecutivos); niveles/prestige quedan para otra fase.
-- `SYNC_TABLES` solo instala hooks locales de `uid`/`updatedAt`: **no** implementa sync remoto. El backend sigue siendo trabajo futuro.
-
-**Estado por tarea**
-- [x] **T0 — Diseño, builder-check y plan** (commit `1a62bbd0`): spec revisada, builder-check sin preguntas bloqueantes y plan bite-sized.
-- [x] **T1 — Dominio puro de claims** (commit `5660882d`): `src/domain/achievementClaims.ts`, `src/domain/achievementCycleStats.ts` y 18 tests. Suite completa 292 archivos / 2.544 passed + 1 skipped; `npm run build` exit 0. Review `review-54fb5c536de3b1c2` aprobado tras 1 corrección acotada (racha semanal a mitad de semana) y acknowledged.
-- [x] **T2 — Tabla Dexie + repositorio idempotente** (commit `bb3e3368`): `achievementClaims` v22 con `&claimKey`, `AchievementClaimRow`, `AchievementClaimRepository`/`ClaimInsertResult` y `achievementClaimRepo` con `claimIfAbsent` atómico; incluida en `ALL_TABLES`. 39 tests dirigidos y suite completa 293 / 2.553 passed + 1 skipped; build exit 0. El review nativo quedó bloqueado por el defecto de transporte de Gentle AI #6368 (comentario de ocurrencia publicado); los 2 hallazgos del reviewer se corrigieron antes del commit (backup + lote mixto/lista vacía).
-- [x] **T3 — Bootstrap legacy + activación** (commit `963cda49`): `domain/achievementKeys.ts`, `data/achievementClaimsBootstrap.ts` con `legacyClaimsFromState` + `ensureAchievementClaimsBootstrapped`; repetibles preservan `legacy:1..N`, hitos únicos usan `once`, counts inválidos caen a 1 y se clampean a 100; activación escrita antes de los claims y reutilizada en reintentos. 18 tests dirigidos; suite **294 / 2.571 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (el review nativo sigue bloqueado por #6368).
-- [x] **T4 — Backup, restore y reset** (commit `467c3a38`): `achievementClaims` fuera del loop genérico; replace de backup nuevo restaura sus filas (uid incluido) y merge une por `claimKey` con `claimIfAbsent` (sin copiar id/uid ajenos, sin `ConstraintError`); replace de backup viejo limpia claims, borra la activación y reconstruye legacy desde el meta importado; merge de backup viejo reconstruye y conserva la activación existente. Bootstrap endurecido contra meta corrupto. 41 tests dirigidos; suite **295 / 2.579 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (review nativo bloqueado por #6368).
-- [x] **T5 — Provider y evaluación**: el read model (`savedIds`, `counts`, `collectibles`) sale de los claims vía `domain/achievementClaimReadModel.ts`; el provider corre el bootstrap una vez y expone `claims`/`activationLocalDate`/`cycleProgress`. El hook debounceado inserta solo candidatos faltantes con `claimIfAbsent` y anuncia solo los insertados (las repeticiones se celebran). Se borró el camino viejo (`achievementReconcile`, `persistAchievementPatch`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`): −453 líneas netas. Cierra `T3.f2`, `T3.f3` y `T1.f2`. Suite **295 / 2.557 passed + 1 skipped**; build exit 0; verificación independiente con 1 blocker corregido (delta de chapas en la adopción legacy).
-- [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
-- [x] **T6 — UI y copy**: `AchievementTile` acepta `cycle` y muestra el progreso del ciclo actual con su etiqueta; el detalle muestra el ciclo, sus números y el intervalo de repetición (período o bloque de racha) manteniendo el `×N`, la accesibilidad y los anclas del tour. Claves nuevas es/en. 7 tests dirigidos con RED observado; suite **295 / 2.561 passed + 1 skipped**; build exit 0.
-- [x] **T7 — E2E y cierre**: e2e `test_f158_claims.py` (claims durables, repeticiones ×2 y galería) **ALL OK**; se eliminó `test_f112_reconcile.py` (asumía re-bloqueo); `test_f98_delete.py` reparado (modal tardío + e1RM derivado) y verde. Suite **295 / 2.561 passed + 1 skipped**; build exit 0. **Verificado en RMX5085 físico con datos reales**: 16 logros legacy → 16 claims sin perder ×N, sin flood de modales, `/logros` con ciclo e intervalo, rutas multi-segmento OK, 0 pageerror. **Fase 158 completa.**
-
-**Follow-ups abiertos del review de T1** (no bloquean T1; cerrar antes o durante T5/T6)
-- `T1.f1` decidir si un run que empezó antes de la activación se recorta por bloque o se descarta entero.
-- `T1.f2` alinear `currentCycleProgress` con `firstEligibleStart` (hoy puede mostrar progreso no cobrable).
-- `T1.f3` alinear `stepsByDay` con el contrato una-fila-por-día/last-wins y probar 5.000+5.000.
-- `T1.f4` casos sub-target (9.999 kg / 9.999 pasos / 199.999 pasos) sin claim.
-- `T1.f5` exclusión de la semana/mes de activación con datos que cumplan la meta.
-- `T1.f6` decidir qué muestra un múltiplo exacto de bloque (0 o bloque completo) y fijarlo con tests.
-- `T1.f7` afirmar el set completo de candidatos (diario + mensual), no solo `toContain`.
-- `T1.f8` bordes de calendario: diciembre→enero, mes de 31 días, febrero común/bisiesto.
-- `T1.f9` entradas vacías: mapas/runs vacíos y longitud actual 0.
-- `T1.f10` test de regresión de `currentCycleProgress` para la racha semanal a mitad de semana (pedido por el validador).
-
-**Follow-ups abiertos de T3** (no bloquean T3; cerrar en T5)
-- `T3.f1` mover el tipo `MetaRepository` a un módulo neutral cuando llegue el adapter de backend; hoy es type-only desde Dexie.
-- `T3.f2` T5 debe congelar `achievementCounts` y usar claims como fuente de verdad; el bootstrap asume counts congelados.
-- `T3.f3` cablear `ensureAchievementClaimsBootstrapped` en `AchievementsDataProvider` antes de evaluar.
-- `T3.f4` el bootstrap no tiene caller de producción hasta T5.
-
-**Notas operativas**
-- El review nativo pide una declaración explícita de untracked cuando el repo tiene archivos no versionados: usar `--untracked-scope=select --intended-untracked=<ruta repo-relative> --expected-untracked-inventory=<hash>`.
-- El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
-- La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
-
-**Próximo paso**: F158 cerrada (T0–T7). Pendiente opcional: archivar la fase en `COMPLETED.md` y cerrar los follow-ups de T1 (`T1.f1`, `f3`–`f10`) si se retoma el pulido del dominio.
-
-**Handoff para retomar (2026-12-07)**
-
-- Rama: `feat/logros-repetibles`. Los untracked de la raíz (`.claude/`, `.config/`, `reports/`, etc.) son preexistentes y ajenos a esta fase.
-- Últimos commits: `0d0760e3` (T5), `467c3a38` (T4), `963cda49` (T3), `4217609d` (docs T3), `bb3e3368` (T2), `3901164a` (docs T2), `5660882d` (T1), `baf4fbcc` (docs T1), `1a62bbd0` (plan), `9cfe8190` (spec).
-- Evidencia vigente: suite **295 archivos / 2.557 passed + 1 skipped**; `npm run build` exit 0.
-- Espejo en Engram: `odd/logros-repetibles/tasks` (doc completo) y `odd/logros-repetibles/progress` (hitos).
-
-**T4 — cerrado (riesgo alto, backups/restore)**
-- Decisión de producto (usuario, 2026-12-07): merge-import de un backup viejo **reconstruye** los legacy claims desde su meta y los une por `claimKey`.
-- `src/data/backup.ts` saca `achievementClaims` del loop genérico; merge va por `claimIfAbsent` (une por clave natural y descarta filas sin clave); replace de backup viejo limpia, borra `achievementClaimsActivatedAt` y rearma legacy.
-- Tests: `tests/unit/data/backupClaims.test.ts` (Dexie real) + mock actualizado en `backup.test.ts`; `src/data/factoryReset.ts` no cambia.
-
-**T5 — cerrado**
-- `src/domain/achievementClaimReadModel.ts` (nuevo) deriva ids/counts/chapas; el provider lee `achievementClaimRepo.getAll()` y corre el bootstrap una vez (gate `ready`); expone `cycleProgress` (`cycleProgressForAll`).
-- `useAchievements` evalúa candidatos tras 600 ms y persiste con `claimIfAbsent`; anuncia solo insertados; sin escrituras a meta de logros.
-- Borrados: `achievementReconcile.ts` (+ test), `useAchievementsPersistence.test.ts`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`.
-- Comandos: `npx vitest run tests/unit/hooks/useAchievementsWiring.test.tsx tests/unit/domain/achievementClaimReadModel.test.ts`, `npm test`, `npm run build`.
-
-**T6 — cerrado**
-- `AchievementTile` recibe `cycle?: CycleProgress` y pinta el ciclo actual (label `Hoy`/`Esta semana`/`Este mes`) en lugar del máximo histórico; `AchievementsPage`/`AchievementsRoute`/`useAchievementProgress` lo cablearon. El detalle muestra el ciclo y el intervalo desde `REPEAT_POLICIES`.
-- Claves nuevas: `achievements.cycle.*`, `achievements.cycleUnit.*`, `achievements.detail.repeatPeriod|repeatRunWeeks|repeatRunDays` (es/en).
-- Comando: `npx vitest run tests/unit/components/achievementTile.test.tsx`.
-
-**T7 — notas**
-- e2e: ganar → reload sin duplicado → ciclo nuevo suma; suite/build; actualizar CHANGELOG/PLAN/ODD.
-
-**Defecto de Gentle AI**
-- El review nativo de OpenCode sigue bloqueado por #6368 (misma versión 5.1.0): `reviewer_result_not_admissible` y luego `lens_already_in_progress`. Ocurrencia publicada: https://github.com/Gentleman-Programming/gentle-ai/issues/6368#issuecomment-7466871461.
-- No agregar otra ocurrencia por cada tarea. Seguir con verificación independiente (`gentle-ai-verify`) y documentar el resultado; el review es informativo y no autoriza entrega.
-
-**Comandos de reanudación**
-
-```bash
-cd gymlab-app
-git switch feat/logros-repetibles
-git status --short
-npx vitest run tests/unit/data/backupClaims.test.ts tests/unit/data/backup.test.ts tests/unit/data/achievementClaimsBootstrap.test.ts
-npm test
-npm run build
-```
 
 ---
 

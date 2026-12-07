@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Changed
+- **F158 archivada en `COMPLETED.md` (2026-12-07)**: la fase de logros repetibles por ciclo queda cerrada y verificada en dispositivo físico; `PLAN.md` vuelve a contener solo lo pendiente o por revisar (con un puntero al doc ODD, la spec y el plan).
 - **Rediseño del widget 2×2 de pasos con calorías y distancia (`widget`)**: el widget grande pasa al diseño «hero + footer» elegido entre cuatro mockups: pasos protagonista con el % arriba a la derecha, barra de meta, y un pie anclado al fondo con **kcal** y **km**. Las calorías ya existían en `DailyStepsEntry.calories` (pasos × 0.04) y la distancia se deriva de la zancada; el snapshot web→nativo suma `strideCm` para que el worker nativo recalcule ambos con la app cerrada (`WidgetRender.caloriesForSteps` / `distanceKmForSteps`, espejo de `calculateCalories` / `calculateDistance`). Se quitó la línea «of 10,000» (la meta se lee en la barra y el %). El widget mini no cambia. **Verificado en Pixel_10 (API 37)**: render real con 3.000 pasos (43 %, dorado, 120 kcal, 2.1 km) y 10.412 (149 %, verde, 416 kcal, 7.3 km); celda 2×2 medida **179×204 dp** y footer anclado con spacer de peso (el `layout_gravity` vertical se ignora en `LinearLayout` vertical). Tests: 6 JVM nuevas (kcal/km/zancada) + 4 de `buildWidgetSnapshot`; suite **290 archivos / 2526 passed + 1 skipped**; build limpio. Detalle, decisiones y mockups: `odd/tasks/widget-2x2-redesign.md`.
 
 ### Added

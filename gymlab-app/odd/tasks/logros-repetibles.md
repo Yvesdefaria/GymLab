@@ -206,6 +206,27 @@ npm run build
 - After restoring the normal release: app focused (`mCurrentFocus=com.gymlab.app/.MainActivity`), no AndroidRuntime/chromium errors, CDP off as expected.
 - Result: **F158 verified on physical device**.
 
+### L17 — Session close and handoff (2026-12-07)
+
+- Session delivered T4 → T7 plus the physical-device verification and archived the phase.
+- Commits: `467c3a38` (T4), `eb441d01` (docs T4), `0d0760e3` (T5), `bc5c0e35` (docs T5), `c65db29f` (T6), `e7d4cc56` (docs T6), `2a8c8df6` (T7 e2e), `7ece7449` (docs close), `b649fb7a` (device verification docs). Branch `feat/logros-repetibles`, **no push**.
+- Decisions taken with the user: merge-import from a legacy backup rebuilds legacy claims from its meta; the e2e suite replaces the old reconcile test; the phase is archived in `COMPLETED.md` (PLAN keeps only pending work).
+- Evidence: suite **295 files / 2561 passed + 1 skipped**; `npm run build` exit 0; e2e `test_f158_claims.py` + `test_f98_delete.py` **ALL OK**; RMX5085 physical run all green (L16).
+- Independent verification: T4 (no blockers) and T5 (B1 fixed + rechecked). Native review still blocked by Gentle AI #6368 (5.1.0); no new occurrence comment per task.
+- Known environment notes: `networkidle` does not settle on this machine (cold Vite > 30 s) — the new e2e uses `load` + app-ready wait; the physical device has a release-signed install, so debug APKs cannot replace it (CDP requires a temporary `setWebContentsDebuggingEnabled`).
+- Optional follow-ups: `T1.f1`, `T1.f3`–`f10`, `T3.f1` (domain polish; no user-visible gaps today).
+- Resume/verification commands:
+
+```bash
+cd gymlab-app
+git switch feat/logros-repetibles
+git status --short
+npx vitest run tests/unit/hooks/useAchievementsWiring.test.tsx tests/unit/hooks/achievementVariantCelebration.test.tsx tests/unit/data/backupClaims.test.ts tests/unit/domain/achievementClaims.test.ts tests/unit/components/achievementTile.test.tsx
+npm test
+npm run build
+python tests/e2e/scripts/with_server.py tests/e2e/test_f158_claims.py --port 5231
+```
+
 
 
 **Phase closed 2026-12-07.** T0–T7 done. Optional follow-ups: T1.f1 and T1.f3–f10 (domain polish, no user-visible gaps today).

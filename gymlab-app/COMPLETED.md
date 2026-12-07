@@ -2,7 +2,7 @@
 
 > Archivo de fases **100% cerradas** y de los ítems ya resueltos de fases que siguen abiertas.
 > Las fases con pendientes o por revisar están en `PLAN.md`.
-> Última actualización: 2026-12-06 | Tests (última corrida registrada): 2323 passed + 1 skipped (254 archivos) | Build: limpio
+> Última actualización: 2026-12-07 | Tests (última corrida registrada): 2561 passed + 1 skipped (295 archivos) | Build: limpio
 
 ---
 
@@ -965,7 +965,7 @@ Lista original: 102.8 (review opcional del rango F102) · 112c–g · 113b–f �
 
 ## Cierre 2026-12-06 — índice de fases archivadas
 
-> Movidas desde `PLAN.md` al consolidarlo el 2026-12-06 (queda solo lo pendiente o por revisar). Incluye **F94**, **F114**, **F115**, **F116**, **F147** y el bloque **151–157**. **F147** quedó 100 % cerrada al validarse en teléfono físico (`odd/tasks/fase-147-uuid-v7.md`, L13). **F154** se archiva como entregada; sus follow-ups diferidos (RIR, `strengthOf`, re-indexado a 18 slugs, modo fuerza y kg real) quedan anotados en `PLAN.md`.
+> Movidas desde `PLAN.md` al consolidarlo el 2026-12-06 (queda solo lo pendiente o por revisar). Incluye **F94**, **F114**, **F115**, **F116**, **F147** y el bloque **151–157**. **F147** quedó 100 % cerrada al validarse en teléfono físico (`odd/tasks/fase-147-uuid-v7.md`, L13). **F154** se archiva como entregada; sus follow-ups diferidos (RIR, `strengthOf`, re-indexado a 18 slugs, modo fuerza y kg real) quedan anotados en `PLAN.md`. **F158** se archivó el 2026-12-07 tras su verificación en dispositivo físico.
 
 ---
 
@@ -1415,6 +1415,46 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 #### Riesgos
 
 - Si 157.2 se resuelve inflando primarios, el balance del mapa se aplana: todo compuesto pinta todo. El criterio tiene que ser «motor principal», no «músculo que participa».
+
+---
+
+## Fase 158 — Logros repetibles por ciclo — CERRADA (2026-12-07; verificada en RMX5085 físico)
+
+> **Handoff completo**: `odd/tasks/logros-repetibles.md` (specs S1–S5, tareas T0–T7, log L1–L16, follow-ups). Spec: `docs/superpowers/specs/2026-12-06-logros-repetibles-por-ciclo-design.md`. Plan: `docs/superpowers/plans/2026-12-06-logros-repetibles.md`. Rama: `feat/logros-repetibles`.
+
+**Objetivo**: que un set acotado de logros de constancia se pueda ganar más de una vez, una vez por ciclo/período, con claims durables y progreso del ciclo actual; sin perder desbloqueos, contadores ni chapas existentes, y con un contrato portable a un futuro backend.
+
+**Decisiones cerradas**
+- El estado es un registro de **claims** con clave natural determinista (`achievementId:cycleKey`); un ciclo no se cobra dos veces.
+- El claim es **durable**: borrar/editar la actividad de origen no lo revoca. Reset de fábrica lo limpia; replace-import restaura el estado del backup y merge-import une por clave natural.
+- Los usuarios existentes reciben claims legacy que preservan `max(1, ×N)` y sus variantes; los ciclos nuevos cuentan desde la activación (sin premios retroactivos).
+- Piloto: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s`, `nutricion-semana`.
+- Fuera de alcance: `guias-completas` (sin señal de completado), `racha-4` (umbral dependiente del plan activo) y `entreno-5-dias` (premia días consecutivos); niveles/prestige quedan para otra fase.
+- `SYNC_TABLES` solo instala hooks locales de `uid`/`updatedAt`: **no** implementa sync remoto. La tabla `achievementClaims` queda fuera a propósito (`backfillUidV7` v21 itera esa lista y la tabla nace en v22).
+
+**Tareas y commits**
+| ID | Entrega | Commit |
+|---|---|---|
+| T0 | Spec revisada + builder-check + plan bite-sized | `1a62bbd0` |
+| T1 | Dominio puro de claims: políticas, claves de ciclo/racha, progreso | `5660882d` |
+| T2 | Dexie v22 `achievementClaims` (`&claimKey`) + `claimIfAbsent` idempotente + backup | `bb3e3368` |
+| T3 | Bootstrap legacy + activación (preserva `legacy:1..N`, `once`, clamps) | `963cda49` |
+| T4 | Backup replace/merge + rebuild legacy; merge une por `claimKey` sin colisiones de id/uid | `467c3a38` |
+| T5 | Claims como único read model; evaluación por `claimIfAbsent`; −453 líneas netas | `0d0760e3` |
+| T6 | Ciclo actual y intervalo de repetición en galería y detalle | `c65db29f` |
+| T7 | E2E de claims durables + cierre de fase | `2a8c8df6` |
+
+**Verificación**
+- Suite **295 archivos / 2.561 passed + 1 skipped**; `npm run build` exit 0.
+- E2E `test_f158_claims.py` **ALL OK**: la sesión completada registra `once`; borrar la sesión conserva los claims sin modal ni meta legacy; recargar no duplica; dos días elegibles suman ×2 y `/logros` lo muestra. Se eliminó `test_f112_reconcile.py` (asumía re-bloqueo) y se reparó `test_f98_delete.py`.
+- **Dispositivo físico RMX5085 (Android 16/API 36), datos reales**: 16 logros legacy → 16 claims preservando ×N, activación `2026-12-07`, sin flood de modales; `/logros` con las 5 barras de ciclo y el intervalo en el detalle; rutas multi-segmento sin pantalla negra; 0 `pageerror`. Release restaurado sin debugging WebView.
+- Review nativo bloqueado por Gentle AI **#6368** (5.1.0): se usó verificación independiente (`gentle-ai-verify`), que encontró 1 blocker en T5 (delta de chapas con counts viejo) corregido y rechequeado.
+
+**Follow-ups abiertos (pulido opcional, sin hueco visible)**
+- `T1.f1` recorte por bloque vs descarte del run pre-activación.
+- `T1.f3` `stepsByDay` suma filas duplicadas (contrato una-fila-por-día/last-wins).
+- `T1.f4`–`f10`: sub-target, exclusión semana/mes de activación, múltiplo exacto, set completo de candidatos, bordes de calendario, entradas vacías y regresión de progreso.
+- `T3.f1` mover el tipo `MetaRepository` a un módulo neutral cuando llegue el adapter de backend.
 
 ---
 
