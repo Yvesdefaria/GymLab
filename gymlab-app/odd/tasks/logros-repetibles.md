@@ -193,6 +193,21 @@ npm run build
 - Risk: none (tests y docs).
 - Commit `2a8c8df6` holds T7.
 
+### L16 — Physical device verification (2026-12-07)
+
+- Device: RMX5085 (Android 16 / API 36), **real user data, no reinstall wipe**: the release APK was installed with `adb install -r` (debug APK refused: signature mismatch with the existing release install).
+- Temporary CDP enablement: `WebView.setWebContentsDebuggingEnabled(true)` in `MainActivity`, reverted after the check and the normal release reinstalled (10:30). `android/capacitor.settings.gradle`/`capacitor.build.gradle` noise from `cap sync` reverted; tree clean.
+- Probe over CDP (`https://localhost`, SW unregistered and caches cleared first):
+  - V1 app mounts (`root=1`, 1,177 chars), **0 pageerror**, 27 workouts on the device.
+  - V2 **legacy adoption on real data**: 16 legacy achievements in meta → 16 claims (`once` for one-time, `legacy:1..N` for repeatables), every `×N` preserved; activation written as `2026-12-07`. No new cycle claims, as designed (no retroactive awards).
+  - V3 **no modal flood** after the adoption (`modals=0`).
+  - V4 `/logros`: the 5 repeatable cycle bars present (`volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s`, `nutricion-semana`), cycle label visible and the detail shows the repeat interval.
+  - V5 multi-segment routes (`/perfil/historial`, `/calculadoras/imc`, `/ajustes`) mount without black screen.
+- After restoring the normal release: app focused (`mCurrentFocus=com.gymlab.app/.MainActivity`), no AndroidRuntime/chromium errors, CDP off as expected.
+- Result: **F158 verified on physical device**.
+
+
+
 **Phase closed 2026-12-07.** T0–T7 done. Optional follow-ups: T1.f1 and T1.f3–f10 (domain polish, no user-visible gaps today).
 
 ## Follow-ups from the T2/T3 verification
