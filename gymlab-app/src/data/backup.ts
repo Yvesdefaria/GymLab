@@ -6,10 +6,16 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { db } from './repositories/dexie/db'
+import { achievementClaimRepo } from './repositories/dexie/achievementClaimRepo'
+import { metaRepo } from './repositories/dexie/metaRepo'
+import { ensureAchievementClaimsBootstrapped } from './achievementClaimsBootstrap'
 import { migrateJournalNotesToWorkouts } from './sessionNoteMigration'
 import { rebuildPrsAndVolumes } from './migrations/rebuildPrsAndVolumes'
 import { logger } from '@/lib/logger'
 import { SETTINGS_META_KEY } from '@/domain/settings'
+import { toLocalDateStr } from '@/domain/dates'
+import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY } from '@/domain/achievementKeys'
+import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { WorkoutSet } from '@/domain/types'
 
 export interface BackupFile {
@@ -186,6 +192,9 @@ const pinTelemetryConsent = (rows: unknown[], consent: boolean): unknown[] =>
     }
   })
 
+const hasTable = (backup: BackupFile, name: string): boolean =>
+  Object.prototype.hasOwnProperty.call(backup.tables, name)
+
 // Restaura el backup en una única transacción atómica.
 // - `replace` (default): una tabla presente en el archivo reemplaza la actual, incluso
 //   si viene vacía. Una tabla ausente (backup viejo) no se toca.
@@ -205,9 +214,8 @@ export const importBackup = async (
     )
 
     for (const name of ALL_TABLES) {
-      if (name === 'prs') continue
-      const hasTable = Object.prototype.hasOwnProperty.call(backup.tables, name)
-      if (!hasTable) continue
+      if (name === 'prs' || name === 'achievementClaims') continue
+      if (!hasTable(backup, name)) continue
       let rows = backup.tables[name] ?? []
       // La telemetría jamás se restaura: manda el consentimiento actual.
       if (name === 'meta') rows = pinTelemetryConsent(rows, currentConsent)
@@ -218,6 +226,40 @@ export const importBackup = async (
         await db.table(name).bulkPut(rows as never[])
       }
       imported += rows.length
+    }
+
+    // F158/T4: claims de logros. Un backup nuevo trae la tabla y se restaura tal
+    // cual (replace) o se une por clave natural (merge) — el id/uid del otro
+    // dispositivo no es identidad válida y chocaría con los índices únicos.
+    if (hasTable(backup, 'achievementClaims')) {
+      const rows = backup.tables.achievementClaims ?? []
+      if (mode === 'replace') {
+        await db.achievementClaims.clear()
+        if (rows.length > 0) await db.achievementClaims.bulkAdd(rows as never[])
+        imported += rows.length
+      } else {
+        // Solo filas con clave natural: una fila sin `claimKey` no es un claim y
+        // se duplicaría en cada merge (archivo manipulado).
+        const candidates = (rows as AchievementClaimCandidate[]).filter(
+          (row) => typeof row?.claimKey === 'string' && row.claimKey.length > 0,
+        )
+        const { inserted } = await achievementClaimRepo.claimIfAbsent(candidates)
+        imported += inserted.length
+      }
+    } else if (hasTable(backup, 'meta')) {
+      // Backup viejo: no tiene claims, solo el meta legacy. Replace NO conserva
+      // los claims actuales (serían de otra instalación) y ambos modos rearman
+      // los legacy desde el meta que acaba de quedar importado.
+      if (mode === 'replace') {
+        await db.achievementClaims.clear()
+        await db.meta.delete(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY)
+      }
+      const { inserted } = await ensureAchievementClaimsBootstrapped({
+        claimRepo: achievementClaimRepo,
+        meta: metaRepo,
+        todayLocalDate: toLocalDateStr(),
+      })
+      imported += inserted
     }
 
     // PRs derivados: mejor peso por ejercicio+reps de las series que quedaron.

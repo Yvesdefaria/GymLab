@@ -89,10 +89,19 @@ export const ensureAchievementClaimsBootstrapped = async (
     await deps.meta.setJson(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, activationLocalDate)
   }
 
-  const [unlockedIds, counts] = await Promise.all([
-    deps.meta.getJson<string[]>(UNLOCKED_ACHIEVEMENTS_KEY, []),
-    deps.meta.getJson<Record<string, number>>(ACHIEVEMENT_COUNTS_KEY, {}),
+  const [unlockedRaw, countsRaw] = await Promise.all([
+    deps.meta.getJson<unknown>(UNLOCKED_ACHIEVEMENTS_KEY, []),
+    deps.meta.getJson<unknown>(ACHIEVEMENT_COUNTS_KEY, {}),
   ])
+  // Un backup manipulado puede traer tipos inválidos: el import no debe romper
+  // por eso (validación en el borde, no crash del bootstrap).
+  const unlockedIds = Array.isArray(unlockedRaw)
+    ? unlockedRaw.filter((id): id is string => typeof id === 'string')
+    : []
+  const counts =
+    countsRaw && typeof countsRaw === 'object' && !Array.isArray(countsRaw)
+      ? (countsRaw as Record<string, number>)
+      : {}
   const candidates = legacyClaimsFromState({ unlockedIds, counts, activationLocalDate })
   const result = await deps.claimRepo.claimIfAbsent(candidates)
   return { activationLocalDate, inserted: result.inserted.length, reusedActivation: existing !== null }

@@ -11,27 +11,51 @@ const dbMock = vi.hoisted(() => {
     added: {} as Record<string, unknown[]>,
     updates: [] as Array<{ table: string; id: number; changes: Record<string, unknown> }>,
   }
+  const table = (name: string) => ({
+    toArray: async () => state.rows[name] ?? [],
+    get: async (key: unknown) =>
+      (state.rows[name] ?? []).find((r) => {
+        const row = r as { id?: unknown; key?: unknown }
+        return row.id === key || row.key === key
+      }),
+    put: async (row: unknown) => {
+      const list = [...(state.rows[name] ?? [])]
+      const target = row as { id?: unknown; key?: unknown }
+      const index = list.findIndex((r) => {
+        const existing = r as { id?: unknown; key?: unknown }
+        return target.id !== undefined ? existing.id === target.id : existing.key === target.key
+      })
+      if (index >= 0) list[index] = row
+      else list.push(row)
+      state.rows[name] = list
+    },
+    update: async (id: number, changes: Record<string, unknown>) => {
+      state.updates.push({ table: name, id, changes })
+    },
+    delete: async (key: unknown) => {
+      state.rows[name] = (state.rows[name] ?? []).filter((r) => {
+        const row = r as { id?: unknown; key?: unknown }
+        return row.id !== key && row.key !== key
+      })
+    },
+    clear: async () => {
+      state.cleared.push(name)
+      state.rows[name] = []
+    },
+    bulkAdd: async (rows: unknown[]) => {
+      state.added[name] = rows
+      state.rows[name] = rows
+    },
+    bulkPut: async (rows: unknown[]) => {
+      state.added[name] = rows
+      state.rows[name] = [...(state.rows[name] ?? []), ...rows]
+    },
+  })
   const db = {
     verno: 17,
-    table: (name: string) => ({
-      toArray: async () => state.rows[name] ?? [],
-      get: async (id: number) => (state.rows[name] ?? []).find((r) => (r as { id: number }).id === id),
-      update: async (id: number, changes: Record<string, unknown>) => {
-        state.updates.push({ table: name, id, changes })
-      },
-      clear: async () => {
-        state.cleared.push(name)
-        state.rows[name] = []
-      },
-      bulkAdd: async (rows: unknown[]) => {
-        state.added[name] = rows
-        state.rows[name] = rows
-      },
-      bulkPut: async (rows: unknown[]) => {
-        state.added[name] = rows
-        state.rows[name] = [...(state.rows[name] ?? []), ...rows]
-      },
-    }),
+    table,
+    meta: table('meta'),
+    achievementClaims: table('achievementClaims'),
     transaction: async (
       _mode: string,
       _tables: unknown,
@@ -154,7 +178,9 @@ describe('backup (F112 §6)', () => {
       backupWith({ workouts: [{ id: 1 }], meta: [{ key: 'a', value: '1' }] }),
     )
     expect(count).toBe(2)
-    expect(dbMock.state.cleared).toEqual(['workouts', 'meta', 'prs'])
+    // Un backup con meta (aunque sin logros) reemplaza también los claims: los
+    // locales serían de otra instalación (F158/T4).
+    expect(dbMock.state.cleared).toEqual(['workouts', 'meta', 'achievementClaims', 'prs'])
     expect(dbMock.state.added['workouts']).toEqual([{ id: 1 }])
   })
 
