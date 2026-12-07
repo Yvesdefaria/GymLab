@@ -12,6 +12,7 @@ import {
   type AchievementFilter,
 } from '@/domain/achievements'
 import type { AchievementProgress } from '@/domain/achievementProgress'
+import type { CycleProgress } from '@/domain/achievementClaims'
 import type { AppLanguage } from '@/domain/onboarding'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
@@ -25,6 +26,8 @@ interface AchievementsPageProps {
   counts: Record<string, number>
   // Progreso en vivo de las 36 barras unificadas (F95.3, F109.1), una por logro.
   progress: Record<string, AchievementProgress>
+  // F158/T6: progreso del ciclo actual de los logros repetibles.
+  cycleProgress?: Record<string, CycleProgress>
   // Variante de chapa vigente por logro desbloqueado (F95.1), si concedió alguna.
   variants?: Record<string, string>
 }
@@ -38,6 +41,7 @@ export const AchievementsPage = ({
   unlockedIds,
   counts,
   progress,
+  cycleProgress,
   variants,
 }: AchievementsPageProps) => {
   const { t, i18n } = useTranslation()
@@ -147,6 +151,7 @@ export const AchievementsPage = ({
                       unlocked
                       count={counts[a.id] ?? 0}
                       progress={progress[a.id]}
+                      cycle={cycleProgress?.[a.id]}
                       variant={variants?.[a.id]}
                       lang={lang}
                       dataTour={a.id === firstRenderedId ? 'logros-medalla' : undefined}
@@ -171,6 +176,7 @@ export const AchievementsPage = ({
                       unlocked={false}
                       count={0}
                       progress={progress[a.id]}
+                      cycle={cycleProgress?.[a.id]}
                       lang={lang}
                       dataTour={a.id === firstRenderedId ? 'logros-medalla' : undefined}
                       onOpen={() => openDetail(a)}
@@ -189,6 +195,7 @@ export const AchievementsPage = ({
           unlocked={unlockedIds.includes(selected.id)}
           count={counts[selected.id] ?? 0}
           progress={progress[selected.id]}
+          cycle={cycleProgress?.[selected.id]}
           variant={variants?.[selected.id]}
           lang={lang}
           onClose={closeDetail}

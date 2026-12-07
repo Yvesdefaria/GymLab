@@ -6,7 +6,7 @@ import { AchievementsPage } from './AchievementsPage'
 // Galería de logros: consume la capa única de datos (progreso y meta ya
 // compartidos con el host global) para no repetir el scan de series completadas.
 export const AchievementsRoute = () => {
-  const { savedIds, counts, progress, collectibles } = useAchievementProgress()
+  const { savedIds, counts, progress, cycleProgress, collectibles } = useAchievementProgress()
 
   // Variante vigente por logro (la última concedida), para la galería.
   const variants = useMemo(() => latestVariants(collectibles), [collectibles])
@@ -16,6 +16,7 @@ export const AchievementsRoute = () => {
       unlockedIds={savedIds}
       counts={counts}
       progress={progress}
+      cycleProgress={cycleProgress}
       variants={variants}
     />
   )

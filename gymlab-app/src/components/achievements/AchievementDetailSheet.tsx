@@ -1,11 +1,13 @@
 // F132.4: detalle de un logro en bottom sheet (solo lectura). El metal, el
 // estado y la variante viajan en el subtítulo; la barra es informativa y no
-// duplica el contrato data-progress de la tarjeta.
+// duplica el contrato data-progress de la tarjeta. F158/T6: un repetible
+// muestra su ciclo actual y cada cuánto se puede volver a ganar.
 import { useTranslation } from 'react-i18next'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { AchievementMedal } from './AchievementMedal'
 import { ACHIEVEMENT_TIERS, type Achievement } from '@/domain/achievements'
+import { REPEAT_POLICIES, type CycleProgress } from '@/domain/achievementClaims'
 import type { AchievementProgress } from '@/domain/achievementProgress'
 import type { AppLanguage } from '@/domain/onboarding'
 import { formatNumber } from '@/lib/intl'
@@ -15,6 +17,7 @@ interface AchievementDetailSheetProps {
   unlocked: boolean
   count: number
   progress?: AchievementProgress
+  cycle?: CycleProgress
   variant?: string
   lang: AppLanguage
   onClose: () => void
@@ -25,6 +28,7 @@ export const AchievementDetailSheet = ({
   unlocked,
   count,
   progress,
+  cycle,
   variant,
   lang,
   onClose,
@@ -38,8 +42,24 @@ export const AchievementDetailSheet = ({
   const subtitle = [t(`achievements.tier.${tier}` as never), state, variantLabel]
     .filter(Boolean)
     .join(' · ')
-  const hasProgress = progress !== undefined && progress.target > 0
-  const pct = hasProgress ? Math.min(100, (progress.current / progress.target) * 100) : 0
+  const shown = cycle ?? progress
+  const hasProgress = shown !== undefined && shown.target > 0
+  const pct = hasProgress ? Math.min(100, (shown.current / shown.target) * 100) : 0
+
+  // Intervalo de repetición (F158/T6): período de la política o bloque de racha.
+  const policy = REPEAT_POLICIES[achievement.id]
+  const repeatHint = policy
+    ? policy.kind === 'period'
+      ? t('achievements.detail.repeatPeriod', {
+          cycle: t(`achievements.cycleUnit.${policy.unit}` as never),
+        })
+      : t(
+          policy.unit === 'week'
+            ? 'achievements.detail.repeatRunWeeks'
+            : 'achievements.detail.repeatRunDays',
+          { count: policy.blockSize },
+        )
+    : null
 
   return (
     <BottomSheet
@@ -61,17 +81,22 @@ export const AchievementDetailSheet = ({
 
       {hasProgress && (
         <div className="mt-3 border-t border-border/40 pt-2">
+          {cycle && (
+            <p className="text-xs font-semibold text-fg">{t(cycle.labelKey as never)}</p>
+          )}
           <div className="h-[2px] overflow-hidden rounded-full bg-border/30" aria-hidden>
             <div className="h-full rounded-full bg-cta" style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-1 text-xs text-muted">
             {t('achievements.progress.count', {
-              current: formatNumber(progress.current, lang),
-              target: formatNumber(progress.target, lang),
+              current: formatNumber(shown.current, lang),
+              target: formatNumber(shown.target, lang),
             })}
           </p>
         </div>
       )}
+
+      {repeatHint && <p className="mt-2 text-xs text-muted">{repeatHint}</p>}
 
       {count > 0 && (
         <p className="mt-2 text-xs text-gold-bright">

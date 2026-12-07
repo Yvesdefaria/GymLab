@@ -28,6 +28,19 @@
     },
     detail: {
       condition: 'Condition',
+      repeatPeriod: 'Can be earned once per {{cycle}}',
+      repeatRunWeeks: 'Can be earned again every {{count}} weeks',
+      repeatRunDays: 'Can be earned again every {{count}} days',
+    },
+    cycle: {
+      day: 'Today',
+      week: 'This week',
+      month: 'This month',
+    },
+    cycleUnit: {
+      day: 'day',
+      week: 'week',
+      month: 'month',
     },
     tier: {
       bronze: 'Bronze',

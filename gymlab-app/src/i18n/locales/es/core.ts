@@ -28,6 +28,19 @@
     },
     detail: {
       condition: 'Condición',
+      repeatPeriod: 'Se puede ganar una vez por {{cycle}}',
+      repeatRunWeeks: 'Se puede volver a ganar cada {{count}} semanas',
+      repeatRunDays: 'Se puede volver a ganar cada {{count}} días',
+    },
+    cycle: {
+      day: 'Hoy',
+      week: 'Esta semana',
+      month: 'Este mes',
+    },
+    cycleUnit: {
+      day: 'día',
+      week: 'semana',
+      month: 'mes',
     },
     tier: {
       bronze: 'Bronce',

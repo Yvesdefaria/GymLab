@@ -1,9 +1,11 @@
 // F132.4: tarjeta de la vitrina de logros. Toda la superficie es un botón de
 // 96 px que abre el detalle; conserva el contrato de progreso de F95.3
-// (role=progressbar + data-progress + etiqueta «1 de 50» visible).
+// (role=progressbar + data-progress + etiqueta «1 de 50» visible). F158/T6: un
+// logro repetible muestra el progreso del ciclo ACTUAL, no el máximo histórico.
 import { useTranslation } from 'react-i18next'
 import { AchievementMedal } from './AchievementMedal'
 import type { Achievement } from '@/domain/achievements'
+import type { CycleProgress } from '@/domain/achievementClaims'
 import type { AchievementProgress } from '@/domain/achievementProgress'
 import type { AppLanguage } from '@/domain/onboarding'
 import { formatNumber } from '@/lib/intl'
@@ -13,6 +15,8 @@ interface AchievementTileProps {
   unlocked: boolean
   count: number
   progress?: AchievementProgress
+  // Progreso del ciclo en curso (solo logros repetibles).
+  cycle?: CycleProgress
   variant?: string
   lang: AppLanguage
   // Ancla opcional del tour (solo la primera tarjeta renderizada la recibe).
@@ -25,6 +29,7 @@ export const AchievementTile = ({
   unlocked,
   count,
   progress,
+  cycle,
   variant,
   lang,
   dataTour,
@@ -32,9 +37,11 @@ export const AchievementTile = ({
 }: AchievementTileProps) => {
   const { t } = useTranslation()
   // Sin target no hay señal de avance (p. ej. guías sin catálogo): no se pinta
-  // una barra vacía ni un «0 de 0» que finja progreso.
-  const hasProgress = progress !== undefined && progress.target > 0
-  const pct = hasProgress ? Math.min(100, (progress.current / progress.target) * 100) : 0
+  // una barra vacía ni un «0 de 0» que finja progreso. El ciclo gana al
+  // histórico cuando el logro es repetible.
+  const shown = cycle ?? progress
+  const hasProgress = shown !== undefined && shown.target > 0
+  const pct = hasProgress ? Math.min(100, (shown.current / shown.target) * 100) : 0
 
   return (
     <div className="relative min-h-[96px]">
@@ -74,17 +81,18 @@ export const AchievementTile = ({
               role="progressbar"
               data-progress={achievement.id}
               aria-label={t(achievement.titleKey as never)}
-              aria-valuenow={progress.current}
+              aria-valuenow={shown.current}
               aria-valuemin={0}
-              aria-valuemax={progress.target}
+              aria-valuemax={shown.target}
               className="mt-2 block h-[2px] overflow-hidden rounded-full bg-border/30"
             >
               <span className="block h-full rounded-full bg-cta" style={{ width: `${pct}%` }} />
             </span>
             <span className="mt-1 block text-[9px] tabular-nums text-muted">
+              {cycle && `${t(cycle.labelKey as never)} · `}
               {t('achievements.progress.count', {
-                current: formatNumber(progress.current, lang),
-                target: formatNumber(progress.target, lang),
+                current: formatNumber(shown.current, lang),
+                target: formatNumber(shown.target, lang),
               })}
             </span>
           </>

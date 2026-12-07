@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { i18n } from '@/i18n'
 import { AchievementTile } from '@/components/achievements/AchievementTile'
+import { AchievementDetailSheet } from '@/components/achievements/AchievementDetailSheet'
 import type { Achievement } from '@/domain/achievements'
 
 const ACH: Achievement = {
@@ -13,6 +14,21 @@ const ACH: Achievement = {
   titleKey: 'achievements.items.primerPaso.title',
   descriptionKey: 'achievements.items.primerPaso.desc',
   icon: 'Footprints',
+}
+
+const REPEATABLE: Achievement = {
+  id: 'volumen-semanal',
+  titleKey: 'achievements.items.volumenSemanal.title',
+  descriptionKey: 'achievements.items.volumenSemanal.desc',
+  icon: 'Dumbbell',
+  conditionKey: 'achievements.items.volumenSemanal.condition',
+}
+
+const CONSISTENCY: Achievement = {
+  id: 'consistencia-4s',
+  titleKey: 'achievements.items.constancia4s.title',
+  descriptionKey: 'achievements.items.constancia4s.desc',
+  icon: 'CalendarCheck',
 }
 
 beforeEach(async () => {
@@ -66,5 +82,73 @@ describe('AchievementTile', () => {
     const label = medal?.getAttribute('aria-label') ?? ''
     expect(label).toContain('bronce')
     expect(label).toContain('chapa bloqueada')
+  })
+
+  // F158/T6: un repetible pinta el ciclo actual (no el máximo histórico) y su
+  // etiqueta; el contrato data-progress/aria se conserva para el e2e.
+  it('pinta el progreso del ciclo actual en un logro repetible', () => {
+    render(
+      <AchievementTile
+        achievement={REPEATABLE}
+        unlocked
+        count={2}
+        progress={{ id: REPEATABLE.id, current: 10_000, target: 10_000, completed: true }}
+        cycle={{ unit: 'week', current: 4_000, target: 10_000, labelKey: 'achievements.cycle.week' }}
+        lang="es"
+        onOpen={() => {}}
+      />
+    )
+
+    const bar = document.querySelector('[data-progress="volumen-semanal"]')
+    expect(bar?.getAttribute('aria-valuenow')).toBe('4000')
+    expect(bar?.getAttribute('aria-valuemax')).toBe('10000')
+    expect(screen.getByText(/Esta semana/)).not.toBeNull()
+  })
+
+  it('no muestra etiqueta de ciclo en un logro de una sola vez', () => {
+    render(
+      <AchievementTile
+        achievement={ACH}
+        unlocked
+        count={1}
+        progress={{ id: ACH.id, current: 1, target: 1, completed: true }}
+        lang="es"
+        onOpen={() => {}}
+      />
+    )
+
+    expect(screen.queryByText(/Esta semana|Hoy|Este mes/)).toBeNull()
+    expect(screen.getByRole('progressbar')).not.toBeNull()
+  })
+
+  it('el detalle muestra el intervalo de repetición y el ×N', () => {
+    render(
+      <AchievementDetailSheet
+        achievement={REPEATABLE}
+        unlocked
+        count={2}
+        cycle={{ unit: 'week', current: 4_000, target: 10_000, labelKey: 'achievements.cycle.week' }}
+        lang="es"
+        onClose={() => {}}
+      />
+    )
+
+    expect(screen.getByText('Se puede ganar una vez por semana')).not.toBeNull()
+    expect(screen.getByText('conseguido 2 veces')).not.toBeNull()
+  })
+
+  it('el detalle de una racha muestra el bloque, no el período', () => {
+    render(
+      <AchievementDetailSheet
+        achievement={CONSISTENCY}
+        unlocked={false}
+        count={0}
+        cycle={{ unit: 'run', current: 1, target: 4, labelKey: 'achievements.cycle.week' }}
+        lang="es"
+        onClose={() => {}}
+      />
+    )
+
+    expect(screen.getByText('Se puede volver a ganar cada 4 semanas')).not.toBeNull()
   })
 })
