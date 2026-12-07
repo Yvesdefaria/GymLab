@@ -7,8 +7,7 @@ import {
   ACHIEVEMENT_COUNTS_KEY,
   UNLOCKED_ACHIEVEMENTS_KEY,
 } from '@/domain/achievementKeys'
-import type { AchievementClaimRepository } from './repositories/types'
-import type { MetaRepository } from './repositories/dexie/metaRepo'
+import type { AchievementClaimRepository, MetaRepository } from './repositories/types'
 
 export interface LegacyClaimStateInput {
   unlockedIds: string[]

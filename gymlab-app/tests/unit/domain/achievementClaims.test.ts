@@ -382,12 +382,14 @@ describe('repeatable achievement claim policy', () => {
     ).toEqual({ unit: 'week', current: 0, target: 10_000, labelKey: 'achievements.cycle.week' })
   })
 
-  it('does not report a run that started before the first eligible day', () => {
+  it('clips a run that started before the first eligible day', () => {
     const mealsFromActivation = [
       meal(1, '2026-12-30'),
       meal(2, '2026-12-31'),
       meal(3, '2027-01-01'),
     ]
+    // La activación es el 12-30, así que la primera ventana elegible es 12-31:
+    // el run se recorta y solo cuentan 12-31 y 01-01.
     expect(
       currentCycleProgress(
         'nutricion-semana',
@@ -397,6 +399,19 @@ describe('repeatable achievement claim policy', () => {
           todayLocalDate: '2027-01-01',
         }),
       ),
+    ).toEqual({ unit: 'run', current: 2, target: 7, labelKey: 'achievements.cycle.day' })
+  })
+
+  it('does not report a run that ended before the eligible window', () => {
+    expect(
+      currentCycleProgress(
+        'nutricion-semana',
+        facts({
+          activationLocalDate: '2026-12-30',
+          meals: [meal(1, '2026-12-28'), meal(2, '2026-12-29')],
+          todayLocalDate: '2027-01-02',
+        }),
+      ),
     ).toEqual({ unit: 'run', current: 0, target: 7, labelKey: 'achievements.cycle.day' })
   })
 
@@ -404,5 +419,194 @@ describe('repeatable achievement claim policy', () => {
     const all = cycleProgressForAll(facts())
     expect(Object.keys(all).sort()).toEqual(Object.keys(REPEAT_POLICIES).sort())
     expect(all['inaugural']).toBeUndefined()
+  })
+})
+
+// Follow-ups T1.f1 y f3–f10 del review de T1: bordes que el piloto no cubría.
+describe('claim edge cases (T1 follow-ups)', () => {
+  // T1.f1: un run que empezó antes de la activación se recorta a la primera
+  // ventana elegible en vez de descartarse entero.
+  it('clips a run that started before activation at the first eligible cycle', () => {
+    const sixWeeks = [
+      workout(1, '2026-10-26'),
+      workout(2, '2026-11-02'),
+      workout(3, '2026-11-09'),
+      workout(4, '2026-11-16'),
+      workout(5, '2026-11-23'),
+      workout(6, '2026-11-30'),
+    ]
+    const candidates = evaluateClaimCandidates(
+      facts({ workouts: sixWeeks, activationLocalDate: '2026-11-01', todayLocalDate: '2026-12-31' }),
+    ).filter((candidate) => candidate.achievementId === 'consistencia-4s')
+
+    // Semanas elegibles: 11-02, 11-09, 11-16, 11-23, 11-30 → 1 bloque desde la
+    // primera elegible (no desde 10-26).
+    expect(candidates.map((c) => c.claimKey)).toEqual(['consistencia-4s:run:week:2026-11-02:1'])
+    expect(candidates[0]?.earnedLocalDate).toBe('2026-11-29')
+
+    const progress = currentCycleProgress(
+      'consistencia-4s',
+      facts({ workouts: sixWeeks, activationLocalDate: '2026-11-01', todayLocalDate: '2026-11-30' }),
+    )
+    expect(progress?.current).toBe(1)
+  })
+
+  // T1.f3: la tabla de pasos es una fila por día con «última escritura gana»;
+  // sumar filas duplicadas inventaría un claim de 10.000.
+  it('does not double-count duplicate step rows for the same day', () => {
+    const duplicated = evaluateClaimCandidates(
+      facts({
+        stepDays: [
+          { ...step(1, '2026-11-05', 5_000) },
+          { ...step(2, '2026-11-05', 5_000) },
+        ],
+        activationLocalDate: '2026-11-01',
+        todayLocalDate: '2026-11-06',
+      }),
+    )
+    expect(ids(duplicated)).not.toContain('diez-mil-dia:day:2026-11-05')
+
+    const lastWriteWins = evaluateClaimCandidates(
+      facts({
+        stepDays: [step(1, '2026-11-05', 12_000), step(2, '2026-11-05', 3_000)],
+        activationLocalDate: '2026-11-01',
+        todayLocalDate: '2026-11-06',
+      }),
+    )
+    expect(ids(lastWriteWins)).not.toContain('diez-mil-dia:day:2026-11-05')
+  })
+
+  // T1.f6: el múltiplo exacto de bloque muestra 0 hacia el próximo bloque, no
+  // el bloque recién cobrado.
+  it('shows zero toward the next block on an exact multiple', () => {
+    const fourWeeks = [1, 2, 3, 4].map((i) =>
+      workout(i, `2026-11-${String(1 + (i - 1) * 7).padStart(2, '0')}`),
+    )
+    expect(
+      currentCycleProgress(
+        'consistencia-4s',
+        facts({ workouts: fourWeeks, activationLocalDate: '2026-10-25', todayLocalDate: '2026-11-26' }),
+      )?.current,
+    ).toBe(0)
+
+    const fiveWeeks = [...fourWeeks, workout(5, '2026-11-30')]
+    expect(
+      currentCycleProgress(
+        'consistencia-4s',
+        facts({ workouts: fiveWeeks, activationLocalDate: '2026-10-25', todayLocalDate: '2026-12-01' }),
+      )?.current,
+    ).toBe(1)
+  })
+
+  // T1.f4: valores justo por debajo de la meta no generan claim.
+  it('does not claim sub-target cycles', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        workouts: [workout(1, '2026-11-05')],
+        completedSets: [set(1, 1, 9_999, 1)],
+        stepDays: [step(1, '2026-11-06', 9_999), step(2, '2026-11-07', 199_999)],
+        activationLocalDate: '2026-11-01',
+        todayLocalDate: '2026-11-30',
+      }),
+    )
+    expect(ids(candidates)).not.toContain('volumen-semanal:week:2026-11-02')
+    expect(ids(candidates)).not.toContain('diez-mil-dia:day:2026-11-06')
+    expect(ids(candidates)).not.toContain('doscientos-mil-mes:month:2026-11')
+  })
+
+  // T1.f5: la semana y el mes de activación no pagan aunque cumplan la meta.
+  it('excludes the activation week and month even when the goal is met', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        workouts: [workout(1, '2026-12-03')],
+        completedSets: [set(1, 1, 20_000, 1)],
+        stepDays: [step(1, '2026-12-10', 250_000)],
+        activationLocalDate: '2026-12-03',
+        todayLocalDate: '2026-12-31',
+      }),
+    )
+    expect(ids(candidates)).not.toContain('volumen-semanal:week:2026-11-30')
+    expect(ids(candidates)).not.toContain('doscientos-mil-mes:month:2026-12')
+
+    const eligible = evaluateClaimCandidates(
+      facts({
+        workouts: [workout(1, '2026-12-08')],
+        completedSets: [set(1, 1, 10_000, 1)],
+        activationLocalDate: '2026-12-03',
+        todayLocalDate: '2026-12-31',
+      }),
+    )
+    expect(ids(eligible)).toContain('volumen-semanal:week:2026-12-07')
+  })
+
+  // T1.f7: el set completo de repetibles, no solo una parte.
+  it('returns the full repeatable candidate set for daily and monthly cycles', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        stepDays: [step(1, '2026-11-02', 100_000), step(2, '2026-11-03', 150_000)],
+        activationLocalDate: '2026-10-01',
+        todayLocalDate: '2026-11-30',
+      }),
+    )
+      .filter((candidate) => REPEAT_POLICIES[candidate.achievementId])
+      .map((candidate) => candidate.claimKey)
+      .sort()
+
+    expect(candidates).toEqual([
+      'diez-mil-dia:day:2026-11-02',
+      'diez-mil-dia:day:2026-11-03',
+      'doscientos-mil-mes:month:2026-11',
+    ])
+  })
+
+  // T1.f8: bordes de calendario (semana que cruza el año, mes de 31 días y
+  // febrero bisiesto).
+  it('handles calendar boundaries', () => {
+    const weekAcrossYear = evaluateClaimCandidates(
+      facts({
+        workouts: [workout(1, '2027-01-01')],
+        completedSets: [set(1, 1, 10_000, 1)],
+        activationLocalDate: '2026-12-01',
+        todayLocalDate: '2027-01-05',
+      }),
+    )
+    expect(ids(weekAcrossYear)).toContain('volumen-semanal:week:2026-12-28')
+
+    const december = evaluateClaimCandidates(
+      facts({
+        stepDays: [step(1, '2026-12-10', 200_000)],
+        activationLocalDate: '2026-11-15',
+        todayLocalDate: '2027-01-05',
+      }),
+    ).find((candidate) => candidate.claimKey === 'doscientos-mil-mes:month:2026-12')
+    expect(december?.earnedLocalDate).toBe('2026-12-31')
+
+    const leapFebruary = evaluateClaimCandidates(
+      facts({
+        stepDays: [step(1, '2028-02-10', 200_000)],
+        activationLocalDate: '2027-12-01',
+        todayLocalDate: '2028-03-01',
+      }),
+    ).find((candidate) => candidate.claimKey === 'doscientos-mil-mes:month:2028-02')
+    expect(leapFebruary?.earnedLocalDate).toBe('2028-02-29')
+  })
+
+  // T1.f9: entradas vacías no inventan candidatos ni progreso.
+  it('returns nothing for empty inputs', () => {
+    expect(evaluateClaimCandidates(facts())).toEqual([])
+    expect(currentCycleProgress('diez-mil-dia', facts())?.current).toBe(0)
+    expect(currentCycleProgress('consistencia-4s', facts())?.current).toBe(0)
+    expect(currentCycleProgress('nutricion-semana', facts())?.current).toBe(0)
+  })
+
+  // T1.f10: la racha semanal a mitad de semana sigue contando la anterior.
+  it('keeps the weekly run alive mid-week', () => {
+    const threeWeeks = [workout(1, '2026-11-09'), workout(2, '2026-11-16'), workout(3, '2026-11-23')]
+    expect(
+      currentCycleProgress(
+        'consistencia-4s',
+        facts({ workouts: threeWeeks, activationLocalDate: '2026-11-01', todayLocalDate: '2026-12-01' }),
+      )?.current,
+    ).toBe(3)
   })
 })

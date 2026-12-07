@@ -30,6 +30,7 @@ import type {
   PeriodizationPlanRow,
   ProgressPhotoEntry,
   AchievementClaimRow,
+  MetaRow,
 } from '@/domain/types'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { RoutineDraft, RoutineDayDraft, RoutineItemDraft } from '@/domain/routineDraftPayload'
@@ -128,6 +129,15 @@ export interface ActiveProgramRepository {
   set(program: Omit<ActiveProgram, 'id'>): Promise<number>
   setDeload(deloadActive: boolean, deloadUntil?: string | null): Promise<unknown>
   clear(): Promise<unknown>
+}
+
+// Pares clave/valor de metadatos internos (seed, ajustes, flags de logros).
+export interface MetaRepository {
+  get(key: string): Promise<MetaRow | undefined>
+  set(key: string, value: string): Promise<unknown>
+  // Variantes tipadas: guardan/leen JSON serializado, con fallback en error.
+  getJson<T>(key: string, fallback: T): Promise<T>
+  setJson<T>(key: string, value: T): Promise<unknown>
 }
 
 // Registro de récords personales por ejercicio y cantidad de repeticiones.

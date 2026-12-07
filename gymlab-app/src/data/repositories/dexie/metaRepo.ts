@@ -1,15 +1,10 @@
 // Pares clave/valor para metadatos internos (p.ej. versión de seed y flags).
-import type { MetaRow } from '@/domain/types'
+// El contrato vive en ./types (T3.f1); se re-exporta por compatibilidad.
+import type { MetaRepository } from '../types'
 import { db } from './db'
 import { logger } from '@/lib/logger'
 
-export interface MetaRepository {
-  get(key: string): Promise<MetaRow | undefined>
-  set(key: string, value: string): Promise<unknown>
-  // Variantes tipadas: guardan/leen JSON serializado, con fallback en error.
-  getJson<T>(key: string, fallback: T): Promise<T>
-  setJson<T>(key: string, value: T): Promise<unknown>
-}
+export type { MetaRepository }
 
 export const metaRepo: MetaRepository = {
   get: (key) => db.meta.get(key),

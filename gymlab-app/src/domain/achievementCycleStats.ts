@@ -26,11 +26,16 @@ export const volumeByWeek = (
   return byWeek
 }
 
+// Una fila por día es el contrato de `dailySteps` (upsert con última escritura
+// gana): ante filas duplicadas gana la de id mayor, nunca la suma (T1.f3).
 export const stepsByDay = (stepDays: DailyStepsEntry[]): Map<string, number> => {
-  const byDay = new Map<string, number>()
+  const latest = new Map<string, DailyStepsEntry>()
   for (const day of stepDays) {
-    byDay.set(day.localDate, (byDay.get(day.localDate) ?? 0) + day.steps)
+    const current = latest.get(day.localDate)
+    if (!current || day.id >= current.id) latest.set(day.localDate, day)
   }
+  const byDay = new Map<string, number>()
+  for (const [date, day] of latest) byDay.set(date, day.steps)
   return byDay
 }
 

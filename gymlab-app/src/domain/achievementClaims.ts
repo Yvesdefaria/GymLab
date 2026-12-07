@@ -3,7 +3,7 @@
 // garantiza que esa clave se persiste una sola vez. Sin Dexie, React ni reloj.
 import { ACHIEVEMENTS } from './achievements'
 import { progressForAll, type AchievementStats } from './achievementProgress'
-import { addLocalDays, weekStartKey } from './dates'
+import { addLocalDays, diffLocalDays, weekStartKey } from './dates'
 import {
   currentRunLength,
   maximalRuns,
@@ -208,6 +208,18 @@ const runDates = (policy: Extract<RepeatPolicy, { kind: 'run' }>, facts: ClaimEv
     ? qualifyingWeekStarts(facts.workouts)
     : qualifyingMealDates(facts.meals)
 
+// T1.f1: un run que empezó antes de la activación se recorta a la primera
+// ventana elegible en vez de descartarse entero (los bloques previos no se pagan).
+const clipToEligible = (
+  run: { start: string; end: string; length: number },
+  firstEligible: string,
+  gapDays: number,
+): { start: string; end: string; length: number } => {
+  if (run.start >= firstEligible) return run
+  const length = Math.floor(diffLocalDays(firstEligible, run.end) / gapDays) + 1
+  return { start: firstEligible, end: run.end, length }
+}
+
 const runCandidates = (
   achievementId: string,
   policy: Extract<RepeatPolicy, { kind: 'run' }>,
@@ -216,9 +228,9 @@ const runCandidates = (
   const first = firstEligibleStart(policy, facts.activationLocalDate)
   const gapDays = policy.unit === 'week' ? 7 : 1
   const unitDays = policy.unit === 'week' ? 7 : 1
-  const runs = maximalRuns(runDates(policy, facts), gapDays).filter(
-    (run) => run.start >= first,
-  )
+  const runs = maximalRuns(runDates(policy, facts), gapDays)
+    .filter((run) => run.end >= first)
+    .map((run) => clipToEligible(run, first, gapDays))
 
   const candidates: AchievementClaimCandidate[] = []
   for (const run of runs) {
@@ -310,11 +322,16 @@ export const currentCycleProgress = (
   const length = currentRunLength(dates, gapDays, facts.todayLocalDate)
   const runs = maximalRuns(dates, gapDays)
   const last = runs[runs.length - 1]
-  const eligible = last !== undefined && last.start >= firstEligible
-  const remainder = length === 0 || !eligible ? 0 : length % policy.blockSize || policy.blockSize
+  // El progreso del ciclo usa la misma ventana elegible que los claims (T1.f1/f2)
+  // y muestra 0 hacia el próximo bloque cuando el múltiplo es exacto (T1.f6).
+  const eligibleLength =
+    length === 0 || !last || last.end < firstEligible
+      ? 0
+      : clipToEligible(last, firstEligible, gapDays).length
+  const current = eligibleLength === 0 ? 0 : eligibleLength % policy.blockSize
   return {
     unit: 'run',
-    current: remainder,
+    current,
     target: policy.blockSize,
     labelKey: CYCLE_LABEL_KEY[policy.unit],
   }
