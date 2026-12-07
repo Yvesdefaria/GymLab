@@ -59,9 +59,22 @@ export const mergeCollectibles = (prev: Collectible[], next: Collectible[]): Col
   return merged
 }
 
+// Delta de variantes entre dos conjuntos: las nuevas de `next` (F158/T5, movido
+// desde el reconcile porque las chapas se derivan de los claims).
+export const newCollectibleDelta = (
+  prev: readonly Collectible[],
+  next: readonly Collectible[],
+): Collectible[] => {
+  const seen = new Set(prev.map((c) => `${c.achievementId}:${c.variantId}`))
+  return next.filter((c) => !seen.has(`${c.achievementId}:${c.variantId}`))
+}
+
 // Variante vigente de un logro: la última concedida (el array se conserva en
 // orden de concesión). undefined si no tiene ninguna.
-export const latestCollectible = (collectibles: Collectible[], achievementId: string): Collectible | undefined => {
+export const latestCollectible = (
+  collectibles: Collectible[],
+  achievementId: string,
+): Collectible | undefined => {
   for (let i = collectibles.length - 1; i >= 0; i--) {
     if (collectibles[i].achievementId === achievementId) return collectibles[i]
   }

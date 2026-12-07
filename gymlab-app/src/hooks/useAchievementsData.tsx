@@ -2,9 +2,10 @@
 // liveQueries —incluido el scan en streaming de series completadas (F91)— y
 // deriva stats/progreso compartidos. La monta AppShell para que el host global
 // y /logros (y perfil/pasos) lean la misma fuente sin repetir el scan.
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  achievementClaimRepo,
   activeProgramRepo,
   bodyWeightRepo,
   exerciseRepo,
@@ -17,6 +18,7 @@ import {
   workoutRepo,
   workoutSetRepo,
 } from '@/data/repositories'
+import { ensureAchievementClaimsBootstrapped } from '@/data/achievementClaimsBootstrap'
 import {
   deriveAchievementStatsCore,
   deriveAchievementStatsSteps,
@@ -25,13 +27,12 @@ import {
   type AchievementStats,
 } from '@/domain/achievementProgress'
 import { type Collectible } from '@/domain/achievements'
-import {
-  ACHIEVEMENT_COUNTS_KEY,
-  ACHIEVEMENT_SNAPSHOT_KEY,
-  COLLECTIBLES_KEY,
-  UNLOCKED_ACHIEVEMENTS_KEY,
-} from '@/domain/achievementKeys'
+import { readModelFromClaims } from '@/domain/achievementClaimReadModel'
+import { cycleProgressForAll, type CycleProgress } from '@/domain/achievementClaims'
+import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, COLLECTIBLES_KEY } from '@/domain/achievementKeys'
+import { toLocalDateStr } from '@/domain/dates'
 import type {
+  AchievementClaimRow,
   BodyWeightEntry,
   DailyStepsEntry,
   ExerciseCategory,
@@ -46,17 +47,7 @@ import { calcStreak } from '@/domain/streak'
 import { localDateOf } from '@/domain/dates'
 import { useLiveListState } from './useLiveList'
 
-// Re-export de compatibilidad: las claves viven en domain/achievementKeys para
-// que la capa de datos no dependa de hooks (F158/T3).
-export {
-  ACHIEVEMENT_COUNTS_KEY,
-  ACHIEVEMENT_SNAPSHOT_KEY,
-  COLLECTIBLES_KEY,
-  UNLOCKED_ACHIEVEMENTS_KEY,
-}
-
-const EMPTY_LIST: never[] = []
-const EMPTY_COUNTS: Record<string, number> = {}
+const EMPTY_CYCLE_PROGRESS: Record<string, CycleProgress> = {}
 
 export interface AchievementsData {
   // true cuando todas las consultas base resolvieron; el host no evalúa antes.
@@ -65,10 +56,14 @@ export interface AchievementsData {
   prs: PRRecord[]
   bestPrs: PRRecord[]
   completedSets: WorkoutSet[]
+  // F158/T5: los claims son la fuente de verdad (un claim = un logro ganado
+  // una vez); ids, contadores y chapas se derivan de acá.
+  claims: AchievementClaimRow[]
   savedIds: string[]
   counts: Record<string, number>
-  snapshot: string[]
   collectibles: Collectible[]
+  activationLocalDate: string | null
+  cycleProgress: Record<string, CycleProgress>
   stepDays: DailyStepsEntry[]
   meals: MealEntry[]
   bodyWeights: BodyWeightEntry[]
@@ -99,16 +94,11 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // .filter() streamea las filas sin materializar la tabla completa antes de filtrar.
   // El querier vive en data/workoutSetRepo (F144.5): el hook no importa `db`.
   const [completedSets, setsReady] = useLiveListState(() => workoutSetRepo.getCompleted())
-  const savedIdsRaw = useLiveQuery(
-    () => metaRepo.getJson<string[]>(UNLOCKED_ACHIEVEMENTS_KEY, []),
-    []
-  )
-  const countsRaw = useLiveQuery(
-    () => metaRepo.getJson<Record<string, number>>(ACHIEVEMENT_COUNTS_KEY, {}),
-    []
-  )
-  const snapshotRaw = useLiveQuery(
-    () => metaRepo.getJson<string[]>(ACHIEVEMENT_SNAPSHOT_KEY, []),
+  // F158/T5: claims durables; el meta legacy solo aporta la fecha de activación
+  // (escrita por el bootstrap) y las variantes concedidas antes de los claims.
+  const [claims, claimsReady] = useLiveListState(() => achievementClaimRepo.getAll())
+  const activationRaw = useLiveQuery(
+    () => metaRepo.getJson<string | null>(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, null),
     []
   )
   const collectiblesRaw = useLiveQuery(
@@ -124,10 +114,11 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // la lista completa se lee únicamente en las rutas que renderizan fotos.
   const photoCountRaw = useLiveQuery(() => progressPhotoRepo.count(), [])
 
-  const savedIds = savedIdsRaw ?? (EMPTY_LIST as string[])
-  const counts = countsRaw ?? EMPTY_COUNTS
-  const snapshot = snapshotRaw ?? (EMPTY_LIST as string[])
-  const collectibles = collectiblesRaw ?? (EMPTY_LIST as Collectible[])
+  const readModel = useMemo(
+    () => readModelFromClaims(claims, collectiblesRaw ?? []),
+    [claims, collectiblesRaw]
+  )
+  const { savedIds, counts, collectibles } = readModel
 
   // Catálogo de los ejercicios usados en series completadas (categorías para
   // cardio) y guías disponibles (target dinámico de guias-completas).
@@ -167,10 +158,23 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // R3-ready-gate (F103/T6): también espera exercises/guides — reconciliar con
   // los mapas de categorías/músculos vacíos o guideCount=0 corrompería medidas.
   const ready =
-    workoutsReady && prsReady && setsReady && savedIdsRaw !== undefined &&
-    countsRaw !== undefined && snapshotRaw !== undefined && collectiblesRaw !== undefined &&
+    workoutsReady && prsReady && setsReady && claimsReady &&
+    activationRaw !== undefined && collectiblesRaw !== undefined &&
     stepDaysReady && mealsReady && weightsReady && photoCountRaw !== undefined &&
     exercisesReady && guidesReady
+
+  // F158/T5: adopción legacy una sola vez al quedar listos los datos. Es
+  // idempotente (activación + claims), así que un remontaje no duplica.
+  useEffect(() => {
+    if (!ready) return
+    void ensureAchievementClaimsBootstrapped({
+      claimRepo: achievementClaimRepo,
+      meta: metaRepo,
+      todayLocalDate: toLocalDateStr(),
+    }).catch(() => {
+      // Best-effort: el próximo arranque reintenta con la misma frontera.
+    })
+  }, [ready])
 
   // Bag y progreso derivados una sola vez para todos los consumidores; el reloj
   // solo aporta «días desde la primera sesión» (primer-ano).
@@ -212,6 +216,21 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   )
   const progress = useMemo(() => progressForAll(stats), [stats])
 
+  // Progreso del ciclo actual (F158/T5): la galería lo pinta en T6. Sin
+  // activación todavía no hay ventana elegible.
+  const cycleProgress = useMemo(() => {
+    if (activationRaw == null) return EMPTY_CYCLE_PROGRESS
+    return cycleProgressForAll({
+      workouts,
+      completedSets,
+      stepDays,
+      meals,
+      stats,
+      activationLocalDate: activationRaw,
+      todayLocalDate: toLocalDateStr(),
+    })
+  }, [activationRaw, workouts, completedSets, stepDays, meals, stats])
+
   const value = useMemo<AchievementsData>(
     () => ({
       ready,
@@ -219,10 +238,12 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
       prs,
       bestPrs,
       completedSets,
+      claims,
       savedIds,
       counts,
-      snapshot,
       collectibles,
+      activationLocalDate: activationRaw ?? null,
+      cycleProgress,
       stepDays,
       meals,
       bodyWeights,
@@ -234,7 +255,7 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
       stats,
       progress,
     }),
-    [ready, workouts, prs, bestPrs, completedSets, savedIds, counts, snapshot, collectibles, stepDays, meals, bodyWeights, photoCountRaw, exerciseCategories, exerciseMuscles, guideCount, streak, stats, progress]
+    [ready, workouts, prs, bestPrs, completedSets, claims, savedIds, counts, collectibles, activationRaw, cycleProgress, stepDays, meals, bodyWeights, photoCountRaw, exerciseCategories, exerciseMuscles, guideCount, streak, stats, progress]
   )
 
   return (

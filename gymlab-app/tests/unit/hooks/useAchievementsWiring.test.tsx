@@ -1,52 +1,47 @@
 // @vitest-environment jsdom
-// R3-REL-002 (lote-18): la delegación del host en `persistAchievementPatch` deja
-// de estar pinneada por TEXTO en achievementsDataSource.test.ts y pasa a
-// CONDUCTA sobre el hook real: fake timers observan el debounce de 600 ms, el
-// repo espía recibe exactamente los 4 pares del patch en orden (la delegación
-// REAL corre, sin mock) y cada delta cae en su setter — variantDelta → newGranted
-// y freshIds mapeados → achievements. Un cruce de claves o de setters falla acá.
-// Es cobertura del comportamiento EXISTENTE: verde de entrada, documentado.
+// Wiring de la evaluación de logros por claims (F158/T5): el host debouncea
+// 600 ms, pide candidatos al dominio, inserta SOLO los faltantes y anuncia los
+// claims insertados (incluidas repeticiones de un logro ya desbloqueado).
+// Ya no escribe meta: contadores y chapas salen de los claims.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { AchievementStats } from '@/domain/achievementProgress'
 import type { AchievementsData } from '@/hooks/useAchievementsData'
-import type { ExerciseCategory, MuscleGroup } from '@/domain/types'
-import {
-  ACHIEVEMENT_COUNTS_KEY,
-  ACHIEVEMENT_SNAPSHOT_KEY,
-  COLLECTIBLES_KEY,
-  UNLOCKED_ACHIEVEMENTS_KEY,
-  useAchievements,
-} from '@/hooks/useAchievements'
+import type { AchievementClaimRow, ExerciseCategory, MuscleGroup } from '@/domain/types'
 
-// El audit de fuente pinnea `EVALUATION_DEBOUNCE_MS = 600` por texto; acá se
-// pinnea por conducta: recién a los 600 ms el effect delega las escrituras.
 const DEBOUNCE_MS = 600
 
-// Fixture compartido por los mocks (hoisted: corren antes de los imports).
-// unlocked ≠ snapshot y freshIds ≠ variantDelta: un misroute deja de ser
-// invisible. Referencias estables de módulo: el effect no debe re-dispararse.
 const ctx = vi.hoisted(() => {
-  const setJson = vi.fn((_key: string, _value: unknown) => Promise.resolve())
-  const patch = {
-    unlocked: ['patch-unlocked'],
-    counts: { 'patch-counts': 7 },
-    snapshot: ['patch-snapshot'],
-    collectibles: [{ achievementId: 'patch-collectible', variantId: 'oro' }],
-  }
-  const freshIds = ['fresh-1', 'fresh-2']
-  const variantDelta = [{ achievementId: 'variant-1', variantId: 'plata' }]
-  const evaluateAchievementPersistence = vi.fn(() => ({ patch, freshIds, variantDelta }))
+  const claimIfAbsent = vi.fn(async (_candidates: unknown[]) => ({
+    inserted: [] as unknown[],
+    existing: [] as unknown[],
+  }))
+  // Tabla completa simulada: el delta de chapas se calcula con una lectura
+  // fresca post-inserción (el `counts` del render puede estar viejo).
+  const claimRows: unknown[] = []
+  const getAll = vi.fn(async () => claimRows)
+  const setJson = vi.fn(() => Promise.resolve())
+  const evaluateClaimCandidates = vi.fn(() => [
+    {
+      achievementId: 'volumen-semanal',
+      claimKey: 'volumen-semanal:week:2026-12-01',
+      cycleKey: 'week:2026-12-01',
+      earnedLocalDate: '2026-12-07',
+      criteriaVersion: '1',
+    },
+  ])
   const data: AchievementsData = {
     ready: true,
     workouts: [],
     prs: [],
     bestPrs: [],
     completedSets: [],
+    claims: [],
     savedIds: [],
     counts: {},
-    snapshot: [],
     collectibles: [],
+    activationLocalDate: '2026-11-01',
+    cycleProgress: {},
     stepDays: [],
     meals: [],
     bodyWeights: [],
@@ -55,30 +50,44 @@ const ctx = vi.hoisted(() => {
     exerciseMuscles: new Map<number, MuscleGroup>(),
     guideCount: 0,
     streak: { currentStreak: 0, longestStreak: 1, lastWorkoutDate: null },
-    // El bag solo se reenvía a checkAchievements (mockeado): no hace falta derivarlo.
     stats: {} as AchievementStats,
     progress: {},
   }
-  return { setJson, patch, freshIds, variantDelta, evaluateAchievementPersistence, data }
+  return { claimIfAbsent, claimRows, getAll, setJson, evaluateClaimCandidates, data }
 })
 
-// importOriginal conserva las constantes reales de claves y solo se sobreescribe
-// el hook de datos: las escrituras del patch quedan observables en el repo espía.
+const insertedClaim = (
+  achievementId: string,
+  claimKey: string,
+  id = 1,
+): AchievementClaimRow => ({
+  id,
+  uid: `uid-${id}`,
+  achievementId,
+  claimKey,
+  cycleKey: claimKey.split(':').slice(1).join(':'),
+  earnedLocalDate: '2026-12-07',
+  criteriaVersion: '1',
+  createdAt: '2026-12-07T10:00:00.000Z',
+  updatedAt: '2026-12-07T10:00:00.000Z',
+})
+
 vi.mock('@/hooks/useAchievementsData', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/useAchievementsData')>()
   return { ...actual, useAchievementsData: () => ctx.data }
 })
 
-vi.mock('@/data/repositories', () => ({ metaRepo: { setJson: ctx.setJson } }))
-
-// La secuencia de dominio se fija: se mide el wiring del hook, no el cálculo.
-vi.mock('@/domain/achievementReconcile', () => ({
-  evaluateAchievementPersistence: ctx.evaluateAchievementPersistence,
+vi.mock('@/data/repositories', () => ({
+  achievementClaimRepo: { claimIfAbsent: ctx.claimIfAbsent, getAll: ctx.getAll },
+  metaRepo: { setJson: ctx.setJson },
 }))
 
-// Catálogo real fuera: ids fijos y mapeo observable de getAchievement.
+vi.mock('@/domain/achievementClaims', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/domain/achievementClaims')>()
+  return { ...actual, evaluateClaimCandidates: ctx.evaluateClaimCandidates }
+})
+
 vi.mock('@/domain/achievements', () => ({
-  checkAchievements: () => [...ctx.freshIds],
   getAchievement: (id: string) => ({
     id,
     titleKey: `logros.${id}`,
@@ -87,70 +96,116 @@ vi.mock('@/domain/achievements', () => ({
   }),
 }))
 
-describe('useAchievements — wiring del effect debounced (R3-REL-002)', () => {
+import { useAchievements } from '@/hooks/useAchievements'
+
+describe('useAchievements — evaluación por claims (F158/T5)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
-    // El fixture vive a nivel módulo: devolver savedIds a su valor inicial para
-    // que la firma del effect arranque igual en cada test.
+    // Fixture estable: cada test parte del mismo estado base.
+    ctx.data.ready = true
+    ctx.data.activationLocalDate = '2026-11-01'
+    ctx.data.workouts = []
+    ctx.data.photoCount = 0
     ctx.data.savedIds = []
+    ctx.data.counts = {}
+    ctx.data.collectibles = []
+    ctx.claimRows.length = 0
+    ctx.claimIfAbsent.mockResolvedValue({ inserted: [], existing: [] })
+    ctx.getAll.mockClear()
   })
 
   afterEach(() => {
-    // El repo no usa `globals: true`: RTL no auto-limpia; los timers vuelven a real.
     cleanup()
     vi.useRealTimers()
   })
 
-  it('a los 600 ms delega en persistAchievementPatch y cada delta va a su setter', () => {
-    const { result } = renderHook(() => useAchievements())
+  it('debouncea 600 ms antes de evaluar candidatos', async () => {
+    renderHook(() => useAchievements())
 
-    // (1) Debounce por conducta: el mount no escribe meta.
-    expect(ctx.setJson).not.toHaveBeenCalled()
-
-    act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
-
-    // (2) Los 4 pares del patch, en orden (la delegación REAL corrió).
-    expect(ctx.setJson.mock.calls).toEqual([
-      [UNLOCKED_ACHIEVEMENTS_KEY, ctx.patch.unlocked],
-      [ACHIEVEMENT_COUNTS_KEY, ctx.patch.counts],
-      [ACHIEVEMENT_SNAPSHOT_KEY, ctx.patch.snapshot],
-      [COLLECTIBLES_KEY, ctx.patch.collectibles],
-    ])
-    // (3) Una sola evaluación: el dueño de la secuencia corre una vez.
-    expect(ctx.evaluateAchievementPersistence).toHaveBeenCalledTimes(1)
-
-    // (4) Sin cruce de setters: las chapas nuevas al anuncio y los ids frescos
-    // (mapeados por getAchievement) acumulados en achievements.
-    expect(result.current.newGranted).toBe(ctx.variantDelta)
-    expect(result.current.achievements.map((a) => a.id)).toEqual(ctx.freshIds)
+    expect(ctx.evaluateClaimCandidates).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(DEBOUNCE_MS - 1))
+    expect(ctx.evaluateClaimCandidates).not.toHaveBeenCalled()
+    await act(async () => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(ctx.evaluateClaimCandidates).toHaveBeenCalledTimes(1)
   })
 
-  it('2ª evaluación con variantDelta vacío: no pisa el anuncio y dedupea achievements', () => {
+  it('inserta candidatos y anuncia solo los claims insertados', async () => {
+    ctx.data.counts = { 'volumen-semanal': 1 }
+    const inserted = insertedClaim('volumen-semanal', 'volumen-semanal:week:2026-12-01')
+    ctx.claimRows.push(insertedClaim('volumen-semanal', 'volumen-semanal:legacy:1', 9), inserted)
+    ctx.claimIfAbsent.mockResolvedValue({ inserted: [inserted], existing: [] })
+
+    const { result } = renderHook(() => useAchievements())
+    await act(async () => {
+      vi.advanceTimersByTime(DEBOUNCE_MS)
+    })
+
+    expect(ctx.claimIfAbsent).toHaveBeenCalledTimes(1)
+    expect(ctx.claimIfAbsent.mock.calls[0]![0]).toHaveLength(1)
+    expect(result.current.achievements.map((a) => a.id)).toEqual(['volumen-semanal'])
+    // count 1 → 2: la primera variante de chapa se anuncia.
+    expect(result.current.newGranted).toEqual([
+      { achievementId: 'volumen-semanal', variantId: 'polished' },
+    ])
+    // La verdad sale de claims: el camino viejo de meta no se escribe.
+    expect(ctx.setJson).not.toHaveBeenCalled()
+  })
+
+  it('un segundo pase sin claims nuevos no anuncia ni vuelve a insertar de más', async () => {
+    ctx.claimIfAbsent.mockResolvedValue({
+      inserted: [insertedClaim('volumen-semanal', 'volumen-semanal:week:2026-12-01')],
+      existing: [],
+    })
+
     const { result, rerender } = renderHook(() => useAchievements())
+    await act(async () => {
+      vi.advanceTimersByTime(DEBOUNCE_MS)
+    })
+    expect(result.current.achievements).toHaveLength(1)
 
-    // Primera evaluación (mismo camino que el it anterior): anuncio + 2 ids frescos.
-    act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
-    expect(ctx.evaluateAchievementPersistence).toHaveBeenCalledTimes(1)
-    expect(result.current.newGranted).toBe(ctx.variantDelta)
-    expect(result.current.achievements.map((a) => a.id)).toEqual(ctx.freshIds)
-
-    // Segunda evaluación con variantDelta VACÍO y los MISMOS freshIds: el guard
-    // de longitud no debe pisar el anuncio pendiente y el dedupe no debe
-    // acumular duplicados en achievements.
-    ctx.evaluateAchievementPersistence.mockImplementationOnce(() => ({
-      patch: ctx.patch,
-      freshIds: ctx.freshIds,
-      variantDelta: [],
-    }))
-    // savedIds cambia de array (vacío → 1 elemento): la firma del effect cambia
-    // y la 2ª evaluación se dispara sobre el MISMO hook montado.
-    ctx.data.savedIds = ['saved-1']
+    ctx.claimIfAbsent.mockResolvedValue({ inserted: [], existing: [] })
+    // Cambia un dato de la firma (fotos) para forzar la 2ª evaluación.
+    ctx.data.photoCount = 1
     rerender()
-    act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
+    await act(async () => {
+      vi.advanceTimersByTime(DEBOUNCE_MS)
+    })
 
-    expect(ctx.evaluateAchievementPersistence).toHaveBeenCalledTimes(2)
-    expect(result.current.newGranted).toBe(ctx.variantDelta)
-    expect(result.current.achievements.map((a) => a.id)).toEqual(['fresh-1', 'fresh-2'])
+    expect(ctx.evaluateClaimCandidates).toHaveBeenCalledTimes(2)
+    expect(result.current.achievements.map((a) => a.id)).toEqual(['volumen-semanal'])
+  })
+
+  it('anuncia una repetición aunque el logro ya estuviera desbloqueado', async () => {
+    ctx.data.savedIds = ['volumen-semanal']
+    ctx.data.counts = { 'volumen-semanal': 1 }
+    const repeat = insertedClaim('volumen-semanal', 'volumen-semanal:week:2026-12-08', 2)
+    ctx.claimRows.push(insertedClaim('volumen-semanal', 'volumen-semanal:legacy:1', 9), repeat)
+    ctx.claimIfAbsent.mockResolvedValue({ inserted: [repeat], existing: [] })
+
+    const { result } = renderHook(() => useAchievements())
+    await act(async () => {
+      vi.advanceTimersByTime(DEBOUNCE_MS)
+    })
+
+    // El logro ya estaba en savedIds; el claim nuevo igual se celebra.
+    expect(result.current.achievements.map((a) => a.id)).toEqual(['volumen-semanal'])
+    expect(result.current.newGranted).toEqual([
+      { achievementId: 'volumen-semanal', variantId: 'polished' },
+    ])
+  })
+
+  it('no evalúa sin activación (bootstrap pendiente)', async () => {
+    ctx.data.activationLocalDate = null
+
+    renderHook(() => useAchievements())
+    await act(async () => {
+      vi.advanceTimersByTime(DEBOUNCE_MS)
+    })
+
+    expect(ctx.evaluateClaimCandidates).not.toHaveBeenCalled()
+    expect(ctx.claimIfAbsent).not.toHaveBeenCalled()
   })
 })

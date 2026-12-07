@@ -1,5 +1,4 @@
-// Tests del dominio de logros: tiers por rareza, contador transicional
-// (veces conseguido) para las chapas-medalla estilo BO2 y evaluación de
+﻿// Tests del dominio de logros: tiers por rareza y evaluación de
 // checkAchievements sobre el stats bag (F95.3: condiciones en el mapa
 // declarativo ACHIEVEMENT_PROGRESS, no en literales sueltos).
 import { describe, expect, it } from 'vitest'
@@ -11,7 +10,6 @@ import {
   filterAchievementsByState,
   type AchievementFilter,
   type AchievementTier,
-  nextAchievementCounts,
 } from '@/domain/achievements'
 import { deriveAchievementStats, type AchievementStats } from '@/domain/achievementProgress'
 import type { ExerciseCategory, PRRecord, StreakResult, Workout, WorkoutSet } from '@/domain/types'
@@ -148,41 +146,6 @@ describe('ACHIEVEMENT_TIERS', () => {
     expect(ACHIEVEMENT_TIERS['primer-paso']).toBe('bronze')
     expect(ACHIEVEMENT_TIERS['sesiones-500']).toBe('platinum')
     expect(ACHIEVEMENT_TIERS['primer-ano']).toBe('platinum')
-  })
-})
-
-describe('nextAchievementCounts', () => {
-  it('cuenta 1 para logros recién conseguidos y devuelve el snapshot nuevo', () => {
-    const prev = { counts: {}, snapshot: [] }
-    const next = nextAchievementCounts(prev, ['primer-paso', 'inaugural'])
-    expect(next.counts).toEqual({ 'primer-paso': 1, inaugural: 1 })
-    expect(next.snapshot).toEqual(['primer-paso', 'inaugural'])
-  })
-
-  it('no infla el contador si el logro sigue conseguido', () => {
-    const prev = {
-      counts: { 'primer-paso': 1, inaugural: 1 },
-      snapshot: ['primer-paso', 'inaugural'],
-    }
-    const next = nextAchievementCounts(prev, ['primer-paso', 'inaugural', 'racha-4'])
-    expect(next.counts).toEqual({ 'primer-paso': 1, inaugural: 1, 'racha-4': 1 })
-  })
-
-  it('suma otra vez cuando un logro vuelve a conseguirse tras perderse', () => {
-    const prev = {
-      counts: { 'volumen-semanal': 1 },
-      snapshot: [], // la semana desapareció y volvió a superarse
-    }
-    const next = nextAchievementCounts(prev, ['volumen-semanal'])
-    expect(next.counts['volumen-semanal']).toBe(2)
-  })
-
-  it('mantiene contadores previos y no muta el estado pasado', () => {
-    const prev = { counts: { inaugural: 3 }, snapshot: ['inaugural'] }
-    const next = nextAchievementCounts(prev, ['primer-paso'])
-    expect(next.counts).toEqual({ inaugural: 3, 'primer-paso': 1 })
-    expect(prev.counts).toEqual({ inaugural: 3 })
-    expect(prev.snapshot).toEqual(['inaugural'])
   })
 })
 

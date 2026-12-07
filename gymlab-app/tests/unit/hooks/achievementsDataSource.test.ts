@@ -52,11 +52,23 @@ describe('capa única de datos de logros', () => {
     expect(hook).not.toMatch(/useLiveQuery/)
     expect(hook).not.toMatch(/@\/data\/repositories\/dexie\/db/)
     expect(hook).toContain('EVALUATION_DEBOUNCE_MS = 600')
-    // La reconciliación sigue siendo dueña de las escrituras meta solo-si-cambió:
-    // la secuencia completa vive en evaluateAchievementPersistence (R3-T5-1). La
-    // delegación en persistAchievementPatch y el destino de cada delta se cubren
-    // por conducta en useAchievementsWiring.test.tsx (R3-REL-002).
-    expect(hook).toContain('evaluateAchievementPersistence')
+    // F158/T5: la evaluación pide candidatos y persiste claims; el camino viejo
+    // de escritura de meta (unlocked/counts/snapshot) ya no existe.
+    expect(hook).toContain('evaluateClaimCandidates')
+    expect(hook).toContain('claimIfAbsent')
+    expect(hook).not.toContain('evaluateAchievementPersistence')
+    expect(hook).not.toMatch(/ACHIEVEMENT_SNAPSHOT_KEY|UNLOCKED_ACHIEVEMENTS_KEY/)
+  })
+
+  it('el proveedor deriva ids, contadores y chapas de los claims (F158/T5)', () => {
+    const provider = readSource(PROVIDER)
+
+    expect(provider).toContain('achievementClaimRepo.getAll')
+    expect(provider).toContain('readModelFromClaims')
+    expect(provider).toContain('ensureAchievementClaimsBootstrapped')
+    expect(provider).toContain('cycleProgressForAll')
+    // Las claves legacy ya no son fuente del read model.
+    expect(provider).not.toMatch(/UNLOCKED_ACHIEVEMENTS_KEY|ACHIEVEMENT_COUNTS_KEY|ACHIEVEMENT_SNAPSHOT_KEY/)
   })
 
   it('/logros consume la capa única sin declarar consultas propias', () => {

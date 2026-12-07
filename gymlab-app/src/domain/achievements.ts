@@ -64,28 +64,6 @@ export const ACHIEVEMENT_TIERS: Record<string, AchievementTier> = {
   'pasos-50km': 'silver',
 }
 
-export interface AchievementCountsState {
-  counts: Record<string, number>
-  snapshot: string[]
-}
-
-// Contador «veces conseguido» de las chapas: incrementa +1 cada logro que
-// pasa de no estando en el snapshot previo a estarlo en la evaluación actual
-// (transición no-cumplido → cumplido). El snapshot se actualiza a earnedIds
-// para no inflar el contador en evaluaciones repetidas del mismo estado.
-export const nextAchievementCounts = (
-  prev: AchievementCountsState,
-  earnedIds: string[]
-): AchievementCountsState => {
-  const counts = { ...prev.counts }
-  for (const id of earnedIds) {
-    if (!prev.snapshot.includes(id)) {
-      counts[id] = (counts[id] ?? 0) + 1
-    }
-  }
-  return { counts, snapshot: [...earnedIds] }
-}
-
 export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'primer-paso',
@@ -239,7 +217,7 @@ export const STEP_ACHIEVEMENT_IDS = [
 
 // Re-export de las variantes de chapa (F95.1) desde el módulo de dominio de
 // logros: la concesión vive en su propio archivo para respetar el cap de
-// ~200 líneas, pero el API público se mantiene junto a nextAchievementCounts.
+// ~200 líneas, pero el API público se mantiene junto al catálogo.
 export {
   ACHIEVEMENT_VARIANTS,
   grantedCollectibles,

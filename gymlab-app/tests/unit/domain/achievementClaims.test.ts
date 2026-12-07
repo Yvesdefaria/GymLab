@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   currentCycleProgress,
+  cycleProgressForAll,
   evaluateClaimCandidates,
   REPEAT_POLICIES,
   type ClaimEvaluationFacts,
@@ -334,5 +335,74 @@ describe('repeatable achievement claim policy', () => {
 
   it('returns null for one-time achievements', () => {
     expect(currentCycleProgress('inaugural', facts())).toBeNull()
+  })
+
+  // T1.f2: el progreso visible no puede prometer un award que la elegibilidad
+  // todavía no permite (día/semana/mes de activación).
+  it('does not report progress for periods before the first eligible cycle', () => {
+    const activationDay = facts({
+      activationLocalDate: '2026-12-30',
+      stepDays: [step(1, '2026-12-30', 12_000)],
+      todayLocalDate: '2026-12-30',
+    })
+    expect(currentCycleProgress('diez-mil-dia', activationDay)).toEqual({
+      unit: 'day',
+      current: 0,
+      target: 10_000,
+      labelKey: 'achievements.cycle.day',
+    })
+    expect(
+      currentCycleProgress(
+        'doscientos-mil-mes',
+        facts({
+          activationLocalDate: '2026-12-30',
+          stepDays: [step(1, '2026-12-30', 250_000)],
+          todayLocalDate: '2026-12-30',
+        }),
+      ),
+    ).toEqual({
+      unit: 'month',
+      current: 0,
+      target: 200_000,
+      labelKey: 'achievements.cycle.month',
+    })
+
+    // Semana de activación: aunque el volumen cumpla la meta, la primera semana
+    // elegible es la siguiente.
+    expect(
+      currentCycleProgress(
+        'volumen-semanal',
+        facts({
+          activationLocalDate: '2026-12-30',
+          workouts: [workout(1, '2026-12-30')],
+          completedSets: [set(1, 1, 20_000, 1)],
+          todayLocalDate: '2026-12-31',
+        }),
+      ),
+    ).toEqual({ unit: 'week', current: 0, target: 10_000, labelKey: 'achievements.cycle.week' })
+  })
+
+  it('does not report a run that started before the first eligible day', () => {
+    const mealsFromActivation = [
+      meal(1, '2026-12-30'),
+      meal(2, '2026-12-31'),
+      meal(3, '2027-01-01'),
+    ]
+    expect(
+      currentCycleProgress(
+        'nutricion-semana',
+        facts({
+          activationLocalDate: '2026-12-30',
+          meals: mealsFromActivation,
+          todayLocalDate: '2027-01-01',
+        }),
+      ),
+    ).toEqual({ unit: 'run', current: 0, target: 7, labelKey: 'achievements.cycle.day' })
+  })
+
+  it('reports progress for every repeatable and only those', () => {
+    const all = cycleProgressForAll(facts())
+    expect(Object.keys(all).sort()).toEqual(Object.keys(REPEAT_POLICIES).sort())
+    expect(all['inaugural']).toBeUndefined()
   })
 })

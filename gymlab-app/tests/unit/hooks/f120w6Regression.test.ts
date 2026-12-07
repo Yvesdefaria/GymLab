@@ -20,10 +20,9 @@ describe('F120/W6 — advisories de código', () => {
   it('R3-stale-now: el host recomputa daysSinceFirstWorkout con now fresco al evaluar', () => {
     const hook = readSource('hooks/useAchievements.ts')
     // La evaluación no puede consumir el stats memoizado con el `now` congelado:
-    // inyecta el reloj actual al llamar a checkAchievements.
-    expect(hook).toContain('checkAchievements({')
+    // inyecta el reloj actual al pedir candidatos de claim (F158/T5).
+    expect(hook).toContain('evaluateClaimCandidates({')
     expect(hook).toMatch(/daysSinceFirstWorkout\(workouts, new Date\(\)\)/)
-    expect(hook).not.toMatch(/checkAchievements\(stats\)/)
   })
 
   it('R3-ready-gate: el gate del proveedor espera exercises y guides', () => {

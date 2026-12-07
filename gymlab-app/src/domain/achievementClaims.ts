@@ -285,6 +285,10 @@ export const currentCycleProgress = (
   const policy = REPEAT_POLICIES[achievementId]
   if (!policy) return null
 
+  // T1.f2: el progreso visible no promete un award que la elegibilidad todavía
+  // no permite. Un período/racha anterior a la primera ventana elegible vale 0.
+  const firstEligible = firstEligibleStart(policy, facts.activationLocalDate)
+
   if (policy.kind === 'period') {
     const start = periodStart(policy.unit, facts.todayLocalDate)
     const maps: PeriodMaps = {
@@ -295,19 +299,35 @@ export const currentCycleProgress = (
     }
     return {
       unit: policy.unit,
-      current: periodMeasure(policy, start, maps),
+      current: start < firstEligible ? 0 : periodMeasure(policy, start, maps),
       target: policy.target,
       labelKey: CYCLE_LABEL_KEY[policy.unit],
     }
   }
 
   const gapDays = policy.unit === 'week' ? 7 : 1
-  const length = currentRunLength(runDates(policy, facts), gapDays, facts.todayLocalDate)
-  const remainder = length === 0 ? 0 : length % policy.blockSize || policy.blockSize
+  const dates = runDates(policy, facts)
+  const length = currentRunLength(dates, gapDays, facts.todayLocalDate)
+  const runs = maximalRuns(dates, gapDays)
+  const last = runs[runs.length - 1]
+  const eligible = last !== undefined && last.start >= firstEligible
+  const remainder = length === 0 || !eligible ? 0 : length % policy.blockSize || policy.blockSize
   return {
     unit: 'run',
     current: remainder,
     target: policy.blockSize,
     labelKey: CYCLE_LABEL_KEY[policy.unit],
   }
+}
+
+// Progreso del ciclo actual de todos los repetibles (T6 lo pinta en /logros).
+export const cycleProgressForAll = (
+  facts: ClaimEvaluationFacts,
+): Record<string, CycleProgress> => {
+  const progress: Record<string, CycleProgress> = {}
+  for (const achievementId of Object.keys(REPEAT_POLICIES)) {
+    const value = currentCycleProgress(achievementId, facts)
+    if (value) progress[achievementId] = value
+  }
+  return progress
 }
