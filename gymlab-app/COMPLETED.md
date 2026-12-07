@@ -1451,10 +1451,7 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 - Review nativo bloqueado por Gentle AI **#6368** (5.1.0): se usó verificación independiente (`gentle-ai-verify`), que encontró 1 blocker en T5 (delta de chapas con counts viejo) corregido y rechequeado.
 
 **Follow-ups abiertos (pulido opcional, sin hueco visible)**
-- `T1.f1` recorte por bloque vs descarte del run pre-activación.
-- `T1.f3` `stepsByDay` suma filas duplicadas (contrato una-fila-por-día/last-wins).
-- `T1.f4`–`f10`: sub-target, exclusión semana/mes de activación, múltiplo exacto, set completo de candidatos, bordes de calendario, entradas vacías y regresión de progreso.
-- `T3.f1` mover el tipo `MetaRepository` a un módulo neutral cuando llegue el adapter de backend.
+- Ninguno: `T1.f1`, `T1.f3`–`f10` y `T3.f1` se cerraron el 2026-12-07 (recorte de runs pre-activación, última escritura por día, múltiplo exacto en 0, casos borde y `MetaRepository` en `data/repositories/types.ts`).
 
 ---
 

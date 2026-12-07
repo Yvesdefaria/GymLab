@@ -230,11 +230,22 @@ python tests/e2e/scripts/with_server.py tests/e2e/test_f158_claims.py --port 523
 
 
 
-**Phase closed 2026-12-07.** T0–T7 done. Optional follow-ups: T1.f1 and T1.f3–f10 (domain polish, no user-visible gaps today).
+**Phase closed 2026-12-07.** T0–T7 done. Follow-ups T1.f1/f3–f10 and T3.f1 closed in L18.
+
+### L18 — Follow-ups closed (2026-12-07)
+
+- `T1.f1` decision: a run that began before activation is **clipped at the first eligible cycle** and its eligible blocks are awarded (the pre-activation part never pays). `runCandidates` now filters runs reaching the window and clips their start; the claim key uses the clipped start. `currentCycleProgress` applies the same window.
+- `T1.f3`: `stepsByDay` keeps the **last write per day** (highest row id), matching the `dailySteps` one-row-per-day/upsert contract. Two 5,000 rows no longer invent a 10,000 claim.
+- `T1.f6` decision: an exact block multiple shows **0 toward the next block** (`length % blockSize`), not the block just earned.
+- Tests added for `T1.f4` (sub-target), `T1.f5` (activation week/month with goal data), `T1.f7` (full repeatable candidate set), `T1.f8` (year rollover week, 31-day month, leap February), `T1.f9` (empty inputs) and `T1.f10` (mid-week weekly run). The old "run before eligibility reports 0" case was split into clip (2/7) and ended-before-window (0).
+- `T3.f1`: `MetaRepository` moved to `data/repositories/types.ts`; `metaRepo.ts` re-exports the type, so consumers keep importing it from either place.
+- Observed checks: focused domain/data/hooks **57 green**; full suite **295 files / 2571 passed + 1 skipped**; `npm run build` exit 0.
+- Risk: none for stored data (claims are additive and idempotent); the clipping can award a block that was previously not awarded, per the review recommendation.
+- Commit `cb0d335b`.
 
 ## Follow-ups from the T2/T3 verification
 
-- `T3.f1` (A5) `MetaRepository` is imported as a type from the Dexie adapter. Move that interface to a neutral types module when the future backend adapter lands; type-only today, no runtime Dexie.
+- `T3.f1` (A5) CLOSED by L18: `MetaRepository` moved to `data/repositories/types.ts`; `metaRepo.ts` re-exports the type for compatibility.
 - `T3.f2` (A6/T5) CLOSED by T5: `achievementCounts` is no longer written; claims are the read model.
 - `T3.f3` (T5) CLOSED by T5: `ensureAchievementClaimsBootstrapped` runs in `AchievementsDataProvider` before evaluation.
 - `T3.f4` (A7) Production behavior is unexercised until an e2e/emulator run; T7 covers earn → reload → next cycle.
@@ -242,13 +253,13 @@ python tests/e2e/scripts/with_server.py tests/e2e/test_f158_claims.py --port 523
 
 ## Follow-ups from the T1 review
 
-- `T1.f1` `R3-PREACTIVATION-RUN-DROP`: `runCandidates` drops whole runs whose start precedes activation. Decide whether to clip blocks whose block start is before activation (more fair) instead of dropping the whole run; add a run with 4+ post-activation weeks.
+- `T1.f1` `R3-PREACTIVATION-RUN-DROP`: CLOSED in L18 — a run that started before activation is clipped at the first eligible cycle and its eligible blocks are awarded.
 - `T1.f2` `R3-PROGRESS-IGNORES-ACTIVATION`: CLOSED by T5 — `currentCycleProgress` returns 0 before the first eligible cycle, with tests for day/week/month and runs.
-- `T1.f3` `R3-DUPLICATE-STEPS-SUM`: `stepsByDay` sums duplicate rows. Align with the step table’s one-row-per-day/last-write-wins contract and add a 5,000+5,000 case.
-- `T1.f4` `R3-TARGET-LOWER-BOUND`: add sub-target cases (9,999 kg / 9,999 steps / 199,999 steps) asserting no claim.
-- `T1.f5` `R3-ACTIVATION-WEEK-MONTH`: add week and month activation-exclusion fixtures with goal-meeting data.
-- `T1.f6` `R3-EXACT-MULTIPLE-PROGRESS`: decide whether an exact block multiple shows `0` toward the next block or the completed block; pin with tests.
-- `T1.f7` `R3-MONTHLY-OVERLAP-ASSERTION`: assert the full candidate set (daily + monthly), not only `toContain`.
-- `T1.f8` `R3-CALENDAR-BOUNDARIES`: add December rollover, 31-day month, February common/leap-year, and December→January fixtures.
-- `T1.f9` `R3-EMPTY-INPUTS`: assert empty maps/runs directly.
-- Validator follow-up: add a `currentCycleProgress` regression test at the claims level for the mid-week weekly-run case.
+- `T1.f3` `R3-DUPLICATE-STEPS-SUM`: CLOSED in L18 — `stepsByDay` keeps the last write per day (max id); the 5,000+5,000 case yields no claim.
+- `T1.f4` `R3-TARGET-LOWER-BOUND`: CLOSED in L18 — sub-target cases (9,999 kg / 9,999 steps / 199,999 steps) assert no claim.
+- `T1.f5` `R3-ACTIVATION-WEEK-MONTH`: CLOSED in L18 — activation week/month fixtures with goal-meeting data produce no claim.
+- `T1.f6` `R3-EXACT-MULTIPLE-PROGRESS`: CLOSED in L18 — an exact block multiple shows 0 toward the next block, pinned with tests.
+- `T1.f7` `R3-MONTHLY-OVERLAP-ASSERTION`: CLOSED in L18 — the full repeatable candidate set is asserted.
+- `T1.f8` `R3-CALENDAR-BOUNDARIES`: CLOSED in L18 — week across the year, 31-day month and leap February.
+- `T1.f9` `R3-EMPTY-INPUTS`: CLOSED in L18 — empty inputs produce no candidates and zero progress.
+- `T1.f10` validator follow-up: CLOSED in L18 — mid-week weekly run keeps counting the previous week.
