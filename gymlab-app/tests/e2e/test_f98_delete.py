@@ -94,6 +94,21 @@ def dismiss_overlays(page, timeout_ms=6000):
         deadline -= 300
 
 
+# F158: el modal de logros puede aparecer durante la adopción legacy, después del
+# seed; reintenta el click cerrando overlays entre intentos.
+def click_dismissing_overlays(page, locator, timeout_ms=8000):
+    deadline = timeout_ms
+    while deadline > 0:
+        dismiss_overlays(page)
+        try:
+            locator.click(timeout=1200)
+            return
+        except Exception:  # noqa: BLE001
+            page.wait_for_timeout(250)
+            deadline -= 1450
+    locator.click(timeout=5000)
+
+
 def boot(page):
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_timeout(700)
@@ -110,12 +125,17 @@ def boot(page):
 
 
 def open_delete(page):
-    page.locator("button", has_text="Eliminar sesión").first.click(timeout=5000)
+    # F158: el modal de logros puede aparecer después de la adopción del legacy
+    # (bootstrap + debounce), más tarde que el seed: cerrarlo antes del click.
+    button = page.locator("button", has_text="Eliminar sesión").first
+    button.wait_for(state="visible", timeout=15000)
+    click_dismissing_overlays(page, button)
     page.wait_for_selector('div[role="alertdialog"]', state="visible", timeout=5000)
 
 
 def confirm_delete(page):
-    page.locator('div[role="alertdialog"] button', has_text="Eliminar sesión").first.click(timeout=5000)
+    button = page.locator('div[role="alertdialog"] button', has_text="Eliminar sesión").first
+    click_dismissing_overlays(page, button)
     page.wait_for_timeout(900)
 
 
@@ -143,13 +163,22 @@ def read_db(page):
             return {
                 workoutIds: workouts.map((w) => w.id).sort((a, b) => a - b),
                 setWorkoutIds: sets.map((s) => s.workoutId),
-                prs: Object.fromEntries(prs.map((p) => [p.exerciseId, { weightKg: p.weightKg, estimated1RM: p.estimated1RM }])),
+                prs: Object.fromEntries(prs.map((p) => [p.exerciseId, { weightKg: p.weightKg, reps: p.reps }])),
                 journalWorkoutIds: journals.map((j) => j.workoutId),
             };
         }"""
     )
-    # Las claves de un objeto JSON llegan como str; normaliza exerciseId a int.
-    snap["prs"] = {int(k): v for k, v in snap["prs"].items()}
+    # Las filas de PR guardan el hecho (peso/reps); el e1RM se deriva al leer
+    # (prRepo.withDerived) y por eso no existe en la fila almacenada.
+    def e1rm(weight, reps):
+        if reps <= 0 or weight <= 0 or reps >= 37:
+            return 0
+        return weight if reps == 1 else round(weight * (36 / (37 - reps)) * 10) / 10
+
+    snap["prs"] = {
+        int(k): {**v, "estimated1RM": e1rm(v["weightKg"], v.get("reps", 0))}
+        for k, v in snap["prs"].items()
+    }
     return snap
 
 
