@@ -35,7 +35,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - [x] **T2 — Tabla Dexie + repositorio idempotente** (commit `bb3e3368`): `achievementClaims` v22 con `&claimKey`, `AchievementClaimRow`, `AchievementClaimRepository`/`ClaimInsertResult` y `achievementClaimRepo` con `claimIfAbsent` atómico; incluida en `ALL_TABLES`. 39 tests dirigidos y suite completa 293 / 2.553 passed + 1 skipped; build exit 0. El review nativo quedó bloqueado por el defecto de transporte de Gentle AI #6368 (comentario de ocurrencia publicado); los 2 hallazgos del reviewer se corrigieron antes del commit (backup + lote mixto/lista vacía).
 - [x] **T3 — Bootstrap legacy + activación** (commit `963cda49`): `domain/achievementKeys.ts`, `data/achievementClaimsBootstrap.ts` con `legacyClaimsFromState` + `ensureAchievementClaimsBootstrapped`; repetibles preservan `legacy:1..N`, hitos únicos usan `once`, counts inválidos caen a 1 y se clampean a 100; activación escrita antes de los claims y reutilizada en reintentos. 18 tests dirigidos; suite **294 / 2.571 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (el review nativo sigue bloqueado por #6368).
 - [x] **T4 — Backup, restore y reset** (commit `467c3a38`): `achievementClaims` fuera del loop genérico; replace de backup nuevo restaura sus filas (uid incluido) y merge une por `claimKey` con `claimIfAbsent` (sin copiar id/uid ajenos, sin `ConstraintError`); replace de backup viejo limpia claims, borra la activación y reconstruye legacy desde el meta importado; merge de backup viejo reconstruye y conserva la activación existente. Bootstrap endurecido contra meta corrupto. 41 tests dirigidos; suite **295 / 2.579 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (review nativo bloqueado por #6368).
-- [ ] **T5 — Provider y evaluación**: el provider deriva ids/counters/collectibles de claims; el hook inserta solo claims faltantes y celebra solo los nuevos (incluye repeticiones); elimina el camino de escritura de snapshots.
+- [x] **T5 — Provider y evaluación**: el read model (`savedIds`, `counts`, `collectibles`) sale de los claims vía `domain/achievementClaimReadModel.ts`; el provider corre el bootstrap una vez y expone `claims`/`activationLocalDate`/`cycleProgress`. El hook debounceado inserta solo candidatos faltantes con `claimIfAbsent` y anuncia solo los insertados (las repeticiones se celebran). Se borró el camino viejo (`achievementReconcile`, `persistAchievementPatch`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`): −453 líneas netas. Cierra `T3.f2`, `T3.f3` y `T1.f2`. Suite **295 / 2.557 passed + 1 skipped**; build exit 0; verificación independiente con 1 blocker corregido (delta de chapas en la adopción legacy).
 - [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
 - [ ] **T7 — E2E y cierre**: flujo ganar → reload sin duplicado → ciclo nuevo suma; suite/build; CHANGELOG, PLAN y doc ODD actualizados.
 
@@ -62,30 +62,28 @@ Fuente de contenido offline: `../content/training-library/`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
-**Próximo paso**: implementar T5 (el provider deriva ids/counts/collectibles de claims, inserta solo los faltantes y celebra solo los nuevos; deja de escribir `achievementCounts`). Después T6 y T7.
+**Próximo paso**: implementar T6 (galería y detalle: progreso del ciclo actual y el intervalo de repetición; copy es/en) y después T7 (e2e y cierre).
 
 **Handoff para retomar (2026-12-07)**
 
 - Rama: `feat/logros-repetibles`. Los untracked de la raíz (`.claude/`, `.config/`, `reports/`, etc.) son preexistentes y ajenos a esta fase.
-- Últimos commits: `467c3a38` (T4), `963cda49` (T3), `4217609d` (docs T3), `bb3e3368` (T2), `3901164a` (docs T2), `5660882d` (T1), `baf4fbcc` (docs T1), `1a62bbd0` (plan), `9cfe8190` (spec).
-- Evidencia vigente: suite **295 archivos / 2.579 passed + 1 skipped**; `npm run build` exit 0.
+- Últimos commits: `0d0760e3` (T5), `467c3a38` (T4), `963cda49` (T3), `4217609d` (docs T3), `bb3e3368` (T2), `3901164a` (docs T2), `5660882d` (T1), `baf4fbcc` (docs T1), `1a62bbd0` (plan), `9cfe8190` (spec).
+- Evidencia vigente: suite **295 archivos / 2.557 passed + 1 skipped**; `npm run build` exit 0.
 - Espejo en Engram: `odd/logros-repetibles/tasks` (doc completo) y `odd/logros-repetibles/progress` (hitos).
 
 **T4 — cerrado (riesgo alto, backups/restore)**
 - Decisión de producto (usuario, 2026-12-07): merge-import de un backup viejo **reconstruye** los legacy claims desde su meta y los une por `claimKey`.
 - `src/data/backup.ts` saca `achievementClaims` del loop genérico; merge va por `claimIfAbsent` (une por clave natural y descarta filas sin clave); replace de backup viejo limpia, borra `achievementClaimsActivatedAt` y rearma legacy.
-- `src/data/achievementClaimsBootstrap.ts` valida tipos de `unlockedAchievements`/`achievementCounts` (un archivo manipulado no aborta el import).
 - Tests: `tests/unit/data/backupClaims.test.ts` (Dexie real) + mock actualizado en `backup.test.ts`; `src/data/factoryReset.ts` no cambia.
-- Comandos: `npx vitest run tests/unit/data/backupClaims.test.ts tests/unit/data/backup.test.ts`, `npm test`, `npm run build`.
 
-**T5 — notas que no se pueden perder**
-- `ensureAchievementClaimsBootstrapped` todavía no tiene caller de producción; T5 lo cablea en `AchievementsDataProvider` antes de evaluar.
-- T5 debe dejar de escribir `achievementCounts` y usar claims como fuente de verdad; el bootstrap asume counts congelados.
-- `savedIds`/`counts`/`collectibles` deben derivarse de claims; el modal celebra solo claims **insertados** (incluye repeticiones).
-- Cerrar T1.f1–f10 (activación, duplicados de pasos, sub-target, bordes de calendario, exact-multiple, etc.).
+**T5 — cerrado**
+- `src/domain/achievementClaimReadModel.ts` (nuevo) deriva ids/counts/chapas; el provider lee `achievementClaimRepo.getAll()` y corre el bootstrap una vez (gate `ready`); expone `cycleProgress` (`cycleProgressForAll`).
+- `useAchievements` evalúa candidatos tras 600 ms y persiste con `claimIfAbsent`; anuncia solo insertados; sin escrituras a meta de logros.
+- Borrados: `achievementReconcile.ts` (+ test), `useAchievementsPersistence.test.ts`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`.
+- Comandos: `npx vitest run tests/unit/hooks/useAchievementsWiring.test.tsx tests/unit/domain/achievementClaimReadModel.test.ts`, `npm test`, `npm run build`.
 
 **T6 — notas**
-- `/logros` debe mostrar progreso del ciclo actual y el intervalo de repetición; conservar medallas, accesibilidad, tour y paridad es/en.
+- `/logros` debe mostrar progreso del ciclo actual y el intervalo de repetición (`cycleProgress` ya está en `useAchievementProgress`); conservar medallas, accesibilidad, tour y paridad es/en.
 
 **T7 — notas**
 - e2e: ganar → reload sin duplicado → ciclo nuevo suma; suite/build; actualizar CHANGELOG/PLAN/ODD.

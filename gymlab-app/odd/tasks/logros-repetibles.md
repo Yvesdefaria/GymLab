@@ -62,7 +62,7 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 | T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | done | `bb3e3368` |
 | T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | done | `963cda49` |
 | T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | done | `467c3a38` |
-| T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | not started | — |
+| T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | done | `0d0760e3` |
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | not started | — |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | not started | — |
 
@@ -161,17 +161,29 @@ npm run build
 - Native review unavailable (Gentle AI #6368, same 5.1.0). Independent `gentle-ai-verify` over baseline `8e059f91`: **no blockers**; probes re-ran RED at HEAD (4 failures) and green with the change; atomicity proven (a throw inside the bootstrap rolls back meta and claims); `imported` truthful; no regression in `parseBackup`, PRs, telemetry consent or journal note normalization. Advisories A1–A3 fixed above; A4 acknowledged (the mock-order assertion is not the RED proof; the real-Dexie file is).
 - Commit `467c3a38` holds T4.
 
+### L13 — T5 execution and verification (2026-12-07)
+
+- Implemented claims as the single read model. `src/domain/achievementClaimReadModel.ts` derives `savedIds` (unique ids), `counts` (claims per id) and `collectibles` (legacy meta variants ∪ `grantedCollectibles(counts)`). The provider reads `achievementClaimRepo.getAll()` live, exposes `claims`, `activationLocalDate` and `cycleProgress`, and runs `ensureAchievementClaimsBootstrapped` once when the data gate opens (closes `T3.f3`).
+- Evaluation replacement: the 600 ms debounced host now calls `evaluateClaimCandidates` and `achievementClaimRepo.claimIfAbsent`; only inserted claims are announced, a repeat claim of an already-unlocked achievement is announced again, and the variant delta comes from the counts before/after the insertion. The meta write path (`unlockedAchievements`, `achievementCounts`, `achievementSnapshot`) was deleted, so `T3.f2` holds: counts stay frozen and a rerun cannot append `legacy:(N+1)`.
+- Removed as dead code: `src/domain/achievementReconcile.ts` (+ test), `tests/unit/hooks/useAchievementsPersistence.test.ts`, `nextAchievementCounts`/`AchievementCountsState`, `ACHIEVEMENT_SNAPSHOT_KEY`. `newCollectibleDelta` moved to `achievementCollectibles.ts`. `checkAchievements` stays as the domain query API.
+- Closed `T1.f2`: `currentCycleProgress` reports 0 for day/week/month periods and runs that precede the first eligible cycle, so the UI cannot promise an unawardable cycle. `cycleProgressForAll` exposes one entry per repeatable policy.
+- Observed checks: focused domain/hooks **39 green**; full suite **294 files / 2556 passed + 1 skipped**; `npm run build` exit 0.- Verification: `gentle-ai-verify` found **one blocker (B1)** in the first pass: the variant delta used the render-closure `counts`, which is empty during legacy adoption (activation is written before claims), so the chapa crossed by the first cycle claim was never celebrated. Fixed by reading the full claims table after insertion (`countsFromClaims`) and deriving `prevCounts = nextCounts − inserted`; regression covered by the verifier's real-Dexie probe, now `tests/unit/hooks/achievementVariantCelebration.test.tsx`. Also fixed: the delete-session copy claimed achievements are recalculated (they are kept) and a stale comment. Advisory deferred to T7: `tests/e2e/test_f112_reconcile.py` still asserts the old re-lock behavior and must be replaced.
+- Observed checks after the fix: full suite **295 files / 2557 passed + 1 skipped**; `npm run build` exit 0.
+- Recheck (limited to B1): **FIXED**. The committed probe fails when the delta is reverted to the old closure-count logic (non-vacuity proven), and a legacy meta variant at count 1 is not re-announced when the count reaches 2. No new blocker from the correction.
+- Commit `0d0760e3` holds T5.
+
 ## Follow-ups from the T2/T3 verification
 
 - `T3.f1` (A5) `MetaRepository` is imported as a type from the Dexie adapter. Move that interface to a neutral types module when the future backend adapter lands; type-only today, no runtime Dexie.
-- `T3.f2` (A6/T5) The bootstrap is idempotent while `achievementCounts` stays frozen. T5 must stop writing/updating counts and use claims as the read model; otherwise a rerun could append `legacy:(N+1)`.
-- `T3.f3` (T5) Wire `ensureAchievementClaimsBootstrapped` into `AchievementsDataProvider` before evaluation; it has no production caller yet (expected for T3).
-- `T3.f4` (A7) Production behavior is unexercised until T5; no user-visible effect yet.
+- `T3.f2` (A6/T5) CLOSED by T5: `achievementCounts` is no longer written; claims are the read model.
+- `T3.f3` (T5) CLOSED by T5: `ensureAchievementClaimsBootstrapped` runs in `AchievementsDataProvider` before evaluation.
+- `T3.f4` (A7) Production behavior is unexercised until an e2e/emulator run; T7 covers earn → reload → next cycle.
+
 
 ## Follow-ups from the T1 review
 
 - `T1.f1` `R3-PREACTIVATION-RUN-DROP`: `runCandidates` drops whole runs whose start precedes activation. Decide whether to clip blocks whose block start is before activation (more fair) instead of dropping the whole run; add a run with 4+ post-activation weeks.
-- `T1.f2` `R3-PROGRESS-IGNORES-ACTIVATION`: `currentCycleProgress` does not apply `firstEligibleStart`; align the displayed progress with claim eligibility and add a consistency test.
+- `T1.f2` `R3-PROGRESS-IGNORES-ACTIVATION`: CLOSED by T5 — `currentCycleProgress` returns 0 before the first eligible cycle, with tests for day/week/month and runs.
 - `T1.f3` `R3-DUPLICATE-STEPS-SUM`: `stepsByDay` sums duplicate rows. Align with the step table’s one-row-per-day/last-write-wins contract and add a 5,000+5,000 case.
 - `T1.f4` `R3-TARGET-LOWER-BOUND`: add sub-target cases (9,999 kg / 9,999 steps / 199,999 steps) asserting no claim.
 - `T1.f5` `R3-ACTIVATION-WEEK-MONTH`: add week and month activation-exclusion fixtures with goal-meeting data.
