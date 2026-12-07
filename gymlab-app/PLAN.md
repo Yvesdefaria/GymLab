@@ -11,21 +11,44 @@ Fuente de contenido offline: `../content/training-library/`.
 
 ## Repetición de logros — rediseño (2026-12-07)
 
-**Estado:** **paso 1 implementado y verificado** (acumulación). Pasos 2–3 pendientes. Meta del rediseño: 24 logros repetibles y 12 de una sola vez.
+**Objetivo aprobado:** la mayoría de los logros se pueden ganar más de una vez. Reparto final: **24 repetibles y 12 de una sola vez**. La chapa no muestra número; el `×N` vive en el detalle/modal.
+
+### Mapa aprobado
+
+**Por período (8)** — se logra dentro de un día/semana/mes:
+`diez-mil-dia` (día, 10k pasos), `volumen-semanal` (semana, 10k kg), `doscientos-mil-mes` (mes, 200k pasos), `nutricion-semana` (semana, 7 días de comidas), `cincuenta-mil-semana` (semana, 50k pasos), `nutricion-proteina` (día, 150 g), `maraton` (día, 42k pasos), `entreno-90min` (día, sesión ≥90 min).
+
+**Por bloque/racha (6)** — cada bloque completo acredita:
+`consistencia-4s` (4 semanas), `racha-4` (4 semanas cumplidas), `racha-7-dias` (7 días con 10k), `racha-30-dias` (30 días con 10k), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas).
+
+**Por acumulación (9)** — cada N total:
+`sesiones-50` (cada 50), `sesiones-500` (cada 500), `primer-ano` (cada 365 días), `millon-total` (cada 1M de pasos), `pasos-50km` (cada 50 km), `cardio-60min` (cada 60 min), `cuerpo-30-pesos` (cada 30 registros), `cuerpo-10-fotos` (cada 10), `nutricion-30-dias` (cada 30 días con comidas).
+
+**Por evento (1)**:
+`pr-10kg` — cada vez que un ejercicio sube 10 kg sobre su hito anterior. Clave por ejercicio e hito (`pr-10kg:exercise:<id>:<kg>`). **Sin barra de progreso**; `×N` en el detalle. Base: el récord actual al activar (sin retroactividad, para no inundar el modal).
+
+**Una sola vez (12)**: las 8 de primera vez (`primer-paso`, `inaugural`, `primer-reto`, `primera-marca`, `primera-cardio`, `nutricion-primera`, `cuerpo-primer-peso`, `primeros-pasos`), `guias-completas` (catálogo finito), `racha-8`, `racha-16` (récords absolutos) y `ejercicios-100` (catálogo finito).
+
+### Decisiones cerradas
+- La base de las políticas acumulativas se captura **al activar** (`meta.achievementCumulativeBase`): no se premia el historial previo y se evita una cascada de reclamos.
+- La base se rellena por política nueva sin pisar las existentes.
+- `primer-ano` usa `daysSinceFirstWorkoutTotal` (días sin tope); la barra sigue capada a 365.
+- `pr-10kg` es evento (sin barra) y arranca desde el récord actual.
+- Sin número en la chapa; `×N` visible en el detalle (`data-times-earned`).
 
 ### Hecho (paso 1 · acumulación)
-- Motor `cumulative` en `achievementClaims.ts`: cada `step` unidades totales da un claim (`id:total:N`), leído con `readMeasure` desde el bag de stats.
-- Nueve políticas: `sesiones-50`, `sesiones-500`, `primer-ano`, `millon-total`, `pasos-50km`, `cardio-60min`, `cuerpo-30-pesos`, `cuerpo-10-fotos`, `nutricion-30-dias`.
-- **Base al activar** en `meta.achievementCumulativeBase` (no premia historial previo; las políticas nuevas arrancan en su medida actual). `daysSinceFirstWorkoutTotal` sin tope para `primer-ano`.
-- `/logros`: progreso al próximo múltiplo con etiqueta «Acumulado»; `×N` en el detalle (`data-times-earned`).
-- Verificación: build limpio; suite **295 / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**.
+- Motor `cumulative` en `achievementClaims.ts` (`{ measure, step }`, claims `id:total:N`, `cumulativeBaseFromStats`, progreso al próximo múltiplo con `unit: 'total'`).
+- Las 9 políticas de acumulación cargadas y con tests (base, múltiplos, progreso, snapshot de base).
+- `meta.achievementCumulativeBase` leída/escrita por el hook; medidas nuevas `daysSinceFirstWorkoutTotal` y `readMeasure`.
+- i18n `achievements.cycle.total` («Acumulado»/«Cumulative») y `achievements.detail.repeatCumulative`.
+- Contrato e2e: `data-times-earned` en el detalle y `data-open-achievement` en la tarjeta.
+- Verificación: build limpio; suite **295 archivos / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**; assess committed-only **medium / under_budget**. Commit `80cc1725`.
 
-### Pendiente (pasos 2–3)
-- **Paso 2 · período y bloque**: medidas por período para proteína diaria, maratón (42k/día), 50k semanal y sesión de 90 min diaria; medidas de bloque para `racha-4`, `racha-7-dias`, `racha-30-dias`, `entreno-5-dias`, `entreno-12-semanas` (extender `CycleMeasure`/`RunMeasure`).
-- **Paso 3 · evento PR**: `pr-10kg` con clave por ejercicio e hito (`pr-10kg:exercise:<id>:<kg>`), base en el récord actual al activar, sin barra de progreso.
-- Actualizar textos i18n de los logros transformados (p. ej. «en un día», «cada semana»).
-- e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida.
-
+### Pendiente
+- **Paso 2 · período y bloque**: extender `CycleMeasure` (proteína, distancia, segundos de cardio, sesión máxima del día) y `RunMeasure` (días con 10k, días entrenados); cargar las 14 políticas de período/bloque del mapa; barra por ciclo.
+- **Paso 3 · evento PR**: motor de hitos por ejercicio con base en el récord actual, clave `pr-10kg:exercise:<id>:<kg>`, sin barra.
+- Actualizar los textos i18n de los logros transformados («en un día», «cada semana», «por bloque»).
+- e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida; revisar el modal con reclamos acumulados.
 ## Rediseño de chapas-medalla — 2026-12-07
 
 **Estado:** implementado, verificado y commiteado en `9b799c35`. Assess nativo: **medium / under_budget** (sin review due).
