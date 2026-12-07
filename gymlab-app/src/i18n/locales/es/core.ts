@@ -29,6 +29,7 @@
     detail: {
       condition: 'Condición',
       repeatPeriod: 'Se puede ganar una vez por {{cycle}}',
+      repeatCumulative: 'Se repite cada vez que volvés a alcanzar el objetivo.',
       repeatRunWeeks: 'Se puede volver a ganar cada {{count}} semanas',
       repeatRunDays: 'Se puede volver a ganar cada {{count}} días',
     },
@@ -36,6 +37,7 @@
       day: 'Hoy',
       week: 'Esta semana',
       month: 'Este mes',
+      total: 'Acumulado',
     },
     cycleUnit: {
       day: 'día',

@@ -3,9 +3,9 @@
 // El modal anuncia los claims insertados (incluidas repeticiones de un logro ya
 // ganado); los contadores y chapas salen de los claims, no de meta.
 import { useEffect, useMemo, useState } from 'react'
-import { achievementClaimRepo } from '@/data/repositories'
+import { achievementClaimRepo, metaRepo } from '@/data/repositories'
 import { getAchievement, type Achievement } from '@/domain/achievements'
-import { evaluateClaimCandidates } from '@/domain/achievementClaims'
+import { cumulativeBaseFromStats, evaluateClaimCandidates } from '@/domain/achievementClaims'
 import {
   grantedCollectibles,
   mergeCollectibles,
@@ -13,7 +13,8 @@ import {
   type Collectible,
 } from '@/domain/achievementCollectibles'
 import { countsFromClaims } from '@/domain/achievementClaimReadModel'
-import { daysSinceFirstWorkout } from '@/domain/achievementProgress'
+import { daysSinceFirstWorkout, daysSinceFirstWorkoutTotal } from '@/domain/achievementProgress'
+import { ACHIEVEMENT_CUMULATIVE_BASE_KEY } from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
 import type { DailyStepsEntry, MealEntry, Workout } from '@/domain/types'
 import { useAchievementsData } from './useAchievementsData'
@@ -109,12 +110,31 @@ export const useAchievements = () => {
     const evaluate = async () => {
       // R3-stale-now: `stats` congela `now`; la evaluación del logro primer-ano
       // necesita el reloj fresco, igual que antes.
+      const now = new Date()
+      const freshStats = {
+        ...stats,
+        daysSinceFirstWorkout: daysSinceFirstWorkout(workouts, now),
+        daysSinceFirstWorkoutTotal: daysSinceFirstWorkoutTotal(workouts, now),
+      }
+      // Base acumulativa: se captura una vez al activar para no premiar el
+      // historial previo. Si aparece una política nueva, su medida arranca acá.
+      const currentBase = cumulativeBaseFromStats(freshStats)
+      const storedBase = await metaRepo.getJson<Record<string, number> | null>(
+        ACHIEVEMENT_CUMULATIVE_BASE_KEY,
+        null,
+      )
+      const cumulativeBase = { ...currentBase, ...(storedBase ?? {}) }
+      if (!storedBase || Object.keys(cumulativeBase).length !== Object.keys(storedBase).length) {
+        await metaRepo.setJson(ACHIEVEMENT_CUMULATIVE_BASE_KEY, cumulativeBase)
+      }
+
       const candidates = evaluateClaimCandidates({
         workouts,
         completedSets,
         stepDays,
         meals,
-        stats: { ...stats, daysSinceFirstWorkout: daysSinceFirstWorkout(workouts, new Date()) },
+        stats: freshStats,
+        cumulativeBase,
         activationLocalDate,
         todayLocalDate: toLocalDateStr(),
       })

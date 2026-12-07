@@ -20,7 +20,8 @@ const ctx = vi.hoisted(() => {
   // fresca post-inserción (el `counts` del render puede estar viejo).
   const claimRows: unknown[] = []
   const getAll = vi.fn(async () => claimRows)
-  const setJson = vi.fn(() => Promise.resolve())
+  const setJson = vi.fn((_key: string, _value: unknown) => Promise.resolve())
+  const getJson = vi.fn(() => Promise.resolve(null))
   const evaluateClaimCandidates = vi.fn(() => [
     {
       achievementId: 'volumen-semanal',
@@ -53,7 +54,7 @@ const ctx = vi.hoisted(() => {
     stats: {} as AchievementStats,
     progress: {},
   }
-  return { claimIfAbsent, claimRows, getAll, setJson, evaluateClaimCandidates, data }
+  return { claimIfAbsent, claimRows, getAll, getJson, setJson, evaluateClaimCandidates, data }
 })
 
 const insertedClaim = (
@@ -79,7 +80,7 @@ vi.mock('@/hooks/useAchievementsData', async (importOriginal) => {
 
 vi.mock('@/data/repositories', () => ({
   achievementClaimRepo: { claimIfAbsent: ctx.claimIfAbsent, getAll: ctx.getAll },
-  metaRepo: { setJson: ctx.setJson },
+  metaRepo: { getJson: ctx.getJson, setJson: ctx.setJson },
 }))
 
 vi.mock('@/domain/achievementClaims', async (importOriginal) => {
@@ -150,8 +151,10 @@ describe('useAchievements — evaluación por claims (F158/T5)', () => {
     expect(result.current.newGranted).toEqual([
       { achievementId: 'volumen-semanal', variantId: 'polished' },
     ])
-    // La verdad sale de claims: el camino viejo de meta no se escribe.
-    expect(ctx.setJson).not.toHaveBeenCalled()
+    // La verdad sale de claims: el camino viejo de meta no se escribe; sólo
+    // se persiste la base acumulativa al activar.
+    expect(ctx.setJson).toHaveBeenCalledTimes(1)
+    expect(ctx.setJson.mock.calls[0]![0]).toBe('achievementCumulativeBase')
   })
 
   it('un segundo pase sin claims nuevos no anuncia ni vuelve a insertar de más', async () => {

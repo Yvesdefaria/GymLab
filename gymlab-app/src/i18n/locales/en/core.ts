@@ -29,6 +29,7 @@
     detail: {
       condition: 'Condition',
       repeatPeriod: 'Can be earned once per {{cycle}}',
+      repeatCumulative: 'Repeats every time you reach the goal again.',
       repeatRunWeeks: 'Can be earned again every {{count}} weeks',
       repeatRunDays: 'Can be earned again every {{count}} days',
     },
@@ -36,6 +37,7 @@
       day: 'Today',
       week: 'This week',
       month: 'This month',
+      total: 'Cumulative',
     },
     cycleUnit: {
       day: 'day',

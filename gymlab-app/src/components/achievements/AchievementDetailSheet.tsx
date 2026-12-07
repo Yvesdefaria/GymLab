@@ -53,12 +53,14 @@ export const AchievementDetailSheet = ({
       ? t('achievements.detail.repeatPeriod', {
           cycle: t(`achievements.cycleUnit.${policy.unit}` as never),
         })
-      : t(
-          policy.unit === 'week'
-            ? 'achievements.detail.repeatRunWeeks'
-            : 'achievements.detail.repeatRunDays',
-          { count: policy.blockSize },
-        )
+      : policy.kind === 'run'
+        ? t(
+            policy.unit === 'week'
+              ? 'achievements.detail.repeatRunWeeks'
+              : 'achievements.detail.repeatRunDays',
+            { count: policy.blockSize },
+          )
+        : t('achievements.detail.repeatCumulative')
     : null
 
   return (
@@ -99,7 +101,7 @@ export const AchievementDetailSheet = ({
       {repeatHint && <p className="mt-2 text-xs text-muted">{repeatHint}</p>}
 
       {count > 0 && (
-        <p className="mt-2 text-xs text-gold-bright">
+        <p data-times-earned={count} className="mt-2 text-xs text-gold-bright">
           {t('achievements.metal.vecesConseguido', { count })}
         </p>
       )}

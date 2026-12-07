@@ -9,6 +9,23 @@ Fuente de contenido offline: `../content/training-library/`.
 > **Fases totalmente cerradas → `COMPLETED.md`** (no requieren revisión).
 > **Este archivo contiene SOLO lo pendiente o por revisar.**
 
+## Repetición de logros — rediseño (2026-12-07)
+
+**Estado:** **paso 1 implementado y verificado** (acumulación). Pasos 2–3 pendientes. Meta del rediseño: 24 logros repetibles y 12 de una sola vez.
+
+### Hecho (paso 1 · acumulación)
+- Motor `cumulative` en `achievementClaims.ts`: cada `step` unidades totales da un claim (`id:total:N`), leído con `readMeasure` desde el bag de stats.
+- Nueve políticas: `sesiones-50`, `sesiones-500`, `primer-ano`, `millon-total`, `pasos-50km`, `cardio-60min`, `cuerpo-30-pesos`, `cuerpo-10-fotos`, `nutricion-30-dias`.
+- **Base al activar** en `meta.achievementCumulativeBase` (no premia historial previo; las políticas nuevas arrancan en su medida actual). `daysSinceFirstWorkoutTotal` sin tope para `primer-ano`.
+- `/logros`: progreso al próximo múltiplo con etiqueta «Acumulado»; `×N` en el detalle (`data-times-earned`).
+- Verificación: build limpio; suite **295 / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**.
+
+### Pendiente (pasos 2–3)
+- **Paso 2 · período y bloque**: medidas por período para proteína diaria, maratón (42k/día), 50k semanal y sesión de 90 min diaria; medidas de bloque para `racha-4`, `racha-7-dias`, `racha-30-dias`, `entreno-5-dias`, `entreno-12-semanas` (extender `CycleMeasure`/`RunMeasure`).
+- **Paso 3 · evento PR**: `pr-10kg` con clave por ejercicio e hito (`pr-10kg:exercise:<id>:<kg>`), base en el récord actual al activar, sin barra de progreso.
+- Actualizar textos i18n de los logros transformados (p. ej. «en un día», «cada semana»).
+- e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida.
+
 ## Rediseño de chapas-medalla — 2026-12-07
 
 **Estado:** implementado, verificado y commiteado en `9b799c35`. Assess nativo: **medium / under_budget** (sin review due).

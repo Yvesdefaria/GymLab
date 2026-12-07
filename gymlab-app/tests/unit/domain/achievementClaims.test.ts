@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   currentCycleProgress,
   cycleProgressForAll,
+  cumulativeBaseFromStats,
   evaluateClaimCandidates,
   REPEAT_POLICIES,
   type ClaimEvaluationFacts,
@@ -20,6 +21,7 @@ const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats
   uniqueExerciseCount: 0,
   maxPrDeltaKg: 0,
   daysSinceFirstWorkout: 0,
+  daysSinceFirstWorkoutTotal: 0,
   guideCount: 0,
   completedGuidesCount: 0,
   completedChallengeCount: 0,
@@ -95,7 +97,7 @@ const ids = (candidates: ReturnType<typeof evaluateClaimCandidates>) =>
   candidates.map((candidate) => candidate.claimKey)
 
 describe('repeatable achievement claim policy', () => {
-  it('declares only the approved repeatable pilot', () => {
+  it('declara las políticas de período/racha y las acumulativas aprobadas', () => {
     expect(Object.keys(REPEAT_POLICIES).sort()).toEqual(
       [
         'consistencia-4s',
@@ -103,6 +105,15 @@ describe('repeatable achievement claim policy', () => {
         'doscientos-mil-mes',
         'nutricion-semana',
         'volumen-semanal',
+        'sesiones-50',
+        'sesiones-500',
+        'primer-ano',
+        'millon-total',
+        'pasos-50km',
+        'cardio-60min',
+        'cuerpo-30-pesos',
+        'cuerpo-10-fotos',
+        'nutricion-30-dias',
       ].sort(),
     )
   })
@@ -608,5 +619,94 @@ describe('claim edge cases (T1 follow-ups)', () => {
         facts({ workouts: threeWeeks, activationLocalDate: '2026-11-01', todayLocalDate: '2026-12-01' }),
       )?.current,
     ).toBe(3)
+  })
+
+  describe('políticas acumulativas', () => {
+    const cumulative = (achievementId: string, candidates: ReturnType<typeof evaluateClaimCandidates>) =>
+      candidates.filter((candidate) => candidate.achievementId === achievementId)
+
+    it('premia el primer múltiplo desde la base cero', () => {
+      const candidates = evaluateClaimCandidates(
+        facts({
+          stats: emptyStats({ workoutCount: 500 }),
+          cumulativeBase: { 'sesiones-500': 0 },
+        }),
+      )
+      const claims = cumulative('sesiones-500', candidates)
+      expect(claims.map((c) => c.claimKey)).toEqual(['sesiones-500:total:1'])
+      expect(claims[0]?.earnedLocalDate).toBe('2026-12-31')
+    })
+
+    it('no premia el historial previo a la base', () => {
+      const candidates = evaluateClaimCandidates(
+        facts({
+          stats: emptyStats({ workoutCount: 900 }),
+          cumulativeBase: { 'sesiones-500': 500 },
+        }),
+      )
+      expect(cumulative('sesiones-500', candidates)).toHaveLength(0)
+    })
+
+    it('acumula un reclamo por cada múltiplo alcanzado por encima de la base', () => {
+      const candidates = evaluateClaimCandidates(
+        facts({
+          stats: emptyStats({ workoutCount: 1600 }),
+          cumulativeBase: { 'sesiones-500': 500 },
+        }),
+      )
+      expect(cumulative('sesiones-500', candidates).map((c) => c.claimKey)).toEqual([
+        'sesiones-500:total:1',
+        'sesiones-500:total:2',
+      ])
+    })
+
+    it('el progreso muestra el resto hacia el próximo múltiplo', () => {
+      const progress = currentCycleProgress(
+        'sesiones-500',
+        facts({
+          stats: emptyStats({ workoutCount: 1120 }),
+          cumulativeBase: { 'sesiones-500': 500 },
+        }),
+      )
+      expect(progress).toEqual({
+        unit: 'total',
+        current: 120,
+        target: 500,
+        labelKey: 'achievements.cycle.total',
+      })
+    })
+
+    it('primer-ano usa los días sin tope y arranca en la base', () => {
+      const candidates = evaluateClaimCandidates(
+        facts({
+          stats: emptyStats({ daysSinceFirstWorkoutTotal: 740 }),
+          cumulativeBase: { 'primer-ano': 365 },
+        }),
+      )
+      expect(cumulative('primer-ano', candidates).map((c) => c.claimKey)).toEqual(['primer-ano:total:1'])
+    })
+
+    it('cumulativeBaseFromStats captura la medida actual de cada política', () => {
+      const base = cumulativeBaseFromStats(
+        emptyStats({
+          workoutCount: 12,
+          daysSinceFirstWorkoutTotal: 400,
+          stepsTotal: 1_500_000,
+          stepsDistanceKm: 120,
+          cardioTotalSeconds: 7_200,
+          bodyWeightCount: 4,
+          progressPhotoCount: 2,
+          mealDaysDistinct: 31,
+        }),
+      )
+      expect(base['sesiones-500']).toBe(12)
+      expect(base['primer-ano']).toBe(400)
+      expect(base['millon-total']).toBe(1_500_000)
+      expect(base['pasos-50km']).toBe(120)
+      expect(base['cardio-60min']).toBe(7_200)
+      expect(base['cuerpo-30-pesos']).toBe(4)
+      expect(base['cuerpo-10-fotos']).toBe(2)
+      expect(base['nutricion-30-dias']).toBe(31)
+    })
   })
 })

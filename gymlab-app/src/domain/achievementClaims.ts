@@ -2,7 +2,12 @@
 // Un candidato se identifica por una clave natural determinista; el repositorio
 // garantiza que esa clave se persiste una sola vez. Sin Dexie, React ni reloj.
 import { ACHIEVEMENTS } from './achievements'
-import { progressForAll, type AchievementStats } from './achievementProgress'
+import {
+  progressForAll,
+  readMeasure,
+  type AchievementStats,
+  type MeasureKey,
+} from './achievementProgress'
 import { addLocalDays, diffLocalDays, weekStartKey } from './dates'
 import {
   currentRunLength,
@@ -33,6 +38,14 @@ export type RepeatPolicy =
       unit: 'day' | 'week'
       measure: RunMeasure
       blockSize: number
+      criteriaVersion: string
+    }
+  | {
+      // Acumulación: cada `step` unidades totales dan un reclamo. La base se
+      // fija al activar la política (no se premia el historial previo).
+      kind: 'cumulative'
+      measure: MeasureKey
+      step: number
       criteriaVersion: string
     }
 
@@ -73,6 +86,22 @@ export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
     blockSize: 7,
     criteriaVersion: '1',
   },
+  // Acumulación (paso 1 del rediseño de repetición): cada N total premia una
+  // vez. La base se captura al activar y no se retrocede.
+  'sesiones-50': { kind: 'cumulative', measure: 'workoutCount', step: 50, criteriaVersion: '1' },
+  'sesiones-500': { kind: 'cumulative', measure: 'workoutCount', step: 500, criteriaVersion: '1' },
+  'primer-ano': {
+    kind: 'cumulative',
+    measure: 'daysSinceFirstWorkoutTotal',
+    step: 365,
+    criteriaVersion: '1',
+  },
+  'millon-total': { kind: 'cumulative', measure: 'stepsTotal', step: 1_000_000, criteriaVersion: '1' },
+  'pasos-50km': { kind: 'cumulative', measure: 'stepsDistanceKm', step: 50, criteriaVersion: '1' },
+  'cardio-60min': { kind: 'cumulative', measure: 'cardioTotalSeconds', step: 3_600, criteriaVersion: '1' },
+  'cuerpo-30-pesos': { kind: 'cumulative', measure: 'bodyWeightCount', step: 30, criteriaVersion: '1' },
+  'cuerpo-10-fotos': { kind: 'cumulative', measure: 'progressPhotoCount', step: 10, criteriaVersion: '1' },
+  'nutricion-30-dias': { kind: 'cumulative', measure: 'mealDaysDistinct', step: 30, criteriaVersion: '1' },
 }
 
 export interface AchievementClaimCandidate {
@@ -89,21 +118,24 @@ export interface ClaimEvaluationFacts {
   stepDays: DailyStepsEntry[]
   meals: MealEntry[]
   stats: AchievementStats
+  // Valor de cada medida acumulativa al activar la política (por logro).
+  cumulativeBase?: Record<string, number>
   activationLocalDate: string
   todayLocalDate: string
 }
 
 export interface CycleProgress {
-  unit: RepeatUnit | 'run'
+  unit: RepeatUnit | 'run' | 'total'
   current: number
   target: number
   labelKey: string
 }
 
-const CYCLE_LABEL_KEY: Record<RepeatUnit, string> = {
+const CYCLE_LABEL_KEY: Record<RepeatUnit | 'total', string> = {
   day: 'achievements.cycle.day',
   week: 'achievements.cycle.week',
   month: 'achievements.cycle.month',
+  total: 'achievements.cycle.total',
 }
 
 const claimKey = (achievementId: string, cycleKey: string): string =>
@@ -122,7 +154,10 @@ const lastOfMonth = (month: string): string => {
   return `${month}-${String(days).padStart(2, '0')}`
 }
 
-const firstEligibleStart = (policy: RepeatPolicy, activation: string): string => {
+const firstEligibleStart = (
+  policy: Exclude<RepeatPolicy, { kind: 'cumulative' }>,
+  activation: string,
+): string => {
   if (policy.unit === 'day') return addLocalDays(activation, 1)
   if (policy.unit === 'week') return addLocalDays(weekStartKey(activation), 7)
   return firstOfNextMonth(activation)
@@ -251,6 +286,38 @@ const runCandidates = (
   return candidates
 }
 
+const cumulativeCandidates = (
+  achievementId: string,
+  policy: Extract<RepeatPolicy, { kind: 'cumulative' }>,
+  facts: ClaimEvaluationFacts,
+): AchievementClaimCandidate[] => {
+  const base = facts.cumulativeBase?.[achievementId] ?? 0
+  const measure = readMeasure(policy.measure, facts.stats)
+  const deserved = Math.floor(Math.max(0, measure - base) / policy.step)
+  const candidates: AchievementClaimCandidate[] = []
+  for (let multiple = 1; multiple <= deserved; multiple++) {
+    const cycleKey = `total:${multiple}`
+    candidates.push({
+      achievementId,
+      claimKey: claimKey(achievementId, cycleKey),
+      cycleKey,
+      earnedLocalDate: facts.todayLocalDate,
+      criteriaVersion: policy.criteriaVersion,
+    })
+  }
+  return candidates
+}
+
+// Base de las políticas acumulativas con el bag actual: se persiste una sola
+// vez al activar para no premiar el historial previo (decisión de producto).
+export const cumulativeBaseFromStats = (stats: AchievementStats): Record<string, number> => {
+  const base: Record<string, number> = {}
+  for (const [achievementId, policy] of Object.entries(REPEAT_POLICIES)) {
+    if (policy.kind === 'cumulative') base[achievementId] = readMeasure(policy.measure, stats)
+  }
+  return base
+}
+
 const onceCandidates = (facts: ClaimEvaluationFacts): AchievementClaimCandidate[] => {
   const progress = progressForAll(facts.stats)
   const candidates: AchievementClaimCandidate[] = []
@@ -283,7 +350,9 @@ export const evaluateClaimCandidates = (
     candidates.push(
       ...(policy.kind === 'period'
         ? periodCandidates(achievementId, policy, facts, maps)
-        : runCandidates(achievementId, policy, facts)),
+        : policy.kind === 'run'
+          ? runCandidates(achievementId, policy, facts)
+          : cumulativeCandidates(achievementId, policy, facts)),
     )
   }
   candidates.push(...onceCandidates(facts))
@@ -296,6 +365,17 @@ export const currentCycleProgress = (
 ): CycleProgress | null => {
   const policy = REPEAT_POLICIES[achievementId]
   if (!policy) return null
+
+  if (policy.kind === 'cumulative') {
+    const base = facts.cumulativeBase?.[achievementId] ?? 0
+    const measure = readMeasure(policy.measure, facts.stats)
+    return {
+      unit: 'total',
+      current: Math.max(0, measure - base) % policy.step,
+      target: policy.step,
+      labelKey: CYCLE_LABEL_KEY.total,
+    }
+  }
 
   // T1.f2: el progreso visible no promete un award que la elegibilidad todavía
   // no permite. Un período/racha anterior a la primera ventana elegible vale 0.

@@ -52,6 +52,7 @@ export const AchievementTile = ({
         type="button"
         onClick={onOpen}
         data-tour={dataTour}
+        data-open-achievement={achievement.id}
         aria-label={t(achievement.titleKey as never)}
         className="absolute inset-0 z-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
       />

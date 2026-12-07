@@ -35,7 +35,7 @@ describe('F120/W3 — regresiones de la re-auditoría', () => {
     const start = progress.indexOf('let maxPrDeltaKg')
     // F120/W6 extrajo el cálculo de días al helper daysSinceFirstWorkout; el
     // marcador de fin apunta a su llamada para acotar el mismo bloque de A2.
-    const end = progress.indexOf('daysSinceFirstWorkout(workouts, now)')
+    const end = progress.indexOf('const daysSinceFirstTotal = daysSinceFirstWorkoutTotal')
     expect(start).toBeGreaterThan(-1)
     expect(end).toBeGreaterThan(start)
     const block = progress.slice(start, end)

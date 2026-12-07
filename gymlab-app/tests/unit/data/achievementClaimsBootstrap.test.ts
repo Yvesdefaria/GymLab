@@ -30,6 +30,7 @@ const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats
   uniqueExerciseCount: 0,
   maxPrDeltaKg: 0,
   daysSinceFirstWorkout: 0,
+  daysSinceFirstWorkoutTotal: 0,
   guideCount: 0,
   completedGuidesCount: 0,
   completedChallengeCount: 0,

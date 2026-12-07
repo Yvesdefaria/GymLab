@@ -22,7 +22,9 @@ describe('F120/W6 — advisories de código', () => {
     // La evaluación no puede consumir el stats memoizado con el `now` congelado:
     // inyecta el reloj actual al pedir candidatos de claim (F158/T5).
     expect(hook).toContain('evaluateClaimCandidates({')
-    expect(hook).toMatch(/daysSinceFirstWorkout\(workouts, new Date\(\)\)/)
+    expect(hook).toMatch(/const now = new Date\(\)/)
+    expect(hook).toMatch(/daysSinceFirstWorkout\(workouts, now\)/)
+    expect(hook).toMatch(/daysSinceFirstWorkoutTotal\(workouts, now\)/)
   })
 
   it('R3-ready-gate: el gate del proveedor espera exercises y guides', () => {

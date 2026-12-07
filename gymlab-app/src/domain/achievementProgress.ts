@@ -34,6 +34,7 @@ export type MeasureKey =
   | 'uniqueExerciseCount'
   | 'maxPrDeltaKg'
   | 'daysSinceFirstWorkout'
+  | 'daysSinceFirstWorkoutTotal'
   | 'completedGuidesCount'
   | 'completedChallengeCount'
   // Medidas de pasos (F109.1): deriva el histórico diario vía deriveStepStats.
@@ -119,6 +120,9 @@ export interface AchievementStatsCore {
   uniqueExerciseCount: number
   maxPrDeltaKg: number
   daysSinceFirstWorkout: number
+  // Días desde la primera sesión sin tope: lo usa el logro acumulativo
+  // primer-ano para reclamar 365, 730, 1095…
+  daysSinceFirstWorkoutTotal: number
   guideCount: number
   completedGuidesCount: number
   mealsRegisteredCount: number
@@ -217,15 +221,18 @@ export interface AchievementStatsInput
 // primer-ano se llena al año y no puede superar su target (máximo ARIA). Se
 // exporta para que el host recompute la medida con un `now` fresco al evaluar
 // (R3-stale-now, F103/T6): el memo del proveedor congela el reloj de derivación.
-export const daysSinceFirstWorkout = (workouts: Workout[], now: Date): number => {
+export const daysSinceFirstWorkoutTotal = (workouts: Workout[], now: Date): number => {
   if (workouts.length === 0) return 0
   const first = workouts.reduce(
     (min, w) => (w.startedAt < min ? w.startedAt : min),
     workouts[0]!.startedAt
   )
-  const elapsed = Math.floor((now.getTime() - new Date(first).getTime()) / 86_400_000)
-  return Math.max(0, Math.min(365, elapsed))
+  return Math.max(0, Math.floor((now.getTime() - new Date(first).getTime()) / 86_400_000))
 }
+
+// Igual que el total, capado a 365 para la barra de primer-ano.
+export const daysSinceFirstWorkout = (workouts: Workout[], now: Date): number =>
+  Math.min(365, daysSinceFirstWorkoutTotal(workouts, now))
 
 // Derivación pura del core del bag (F120/P2). El hook inyecta categorías
 // resueltas (fallback 'strength'), guías, racha y el momento de evaluación; aquí
@@ -294,7 +301,8 @@ export const deriveAchievementStatsCore = (
 
   // Días transcurridos desde la primera sesión (piso), capados a 365: la barra
   // de primer-ano se llena al año y no puede superar su target (máximo ARIA).
-  const daysSinceFirst = daysSinceFirstWorkout(workouts, now)
+  const daysSinceFirstTotal = daysSinceFirstWorkoutTotal(workouts, now)
+  const daysSinceFirst = Math.min(365, daysSinceFirstTotal)
 
   // Sesión finalizada más larga (minutos); las sesiones en curso no cuentan.
   let longestSessionMin = 0
@@ -318,6 +326,7 @@ export const deriveAchievementStatsCore = (
     uniqueExerciseCount: new Set(completedSets.map((s) => s.exerciseId)).size,
     maxPrDeltaKg,
     daysSinceFirstWorkout: daysSinceFirst,
+    daysSinceFirstWorkoutTotal: daysSinceFirstTotal,
     guideCount,
     completedGuidesCount: 0, // sin señal de guía completada todavía
     mealsRegisteredCount: mealStats.mealsRegisteredCount,
@@ -388,6 +397,7 @@ const MEASURE_READER: Record<MeasureKey, (stats: AchievementStats) => number> = 
   uniqueExerciseCount: (s) => s.uniqueExerciseCount,
   maxPrDeltaKg: (s) => s.maxPrDeltaKg,
   daysSinceFirstWorkout: (s) => s.daysSinceFirstWorkout,
+  daysSinceFirstWorkoutTotal: (s) => s.daysSinceFirstWorkoutTotal,
   completedGuidesCount: (s) => s.completedGuidesCount,
   completedChallengeCount: (s) => s.completedChallengeCount,
   stepsTotal: (s) => s.stepsTotal,
@@ -406,6 +416,11 @@ const MEASURE_READER: Record<MeasureKey, (stats: AchievementStats) => number> = 
   cardioTotalSeconds: (s) => s.cardioTotalSeconds,
   stepsDistanceKm: (s) => s.stepsDistanceKm,
 }
+
+// Lectura de una medida del bag sin clamps: la base del motor acumulativo y
+// del progreso del próximo múltiplo necesitan el valor real.
+export const readMeasure = (measure: MeasureKey, stats: AchievementStats): number =>
+  MEASURE_READER[measure](stats)
 
 export const achievementProgress = (
   id: string,

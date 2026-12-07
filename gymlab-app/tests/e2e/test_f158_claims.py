@@ -256,9 +256,10 @@ def main():
             page.goto(f"{BASE}/logros", wait_until="load", timeout=60000)
             wait_app(page)
             dismiss_overlays(page)
-            badge = page.get_by_label("conseguido 2 veces")
-            if badge.count() == 0:
-                errors.append("R5: /logros no muestra el contador ×2 del logro repetido")
+            page.locator('[data-open-achievement="diez-mil-dia"]').first.click()
+            page.wait_for_timeout(500)
+            if page.locator('[data-times-earned="2"]').count() == 0:
+                errors.append("R5: el detalle de /logros no muestra el contador ×2 del logro repetido")
             else:
                 print("OK: /logros muestra ×2 del logro repetido")
         except Exception as e:  # noqa: BLE001
