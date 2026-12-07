@@ -34,7 +34,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - [x] **T1 — Dominio puro de claims** (commit `5660882d`): `src/domain/achievementClaims.ts`, `src/domain/achievementCycleStats.ts` y 18 tests. Suite completa 292 archivos / 2.544 passed + 1 skipped; `npm run build` exit 0. Review `review-54fb5c536de3b1c2` aprobado tras 1 corrección acotada (racha semanal a mitad de semana) y acknowledged.
 - [x] **T2 — Tabla Dexie + repositorio idempotente** (commit `bb3e3368`): `achievementClaims` v22 con `&claimKey`, `AchievementClaimRow`, `AchievementClaimRepository`/`ClaimInsertResult` y `achievementClaimRepo` con `claimIfAbsent` atómico; incluida en `ALL_TABLES`. 39 tests dirigidos y suite completa 293 / 2.553 passed + 1 skipped; build exit 0. El review nativo quedó bloqueado por el defecto de transporte de Gentle AI #6368 (comentario de ocurrencia publicado); los 2 hallazgos del reviewer se corrigieron antes del commit (backup + lote mixto/lista vacía).
 - [x] **T3 — Bootstrap legacy + activación** (commit `963cda49`): `domain/achievementKeys.ts`, `data/achievementClaimsBootstrap.ts` con `legacyClaimsFromState` + `ensureAchievementClaimsBootstrapped`; repetibles preservan `legacy:1..N`, hitos únicos usan `once`, counts inválidos caen a 1 y se clampean a 100; activación escrita antes de los claims y reutilizada en reintentos. 18 tests dirigidos; suite **294 / 2.571 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (el review nativo sigue bloqueado por #6368).
-- [ ] **T4 — Backup, restore y reset**: `achievementClaims` en `ALL_TABLES`; replace-import de backup viejo reconstruye claims legacy; merge-import no duplica; reset limpia.
+- [x] **T4 — Backup, restore y reset** (commit `467c3a38`): `achievementClaims` fuera del loop genérico; replace de backup nuevo restaura sus filas (uid incluido) y merge une por `claimKey` con `claimIfAbsent` (sin copiar id/uid ajenos, sin `ConstraintError`); replace de backup viejo limpia claims, borra la activación y reconstruye legacy desde el meta importado; merge de backup viejo reconstruye y conserva la activación existente. Bootstrap endurecido contra meta corrupto. 41 tests dirigidos; suite **295 / 2.579 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (review nativo bloqueado por #6368).
 - [ ] **T5 — Provider y evaluación**: el provider deriva ids/counters/collectibles de claims; el hook inserta solo claims faltantes y celebra solo los nuevos (incluye repeticiones); elimina el camino de escritura de snapshots.
 - [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
 - [ ] **T7 — E2E y cierre**: flujo ganar → reload sin duplicado → ciclo nuevo suma; suite/build; CHANGELOG, PLAN y doc ODD actualizados.
@@ -62,22 +62,21 @@ Fuente de contenido offline: `../content/training-library/`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
-**Próximo paso**: implementar T4 (semántica de backup replace/merge para claims y rebuild legacy en importaciones viejas), correr suite/build y verificar. Después T5.
+**Próximo paso**: implementar T5 (el provider deriva ids/counts/collectibles de claims, inserta solo los faltantes y celebra solo los nuevos; deja de escribir `achievementCounts`). Después T6 y T7.
 
-**Handoff para retomar (2026-12-06)**
+**Handoff para retomar (2026-12-07)**
 
-- Rama: `feat/logros-repetibles`. No hay cambios sin commitear; los untracked de la raíz (`.claude/`, `.config/`, `reports/`, etc.) son preexistentes y ajenos a esta fase.
-- Últimos commits: `963cda49` (T3), `4217609d` (docs T3), `bb3e3368` (T2), `3901164a` (docs T2), `5660882d` (T1), `baf4fbcc` (docs T1), `1a62bbd0` (plan), `9cfe8190` (spec).
-- Evidencia vigente: suite **294 archivos / 2.571 passed + 1 skipped**; `npm run build` exit 0.
+- Rama: `feat/logros-repetibles`. Los untracked de la raíz (`.claude/`, `.config/`, `reports/`, etc.) son preexistentes y ajenos a esta fase.
+- Últimos commits: `467c3a38` (T4), `963cda49` (T3), `4217609d` (docs T3), `bb3e3368` (T2), `3901164a` (docs T2), `5660882d` (T1), `baf4fbcc` (docs T1), `1a62bbd0` (plan), `9cfe8190` (spec).
+- Evidencia vigente: suite **295 archivos / 2.579 passed + 1 skipped**; `npm run build` exit 0.
 - Espejo en Engram: `odd/logros-repetibles/tasks` (doc completo) y `odd/logros-repetibles/progress` (hitos).
 
-**T4 — siguiente (riesgo alto, backups/restore)**
-- Archivos: `src/data/backup.ts`, `src/data/achievementClaimsBootstrap.ts` (si hace falta exponer rebuild), `tests/unit/data/backup.test.ts`; `src/data/factoryReset.ts` no cambia (limpia `db.tables`).
-- Objetivo: replace-import de un backup nuevo restaura **sus** claims; replace-import de un backup viejo **no conserva** claims actuales, reconstruye solo legacy desde el meta importado y fija una activación nueva; merge-import une por `claimKey` sin duplicar; reset limpia.
-- Decisión abierta de T4: qué hace merge-import con un backup **viejo** (sin tabla de claims). La spec pide no duplicar; decidir si se reconstruyen legacy claims desde su meta o solo se unen claims presentes. Documentar la decisión en el ODD antes de codear.
-- Tests mínimos: roundtrip nuevo; replace viejo (claims actuales no sobreviven); merge nuevo sin duplicados; backup con schema futuro rechazado; reset limpia claims.
-- Comandos: `npx vitest run tests/unit/data/backup.test.ts`, `npm test`, `npm run build`.
-- Después: T5 (provider + evaluación), T6 (UI/copy), T7 (e2e/cierre).
+**T4 — cerrado (riesgo alto, backups/restore)**
+- Decisión de producto (usuario, 2026-12-07): merge-import de un backup viejo **reconstruye** los legacy claims desde su meta y los une por `claimKey`.
+- `src/data/backup.ts` saca `achievementClaims` del loop genérico; merge va por `claimIfAbsent` (une por clave natural y descarta filas sin clave); replace de backup viejo limpia, borra `achievementClaimsActivatedAt` y rearma legacy.
+- `src/data/achievementClaimsBootstrap.ts` valida tipos de `unlockedAchievements`/`achievementCounts` (un archivo manipulado no aborta el import).
+- Tests: `tests/unit/data/backupClaims.test.ts` (Dexie real) + mock actualizado en `backup.test.ts`; `src/data/factoryReset.ts` no cambia.
+- Comandos: `npx vitest run tests/unit/data/backupClaims.test.ts tests/unit/data/backup.test.ts`, `npm test`, `npm run build`.
 
 **T5 — notas que no se pueden perder**
 - `ensureAchievementClaimsBootstrapped` todavía no tiene caller de producción; T5 lo cablea en `AchievementsDataProvider` antes de evaluar.
@@ -101,7 +100,7 @@ Fuente de contenido offline: `../content/training-library/`.
 cd gymlab-app
 git switch feat/logros-repetibles
 git status --short
-npx vitest run tests/unit/data/backup.test.ts tests/unit/data/achievementClaimsBootstrap.test.ts
+npx vitest run tests/unit/data/backupClaims.test.ts tests/unit/data/backup.test.ts tests/unit/data/achievementClaimsBootstrap.test.ts
 npm test
 npm run build
 ```
@@ -588,7 +587,7 @@ progressPhotos, workoutTemplates, periodizationPlans, achievementClaims
 ```
 
 - **30 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
-- **F158/T2 implementado**: `achievementClaims` (v22, índice único `claimKey`) ya está en el schema y en `ALL_TABLES`; `achievementClaimRepo` hace inserción idempotente. La tabla no está en `SYNC_TABLES` porque `backfillUidV7` (v21) itera esa lista y la tabla nace en v22; el repo setea `uid`/`updatedAt`. La semántica de import legacy se completa en T4.
+- **F158/T2/T4 implementado**: `achievementClaims` (v22, índice único `claimKey`) ya está en el schema y en `ALL_TABLES`; `achievementClaimRepo` hace inserción idempotente; el backup/restore ya restaura claims en replace y los une por clave natural en merge, reconstruyendo legacy desde el meta si el archivo es viejo. La tabla no está en `SYNC_TABLES` porque `backfillUidV7` (v21) itera esa lista y la tabla nace en v22; el repo setea `uid`/`updatedAt`.
 
 - Fechas de negocio en **local** `YYYY-MM-DD`.
 - Seed versionado (`meta.seedVersion`).

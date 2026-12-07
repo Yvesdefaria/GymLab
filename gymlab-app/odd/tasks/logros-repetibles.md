@@ -61,7 +61,7 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 | T1 | S1–S2 | Define pure claim contract, repeat policies, deterministic period/run keys, and current-cycle progress; add domain tests. | inline | done | `5660882d` |
 | T2 | S2 | Add typed Dexie claim table and repository interface/adapter with atomic `claimIfAbsent`; add repository tests. Risk: item 1 (new persisted claim records). | inline | done | `bb3e3368` |
 | T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | done | `963cda49` |
-| T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | next | — |
+| T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | done | `467c3a38` |
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | not started | — |
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | not started | — |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | not started | — |
@@ -149,6 +149,17 @@ npx vitest run tests/unit/data/backup.test.ts tests/unit/data/achievementClaimsB
 npm test
 npm run build
 ```
+
+### L12 — T4 execution and verification (2026-12-07)
+
+- Product decision (user, 2026-12-07): merge-import from a legacy backup without a claims table **rebuilds legacy claims from its meta** and unions them by natural key with the current claims. Reason: after T5, claims are the read model, so a merge that ignored the backup's legacy meta would silently lose the backup's achievements.
+- Implemented in `src/data/backup.ts`: `achievementClaims` skipped by the generic loop. New-format backup → replace restores the file's rows verbatim (uid preserved) and merge goes through `achievementClaimRepo.claimIfAbsent` (union by `claimKey`; foreign id/uid never copied). Legacy backup with `meta` → replace clears claims, deletes the activation key (fresh boundary) and rebuilds; merge rebuilds and keeps the existing activation. Merge drops rows without a natural key.
+- Found and fixed a real defect: merge previously `bulkPut` foreign rows, so a backup from another device hit `ConstraintError` on `&claimKey`/`&uid`. The new `tests/unit/data/backupClaims.test.ts` (real Dexie) reproduced it at RED.
+- Hardened `ensureAchievementClaimsBootstrapped`: a hand-edited backup with invalid `unlockedAchievements`/`achievementCounts` types no longer aborts the whole import (validated at the boundary, falls back to empty state).
+- Factory reset unchanged: it already iterates `db.tables`, which includes `achievementClaims` and clears the activation key with `meta`.
+- Observed checks: focused backup/claims/bootstrap/reset **41 green**; full suite **295 files / 2579 passed + 1 skipped**; `npm run build` exit 0.
+- Native review unavailable (Gentle AI #6368, same 5.1.0). Independent `gentle-ai-verify` over baseline `8e059f91`: **no blockers**; probes re-ran RED at HEAD (4 failures) and green with the change; atomicity proven (a throw inside the bootstrap rolls back meta and claims); `imported` truthful; no regression in `parseBackup`, PRs, telemetry consent or journal note normalization. Advisories A1–A3 fixed above; A4 acknowledged (the mock-order assertion is not the RED proof; the real-Dexie file is).
+- Commit `467c3a38` holds T4.
 
 ## Follow-ups from the T2/T3 verification
 

@@ -68,7 +68,7 @@ Use the existing IDs and thresholds, but evaluate the active period/run instead 
 - Add claims to the current backup allowlist and test export/import round trips.
 - A replace import from a new-format backup replaces claims with that backup's claims.
 - A replace import from an older backup must not silently keep claims from the current database; rebuild only the legacy claims from the imported legacy meta state and establish a fresh activation boundary.
-- A merge import unions claims by natural key and never double-counts the same claim.
+- A merge import unions claims by natural key and never double-counts the same claim. A merge from an older backup without a claims table rebuilds the legacy claims from its imported legacy meta and unions them with the current claims; the existing activation boundary is kept.
 - Factory reset clears claims and activation metadata along with the existing user state.
 
 ## Acceptance criteria
@@ -106,6 +106,6 @@ Use the existing IDs and thresholds, but evaluate the active period/run instead 
 
 Approved on 2026-12-06. The implementation plan is `docs/superpowers/plans/2026-12-06-logros-repetibles.md`; the living task log is `odd/tasks/logros-repetibles.md`.
 
-- T1–T3 done: pure claim contract, Dexie v22 claim table + idempotent repository, legacy bootstrap + activation.
-- Next: T4 (backup replace/merge + legacy rebuild), then T5 (provider/evaluation), T6 (UI/copy), T7 (e2e/close).
+- T1–T4 done: pure claim contract, Dexie v22 claim table + idempotent repository, legacy bootstrap + activation, backup replace/merge + legacy rebuild.
+- Next: T5 (provider/evaluation), then T6 (UI/copy), T7 (e2e/close).
 - Native OpenCode review is unavailable in the current environment due to Gentle AI #6368; independent verification and suite/build evidence are recorded in the ODD task log.
