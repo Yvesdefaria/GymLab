@@ -9,6 +9,24 @@ Fuente de contenido offline: `../content/training-library/`.
 > **Fases totalmente cerradas → `COMPLETED.md`** (no requieren revisión).
 > **Este archivo contiene SOLO lo pendiente o por revisar.**
 
+## Rediseño de chapas-medalla — 2026-12-07
+
+**Estado:** implementado y verificado en la app (build + suite + e2e f93). Falta el review nativo del candidato y el commit.
+
+### Hecho
+- **Sistema de tres ejes**: forma = dificultad (rectángulo vertical → pentágono → hexágono → octágono → círculo), metal = tier (hierro, bronce, plata, oro, platino con paleta estilo League) y emblema sólido = logro. Cinta de tela + tope superior comunes a todas.
+- **Dominio**: `AchievementTier` suma `iron`; los hitos de primera vez (`primer-paso`, `inaugural`, `primer-reto`, `primera-marca`, `primera-cardio`, `primeros-pasos`, `nutricion-primera`, `cuerpo-primer-peso`) pasan a hierro.
+- **Arte**: `medalPalette.ts` (metales, formas, cintas por variante), `medalEmblems.ts` (25 siluetas sólidas) y `MedalSvg.tsx` (placa, bisel, cuenca, rayos, grano, tope, cinta y emblema). `AchievementMedal.tsx` reescrito a 72/88/112 px y sin ×N (el nivel se lee en el color).
+- **Variantes F95.1**: re-tiñen la franja de la cinta, no el metal.
+- **Tests**: contrato nuevo en `achievementMedal.test.ts`; `achievementTile` y `achievements.test` actualizados; e2e `test_f93_16_chapas.py` con entreno e idioma es sembrados. Build limpio; suite **295 archivos / 2.574 passed + 1 skipped**; e2e f93 **ALL OK**.
+
+### Pendiente
+- Review nativo del candidato (RDD) y commit.
+- `test_f95.py` sigue rojo por causas previas y ajenas a este cambio: corre en inglés y espera etiquetas en español («Radiante»), y la cola muestra 5 ítems donde espera 4. Queda anotado, no se tocó.
+- i18n del nombre del metal en el `aria-label`: sigue hardcodeado en español (deuda previa).
+- Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
+- Repaso visual en emulador: el cambio es sólo UI; el e2e web y las capturas de `/logros` y `/perfil` cubren el render.
+
 ---
 
 ## Play Store — revisión de políticas (2026-10-19 · código cerrado 2026-10-21)

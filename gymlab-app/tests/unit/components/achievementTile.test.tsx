@@ -54,7 +54,7 @@ describe('AchievementTile', () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
-  it('muestra ×N y la barra accesible cuando hay progreso', () => {
+  it('pinta la barra accesible y ya no muestra ×N en la medalla', () => {
     render(
       <AchievementTile
         achievement={ACH}
@@ -65,7 +65,7 @@ describe('AchievementTile', () => {
         onOpen={() => {}}
       />
     )
-    expect(screen.getByText('×3')).not.toBeNull()
+    expect(screen.queryByText('×3')).toBeNull()
     // El botón estirado no debe volver presentacional la barra: ambos roles
     // tienen que estar expuestos en el árbol de accesibilidad (R3-A11Y-PROGRESS).
     expect(screen.getByRole('button', { name: 'Primer paso' })).not.toBeNull()
@@ -80,7 +80,7 @@ describe('AchievementTile', () => {
     render(<AchievementTile achievement={ACH} unlocked={false} count={0} lang="es" onOpen={() => {}} />)
     const medal = document.querySelector('[data-achievement="primer-paso"]')
     const label = medal?.getAttribute('aria-label') ?? ''
-    expect(label).toContain('bronce')
+    expect(label).toContain('hierro')
     expect(label).toContain('chapa bloqueada')
   })
 

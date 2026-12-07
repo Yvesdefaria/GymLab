@@ -6,9 +6,11 @@
 // current/target/completed, sin literales de condición duplicados.
 import { progressForAll, type AchievementStats } from './achievementProgress'
 
-// Rareza de cada logro → metal de la chapa (bronce < plata < oro < platino),
-// estilo medalla ingame de BO2. Orden visual creciente por dificultad.
-export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'platinum'
+// Rareza de cada logro → metal y forma de la chapa (hierro < bronce < plata <
+// oro < platino), estilo medalla de racha de BO2. Orden creciente por dificultad;
+// la forma (rectángulo → pentágono → hexágono → octágono → círculo) la deriva
+// el componente desde el tier.
+export type AchievementTier = 'iron' | 'bronze' | 'silver' | 'gold' | 'platinum'
 
 export interface Achievement {
   id: string
@@ -24,12 +26,12 @@ export interface Achievement {
 // hitos fáciles en bronce, acumulación media en plata, logros largos en oro
 // y los más extremos (500 sesiones, 1 año) en platino.
 export const ACHIEVEMENT_TIERS: Record<string, AchievementTier> = {
-  'primer-paso': 'bronze',
-  inaugural: 'bronze',
-  'primer-reto': 'bronze',
+  'primer-paso': 'iron',
+  inaugural: 'iron',
+  'primer-reto': 'iron',
   'racha-4': 'bronze',
-  'primera-marca': 'bronze',
-  'primera-cardio': 'bronze',
+  'primera-marca': 'iron',
+  'primera-cardio': 'iron',
   'volumen-semanal': 'silver',
   'sesiones-50': 'silver',
   'consistencia-4s': 'silver',
@@ -41,7 +43,7 @@ export const ACHIEVEMENT_TIERS: Record<string, AchievementTier> = {
   'sesiones-500': 'platinum',
   'primer-ano': 'platinum',
   // Logros de pasos (F109.1): misma escala metal por dificultad.
-  'primeros-pasos': 'bronze',
+  'primeros-pasos': 'iron',
   'diez-mil-dia': 'bronze',
   'racha-7-dias': 'silver',
   'cincuenta-mil-semana': 'silver',
@@ -50,11 +52,11 @@ export const ACHIEVEMENT_TIERS: Record<string, AchievementTier> = {
   maraton: 'gold',
   'millon-total': 'platinum',
   // Medallas de familias nuevas (F109.2): misma escala metal por dificultad.
-  'nutricion-primera': 'bronze',
+  'nutricion-primera': 'iron',
   'nutricion-semana': 'silver',
   'nutricion-proteina': 'silver',
   'nutricion-30-dias': 'gold',
-  'cuerpo-primer-peso': 'bronze',
+  'cuerpo-primer-peso': 'iron',
   'cuerpo-30-pesos': 'silver',
   'cuerpo-10-fotos': 'gold',
   'entreno-5-dias': 'silver',

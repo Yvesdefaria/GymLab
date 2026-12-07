@@ -31,10 +31,20 @@ SEED_JS = """async () => {
     r.onerror = () => rej(r.error);
   });
   const db = await openDb();
+  const now = new Date();
+  const iso = now.toISOString();
+  const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   await new Promise((res, rej) => {
-    const tx = db.transaction(['meta', 'workoutSets'], 'readwrite');
+    const tx = db.transaction(['meta', 'workouts', 'workoutSets'], 'readwrite');
     const meta = tx.objectStore('meta');
     meta.put({ key: 'onboardingDone', value: 'true' });
+    meta.put({ key: 'settings', value: JSON.stringify({ language: 'es', showSectionTips: false }) });
+    // Un entreno real para que /perfil muestre sus secciones (sin él sólo se
+    // pinta el estado vacío y la sección Chapas no existe).
+    tx.objectStore('workouts').put({
+      id: 9001, startedAt: iso, finishedAt: iso, routineId: null, routineDayId: null,
+      localDate, notes: '', totalVolume: 480,
+    });
     meta.put({ key: 'unlockedAchievements', value: JSON.stringify(['primer-paso']) });
     meta.put({ key: 'achievementCounts', value: JSON.stringify({ 'primer-paso': 3 }) });
     meta.put({ key: 'achievementSnapshot', value: JSON.stringify(['primer-paso']) });
@@ -83,22 +93,25 @@ def main():
             page.goto(f"{BASE}/logros", wait_until="networkidle")
             page.wait_for_timeout(1000)
 
-            # Contador del logro desbloqueado (×3) visible. Catálogo unificado
-            # F109.2: 16 de entreno + 8 de pasos + 12 familias nuevas = 36.
-            if "1/36" not in page.inner_text("body"):
-                errors.append("logros: contador 1/36 no visible tras desbloquear solo primer-paso")
+            # Catálogo unificado F109.2: 16 de entreno + 8 de pasos + 12
+            # familias nuevas = 36. La chapa ya no pinta ×N: el nivel va en el
+            # metal y la dificultad en la forma (data-shape).
+            if "2/36" not in page.inner_text("body"):
+                errors.append("logros: contador 2/36 no visible (primer-paso + inaugural)")
 
             medal = page.locator('[data-achievement="primer-paso"]').first
             if medal.count() == 0:
                 errors.append("logros: no se renderiza la chapa de primer-paso")
             else:
                 label = medal.get_attribute("aria-label") or ""
-                if "bronce" not in label.lower():
-                    errors.append(f"logros: chapa desbloqueada no etiqueta metal bronce: {label}")
+                if "hierro" not in label.lower():
+                    errors.append(f"logros: chapa desbloqueada no etiqueta metal hierro: {label}")
+                if medal.get_attribute("data-shape") != "rect":
+                    errors.append("logros: primer-paso no usa la forma rectángulo (hierro)")
                 if "desbloqueada" not in label.lower():
                     errors.append(f"logros: chapa desbloqueada no etiqueta estado: {label}")
-            if "×3" not in page.inner_text("body"):
-                errors.append("logros: contador ×3 de primer-paso no visible")
+            if "×3" in page.inner_text("body"):
+                errors.append("logros: la chapa no debe pintar el contador ×N")
 
             locked = page.locator('[data-achievement="sesiones-500"]').first
             if locked.count() == 0:
@@ -121,8 +134,8 @@ def main():
                 errors.append("perfil: no aparece miniatura de primer-paso en la sección Chapas")
             else:
                 label = mini.get_attribute("aria-label") or ""
-                if "bronce" not in label.lower():
-                    errors.append(f"perfil: miniatura no etiqueta metal bronce: {label}")
+                if "hierro" not in label.lower():
+                    errors.append(f"perfil: miniatura no etiqueta metal hierro: {label}")
             if "ver todas" not in body_low():
                 errors.append("perfil: falta el enlace «Ver todas» de la sección Chapas")
             if "chapas" not in body_low():

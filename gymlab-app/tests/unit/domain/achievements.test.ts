@@ -14,7 +14,7 @@ import {
 import { deriveAchievementStats, type AchievementStats } from '@/domain/achievementProgress'
 import type { ExerciseCategory, PRRecord, StreakResult, Workout, WorkoutSet } from '@/domain/types'
 
-const VALID_TIERS: AchievementTier[] = ['bronze', 'silver', 'gold', 'platinum']
+const VALID_TIERS: AchievementTier[] = ['iron', 'bronze', 'silver', 'gold', 'platinum']
 
 // Bag de stats con todos los contadores en 0; cada test sobrescribe lo que prueba.
 const mockStats = (overrides: Partial<AchievementStats> = {}): AchievementStats => ({
@@ -110,8 +110,8 @@ describe('ACHIEVEMENT_TIERS', () => {
     }
   })
 
-  it('escala de dificultad de pasos: bronce → plata → oro → platino', () => {
-    expect(ACHIEVEMENT_TIERS['primeros-pasos']).toBe('bronze')
+  it('escala de dificultad de pasos: hierro → bronce → plata → oro → platino', () => {
+    expect(ACHIEVEMENT_TIERS['primeros-pasos']).toBe('iron')
     expect(ACHIEVEMENT_TIERS['diez-mil-dia']).toBe('bronze')
     expect(ACHIEVEMENT_TIERS['racha-7-dias']).toBe('silver')
     expect(ACHIEVEMENT_TIERS['cincuenta-mil-semana']).toBe('silver')
@@ -122,11 +122,11 @@ describe('ACHIEVEMENT_TIERS', () => {
   })
 
   it('las 12 medallas nuevas (F109.2) tienen su tier por dificultad', () => {
-    expect(ACHIEVEMENT_TIERS['nutricion-primera']).toBe('bronze')
+    expect(ACHIEVEMENT_TIERS['nutricion-primera']).toBe('iron')
     expect(ACHIEVEMENT_TIERS['nutricion-semana']).toBe('silver')
     expect(ACHIEVEMENT_TIERS['nutricion-proteina']).toBe('silver')
     expect(ACHIEVEMENT_TIERS['nutricion-30-dias']).toBe('gold')
-    expect(ACHIEVEMENT_TIERS['cuerpo-primer-peso']).toBe('bronze')
+    expect(ACHIEVEMENT_TIERS['cuerpo-primer-peso']).toBe('iron')
     expect(ACHIEVEMENT_TIERS['cuerpo-30-pesos']).toBe('silver')
     expect(ACHIEVEMENT_TIERS['cuerpo-10-fotos']).toBe('gold')
     expect(ACHIEVEMENT_TIERS['entreno-5-dias']).toBe('silver')
@@ -136,14 +136,22 @@ describe('ACHIEVEMENT_TIERS', () => {
     expect(ACHIEVEMENT_TIERS['pasos-50km']).toBe('silver')
   })
 
+  it('los hitos de primera vez son hierro (escalón más bajo)', () => {
+    expect(ACHIEVEMENT_TIERS['primer-paso']).toBe('iron')
+    expect(ACHIEVEMENT_TIERS['inaugural']).toBe('iron')
+    expect(ACHIEVEMENT_TIERS['primer-reto']).toBe('iron')
+    expect(ACHIEVEMENT_TIERS['primera-marca']).toBe('iron')
+    expect(ACHIEVEMENT_TIERS['primera-cardio']).toBe('iron')
+  })
+
   it('todos los tiers son válidos', () => {
     for (const a of ACHIEVEMENTS) {
       expect(VALID_TIERS).toContain(ACHIEVEMENT_TIERS[a.id])
     }
   })
 
-  it('escala de dificultad: primer-paso es bronce y sesiones-500/primer-ano son platino', () => {
-    expect(ACHIEVEMENT_TIERS['primer-paso']).toBe('bronze')
+  it('escala de dificultad: primer-paso es hierro y sesiones-500/primer-ano son platino', () => {
+    expect(ACHIEVEMENT_TIERS['primer-paso']).toBe('iron')
     expect(ACHIEVEMENT_TIERS['sesiones-500']).toBe('platinum')
     expect(ACHIEVEMENT_TIERS['primer-ano']).toBe('platinum')
   })
