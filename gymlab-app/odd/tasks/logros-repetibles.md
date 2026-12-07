@@ -64,7 +64,7 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 | T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | done | `467c3a38` |
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | done | `0d0760e3` |
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | done | `c65db29f` |
-| T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | not started | — |
+| T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | done | `2a8c8df6` |
 
 ## Log
 
@@ -182,6 +182,18 @@ npm run build
 - Observed checks: focused tile/sheet **7 green**; full suite **295 files / 2561 passed + 1 skipped**; `npm run build` exit 0.
 - Risk: none (UI-only; covered by component tests).
 - Commit `c65db29f` holds T6.
+
+### L15 — T7 execution and phase close (2026-12-07)
+
+- New e2e `tests/e2e/test_f158_claims.py` (Python Playwright, datos sembrados en IndexedDB): R1 la sesión completada registra `primer-paso:once` e `inaugural:once`; R2 borrar la sesión **conserva** los claims, no abre modal y no escribe el meta legacy (el confirm avisa que se conservan); R3 recargar no duplica ni reanuncia; R4 un día elegible de 10.000+ pasos suma `diez-mil-dia:day:<fecha>`; R5 otro día suma un segundo claim y `/logros` muestra `×2`. Corrido con `with_server.py --port 5237`: **ALL OK**.
+- `tests/e2e/test_f112_reconcile.py` se eliminó: asumía re-bloqueo al borrar (D6/D7), que los claims durables contradicen. Su reemplazo es el test nuevo.
+- `tests/e2e/test_f98_delete.py` necesitaba dos arreglos para seguir verde con la F158: (a) el modal de logros aparece después del seed (bootstrap + debounce) y bloqueaba los clics → helper que cierra overlays y reintenta; (b) el test leía `estimated1RM` de la fila de `prs`, pero `prRepo` nunca lo persiste (se deriva al leer) → el probe lo deriva con la fórmula del dominio. Con eso: **ALL OK** en R1–R4.
+- Nota de entorno: `networkidle` no estabiliza en este equipo (la carga inicial de Vite tarda más que el timeout de 30 s); el test nuevo usa `load` + espera de app montada. `test_f98_delete.py` se validó con esa misma sustitución en una copia temporal; el archivo del repo conserva `networkidle`.
+- Cierre de fase: suite **295 archivos / 2561 passed + 1 skipped**; `npm run build` exit 0; e2e F158 y F98 verdes; CHANGELOG/PLAN actualizados.
+- Risk: none (tests y docs).
+- Commit `2a8c8df6` holds T7.
+
+**Phase closed 2026-12-07.** T0–T7 done. Optional follow-ups: T1.f1 and T1.f3–f10 (domain polish, no user-visible gaps today).
 
 ## Follow-ups from the T2/T3 verification
 

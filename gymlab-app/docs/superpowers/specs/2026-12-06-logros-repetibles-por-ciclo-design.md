@@ -106,6 +106,6 @@ Use the existing IDs and thresholds, but evaluate the active period/run instead 
 
 Approved on 2026-12-06. The implementation plan is `docs/superpowers/plans/2026-12-06-logros-repetibles.md`; the living task log is `odd/tasks/logros-repetibles.md`.
 
-- T1–T6 done: pure claim contract, Dexie v22 claim table + idempotent repository, legacy bootstrap + activation, backup replace/merge + legacy rebuild, provider/evaluation on claims, gallery/detail cycle progress.
-- Next: T7 (e2e/close), including replacing the obsolete reconcile e2e.
+- T1–T7 done: pure claim contract, Dexie v22 claim table + idempotent repository, legacy bootstrap + activation, backup replace/merge + legacy rebuild, provider/evaluation on claims, gallery/detail cycle progress, e2e with durable claims.
+- Closed 2026-12-07. Remaining polish (optional): T1 follow-ups f1/f3–f10.
 - Native OpenCode review is unavailable in the current environment due to Gentle AI #6368; independent verification and suite/build evidence are recorded in the ODD task log.

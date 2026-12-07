@@ -11,7 +11,7 @@ Fuente de contenido offline: `../content/training-library/`.
 
 ---
 
-## Fase 158 — Logros repetibles por ciclo — EN CURSO (2026-12-06)
+## Fase 158 — Logros repetibles por ciclo — COMPLETA (2026-12-07)
 
 **Objetivo**: que un set acotado de logros de constancia se pueda ganar más de una vez, una vez por ciclo/período, con claims durables y progreso del ciclo actual; sin perder desbloqueos, contadores ni chapas existentes, y con un contrato portable a un futuro backend.
 
@@ -38,7 +38,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - [x] **T5 — Provider y evaluación**: el read model (`savedIds`, `counts`, `collectibles`) sale de los claims vía `domain/achievementClaimReadModel.ts`; el provider corre el bootstrap una vez y expone `claims`/`activationLocalDate`/`cycleProgress`. El hook debounceado inserta solo candidatos faltantes con `claimIfAbsent` y anuncia solo los insertados (las repeticiones se celebran). Se borró el camino viejo (`achievementReconcile`, `persistAchievementPatch`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`): −453 líneas netas. Cierra `T3.f2`, `T3.f3` y `T1.f2`. Suite **295 / 2.557 passed + 1 skipped**; build exit 0; verificación independiente con 1 blocker corregido (delta de chapas en la adopción legacy).
 - [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
 - [x] **T6 — UI y copy**: `AchievementTile` acepta `cycle` y muestra el progreso del ciclo actual con su etiqueta; el detalle muestra el ciclo, sus números y el intervalo de repetición (período o bloque de racha) manteniendo el `×N`, la accesibilidad y los anclas del tour. Claves nuevas es/en. 7 tests dirigidos con RED observado; suite **295 / 2.561 passed + 1 skipped**; build exit 0.
-- [ ] **T7 — E2E y cierre**: flujo ganar → reload sin duplicado → ciclo nuevo suma; reemplazar `tests/e2e/test_f112_reconcile.py` (asume re-bloqueo, ya no válido); suite/build; CHANGELOG, PLAN y doc ODD actualizados.
+- [x] **T7 — E2E y cierre**: e2e `test_f158_claims.py` (claims durables, repeticiones ×2 y galería) **ALL OK**; se eliminó `test_f112_reconcile.py` (asumía re-bloqueo); `test_f98_delete.py` reparado (modal tardío + e1RM derivado) y verde. Suite **295 / 2.561 passed + 1 skipped**; build exit 0. **Fase 158 completa.**
 
 **Follow-ups abiertos del review de T1** (no bloquean T1; cerrar antes o durante T5/T6)
 - `T1.f1` decidir si un run que empezó antes de la activación se recorta por bloque o se descarta entero.
@@ -63,7 +63,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
-**Próximo paso**: implementar T7 (e2e ganar → reload sin duplicado → ciclo nuevo; reemplazar el e2e obsoleto de reconciliación; cierre de docs).
+**Próximo paso**: F158 cerrada (T0–T7). Pendiente opcional: archivar la fase en `COMPLETED.md` y cerrar los follow-ups de T1 (`T1.f1`, `f3`–`f10`) si se retoma el pulido del dominio.
 
 **Handoff para retomar (2026-12-07)**
 
