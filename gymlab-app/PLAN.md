@@ -11,7 +11,7 @@ Fuente de contenido offline: `../content/training-library/`.
 
 ## Rediseño de chapas-medalla — 2026-12-07
 
-**Estado:** implementado y verificado en la app (build + suite + e2e f93). Falta el review nativo del candidato y el commit.
+**Estado:** implementado, verificado y commiteado en `9b799c35`. Assess nativo: **medium / under_budget** (sin review due).
 
 ### Hecho
 - **Sistema de tres ejes**: forma = dificultad (rectángulo vertical → pentágono → hexágono → octágono → círculo), metal = tier (hierro, bronce, plata, oro, platino con paleta estilo League) y emblema sólido = logro. Cinta de tela + tope superior comunes a todas.
@@ -21,7 +21,6 @@ Fuente de contenido offline: `../content/training-library/`.
 - **Tests**: contrato nuevo en `achievementMedal.test.ts`; `achievementTile` y `achievements.test` actualizados; e2e `test_f93_16_chapas.py` con entreno e idioma es sembrados. Build limpio; suite **295 archivos / 2.574 passed + 1 skipped**; e2e f93 **ALL OK**.
 
 ### Pendiente
-- Review nativo del candidato (RDD) y commit.
 - `test_f95.py` sigue rojo por causas previas y ajenas a este cambio: corre en inglés y espera etiquetas en español («Radiante»), y la cola muestra 5 ítems donde espera 4. Queda anotado, no se tocó.
 - i18n del nombre del metal en el `aria-label`: sigue hardcodeado en español (deuda previa).
 - Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
