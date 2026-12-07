@@ -63,7 +63,7 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 | T3 | S1–S4 | Add idempotent legacy bootstrap, preserving unlocked achievements, existing counts, variants, and activation boundary. Risk: item 1 (persisted-state migration). | inline | done | `963cda49` |
 | T4 | S2–S4 | Integrate backup replace/merge and factory reset semantics for claims; cover legacy backups. Risk: item 1 (restore/reset changes stored records). | inline | done | `467c3a38` |
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | done | `0d0760e3` |
-| T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | not started | — |
+| T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | done | `c65db29f` |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | not started | — |
 
 ## Log
@@ -171,6 +171,17 @@ npm run build
 - Observed checks after the fix: full suite **295 files / 2557 passed + 1 skipped**; `npm run build` exit 0.
 - Recheck (limited to B1): **FIXED**. The committed probe fails when the delta is reverted to the old closure-count logic (non-vacuity proven), and a legacy meta variant at count 1 is not re-announced when the count reaches 2. No new blocker from the correction.
 - Commit `0d0760e3` holds T5.
+
+### L14 — T6 execution and verification (2026-12-07)
+
+- Gallery: `AchievementTile` accepts `cycle` (current-cycle progress) and shows it instead of the historical maximum, with the cycle label (`Hoy`/`Esta semana`/`Este mes`) on the count line. Locked repeatables also show their current cycle. `AchievementsPage` passes `cycleProgress` to both sections and the detail sheet; `AchievementsRoute` forwards it from `useAchievementProgress`.
+- Detail: `AchievementDetailSheet` shows the current cycle, its numbers, and the repeat interval derived from `REPEAT_POLICIES` (period → "una vez por semana/mes/día"; run → "cada 4 semanas" / "cada 7 días"), keeping the `×N` line.
+- Copy: new `achievements.cycle.*`, `achievements.cycleUnit.*` and `achievements.detail.repeat*` keys in es/en.
+- Accessibility contract preserved: same `role="progressbar"`, `data-progress`, `aria-valuenow/min/max` (now fed by the cycle) and the tour anchors.
+- Observed RED: with the previous tile/sheet (stashed), 3 of the 4 new assertions fail; GREEN afterwards.
+- Observed checks: focused tile/sheet **7 green**; full suite **295 files / 2561 passed + 1 skipped**; `npm run build` exit 0.
+- Risk: none (UI-only; covered by component tests).
+- Commit `c65db29f` holds T6.
 
 ## Follow-ups from the T2/T3 verification
 

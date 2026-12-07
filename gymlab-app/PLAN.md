@@ -37,7 +37,8 @@ Fuente de contenido offline: `../content/training-library/`.
 - [x] **T4 — Backup, restore y reset** (commit `467c3a38`): `achievementClaims` fuera del loop genérico; replace de backup nuevo restaura sus filas (uid incluido) y merge une por `claimKey` con `claimIfAbsent` (sin copiar id/uid ajenos, sin `ConstraintError`); replace de backup viejo limpia claims, borra la activación y reconstruye legacy desde el meta importado; merge de backup viejo reconstruye y conserva la activación existente. Bootstrap endurecido contra meta corrupto. 41 tests dirigidos; suite **295 / 2.579 passed + 1 skipped**; build exit 0. Verificación independiente sin blockers (review nativo bloqueado por #6368).
 - [x] **T5 — Provider y evaluación**: el read model (`savedIds`, `counts`, `collectibles`) sale de los claims vía `domain/achievementClaimReadModel.ts`; el provider corre el bootstrap una vez y expone `claims`/`activationLocalDate`/`cycleProgress`. El hook debounceado inserta solo candidatos faltantes con `claimIfAbsent` y anuncia solo los insertados (las repeticiones se celebran). Se borró el camino viejo (`achievementReconcile`, `persistAchievementPatch`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`): −453 líneas netas. Cierra `T3.f2`, `T3.f3` y `T1.f2`. Suite **295 / 2.557 passed + 1 skipped**; build exit 0; verificación independiente con 1 blocker corregido (delta de chapas en la adopción legacy).
 - [ ] **T6 — UI y copy**: `/logros` muestra progreso del ciclo actual y el intervalo de repetición; conserva medallas, accesibilidad, tour y paridad es/en.
-- [ ] **T7 — E2E y cierre**: flujo ganar → reload sin duplicado → ciclo nuevo suma; suite/build; CHANGELOG, PLAN y doc ODD actualizados.
+- [x] **T6 — UI y copy**: `AchievementTile` acepta `cycle` y muestra el progreso del ciclo actual con su etiqueta; el detalle muestra el ciclo, sus números y el intervalo de repetición (período o bloque de racha) manteniendo el `×N`, la accesibilidad y los anclas del tour. Claves nuevas es/en. 7 tests dirigidos con RED observado; suite **295 / 2.561 passed + 1 skipped**; build exit 0.
+- [ ] **T7 — E2E y cierre**: flujo ganar → reload sin duplicado → ciclo nuevo suma; reemplazar `tests/e2e/test_f112_reconcile.py` (asume re-bloqueo, ya no válido); suite/build; CHANGELOG, PLAN y doc ODD actualizados.
 
 **Follow-ups abiertos del review de T1** (no bloquean T1; cerrar antes o durante T5/T6)
 - `T1.f1` decidir si un run que empezó antes de la activación se recorta por bloque o se descarta entero.
@@ -62,7 +63,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - El review es informativo: no autoriza push, PR ni release. La entrega sigue siendo decisión del usuario.
 - La suite completa y el build son la evidencia obligatoria antes de cada commit de tarea; el build es el typecheck real (`tsc -b`).
 
-**Próximo paso**: implementar T6 (galería y detalle: progreso del ciclo actual y el intervalo de repetición; copy es/en) y después T7 (e2e y cierre).
+**Próximo paso**: implementar T7 (e2e ganar → reload sin duplicado → ciclo nuevo; reemplazar el e2e obsoleto de reconciliación; cierre de docs).
 
 **Handoff para retomar (2026-12-07)**
 
@@ -82,8 +83,10 @@ Fuente de contenido offline: `../content/training-library/`.
 - Borrados: `achievementReconcile.ts` (+ test), `useAchievementsPersistence.test.ts`, `nextAchievementCounts`, `ACHIEVEMENT_SNAPSHOT_KEY`.
 - Comandos: `npx vitest run tests/unit/hooks/useAchievementsWiring.test.tsx tests/unit/domain/achievementClaimReadModel.test.ts`, `npm test`, `npm run build`.
 
-**T6 — notas**
-- `/logros` debe mostrar progreso del ciclo actual y el intervalo de repetición (`cycleProgress` ya está en `useAchievementProgress`); conservar medallas, accesibilidad, tour y paridad es/en.
+**T6 — cerrado**
+- `AchievementTile` recibe `cycle?: CycleProgress` y pinta el ciclo actual (label `Hoy`/`Esta semana`/`Este mes`) en lugar del máximo histórico; `AchievementsPage`/`AchievementsRoute`/`useAchievementProgress` lo cablearon. El detalle muestra el ciclo y el intervalo desde `REPEAT_POLICIES`.
+- Claves nuevas: `achievements.cycle.*`, `achievements.cycleUnit.*`, `achievements.detail.repeatPeriod|repeatRunWeeks|repeatRunDays` (es/en).
+- Comando: `npx vitest run tests/unit/components/achievementTile.test.tsx`.
 
 **T7 — notas**
 - e2e: ganar → reload sin duplicado → ciclo nuevo suma; suite/build; actualizar CHANGELOG/PLAN/ODD.
