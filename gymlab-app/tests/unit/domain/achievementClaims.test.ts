@@ -5,7 +5,9 @@ import {
   cumulativeBaseFromStats,
   evaluateClaimCandidates,
   policyActivationDates,
+  prBaseFrom,
   REPEAT_POLICIES,
+  withoutEventProgress,
   type ClaimEvaluationFacts,
 } from '@/domain/achievementClaims'
 import type { AchievementStats } from '@/domain/achievementProgress'
@@ -124,6 +126,7 @@ describe('repeatable achievement claim policy', () => {
         'entreno-5-dias',
         'entreno-12-semanas',
         'racha-4',
+        'pr-10kg',
       ].sort(),
     )
   })
@@ -438,8 +441,13 @@ describe('repeatable achievement claim policy', () => {
 
   it('reports progress for every repeatable and only those', () => {
     const all = cycleProgressForAll(facts())
-    expect(Object.keys(all).sort()).toEqual(Object.keys(REPEAT_POLICIES).sort())
+    // El evento pr-10kg no tiene ciclo (T10): sin barra.
+    const withCycle = Object.entries(REPEAT_POLICIES)
+      .filter(([, policy]) => policy.kind !== 'event')
+      .map(([id]) => id)
+    expect(Object.keys(all).sort()).toEqual(withCycle.sort())
     expect(all['inaugural']).toBeUndefined()
+    expect(all['pr-10kg']).toBeUndefined()
   })
 })
 
@@ -967,5 +975,82 @@ describe('logros de entreno repetibles (T9c)', () => {
     // 28/12 (semanal) + 29–31/12 (diarios) = 4 días seguidos.
     expect(currentCycleProgress('entreno-5-dias', current)).toMatchObject({ unit: 'run', current: 4, target: 5 })
     expect(currentCycleProgress('racha-4', current)).toMatchObject({ unit: 'run', target: 4 })
+  })
+})
+
+// T10 (paso 3): evento pr-10kg por ejercicio e hito, sin barra.
+describe('pr-10kg como evento por ejercicio (T10)', () => {
+  const lift = (id: number, exerciseId: number, weightKg: number, createdAt: string, extra: Partial<WorkoutSet> = {}): WorkoutSet => ({
+    ...set(id, 1, weightKg, 5),
+    exerciseId,
+    createdAt,
+    ...extra,
+  })
+  const of = (candidates: ReturnType<typeof evaluateClaimCandidates>) =>
+    ids(candidates).filter((key) => key.startsWith('pr-10kg:'))
+
+  it('prBaseFrom captura el récord actual de cada ejercicio al activar', () => {
+    const sets = [
+      lift(1, 1, 80, '2026-11-01T10:00:00.000Z'),
+      lift(2, 1, 100, '2026-11-08T10:00:00.000Z'),
+      lift(3, 2, 40, '2026-11-08T10:00:00.000Z'),
+    ]
+    expect(prBaseFrom(null, sets)).toEqual({ 1: 100, 2: 40 })
+  })
+
+  it('prBaseFrom conserva la base guardada y usa el primer peso de un ejercicio nuevo', () => {
+    const sets = [
+      lift(1, 1, 130, '2026-12-01T10:00:00.000Z'),
+      lift(2, 3, 50, '2026-12-02T10:00:00.000Z'),
+      lift(3, 3, 65, '2026-12-03T10:00:00.000Z'),
+    ]
+    expect(prBaseFrom({ 1: 100 }, sets)).toEqual({ 1: 100, 3: 50 })
+  })
+
+  it('reclama un hito por cada 10 kg sobre la base y no antes', () => {
+    const base = { prBase: { 1: 100 } }
+    expect(of(evaluateClaimCandidates(facts({ ...base, completedSets: [lift(1, 1, 109.5, '2026-12-01T10:00:00.000Z')] })))).toEqual([])
+    expect(of(evaluateClaimCandidates(facts({ ...base, completedSets: [lift(1, 1, 110, '2026-12-01T10:00:00.000Z')] })))).toEqual([
+      'pr-10kg:exercise:1:110',
+    ])
+    expect(of(evaluateClaimCandidates(facts({ ...base, completedSets: [lift(1, 1, 125, '2026-12-01T10:00:00.000Z')] })))).toEqual([
+      'pr-10kg:exercise:1:110',
+      'pr-10kg:exercise:1:120',
+    ])
+  })
+
+  it('cada ejercicio tiene su propia escalera de hitos', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        prBase: { 1: 100, 2: 40 },
+        completedSets: [lift(1, 1, 110, '2026-12-01T10:00:00.000Z'), lift(2, 2, 52.5, '2026-12-01T10:00:00.000Z')],
+      }),
+    )
+    expect(of(candidates)).toEqual(['pr-10kg:exercise:1:110', 'pr-10kg:exercise:2:50'])
+  })
+
+  it('ignora series de calentamiento, de peso corporal (0 kg) y ejercicios sin base', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        prBase: { 1: 100 },
+        completedSets: [
+          lift(1, 1, 150, '2026-12-01T10:00:00.000Z', { isWarmup: true }),
+          lift(2, 1, 0, '2026-12-01T10:00:00.000Z'),
+          lift(3, 9, 200, '2026-12-01T10:00:00.000Z'),
+        ],
+      }),
+    )
+    expect(of(candidates)).toEqual([])
+  })
+
+  it('withoutEventProgress quita la barra de hito único del evento y deja el resto', () => {
+    const filtered = withoutEventProgress({ 'pr-10kg': 1, inaugural: 2, 'sesiones-50': 3 })
+    expect(filtered).toEqual({ inaugural: 2, 'sesiones-50': 3 })
+  })
+
+  it('no muestra barra de ciclo y ya no se cobra como hito único', () => {
+    expect(currentCycleProgress('pr-10kg', facts({ prBase: { 1: 100 } }))).toBeNull()
+    const candidates = evaluateClaimCandidates(facts({ stats: emptyStats({ maxPrDeltaKg: 40 }) }))
+    expect(ids(candidates)).not.toContain('pr-10kg:once')
   })
 })

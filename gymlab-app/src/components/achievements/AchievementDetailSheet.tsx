@@ -60,7 +60,9 @@ export const AchievementDetailSheet = ({
               : 'achievements.detail.repeatRunDays',
             { count: policy.blockSize },
           )
-        : t('achievements.detail.repeatCumulative')
+        : policy.kind === 'event'
+          ? t('achievements.detail.repeatEvent')
+          : t('achievements.detail.repeatCumulative')
     : null
 
   return (

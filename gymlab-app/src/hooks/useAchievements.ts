@@ -9,6 +9,7 @@ import {
   cumulativeBaseFromStats,
   evaluateClaimCandidates,
   policyActivationDates,
+  prBaseFrom,
 } from '@/domain/achievementClaims'
 import {
   grantedCollectibles,
@@ -21,6 +22,7 @@ import { daysSinceFirstWorkout, daysSinceFirstWorkoutTotal } from '@/domain/achi
 import {
   ACHIEVEMENT_CUMULATIVE_BASE_KEY,
   ACHIEVEMENT_POLICY_ACTIVATION_KEY,
+  ACHIEVEMENT_PR_BASE_KEY,
 } from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
 import type { DailyStepsEntry, MealEntry, Workout } from '@/domain/types'
@@ -150,6 +152,17 @@ export const useAchievements = () => {
         await metaRepo.setJson(ACHIEVEMENT_POLICY_ACTIVATION_KEY, policyActivation)
       }
 
+      // Base de pr-10kg (T10): récord por ejercicio al activar; un ejercicio
+      // nuevo arranca en su primer peso cargado.
+      const storedPrBase = await metaRepo.getJson<Record<string, number> | null>(
+        ACHIEVEMENT_PR_BASE_KEY,
+        null,
+      )
+      const prBase = prBaseFrom(storedPrBase, completedSets)
+      if (!storedPrBase || Object.keys(prBase).length !== Object.keys(storedPrBase).length) {
+        await metaRepo.setJson(ACHIEVEMENT_PR_BASE_KEY, prBase)
+      }
+
       const candidates = evaluateClaimCandidates({
         workouts,
         completedSets,
@@ -158,6 +171,7 @@ export const useAchievements = () => {
         stats: freshStats,
         cumulativeBase,
         policyActivation,
+        prBase,
         activationLocalDate,
         todayLocalDate,
       })

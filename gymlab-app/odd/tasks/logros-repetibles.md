@@ -86,11 +86,11 @@ Checks: `npm test` y `npm run build` verdes por sub-tarea; e2e `test_f158_claims
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | done | `c65db29f` |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | done | `2a8c8df6` |
 | T8 | S6 | Paso 1 · acumulación: motor `cumulative` (`{ measure, step }`), las 9 políticas de acumulación, base en `meta.achievementCumulativeBase` (sin pisar políticas existentes), medidas `daysSinceFirstWorkoutTotal` y `readMeasure`, i18n `achievements.cycle.total` / `achievements.detail.repeatCumulative` y contrato e2e `data-times-earned` / `data-open-achievement`. | inline | done | `80cc1725` |
-| T9 | S6–S7 | Paso 2 · período y bloque: extender `CycleMeasure`/`RunMeasure` y cargar las 9 políticas pendientes del mapa con barra por ciclo y copy es/en. Partir en T9a–T9c al empezar. | inline | done (T9a–T9c) | `c4041162`, `4ccb37af`, T9c |
+| T9 | S6–S7 | Paso 2 · período y bloque: extender `CycleMeasure`/`RunMeasure` y cargar las 9 políticas pendientes del mapa con barra por ciclo y copy es/en. Partir en T9a–T9c al empezar. | inline | done (T9a–T9c) | `c4041162`, `4ccb37af`, `3ca5b377` |
 | T9a | S6–S7 | Pasos: `cincuenta-mil-semana` (semana, 50k), `maraton` (día, 42k), `racha-7-dias` y `racha-30-dias` (run de días con 10k). | inline | done | `c4041162` |
 | T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | inline | done | `4ccb37af` |
-| T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | inline | done (pending commit) | — |
-| T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar. Peso corporal, asistidos y unilaterales **excluidos** (L20): solo cuentan ejercicios con peso externo registrado > 0 kg. | por decidir | pending | — |
+| T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | inline | done | `3ca5b377` |
+| T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar; solo series con peso > 0 (L20, L24). | inline | done (pending commit) | — |
 | T11 | S7 | e2e de una acumulación real + base persistida + modal con reclamos acumulados. | por decidir | pending | — |
 
 ### Subtareas del paso 2 (T9)
@@ -369,3 +369,11 @@ T2 de `odd/tasks/saneamiento-plan.md` (S3): alinear la spec y este logbook con e
 - **Copy es/en**: los 4 textos de la tabla T9c (`entreno-90min` por día, `racha-4` sin «según tu plan»).
 - **Regresión detectada y resuelta**: `backupClaims.test.ts` usaba `racha-4` como ejemplo de hito único; al pasar a repetible, el bootstrap legacy escribe `racha-4:legacy:1` (correcto: cuenta igual para el `×N`). El test pasa a usar `racha-8`, que sigue siendo único, para conservar la cobertura del camino `:once`.
 - Con T9c, las 9 políticas pendientes del paso 2 quedan cargadas: 23 políticas repetibles + `pr-10kg` (T10) = 24.
+
+### L24 — T10: pr-10kg como evento (2026-12-11)
+
+- **Hallazgo previo**: el modelo no distingue asistidos ni unilaterales (sin flag en `Exercise`; el peso no puede ser negativo; `'peso corporal'` también lo llevan dominadas/fondos con lastre). Decisión del usuario: «Solo peso > 0 (recomendado)» — se excluye el peso corporal (0 kg); asistidos y unilaterales cuentan tal como se registraron.
+- **RED**: 6 tests fallaron (lista de políticas, `prBaseFrom` al activar y con base guardada, hitos 109,5/110/125, escaleras por ejercicio, sin barra y sin `pr-10kg:once`).
+- **GREEN**: `RepeatPolicy` suma `kind: 'event'` (`step: 10`); `prBaseFrom` (sin base guardada → récord actual por ejercicio; con base → primer peso cargado de los ejercicios nuevos, sin pisar lo guardado); `eventCandidates` emite `pr-10kg:exercise:<id>:<base+10·n>` (epsilon para pesos con decimales); `peakWeightByExercise`/`firstWeightByExercise` ignoran calentamiento y peso 0. Persistencia en `meta.achievementPrBase` (hook) y `withoutEventProgress` quita la barra de hito único en galería/detalle. Detalle: texto `achievements.detail.repeatEvent` es/en; copy de `pr10kg` actualizado.
+- **Actualizaciones estructurales**: «reports progress for every repeatable» excluye el evento (no tiene ciclo); wiring del hook espera 3 escrituras en meta y la base de pr-10kg en el evaluador.
+- **Pendiente conocido**: `tests/e2e/test_f95.py:511-518` espera `[data-progress="pr-10kg"]` con `aria-valuemax=10`; queda obsoleto por diseño y se resuelve en T5 de `saneamiento-plan.md`.

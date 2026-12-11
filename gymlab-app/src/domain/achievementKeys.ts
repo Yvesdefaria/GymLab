@@ -8,3 +8,5 @@ export const ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY = 'achievementClaimsActivatedAt
 export const ACHIEVEMENT_CUMULATIVE_BASE_KEY = 'achievementCumulativeBase'
 // Activación propia de las políticas sumadas después de F158 (JSON id→fecha local).
 export const ACHIEVEMENT_POLICY_ACTIVATION_KEY = 'achievementPolicyActivation'
+// Base de pr-10kg por ejercicio (JSON exerciseId→kg), capturada al activar.
+export const ACHIEVEMENT_PR_BASE_KEY = 'achievementPrBase'

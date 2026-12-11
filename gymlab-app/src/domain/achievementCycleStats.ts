@@ -89,6 +89,29 @@ export const qualifyingBusyWeekStarts = (workouts: Workout[], minSessions: numbe
   return [...byWeek].filter(([, count]) => count >= minSessions).map(([week]) => week).sort()
 }
 
+// Series con carga externa: sin calentamiento y con peso > 0 (el peso corporal
+// se registra como 0 kg; decisión de producto para pr-10kg).
+const isLoadedSet = (set: WorkoutSet): boolean => !set.isWarmup && (set.weightKg ?? 0) > 0
+
+export const peakWeightByExercise = (sets: WorkoutSet[]): Map<number, number> => {
+  const peaks = new Map<number, number>()
+  for (const set of sets) {
+    if (!isLoadedSet(set)) continue
+    if (set.weightKg > (peaks.get(set.exerciseId) ?? 0)) peaks.set(set.exerciseId, set.weightKg)
+  }
+  return peaks
+}
+
+// Primer peso cargado de cada ejercicio, en orden cronológico (desempate por número de serie).
+export const firstWeightByExercise = (sets: WorkoutSet[]): Map<number, number> => {
+  const ordered = sets
+    .filter(isLoadedSet)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.setNumber - b.setNumber)
+  const firsts = new Map<number, number>()
+  for (const set of ordered) if (!firsts.has(set.exerciseId)) firsts.set(set.exerciseId, set.weightKg)
+  return firsts
+}
+
 // Proteína total por día: suma todas las comidas de la misma fecha local.
 export const proteinByDay = (meals: MealEntry[]): Map<string, number> => {
   const byDay = new Map<string, number>()

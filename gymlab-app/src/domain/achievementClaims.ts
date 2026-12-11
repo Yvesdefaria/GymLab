@@ -11,8 +11,10 @@ import {
 import { addLocalDays, diffLocalDays, weekStartKey } from './dates'
 import {
   currentRunLength,
+  firstWeightByExercise,
   longestSessionByDay,
   maximalRuns,
+  peakWeightByExercise,
   proteinByDay,
   qualifyingBusyWeekStarts,
   qualifyingWorkoutDates,
@@ -62,6 +64,15 @@ export type RepeatPolicy =
       step: number
       criteriaVersion: string
     }
+  | {
+      // Evento: cada `step` kg sobre el hito anterior de un ejercicio. La base
+      // por ejercicio es el récord al activar (sin retroactividad) y no hay barra.
+      kind: 'event'
+      step: number
+      criteriaVersion: string
+    }
+
+type CyclePolicy = Extract<RepeatPolicy, { kind: 'period' | 'run' }>
 
 // Mapa aprobado 24/12 (spec, Revisión 2026-12-11): período, bloque y acumulación.
 export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
@@ -175,6 +186,8 @@ export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
     criteriaVersion: '1',
     ownActivation: true,
   },
+  // Paso 3 (T10): pr-10kg por ejercicio e hito; solo series con peso > 0.
+  'pr-10kg': { kind: 'event', step: 10, criteriaVersion: '1' },
   // Acumulación (paso 1 del rediseño de repetición): cada N total premia una
   // vez. La base se captura al activar y no se retrocede.
   'sesiones-50': { kind: 'cumulative', measure: 'workoutCount', step: 50, criteriaVersion: '1' },
@@ -211,6 +224,8 @@ export interface ClaimEvaluationFacts {
   cumulativeBase?: Record<string, number>
   // Fecha de activación propia de las políticas `ownActivation` (por logro).
   policyActivation?: Record<string, string>
+  // Base de pr-10kg por ejercicio (id→kg); sin base el ejercicio no se evalúa.
+  prBase?: Record<string, number>
   activationLocalDate: string
   todayLocalDate: string
 }
@@ -246,7 +261,7 @@ const lastOfMonth = (month: string): string => {
 }
 
 const firstEligibleStart = (
-  policy: Exclude<RepeatPolicy, { kind: 'cumulative' }>,
+  policy: CyclePolicy,
   activation: string,
 ): string => {
   if (policy.unit === 'day') return addLocalDays(activation, 1)
@@ -268,7 +283,8 @@ export const policyActivationDates = (
 ): Record<string, string> => {
   const dates: Record<string, string> = {}
   for (const [achievementId, policy] of Object.entries(REPEAT_POLICIES)) {
-    if (policy.kind !== 'cumulative' && policy.ownActivation) dates[achievementId] = todayLocalDate
+    if ((policy.kind === 'period' || policy.kind === 'run') && policy.ownActivation)
+      dates[achievementId] = todayLocalDate
   }
   return { ...dates, ...(stored ?? {}) }
 }
@@ -449,6 +465,46 @@ export const cumulativeBaseFromStats = (stats: AchievementStats): Record<string,
   return base
 }
 
+// Base de pr-10kg: al activar (sin base guardada) toma el récord actual de cada
+// ejercicio; después, un ejercicio nuevo arranca en su primer peso cargado.
+export const prBaseFrom = (
+  stored: Record<string, number> | null,
+  completedSets: WorkoutSet[],
+): Record<string, number> => {
+  const source = stored ? firstWeightByExercise(completedSets) : peakWeightByExercise(completedSets)
+  const base: Record<string, number> = {}
+  for (const [exerciseId, kg] of source) base[String(exerciseId)] = kg
+  return { ...base, ...(stored ?? {}) }
+}
+
+const milestoneKey = (kg: number): string => String(Number(kg.toFixed(2)))
+
+const eventCandidates = (
+  achievementId: string,
+  policy: Extract<RepeatPolicy, { kind: 'event' }>,
+  facts: ClaimEvaluationFacts,
+): AchievementClaimCandidate[] => {
+  const peaks = peakWeightByExercise(facts.completedSets)
+  const candidates: AchievementClaimCandidate[] = []
+  for (const [exerciseId, base] of Object.entries(facts.prBase ?? {})) {
+    const peak = peaks.get(Number(exerciseId))
+    if (peak === undefined) continue
+    // Epsilon: pesos con decimales (62.5) no deben perder un hito por redondeo.
+    const reached = Math.floor((peak - base) / policy.step + 1e-9)
+    for (let milestone = 1; milestone <= reached; milestone++) {
+      const cycleKey = `exercise:${exerciseId}:${milestoneKey(base + milestone * policy.step)}`
+      candidates.push({
+        achievementId,
+        claimKey: claimKey(achievementId, cycleKey),
+        cycleKey,
+        earnedLocalDate: facts.todayLocalDate,
+        criteriaVersion: policy.criteriaVersion,
+      })
+    }
+  }
+  return candidates
+}
+
 const onceCandidates = (facts: ClaimEvaluationFacts): AchievementClaimCandidate[] => {
   const progress = progressForAll(facts.stats)
   const candidates: AchievementClaimCandidate[] = []
@@ -478,7 +534,9 @@ export const evaluateClaimCandidates = (
         ? periodCandidates(achievementId, policy, facts, maps)
         : policy.kind === 'run'
           ? runCandidates(achievementId, policy, facts)
-          : cumulativeCandidates(achievementId, policy, facts)),
+          : policy.kind === 'cumulative'
+            ? cumulativeCandidates(achievementId, policy, facts)
+            : eventCandidates(achievementId, policy, facts)),
     )
   }
   candidates.push(...onceCandidates(facts))
@@ -490,7 +548,8 @@ export const currentCycleProgress = (
   facts: ClaimEvaluationFacts,
 ): CycleProgress | null => {
   const policy = REPEAT_POLICIES[achievementId]
-  if (!policy) return null
+  // El evento no tiene ciclo: sin barra, el ×N vive en el detalle.
+  if (!policy || policy.kind === 'event') return null
 
   if (policy.kind === 'cumulative') {
     const base = facts.cumulativeBase?.[achievementId] ?? 0
@@ -536,6 +595,16 @@ export const currentCycleProgress = (
     target: policy.blockSize,
     labelKey: CYCLE_LABEL_KEY[policy.unit],
   }
+}
+
+// El evento pr-10kg no tiene barra: se quita su progreso de hito único para que
+// la galería y el detalle no la pinten (T10, «sin barra»).
+export const withoutEventProgress = <T>(progress: Record<string, T>): Record<string, T> => {
+  const filtered = { ...progress }
+  for (const [achievementId, policy] of Object.entries(REPEAT_POLICIES)) {
+    if (policy.kind === 'event') delete filtered[achievementId]
+  }
+  return filtered
 }
 
 // Progreso del ciclo actual de todos los repetibles (T6 lo pinta en /logros).

@@ -28,7 +28,11 @@ import {
 } from '@/domain/achievementProgress'
 import { type Collectible } from '@/domain/achievements'
 import { readModelFromClaims } from '@/domain/achievementClaimReadModel'
-import { cycleProgressForAll, type CycleProgress } from '@/domain/achievementClaims'
+import {
+  cycleProgressForAll,
+  withoutEventProgress,
+  type CycleProgress,
+} from '@/domain/achievementClaims'
 import {
   ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY,
   ACHIEVEMENT_CUMULATIVE_BASE_KEY,
@@ -228,7 +232,7 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
     () => ({ ...coreStats, ...stepStats }),
     [coreStats, stepStats]
   )
-  const progress = useMemo(() => progressForAll(stats), [stats])
+  const progress = useMemo(() => withoutEventProgress(progressForAll(stats)), [stats])
 
   // Progreso del ciclo actual (F158/T5): la galería lo pinta en T6. Sin
   // activación todavía no hay ventana elegible.
