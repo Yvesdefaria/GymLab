@@ -2,7 +2,7 @@
 
 > Archivo de fases **100% cerradas** y de los ítems ya resueltos de fases que siguen abiertas.
 > Las fases con pendientes o por revisar están en `PLAN.md`.
-> Última actualización: 2026-12-07 | Tests (última corrida registrada): 2561 passed + 1 skipped (295 archivos) | Build: limpio
+> Última actualización: 2026-12-11 | Tests (última corrida registrada): 2639 passed + 1 skipped (296 archivos) | Build: limpio
 
 ---
 
@@ -1529,6 +1529,72 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 **Hecho del lado web** (commit `3a5e38f`): 63 vectores escritos en la web (`src/data/calculators.vectors.json`) y el check enganchado a `npm run verify`. WebGymLab **no tiene CI** (no hay `.github/workflows`), así que el check corre en el `verify` local. Como los vectores se escribieron en la web —la app no tiene `calculators.vectors.json`— es una regresión de la web, **no** una paridad app ↔ web. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`.
 
 **Cerrado (2026-12-11)**: el bug de la app que registró WebGymLab (`navy.ts` convertía cm a pulgadas antes de aplicar las constantes métricas) se corrigió en **T7** de `odd/tasks/saneamiento-plan.md`, con tests de referencia. La app ya coincide con la copia web.
+
+---
+
+## Repetición de logros — rediseño (pasos 1–3) — CERRADA (2026-12-11)
+
+**Objetivo aprobado:** la mayoría de los logros se pueden ganar más de una vez. Reparto final: **24 repetibles y 12 de una sola vez**. La chapa no muestra número; el `×N` vive en el detalle/modal.
+
+### Mapa aprobado
+
+**Por período (8)** — se logra dentro de un día/semana/mes:
+`diez-mil-dia` (día, 10k pasos), `volumen-semanal` (semana, 10k kg), `doscientos-mil-mes` (mes, 200k pasos), `nutricion-semana` (semana, 7 días de comidas), `cincuenta-mil-semana` (semana, 50k pasos), `nutricion-proteina` (día, 150 g), `maraton` (día, 42k pasos), `entreno-90min` (día, sesión ≥90 min).
+
+**Por bloque/racha (6)** — cada bloque completo acredita:
+`consistencia-4s` (4 semanas), `racha-4` (4 semanas cumplidas), `racha-7-dias` (7 días con 10k), `racha-30-dias` (30 días con 10k), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas).
+
+**Por acumulación (9)** — cada N total:
+`sesiones-50` (cada 50), `sesiones-500` (cada 500), `primer-ano` (cada 365 días), `millon-total` (cada 1M de pasos), `pasos-50km` (cada 50 km), `cardio-60min` (cada 60 min), `cuerpo-30-pesos` (cada 30 registros), `cuerpo-10-fotos` (cada 10), `nutricion-30-dias` (cada 30 días con comidas).
+
+**Por evento (1)**:
+`pr-10kg` — cada vez que un ejercicio sube 10 kg sobre su hito anterior. Clave por ejercicio e hito (`pr-10kg:exercise:<id>:<kg>`). **Sin barra de progreso**; `×N` en el detalle. Base: el récord actual al activar (sin retroactividad, para no inundar el modal).
+
+**Una sola vez (12)**: las 8 de primera vez (`primer-paso`, `inaugural`, `primer-reto`, `primera-marca`, `primera-cardio`, `nutricion-primera`, `cuerpo-primer-peso`, `primeros-pasos`), `guias-completas` (catálogo finito), `racha-8`, `racha-16` (récords absolutos) y `ejercicios-100` (catálogo finito).
+
+### Decisiones cerradas
+- La base de las políticas acumulativas se captura **al activar** (`meta.achievementCumulativeBase`): no se premia el historial previo y se evita una cascada de reclamos.
+- La base se rellena por política nueva sin pisar las existentes.
+- `primer-ano` usa `daysSinceFirstWorkoutTotal` (días sin tope); la barra sigue capada a 365.
+- `pr-10kg` es evento (sin barra) y arranca desde el récord actual.
+- Sin número en la chapa; `×N` visible en el detalle (`data-times-earned`).
+
+### Hecho (paso 1 · acumulación)
+- Motor `cumulative` en `achievementClaims.ts` (`{ measure, step }`, claims `id:total:N`, `cumulativeBaseFromStats`, progreso al próximo múltiplo con `unit: 'total'`).
+- Las 9 políticas de acumulación cargadas y con tests (base, múltiplos, progreso, snapshot de base).
+- `meta.achievementCumulativeBase` leída/escrita por el hook; medidas nuevas `daysSinceFirstWorkoutTotal` y `readMeasure`.
+- i18n `achievements.cycle.total` («Acumulado»/«Cumulative») y `achievements.detail.repeatCumulative`.
+- Contrato e2e: `data-times-earned` en el detalle y `data-open-achievement` en la tarjeta.
+- Verificación: build limpio; suite **295 archivos / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**; assess committed-only **medium / under_budget**. Commit `80cc1725`.
+
+### Hecho (pasos 2–3, copy y e2e · 2026-12-11)
+- **Paso 2 · período y bloque**: T9a `c4041162` (`maraton`, `cincuenta-mil-semana`, `racha-7-dias`, `racha-30-dias`), T9b `4ccb37af` (`nutricion-proteina`), T9c `3ca5b377` (`entreno-90min`, `entreno-5-dias`, `entreno-12-semanas`, `racha-4` con umbral fijo de 3+ sesiones por semana). Activación propia por política (`meta.achievementPolicyActivation`) para no re-pagar días ya ganados como `:once`; la barra de las acumulativas pasa a usar la base persistida.
+- **Paso 3 · evento PR**: `178ca89b` — `pr-10kg:exercise:<id>:<kg>` por ejercicio e hito, base en `meta.achievementPrBase` (récord al activar), solo series con peso > 0 (asistidos/unilaterales no son detectables en el modelo), sin barra.
+- **Copy de repetición**: `20915626` — los 24 repetibles dicen «Cada…»/«Every…»; regla fijada por `tests/unit/domain/achievementRepeatCopy.test.ts`.
+- **e2e de acumulación real**: `431bd0b9` — `tests/e2e/test_t11_acumulacion.py` (base persistida 49, `sesiones-50:total:1`, modal, ×1 y recarga idempotente).
+- **Verificación final**: suite **296 archivos / 2.639 passed + 1 skipped**; build limpio; e2e `test_f95`, `test_f93_16_chapas`, `test_f158_claims` y `test_t11_acumulacion` **ALL OK**; assess committed-only **medium / under_budget** en cada commit (sin review due).
+- **Detalle**: `odd/tasks/logros-repetibles.md` (T8–T11, L19–L24) y `odd/tasks/saneamiento-plan.md`.
+
+---
+
+## Play Store — revisión de políticas — CÓDIGO CERRADO (2026-10-21; archivada 2026-12-11)
+
+Las respuestas de Data safety y Health apps están listas en `docs/PLAY-STORE-DATA-SAFETY.md`; el detalle por tarea vive en `../odd/tasks/play-store-revision.md`. Cargarlas es **acción del owner** (ver «Acciones del owner») y se sigue en **F130**; el titular de la política, en **F126**. Los términos no son requisito de Play.
+
+---
+
+## Ítems resueltos de fases abiertas (archivados 2026-12-11)
+
+Las fases siguen en `PLAN.md`; acá queda el detalle y la evidencia de lo ya cerrado.
+
+### Fase 124 — red del build release (PostHog)
+- [x] **Verificar la red del build release** — *reformulada 2026-11-03*: `chrome://inspect` **no aplica** (la build release no es inspeccionable por CDP, comprobado en la validación física). En el APK release instalado: activar el toggle de telemetría → **Ajustes → Datos → Backup → Exportar** (emite `data_exported`) → el evento debe aparecer en **PostHog EU (proyecto 316300)**. Apagar el toggle, repetir el gesto → sin eventos nuevos (`telemetry.ts` ya expone `close()` para Sentry). **Hecho (2026-12-06)**: RMX5085 (Android 16/API 36), release firmado instalado con `adb install -r`; la telemetría ya estaba **ON** en el teléfono. Con el toggle ON, Exportar produjo **`data_exported` en PostHog EU proyecto 316300** (`2026-12-06T13:06:56Z`, `distinct_id` pseudónimo `01a1a2b0-…` UUID v7, `api_host eu.i.posthog.com`). Con el toggle **OFF**, el export terminó OK y el proyecto **no recibió ningún evento** desde `13:07:59Z`. El flag se restauró a **ON** (estado previo del dispositivo). Nota de método: el selector de compartir de este OEM rechaza al descartarse con BACK, así que el export se completó eligiendo **Quick Share** como destino y saliendo sin enviar el archivo; la inspección del DOM usó un release temporal con `webContentsDebuggingEnabled` (revertido y reinstalado el release limpio). **Pendiente de la fase**: el transporte de Sentry sigue sin verificarse aquí (requiere su dashboard; el guion de la spec lo trata aparte).
+
+### Fase 145 — 145.1
+- [x] **145.1 — Verificar la instalación existente**: `opencode plugin list` debe mostrar `ponytail 5.3.3`, y las seis skills (`ponytail`, `-review`, `-audit`, `-debt`, `-gain`, `-help`) deben cargar. Registrar el comando y el resultado; si ya están disponibles, cerrar la tarea sin reinstalar ni actualizar versiones. **Hecho (2026-12-05)**: `opencode plugin list` → `ponytail 5.3.3 @dietrichgebert/ponytail`; el modo ponytail está activo en la sesión. Sin reinstalar.
+
+### Fase 148 — 148.1
+- [x] **148.1 — Auditoría de las 29 tablas**: hecha (2026-11-14) sobre las 29 tablas que tenía el esquema entonces; **F158 agregó la 30.ª (`achievementClaims`, fuera de `SYNC_TABLES`)**, que no está cubierta por esa auditoría. Toda fila admite uid v7, las FKs sobreviven al upgrade pero no a un merge, y hay 3 mecanismos de huérfanos + 3 de duplicados. Detalle en `../odd/tasks/fase-148-0-auditoria-tablas.md`.
 
 ---
 

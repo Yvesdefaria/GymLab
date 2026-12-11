@@ -25,54 +25,6 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
 
 ---
 
-## Repetición de logros — rediseño (2026-12-07)
-
-**Objetivo aprobado:** la mayoría de los logros se pueden ganar más de una vez. Reparto final: **24 repetibles y 12 de una sola vez**. La chapa no muestra número; el `×N` vive en el detalle/modal.
-
-### Mapa aprobado
-
-**Por período (8)** — se logra dentro de un día/semana/mes:
-`diez-mil-dia` (día, 10k pasos), `volumen-semanal` (semana, 10k kg), `doscientos-mil-mes` (mes, 200k pasos), `nutricion-semana` (semana, 7 días de comidas), `cincuenta-mil-semana` (semana, 50k pasos), `nutricion-proteina` (día, 150 g), `maraton` (día, 42k pasos), `entreno-90min` (día, sesión ≥90 min).
-
-**Por bloque/racha (6)** — cada bloque completo acredita:
-`consistencia-4s` (4 semanas), `racha-4` (4 semanas cumplidas), `racha-7-dias` (7 días con 10k), `racha-30-dias` (30 días con 10k), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas).
-
-**Por acumulación (9)** — cada N total:
-`sesiones-50` (cada 50), `sesiones-500` (cada 500), `primer-ano` (cada 365 días), `millon-total` (cada 1M de pasos), `pasos-50km` (cada 50 km), `cardio-60min` (cada 60 min), `cuerpo-30-pesos` (cada 30 registros), `cuerpo-10-fotos` (cada 10), `nutricion-30-dias` (cada 30 días con comidas).
-
-**Por evento (1)**:
-`pr-10kg` — cada vez que un ejercicio sube 10 kg sobre su hito anterior. Clave por ejercicio e hito (`pr-10kg:exercise:<id>:<kg>`). **Sin barra de progreso**; `×N` en el detalle. Base: el récord actual al activar (sin retroactividad, para no inundar el modal).
-
-**Una sola vez (12)**: las 8 de primera vez (`primer-paso`, `inaugural`, `primer-reto`, `primera-marca`, `primera-cardio`, `nutricion-primera`, `cuerpo-primer-peso`, `primeros-pasos`), `guias-completas` (catálogo finito), `racha-8`, `racha-16` (récords absolutos) y `ejercicios-100` (catálogo finito).
-
-### Decisiones cerradas
-- La base de las políticas acumulativas se captura **al activar** (`meta.achievementCumulativeBase`): no se premia el historial previo y se evita una cascada de reclamos.
-- La base se rellena por política nueva sin pisar las existentes.
-- `primer-ano` usa `daysSinceFirstWorkoutTotal` (días sin tope); la barra sigue capada a 365.
-- `pr-10kg` es evento (sin barra) y arranca desde el récord actual.
-- Sin número en la chapa; `×N` visible en el detalle (`data-times-earned`).
-
-### Hecho (paso 1 · acumulación)
-- Motor `cumulative` en `achievementClaims.ts` (`{ measure, step }`, claims `id:total:N`, `cumulativeBaseFromStats`, progreso al próximo múltiplo con `unit: 'total'`).
-- Las 9 políticas de acumulación cargadas y con tests (base, múltiplos, progreso, snapshot de base).
-- `meta.achievementCumulativeBase` leída/escrita por el hook; medidas nuevas `daysSinceFirstWorkoutTotal` y `readMeasure`.
-- i18n `achievements.cycle.total` («Acumulado»/«Cumulative») y `achievements.detail.repeatCumulative`.
-- Contrato e2e: `data-times-earned` en el detalle y `data-open-achievement` en la tarjeta.
-- Verificación: build limpio; suite **295 archivos / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**; assess committed-only **medium / under_budget**. Commit `80cc1725`.
-
-### Pendiente
-- ~~**Paso 2 · período y bloque**~~ **hecho (2026-12-11)**: T9a `c4041162` (pasos), T9b `4ccb37af` (proteína), T9c `3ca5b377` (entreno; `racha-4` con umbral fijo 3+). Activación propia por política (`meta.achievementPolicyActivation`) para no re-pagar días ganados como `:once`. Texto original:
-  **Paso 2 · período y bloque**: extender `CycleMeasure` (proteína, distancia, segundos de cardio, sesión máxima del día) y `RunMeasure` (días con 10k, días entrenados); cargar las **9 políticas que faltan** de período/bloque (5 de las 14 del mapa ya existen: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s` y `nutricion-semana`, esta última implementada como bloque de 7 días); barra por ciclo. Subtareas T9a–T9c en `odd/tasks/logros-repetibles.md`.
-- ~~**Paso 3 · evento PR**~~ **hecho (2026-12-11, T10)**: solo series con peso > 0 (decisión del usuario; asistidos/unilaterales no son detectables). Texto original:
-  **Paso 3 · evento PR**: motor de hitos por ejercicio con base en el récord actual, clave `pr-10kg:exercise:<id>:<kg>`, sin barra.
-- ~~Textos i18n de las 9 acumulativas del paso 1~~ **hecho (2026-12-11, T9 de `odd/tasks/saneamiento-plan.md`)**: los 24 repetibles dicen «Cada…»/«Every…», fijado por `achievementRepeatCopy.test.ts`.
-- ~~e2e de una acumulación real~~ **hecho (2026-12-11)**: `tests/e2e/test_t11_acumulacion.py` (base persistida 49, `sesiones-50:total:1`, modal, ×1 y recarga idempotente). **Con esto el rediseño de repetición queda completo.**
-## Play Store — revisión de políticas (2026-10-19 · código cerrado 2026-10-21)
-
-Las respuestas de Data safety y Health apps están listas en `docs/PLAY-STORE-DATA-SAFETY.md`; el detalle por tarea vive en `../odd/tasks/play-store-revision.md`. Cargarlas es **acción del owner** (ver «Acciones del owner») y se sigue en **F130**; el titular de la política, en **F126**. Los términos no son requisito de Play.
-
----
-
 ## Fase 100 — Con cuentas: telemetría + sync nube (post-cuentas)
 
 **NOTA: hacerlo más adelante.** Depende del modelo de cuentas y sync de F147–F150 (hoy la app es local-first).
@@ -133,7 +85,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Tareas**
 
-- [x] **Verificar la red del build release** — *reformulada 2026-11-03*: `chrome://inspect` **no aplica** (la build release no es inspeccionable por CDP, comprobado en la validación física). En el APK release instalado: activar el toggle de telemetría → **Ajustes → Datos → Backup → Exportar** (emite `data_exported`) → el evento debe aparecer en **PostHog EU (proyecto 316300)**. Apagar el toggle, repetir el gesto → sin eventos nuevos (`telemetry.ts` ya expone `close()` para Sentry). **Hecho (2026-12-06)**: RMX5085 (Android 16/API 36), release firmado instalado con `adb install -r`; la telemetría ya estaba **ON** en el teléfono. Con el toggle ON, Exportar produjo **`data_exported` en PostHog EU proyecto 316300** (`2026-12-06T13:06:56Z`, `distinct_id` pseudónimo `01a1a2b0-…` UUID v7, `api_host eu.i.posthog.com`). Con el toggle **OFF**, el export terminó OK y el proyecto **no recibió ningún evento** desde `13:07:59Z`. El flag se restauró a **ON** (estado previo del dispositivo). Nota de método: el selector de compartir de este OEM rechaza al descartarse con BACK, así que el export se completó eligiendo **Quick Share** como destino y saliendo sin enviar el archivo; la inspección del DOM usó un release temporal con `webContentsDebuggingEnabled` (revertido y reinstalado el release limpio). **Pendiente de la fase**: el transporte de Sentry sigue sin verificarse aquí (requiere su dashboard; el guion de la spec lo trata aparte).
+- [x] **Verificar la red del build release (PostHog)** — hecho 2026-12-06; evidencia archivada en `COMPLETED.md` («Ítems resueltos de fases abiertas»).
 - [ ] **Verificar el transporte de Sentry** con una excepción sintética sin datos personales y el gate ON: el evento debe verse en el dashboard de Sentry (`ingest.de.sentry.io`); con el toggle OFF no debe enviarse ningún evento. Bloquea declarar **Crash logs** en Data safety (F130).
 
 **Trampa de verificación (2026-10-22)**: `posthog-js` descarta eventos si el user-agent parece un bot, y `HeadlessChrome` está en esa lista. Con Chrome headless se ve `config.js` y `surveys.js` pero **cero POST**, aunque todo funcione. Hay que falsear el UA (`Network.setUserAgentOverride`) antes de concluir que la telemetría está rota.
@@ -200,12 +152,6 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [ ] **Decidir** Bot Fight Mode y AI Labyrinth (el primero puede desafiar scrapers y previews). **(Decisión de producto pendiente.)**
 
 **Límite de ejecución**: MFA, DNSSEC y Bot Fight Mode son acciones del owner en Cloudflare/DonDominio. No acceder ni modificar esas cuentas sin autorización explícita para el dominio, la operación y la sesión/credencial; registrar evidencia y comprobar resolución/TLS después del cambio.
-
----
-
-## Fase 133 — Cuentas + sync — ARCHIVADA (reemplazada por F147–F150)
-
-Diseño de referencia y desglose histórico en `COMPLETED.md`. Sus decisiones abiertas C1–C14 viven ahora en **F148**.
 
 ---
 
@@ -279,7 +225,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ### Tareas
 
-- [x] **145.1 — Verificar la instalación existente**: `opencode plugin list` debe mostrar `ponytail 5.3.3`, y las seis skills (`ponytail`, `-review`, `-audit`, `-debt`, `-gain`, `-help`) deben cargar. Registrar el comando y el resultado; si ya están disponibles, cerrar la tarea sin reinstalar ni actualizar versiones. **Hecho (2026-12-05)**: `opencode plugin list` → `ponytail 5.3.3 @dietrichgebert/ponytail`; el modo ponytail está activo en la sesión. Sin reinstalar.
+- [x] **145.1 — Verificar la instalación existente** — hecho 2026-12-05; evidencia en `COMPLETED.md`.
 - [ ] **145.2 — Escribir el contrato de precedencia** en el `AGENTS.md` del proyecto: ponytail gobierna la autoría, ODD el alcance/los `S#`/la política test-first, RDD la aprobación. `/ponytail-review` y `/ponytail-audit` son consejo, nunca reemplazo de `gentle-ai review`.
 - [ ] **145.3 — Verificación en una tarea real**: ejecutar un cambio chico con las dos reglas activas y registrar si ponytail recortó un `S#`, si salteó el RED de ODD o si generó ruido.
 
@@ -301,7 +247,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ### Tareas
 
-- [x] **148.1 — Auditoría de las 29 tablas**: hecha (2026-11-14) sobre las 29 tablas que tenía el esquema entonces; **F158 agregó la 30.ª (`achievementClaims`, fuera de `SYNC_TABLES`)**, que no está cubierta por esa auditoría. Toda fila admite uid v7, las FKs sobreviven al upgrade pero no a un merge, y hay 3 mecanismos de huérfanos + 3 de duplicados. Detalle en `../odd/tasks/fase-148-0-auditoria-tablas.md`.
+- [x] **148.1 — Auditoría de las 29 tablas** — hecha 2026-11-14 (la 30.ª, `achievementClaims`, queda para 148.2); evidencia en `COMPLETED.md`.
 - [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión antes de escribir código. C15 ya está confirmado; registrar la versión/fecha de corte al preparar el release F148. Incluye decidir si `achievementClaims` (30.ª tabla, hoy fuera de `SYNC_TABLES`) recibe `uid` sincronizable o queda solo local.
 - [ ] **148.3 — Detección legacy/nueva**: no usar la mera existencia de filas como detector, porque el seed crea ejercicios y rutinas en una instalación nueva. Detectar la cohorte antes del seed o distinguir filas de usuario de filas sembradas con un marcador fiable. Aplicar C15: desde el release F148, las instalaciones nuevas requieren cuenta; la cohorte legacy mantiene acceso anónimo tres meses desde el corte. Probar base limpia después del seed y base legacy con datos reales; ninguna debe clasificarse como legacy por filas de catálogo.
 - [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro.
