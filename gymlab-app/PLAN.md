@@ -63,7 +63,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - **Tests**: contrato nuevo en `achievementMedal.test.ts`; `achievementTile` y `achievements.test` actualizados; e2e `test_f93_16_chapas.py` con entreno e idioma es sembrados. Build limpio; suite **295 archivos / 2.574 passed + 1 skipped**; e2e f93 **ALL OK**.
 
 ### Pendiente
-- `test_f95.py` sigue rojo por causas previas y ajenas a este cambio. Línea base observada (2026-12-11, `python tests/e2e/scripts/with_server.py tests/e2e/test_f95.py --port 5220`): el `aria-label` muestra «Radiant» donde el test espera «Radiante» (el test no siembra idioma y el default es `en`); la cola muestra «1 OF 5»/«2 OF 5» donde espera «1 de 4»/«2 de 4»; el modal no se cierra después del último ítem; la tarjeta de foto no se renderiza en el detalle del historial ni en `/entrenamiento/1` (timeouts); con reduced-motion no hay anuncio de la variante nueva y `data-variant` queda en None; y hay un timeout de `Page.goto` en networkidle sobre `/`. Se arregla en **T5** de `odd/tasks/saneamiento-plan.md`.
+- ~~`test_f95.py` rojo~~ **resuelto (2026-12-11, T5 de `odd/tasks/saneamiento-plan.md`)**: eran expectativas viejas (idioma, `primer-reto`, tarjeta detrás de «Compartir como imagen», variantes sobre claims, `pr-10kg` sin barra); **ALL OK**.
 - i18n del nombre del metal en el `aria-label`: sigue hardcodeado en español (deuda previa).
 - Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
 - Repaso visual en emulador: el cambio es sólo UI; el e2e web y las capturas de `/logros` y `/perfil` cubren el render.

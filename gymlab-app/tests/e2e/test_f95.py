@@ -20,7 +20,7 @@ Parte 3 (F95.1): variantes de chapa y cola del modal:
 Cada parte corre en un browser context propio (IndexedDB limpia) para no
 contaminar las aserciones de la otra. 0 errores de consola en todas.
 """
-import sys, os
+import json, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 
 from playwright.sync_api import sync_playwright
@@ -47,7 +47,8 @@ SEED_LOGROS_JS = """async () => {
     tx.objectStore('workoutSets').put({ id: 1, workoutId: 1, exerciseId: 10, setNumber: 1, weightKg: 0, reps: 0, completed: true, createdAt: '2026-09-11T10:05:00.000Z', durationSeconds: 1200 });
     tx.objectStore('prs').put({ exerciseId: 10, weightKg: 100, reps: 5, date: '2026-09-11T11:00:00.000Z', estimated1RM: 112 });
     tx.objectStore('meta').put({ key: 'onboardingDone', value: 'true' });
-    const ids = ['primer-paso', 'inaugural', 'primera-marca', 'primera-cardio'];
+    // primer-reto: la sesión + el PR completan un reto semanal real (retos posteriores a F95).
+    const ids = ['primer-paso', 'inaugural', 'primera-marca', 'primera-cardio', 'primer-reto'];
     tx.objectStore('meta').put({ key: 'unlockedAchievements', value: JSON.stringify(ids) });
     tx.objectStore('meta').put({ key: 'achievementCounts', value: JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1]))) });
     tx.objectStore('meta').put({ key: 'achievementSnapshot', value: JSON.stringify(ids) });
@@ -164,10 +165,13 @@ SEED_QUEUE_JS = """async () => {
   return true;
 }"""
 
-# Siembra F95.1 variante nueva: un entreno real desbloquea primer-paso +
-# inaugural, pero inaugural ya está en savedIds ⇒ el modal muestra UN ítem.
-# El contador de primer-paso (1) +1 por la transición ⇒ count 2 ⇒ polished es
-# la variante nueva (onyx exigiría count 4). Sin collectibles previos.
+# Siembra F95.1 variante nueva (modelo de claims, F158): `volumen-semanal` ya
+# tiene un claim (count 1) y la activación es anterior; una semana posterior con
+# 10.000 kg inserta el claim 2 ⇒ count 2 ⇒ `polished` es la variante nueva. Los
+# hitos únicos que ese entreno completa ya vienen reclamados para que el modal
+# muestre UN solo ítem.
+# Hitos únicos que ese entreno completa (diagnóstico 2026-12-11).
+PRECLAIMED_ONCE_IDS = ["inaugural", "primer-paso", "primer-reto"]
 SEED_VARIANT_NEW_JS = """async () => {
   const openDb = () => new Promise((res, rej) => {
     const r = indexedDB.open('GymLabDB');
@@ -176,14 +180,40 @@ SEED_VARIANT_NEW_JS = """async () => {
   });
   const db = await openDb();
   await new Promise((res, rej) => {
-    const tx = db.transaction(['exercises', 'workouts', 'workoutSets', 'meta'], 'readwrite');
+    const tx = db.transaction(['exercises', 'workouts', 'workoutSets', 'achievementClaims', 'meta'], 'readwrite');
     tx.objectStore('exercises').put({ id: 21, slug: 'sentadilla', name: 'Sentadilla', muscleGroup: 'pierna', equipment: ['barra'], instructions: '', category: 'strength' });
-    tx.objectStore('workouts').put({ id: 1, startedAt: '2026-09-11T10:00:00.000Z', finishedAt: '2026-09-11T11:00:00.000Z', routineId: null, routineDayId: null, localDate: '2026-09-11', notes: '', totalVolume: 0 });
-    tx.objectStore('workoutSets').put({ id: 1, workoutId: 1, exerciseId: 21, setNumber: 1, weightKg: 100, reps: 5, completed: true, createdAt: '2026-09-11T10:05:00.000Z' });
+    tx.objectStore('workouts').put({ id: 1, startedAt: '2026-09-08T10:00:00.000Z', finishedAt: '2026-09-08T11:00:00.000Z', routineId: null, routineDayId: null, localDate: '2026-09-08', notes: '', totalVolume: 10000 });
+    for (let i = 1; i <= 10; i++) {
+      tx.objectStore('workoutSets').put({ id: i, workoutId: 1, exerciseId: 21, setNumber: i, weightKg: 100, reps: 10, completed: true, createdAt: `2026-09-08T10:${String(i).padStart(2, '0')}:00.000Z` });
+    }
+    const claim = (achievementId, cycleKey, earnedLocalDate) => tx.objectStore('achievementClaims').put({
+      claimKey: `${achievementId}:${cycleKey}`, achievementId, cycleKey, earnedLocalDate, criteriaVersion: '1',
+    });
+    claim('volumen-semanal', 'week:2026-08-31', '2026-09-06');
+    for (const id of PRECLAIMED_ONCE_IDS) claim(id, 'once', '2026-09-05');
     tx.objectStore('meta').put({ key: 'onboardingDone', value: 'true' });
-    tx.objectStore('meta').put({ key: 'unlockedAchievements', value: JSON.stringify(['inaugural']) });
-    tx.objectStore('meta').put({ key: 'achievementCounts', value: JSON.stringify({ 'primer-paso': 1, inaugural: 1 }) });
-    tx.objectStore('meta').put({ key: 'achievementSnapshot', value: JSON.stringify(['inaugural']) });
+    tx.objectStore('meta').put({ key: 'achievementClaimsActivatedAt', value: JSON.stringify('2026-09-01') });
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+  return true;
+}""".replace("PRECLAIMED_ONCE_IDS", json.dumps(PRECLAIMED_ONCE_IDS))
+
+
+SEED_LANGUAGE_ES_JS = """async () => {
+  const db = await new Promise((res, rej) => {
+    const r = indexedDB.open('GymLabDB');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  await new Promise((res, rej) => {
+    const tx = db.transaction(['meta'], 'readwrite');
+    const store = tx.objectStore('meta');
+    const get = store.get('settings');
+    get.onsuccess = () => {
+      const current = get.result ? JSON.parse(get.result.value) : {};
+      store.put({ key: 'settings', value: JSON.stringify({ ...current, language: 'es', showSectionTips: false }) });
+    };
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
   });
@@ -197,6 +227,9 @@ def boot(page, seed_js):
     page.wait_for_timeout(800)
     seed = page.evaluate(seed_js)
     assert seed is True, f"seed fallo: {seed}"
+    # El default del producto es inglés: este test afirma copy en español, así
+    # que fija el idioma como test_f93_16_chapas (sin pisar otros ajustes).
+    page.evaluate(SEED_LANGUAGE_ES_JS)
     page.reload(wait_until="networkidle")
     page.wait_for_timeout(1000)
     skip_ob = page.locator("button", has_text="Ya entreno aquí")
@@ -227,11 +260,36 @@ def dismiss_journal_sheet(page):
         page.wait_for_timeout(400)
 
 
+def click_past_undo_toast(page, target):
+    """El UndoToast de «ejercicio agregado» queda fijo sobre la barra de sesión
+    unos segundos e intercepta clics (flaky observado 2026-12-11): si tapa el
+    botón, se espera a que se retire y se reintenta."""
+    try:
+        target.click(timeout=4000)
+    except Exception:
+        toast = page.locator('[role="status"].border-gold\\/60')
+        if toast.count() > 0:
+            toast.first.wait_for(state="detached", timeout=15000)
+        target.click(timeout=10000)
+
+
+def open_share_card(page):
+    """La tarjeta de foto se despliega con «Compartir como imagen» (rediseño
+    posterior a F95.2); sin abrirla no hay [data-photo-pr] en el DOM."""
+    if page.locator("[data-photo-pr]").count() > 0:
+        return
+    share = page.locator("button", has_text="Compartir como imagen")
+    if share.count() > 0:
+        share.first.click()
+        page.wait_for_timeout(800)
+
+
 def check_photo_history(page, errors):
     """F95.2 historial: ventana temporal, nombre de rutina y switch de plantillas."""
     boot(page, SEED_HISTORY_JS)
     page.goto(f"{BASE}/entrenamiento/2", wait_until="networkidle")
     page.wait_for_timeout(1200)
+    open_share_card(page)
 
     photo = page.locator("[data-photo-pr]").first
     if photo.count() == 0:
@@ -271,6 +329,7 @@ def check_photo_history(page, errors):
     # (el del otro workout del día queda fuera de la ventana).
     page.goto(f"{BASE}/entrenamiento/1", wait_until="networkidle")
     page.wait_for_timeout(1200)
+    open_share_card(page)
     photo1 = page.locator("[data-photo-pr]").first
     if photo1.count() == 0:
         errors.append("foto: sin tarjeta en /entrenamiento/1")
@@ -303,7 +362,7 @@ def check_photo_active(page, errors):
     # El calentamiento guiado aparece tras añadir el primer ejercicio: saltarlo.
     skip_warm = page.locator("button", has_text="Saltar calentamiento")
     if skip_warm.count() > 0:
-        skip_warm.first.click()
+        click_past_undo_toast(page, skip_warm.first)
         page.wait_for_timeout(500)
 
     # Serie 100 kg × 5 completada: dispara la detección de PR en el guardado.
@@ -313,12 +372,13 @@ def check_photo_active(page, errors):
     page.wait_for_timeout(500)
 
     page.locator("button", has_text="Finalizar entreno").first.click()
-    page.wait_for_selector("[data-photo-pr]", state="visible", timeout=15000)
-    page.wait_for_timeout(800)
+    page.wait_for_timeout(2500)
     # F84: logros arriba y sheet de bitácora auto-abierto: se descartan antes
     # de medir/interactuar con el resumen.
     close_achievements(page)
     dismiss_journal_sheet(page)
+    open_share_card(page)
+    page.wait_for_selector("[data-photo-pr]", state="visible", timeout=15000)
 
     photo = page.locator("[data-photo-pr]").first
     if photo.get_attribute("data-photo-pr") != "1":
@@ -381,8 +441,8 @@ def check_variants_gallery(page, errors):
 
 
 def check_queue_modal(page, errors):
-    """F95.1 cola: un ítem por pantalla con «N de 4», avance con Escape y con el
-    botón, y cierre al llegar al último."""
+    """F95.1 cola: un ítem por pantalla con «N de 5» (primer-reto se suma a los 4
+    originales), avance con Escape y con el botón, y cierre al llegar al último."""
     boot(page, SEED_QUEUE_JS)
 
     dialog = page.locator('[role="dialog"]')
@@ -392,8 +452,8 @@ def check_queue_modal(page, errors):
     queue = dialog.locator("[data-queue-progress]")
     if queue.count() == 0:
         errors.append("cola: sin affordance de cola (data-queue-progress)")
-    elif queue.first.inner_text().strip() != "1 de 4":
-        errors.append(f"cola: progress inicial != «1 de 4»: {queue.first.inner_text().strip()}")
+    elif queue.first.inner_text().strip().lower() != "1 de 5":
+        errors.append(f"cola: progress inicial != «1 de 5»: {queue.first.inner_text().strip()}")
 
     seen = []
     current = dialog.locator("[data-achievement]").first
@@ -403,14 +463,14 @@ def check_queue_modal(page, errors):
     page.keyboard.press("Escape")
     page.wait_for_timeout(600)
     queue2 = dialog.locator("[data-queue-progress]").first
-    if queue2.count() == 0 or queue2.inner_text().strip() != "2 de 4":
-        errors.append(f"cola: Escape no avanzó a «2 de 4»: {queue2.count() and queue2.inner_text().strip()}")
+    if queue2.count() == 0 or queue2.inner_text().strip().lower() != "2 de 5":
+        errors.append(f"cola: Escape no avanzó a «2 de 5»: {queue2.count() and queue2.inner_text().strip()}")
     current2 = dialog.locator("[data-achievement]").first
     seen.append(current2.get_attribute("data-achievement"))
 
     # El botón avanza por los ítems restantes y cierra en el último. Se captura
     # el logro visible ANTES de cada clic (duplicados los absorbe el set).
-    for _ in range(3):
+    for _ in range(4):
         cur = dialog.locator("[data-achievement]").first
         if cur.count() > 0:
             seen.append(cur.get_attribute("data-achievement"))
@@ -420,8 +480,8 @@ def check_queue_modal(page, errors):
     if page.locator('[role="dialog"]').count() != 0:
         errors.append("cola: el modal no se cerró tras el último ítem")
 
-    if len(set(seen)) != 4:
-        errors.append(f"cola: no se vieron 4 logros distintos en la cola: {seen}")
+    if len(set(seen)) != 5:
+        errors.append(f"cola: no se vieron 5 logros distintos en la cola: {seen}")
 
     page.screenshot(path=os.path.join(os.path.dirname(__file__), "shots", "f95-1-modal-cola.png"), full_page=False)
 
@@ -429,7 +489,7 @@ def check_queue_modal(page, errors):
 def check_reduced_motion_variant(page, errors):
     """F95.1 reduced motion: celebración inerte — confeti estático visible
     (opacity .35), un solo ítem sin contador de cola y anuncio de variante
-    nueva (polished por count 2)."""
+    nueva (polished por count 2 de volumen-semanal)."""
     boot(page, SEED_VARIANT_NEW_JS)
 
     dialog = page.locator('[role="dialog"]')
@@ -442,8 +502,8 @@ def check_reduced_motion_variant(page, errors):
     variant = dialog.locator("[data-new-variant]")
     if variant.count() == 0:
         errors.append("reduced: sin anuncio de variante nueva")
-    medal = dialog.locator('[data-achievement="primer-paso"]').first
-    if medal.get_attribute("data-variant") != "polished":
+    medal = dialog.locator('[data-achievement="volumen-semanal"]').first
+    if medal.count() == 0 or medal.get_attribute("data-variant") != "polished":
         errors.append(f"reduced: data-variant != polished: {medal.get_attribute('data-variant')}")
 
     piece_style = dialog.locator(".pointer-events-none span").first.get_attribute("style") or ""
@@ -471,15 +531,15 @@ def main():
 
             body = page.inner_text("body")
 
-            if f"4/{CATALOG_SIZE}" not in body:
-                errors.append(f"logros: contador general 4/{CATALOG_SIZE} no visible")
+            if f"5/{CATALOG_SIZE}" not in body:
+                errors.append(f"logros: contador general 5/{CATALOG_SIZE} no visible")
 
             general = page.locator('[data-progress="general"]').first
             if general.count() == 0:
                 errors.append("logros: no se renderiza la barra general")
             else:
-                if general.get_attribute("aria-valuenow") != "4":
-                    errors.append(f"logros: barra general aria-valuenow != 4: {general.get_attribute('aria-valuenow')}")
+                if general.get_attribute("aria-valuenow") != "5":
+                    errors.append(f"logros: barra general aria-valuenow != 5: {general.get_attribute('aria-valuenow')}")
                 if general.get_attribute("aria-valuemax") != str(CATALOG_SIZE):
                     errors.append(f"logros: barra general aria-valuemax != {CATALOG_SIZE}: {general.get_attribute('aria-valuemax')}")
                 if general.get_attribute("role") != "progressbar":
@@ -508,14 +568,9 @@ def main():
             if "1 de 50" not in body:
                 errors.append("logros: label «1 de 50» de sesiones-50 no visible")
 
-            pr10 = page.locator('[data-progress="pr-10kg"]').first
-            if pr10.count() == 0:
-                errors.append("logros: pr-10kg sin barra de progreso")
-            else:
-                if pr10.get_attribute("aria-valuenow") != "0":
-                    errors.append(f"logros: pr-10kg aria-valuenow != 0: {pr10.get_attribute('aria-valuenow')}")
-                if pr10.get_attribute("aria-valuemax") != "10":
-                    errors.append(f"logros: pr-10kg aria-valuemax != 10: {pr10.get_attribute('aria-valuemax')}")
+            # T10: pr-10kg es un evento por ejercicio e hito, sin barra (×N en el detalle).
+            if page.locator('[data-progress="pr-10kg"]').count() != 0:
+                errors.append("logros: pr-10kg muestra barra aunque es un evento sin barra")
 
             guias = page.locator('[data-progress="guias-completas"]').first
             if guias.count() == 0:
