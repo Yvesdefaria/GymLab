@@ -36,25 +36,21 @@ const navyClassFromCategory: Record<BodyFatCategory, NavyClass> = {
 export const classifyNavy = (pct: number, sex: Sex): NavyClass =>
   navyClassFromCategory[bodyFatCategory(pct, sex === 'hombre' ? 'male' : 'female')]
 
-// Fórmula Navy para hombres: 495 / (1.0324 - 0.19077 × log10(cintura - cuello) + 0.15456 × log10(altura)) - 450
+// Fórmula Navy (versión métrica, medidas en cm) para hombres:
+// 495 / (1.0324 - 0.19077 × log10(cintura - cuello) + 0.15456 × log10(altura)) - 450.
+// Estas constantes son las métricas: convertir a pulgadas subestimaba ~6 puntos.
 export const calcNavyMen = (heightCm: number, neckCm: number, waistCm: number): number => {
-  const h = heightCm / 2.54 // pulgadas
-  const n = neckCm / 2.54
-  const w = waistCm / 2.54
-  const diff = w - n
-  if (diff <= 0 || h <= 0) return 0
-  return 495 / (1.0324 - 0.19077 * Math.log10(diff) + 0.15456 * Math.log10(h)) - 450
+  const diff = waistCm - neckCm
+  if (diff <= 0 || heightCm <= 0) return 0
+  return 495 / (1.0324 - 0.19077 * Math.log10(diff) + 0.15456 * Math.log10(heightCm)) - 450
 }
 
-// Fórmula Navy para mujeres: 495 / (1.29579 - 0.35004 × log10(cintura + cadera - cuello) + 0.22100 × log10(altura)) - 450
+// Fórmula Navy (versión métrica, medidas en cm) para mujeres:
+// 495 / (1.29579 - 0.35004 × log10(cintura + cadera - cuello) + 0.22100 × log10(altura)) - 450.
 export const calcNavyWomen = (heightCm: number, neckCm: number, waistCm: number, hipCm: number): number => {
-  const h = heightCm / 2.54
-  const n = neckCm / 2.54
-  const w = waistCm / 2.54
-  const hp = hipCm / 2.54
-  const sum = w + hp - n
-  if (sum <= 0 || h <= 0) return 0
-  return 495 / (1.29579 - 0.35004 * Math.log10(sum) + 0.22100 * Math.log10(h)) - 450
+  const sum = waistCm + hipCm - neckCm
+  if (sum <= 0 || heightCm <= 0) return 0
+  return 495 / (1.29579 - 0.35004 * Math.log10(sum) + 0.22100 * Math.log10(heightCm)) - 450
 }
 
 // Calcula % grasa y clasificación.

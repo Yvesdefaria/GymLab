@@ -362,13 +362,13 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 146 — Movida al repo web (2026-11-14 · web hecha; abierta solo por `navy.ts`)
+## Fase 146 — Movida al repo web (2026-11-14) — CERRADA (2026-12-11)
 
 Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **Phase 9** (no «T18»): copia de las funciones puras, `calculators.vectors.json` y `scripts/check-calculators.mjs`.
 
 **Hecho del lado web** (commit `3a5e38f`): 63 vectores escritos en la web (`src/data/calculators.vectors.json`) y el check enganchado a `npm run verify`. WebGymLab **no tiene CI** (no hay `.github/workflows`), así que el check corre en el `verify` local. Como los vectores se escribieron en la web —la app no tiene `calculators.vectors.json`— es una regresión de la web, **no** una paridad app ↔ web. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`.
 
-**Pendiente**: WebGymLab registró un bug de la app — `navy.ts` convierte cm a pulgadas antes de aplicar las constantes métricas. Se arregla en **T7** de `odd/tasks/saneamiento-plan.md`, único motivo por el que F146 sigue abierta.
+**Cerrado (2026-12-11)**: el bug de la app que registró WebGymLab (`navy.ts` convertía cm a pulgadas antes de aplicar las constantes métricas) se corrigió en **T7** de `odd/tasks/saneamiento-plan.md`, con tests de referencia. La app ya coincide con la copia web.
 
 ---
 
