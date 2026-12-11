@@ -61,7 +61,7 @@ Fuente de contenido offline: `../content/training-library/`.
 - **Tests**: contrato nuevo en `achievementMedal.test.ts`; `achievementTile` y `achievements.test` actualizados; e2e `test_f93_16_chapas.py` con entreno e idioma es sembrados. Build limpio; suite **295 archivos / 2.574 passed + 1 skipped**; e2e f93 **ALL OK**.
 
 ### Pendiente
-- `test_f95.py` sigue rojo por causas previas y ajenas a este cambio: corre en inglés y espera etiquetas en español («Radiante»), y la cola muestra 5 ítems donde espera 4. Queda anotado, no se tocó.
+- `test_f95.py` sigue rojo por causas previas y ajenas a este cambio. Línea base observada (2026-12-11, `python tests/e2e/scripts/with_server.py tests/e2e/test_f95.py --port 5220`): el `aria-label` muestra «Radiant» donde el test espera «Radiante» (el test no siembra idioma y el default es `en`); la cola muestra «1 OF 5»/«2 OF 5» donde espera «1 de 4»/«2 de 4»; el modal no se cierra después del último ítem; la tarjeta de foto no se renderiza en el detalle del historial ni en `/entrenamiento/1` (timeouts); con reduced-motion no hay anuncio de la variante nueva y `data-variant` queda en None; y hay un timeout de `Page.goto` en networkidle sobre `/`. Se arregla en **T5** de `odd/tasks/saneamiento-plan.md`.
 - i18n del nombre del metal en el `aria-label`: sigue hardcodeado en español (deuda previa).
 - Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
 - Repaso visual en emulador: el cambio es sólo UI; el e2e web y las capturas de `/logros` y `/perfil` cubren el render.
@@ -72,7 +72,7 @@ Fuente de contenido offline: `../content/training-library/`.
 
 Contexto: la web ya publica la política de privacidad y los términos en `https://gymlab.dev/privacidad` y `/terminos` (repo `WebGymLab`, T9/T10). Estado de cada punto para la revisión de Play Console:
 
-> Detalle completo, specs y evidencia por tarea: `odd/tasks/play-store-revision.md`.
+> Detalle completo, specs y evidencia por tarea: `../odd/tasks/play-store-revision.md`.
 
 - [ ] **Health apps declaration** en Play Console (App content → Health apps) — **acción del usuario**. Declarar: acceso a Health Connect, tipo «Activity / steps», lectura diaria de pasos + lectura en segundo plano para el widget; uso solo en el dispositivo, sin publicidad, sin venta; permiso revocable por el usuario.
 - [ ] **Data safety** — **acción del usuario**. Respuestas listas en `docs/PLAY-STORE-DATA-SAFETY.md`:
@@ -137,7 +137,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ## Fases 124 y 126 — Telemetría móvil y legal (2026-10-22)
 
-> Origen: verificación del build publicado en `app.gymlab.dev` y del contenedor Android. Hallazgos: (1) el build de producción corre **sin** `VITE_SENTRY_DSN` ni `VITE_POSTHOG_PROJECT_KEY`, así que la telemetría está apagada y la declaración de Data safety redactada no coincide con el código; (2) `android:allowBackup="true"` sin reglas permite que Android Auto Backup suba el almacenamiento del WebView al Drive del usuario; (3) los avatares predefinidos se piden a `images.unsplash.com`, el único request a un tercero en runtime; (4) iOS es solo scaffolding de Capacitor y no implementa HealthKit, aunque la política lo menciona.
+> Origen: verificación del build publicado en `app.gymlab.dev` y del contenedor Android. Hallazgos: (1) el build de producción corre **sin** `VITE_SENTRY_DSN` ni `VITE_POSTHOG_PROJECT_KEY`, así que la telemetría está apagada y la declaración de Data safety redactada no coincide con el código; (2) `android:allowBackup="true"` sin reglas permitía que Android Auto Backup subiera el almacenamiento del WebView al Drive del usuario (**resuelto en F125**: `allowBackup="false"` + `dataExtractionRules`); (3) los avatares predefinidos se piden a `images.unsplash.com`, el único request a un tercero en runtime; (4) iOS es solo scaffolding de Capacitor y no implementa HealthKit, aunque la política lo menciona.
 
 ### Fase 124 — Telemetría móvil activa: Sentry + PostHog — EN CURSO (red verificada 2026-12-06; queda el transporte de Sentry)
 
@@ -154,18 +154,19 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 **Tareas**
 
 - [x] **Verificar la red del build release** — *reformulada 2026-11-03*: `chrome://inspect` **no aplica** (la build release no es inspeccionable por CDP, comprobado en la validación física). En el APK release instalado: activar el toggle de telemetría → **Ajustes → Datos → Backup → Exportar** (emite `data_exported`) → el evento debe aparecer en **PostHog EU (proyecto 316300)**. Apagar el toggle, repetir el gesto → sin eventos nuevos (`telemetry.ts` ya expone `close()` para Sentry). **Hecho (2026-12-06)**: RMX5085 (Android 16/API 36), release firmado instalado con `adb install -r`; la telemetría ya estaba **ON** en el teléfono. Con el toggle ON, Exportar produjo **`data_exported` en PostHog EU proyecto 316300** (`2026-12-06T13:06:56Z`, `distinct_id` pseudónimo `01a1a2b0-…` UUID v7, `api_host eu.i.posthog.com`). Con el toggle **OFF**, el export terminó OK y el proyecto **no recibió ningún evento** desde `13:07:59Z`. El flag se restauró a **ON** (estado previo del dispositivo). Nota de método: el selector de compartir de este OEM rechaza al descartarse con BACK, así que el export se completó eligiendo **Quick Share** como destino y saliendo sin enviar el archivo; la inspección del DOM usó un release temporal con `webContentsDebuggingEnabled` (revertido y reinstalado el release limpio). **Pendiente de la fase**: el transporte de Sentry sigue sin verificarse aquí (requiere su dashboard; el guion de la spec lo trata aparte).
+- [ ] **Verificar el transporte de Sentry** con una excepción sintética sin datos personales y el gate ON: el evento debe verse en el dashboard de Sentry (`ingest.de.sentry.io`); con el toggle OFF no debe enviarse ningún evento. Bloquea declarar **Crash logs** en Data safety (F130).
 
 **Trampa de verificación (2026-10-22)**: `posthog-js` descarta eventos si el user-agent parece un bot, y `HeadlessChrome` está en esa lista. Con Chrome headless se ve `config.js` y `surveys.js` pero **cero POST**, aunque todo funcione. Hay que falsear el UA (`Network.setUserAgentOverride`) antes de concluir que la telemetría está rota.
 
 **Criterio de aceptación**: con el toggle ON y claves válidas, Exportar produce `data_exported` visible en PostHog EU. Con OFF no se envía ese evento ni sale una captura nueva de PostHog. Sentry no recibe eventos de éxito; su transporte se verifica aparte con una excepción sintética sin datos personales y con el gate correspondiente. Sin claves, los builds de desarrollo no descargan ningún SDK.
 
-### Fase 126 — Legal y Play alineados con el código — EN CURSO (faltan las declaraciones de Play y el texto de HealthKit)
+### Fase 126 — Legal y Play alineados con el código — EN CURSO (faltan las declaraciones de Play y HealthKit en el build iOS)
 
 **Objetivo**: que política, términos y declaraciones digan lo que el código hace, y nada más.
 
 - [ ] **Data safety**: respuestas en `docs/PLAY-STORE-DATA-SAFETY.md` (App interactions, Crash logs, Device IDs; **sin Diagnostics**; telemetría **OFF por defecto**; Ads/IAP: no; eliminación: reset/desinstalar/email). Falta cargar en Play Console.
 - [ ] **Health apps declaration**: sin cambios por estas fases (pasos + Health Connect); la declaración está en `docs/PLAY-STORE-DATA-SAFETY.md`; falta cargarla en Play Console.
-- [ ] **iOS / HealthKit en la política**: el build iOS no implementa HealthKit y la política lo menciona en 4+ cadenas es/en (`privacidad.secciones.salud`, `permisos` y sus equivalentes de Términos). **Decisión 2026-11-03: ajustar el texto** — iOS no se publica — en vez de implementarlo.
+- [ ] **iOS / HealthKit en la política**: el build iOS no implementa HealthKit y la política lo menciona en 4+ cadenas es/en (`privacidad.secciones.salud`, `permisos` y sus equivalentes de Términos). **Se mantiene el texto de HealthKit**: el 2026-12-11 el usuario revocó la decisión del 2026-11-03 de ajustarlo (S5: «iOS sí se publicará»). HealthKit (pasos) debe implementarse en el build iOS **antes del primer release iOS** y entonces se revisa el texto de la política contra esa implementación.
 - **Cuentas (Fases 148–150)**: actualizar política, Data safety y App Privacy solo después de resolver C10 y el contrato de borrado. F148.8 cubre la baja de cuenta y F150.2 la propagación de borrados; no usar F133 como fase ejecutable.
 
 **Criterio de aceptación**: una fila de Data safety por cada dato que sale del dispositivo y ninguna que declare algo que el código no hace; la política nombra los hosts externos reales (`eu.i.posthog.com`, `ingest.de.sentry.io`) y el backup del sistema está desactivado.
@@ -174,7 +175,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Objetivo**: definir e implementar un modelo de ingresos que no rompa el local-first ni el posicionamiento de privacidad.
 
-**Detalle completo**: `odd/tasks/monetizacion.md` — canales evaluados uno por uno, requisitos técnicos, esfuerzo, ingreso esperado, riesgos, fiscalidad (merchant of record vs IVA propio), legal por opción, métricas y preguntas abiertas.
+**Detalle completo**: `../odd/tasks/monetizacion.md` — canales evaluados uno por uno, requisitos técnicos, esfuerzo, ingreso esperado, riesgos, fiscalidad (merchant of record vs IVA propio), legal por opción, métricas y preguntas abiertas.
 
 **Decisión pendiente del owner**: qué opción se ejecuta primero. El documento recomienda afiliados → pack digital → Pro de pago único, y **no** anuncios antes de validar pago.
 
@@ -189,7 +190,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Objetivo**: publicar en el track de producción desde una cuenta **de organización**.
 
-**Detalle completo y check-list de salida**: `odd/tasks/play-publicacion.md`.
+**Detalle completo y check-list de salida**: `../odd/tasks/play-publicacion.md`.
 
 **Prioridad declarada por el owner**: esta fase pasa delante de la 129, que queda documentada pero no urgente.
 
@@ -210,7 +211,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Objetivo**: cerrar los hallazgos del audit de la zona `gymlab.dev` (incluye `app.gymlab.dev`), la cuenta y la landing.
 
-**Detalle, evidencia y comandos de verificación**: `odd/tasks/cloudflare-endurecimiento.md`.
+**Detalle, evidencia y comandos de verificación**: `../odd/tasks/cloudflare-endurecimiento.md`.
 
 **Resumen**: 2 Moderate (MFA de la cuenta, Bot Fight Mode apagado), 2 de transporte (HSTS apagado, TLS mínimo 1.0), 3 de DNS/correo (DMARC y CAA ausentes, DNSSEC deshabilitado), 2 de código web (`security.txt` y headers en la landing) y 2 que no aplican o son decisión (Turnstile sin formularios, AI Labyrinth). **Aplicados 2026-10-24:** HSTS, TLS 1.2, DMARC, CAA, `security.txt` y headers.
 
@@ -349,7 +350,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 **Trabajo previo ya hecho**: `ponytail 5.3.3` instalado global (`opencode plugin add @dietrichgebert/ponytail`) con sus seis skills. Análisis de compatibilidad: ~90%. El único roce estructural es la doble autoridad de review — `/ponytail-review` nunca reemplaza `gentle-ai review`.
 
-**Doc**: `odd/tasks/fase-145-convivencia-ponytail.md`
+**Doc**: `../odd/tasks/fase-145-convivencia-ponytail.md`
 
 ### Tareas
 
@@ -359,9 +360,13 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 146 — Movida al repo web (2026-11-14)
+## Fase 146 — Movida al repo web (2026-11-14 · web hecha; abierta solo por `navy.ts`)
 
-Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **T18**: copia de las funciones puras, `calculators.vectors.json` y test de paridad en su CI. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`. Para cerrar F146, registrar el repo/commit de WebGymLab y el resultado del test de paridad en su CI; esta tarea no se cierra solo por cambiar el plan local.
+Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **Phase 9** (no «T18»): copia de las funciones puras, `calculators.vectors.json` y `scripts/check-calculators.mjs`.
+
+**Hecho del lado web** (commit `3a5e38f`): 63 vectores escritos en la web (`src/data/calculators.vectors.json`) y el check enganchado a `npm run verify`. WebGymLab **no tiene CI** (no hay `.github/workflows`), así que el check corre en el `verify` local. Como los vectores se escribieron en la web —la app no tiene `calculators.vectors.json`— es una regresión de la web, **no** una paridad app ↔ web. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`.
+
+**Pendiente**: WebGymLab registró un bug de la app — `navy.ts` convierte cm a pulgadas antes de aplicar las constantes métricas. Se arregla en **T7** de `odd/tasks/saneamiento-plan.md`, único motivo por el que F146 sigue abierta.
 
 ---
 
@@ -371,21 +376,21 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 **Origen (verbatim)**: «añadir en la app, tener un modo sin conexion pero asociado a una cuenta para que cuando haya internet se actualice los datos, por tanto puede usar la app sin conexion pero debe estar logueada en la app,la app debe tener un modo sin conexion como steam, al principio debe poder usarse sin registar pero pudiendo hacer login en mas, mas adelante sera obligatorio el login pero tendra modo sin coneixon»
 
-**Decisiones base**: las versiones anteriores a F148 permiten uso anónimo; en el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque y la cohorte legacy conserva el modo anónimo **solo** durante tres meses. Migración aditiva con backup previo/export disponible; adopción automática si la cuenta está vacía y elección explícita si ya tiene datos; al día 91 solo-lectura con explicación. Auditar las 29 tablas y cerrar C1–C14 antes de escribir código.
+**Decisiones base**: las versiones anteriores a F148 permiten uso anónimo; en el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque y la cohorte legacy conserva el modo anónimo **solo** durante tres meses. Migración aditiva con backup previo/export disponible; adopción automática si la cuenta está vacía y elección explícita si ya tiene datos; al día 91 solo-lectura con explicación. Auditar las 30 tablas y cerrar C1–C14 antes de escribir código.
 
 **Rollout confirmado por el usuario (C15)**: desde el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque; la cohorte legacy conserva el uso anónimo durante tres meses desde el corte. Registrar en el release la versión/fecha exacta y probar ambas cohortes.
 
 **Depende de**: 147 (cerrada 2026-12-06). **Supersede**: Fase 133.
 
-**Doc**: `odd/tasks/fase-148-cuentas-y-migracion-legacy.md`
+**Doc**: `../odd/tasks/fase-148-cuentas-y-migracion-legacy.md`
 
 ### Tareas
 
-- [x] **148.1 — Auditoría de las 29 tablas**: hecha (2026-11-14); toda fila admite uid v7, las FKs sobreviven al upgrade pero no a un merge, y hay 3 mecanismos de huérfanos + 3 de duplicados. Detalle en `odd/tasks/fase-148-0-auditoria-tablas.md`.
-- [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión antes de escribir código. C15 ya está confirmado; registrar la versión/fecha de corte al preparar el release F148.
+- [x] **148.1 — Auditoría de las 29 tablas**: hecha (2026-11-14) sobre las 29 tablas que tenía el esquema entonces; **F158 agregó la 30.ª (`achievementClaims`, fuera de `SYNC_TABLES`)**, que no está cubierta por esa auditoría. Toda fila admite uid v7, las FKs sobreviven al upgrade pero no a un merge, y hay 3 mecanismos de huérfanos + 3 de duplicados. Detalle en `../odd/tasks/fase-148-0-auditoria-tablas.md`.
+- [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión antes de escribir código. C15 ya está confirmado; registrar la versión/fecha de corte al preparar el release F148. Incluye decidir si `achievementClaims` (30.ª tabla, hoy fuera de `SYNC_TABLES`) recibe `uid` sincronizable o queda solo local.
 - [ ] **148.3 — Detección legacy/nueva**: no usar la mera existencia de filas como detector, porque el seed crea ejercicios y rutinas en una instalación nueva. Detectar la cohorte antes del seed o distinguir filas de usuario de filas sembradas con un marcador fiable. Aplicar C15: desde el release F148, las instalaciones nuevas requieren cuenta; la cohorte legacy mantiene acceso anónimo tres meses desde el corte. Probar base limpia después del seed y base legacy con datos reales; ninguna debe clasificarse como legacy por filas de catálogo.
 - [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro.
-- [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a **v22** (la v21 es de F147).
+- [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a **v23** (la v21 es de F147 y la v22 de F158: `achievementClaims`).
 - [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada. Antes de habilitar merge, mapear cada FK numérica local al padre ya fusionado y remapear las relaciones en una transacción. Probar dos bases con ids numéricos coincidentes pero `uid` distintos, incluyendo `workoutSets→workouts`, `routineDays→routines` y `routineItems→routineDays`; no debe haber huérfanos, cruces entre usuarios ni pérdida de filas. Si una relación no puede remapearse sin pérdida, detener el merge automático y usar la opción explícita de conservar/exportar.
 - [ ] **148.7 — Ventana y cierre**: tres meses con recordatorios; al día 91, solo-lectura con un mensaje que explique el motivo y la salida. El prompt nunca aparece en medio de un entrenamiento.
 - [ ] **148.8 — Borrado de cuenta end-to-end**: borrar datos locales y remotos, revocar/invalidar la sesión y retirar la identidad/contexto de PostHog y Sentry. Coordinar tombstones con F150.2 y publicar la URL web de eliminación para Play. Probar que una sincronización posterior no resucita registros borrados; no declarar el borrado terminado hasta verificar el flujo in-app y la URL.
@@ -398,7 +403,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 **Decisiones**: login online una vez; revalidación cada 30 días con aviso a los 7; escritura offline limitada a entrenos terminados (append-only, sin editar rutinas); outbox con `pending`/`sent`/`failed`; refresh token en almacenamiento seguro (Keychain/Keystore).
 
-**Depende de**: cerrar F148.2–148.5 y tener sesión/token persistidos de forma segura en 148.4. **Doc**: `odd/tasks/fase-149-offline-real.md`. No empezar el flujo offline antes de aprobar el gate de cuenta y la detección legacy/nueva.
+**Depende de**: cerrar F148.2–148.5 y tener sesión/token persistidos de forma segura en 148.4. **Doc**: `../odd/tasks/fase-149-offline-real.md`. No empezar el flujo offline antes de aprobar el gate de cuenta y la detección legacy/nueva.
 
 ### Tareas
 
@@ -417,7 +422,7 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 
 **Decisiones**: LWW con `updated_at` asignado por el servidor; `client_updated_at` guardado aparte y usado solo para mostrar; tombstones para borrados; push/pull con cursor; cierre con prueba de dos dispositivos reales.
 
-**Depende de**: 147 (cerrada), 149 y los contratos de merge/borrado de 148.6/148.8. **Doc**: `odd/tasks/fase-150-sync-multidispositivo.md`.
+**Depende de**: 147 (cerrada), 149 y los contratos de merge/borrado de 148.6/148.8. **Doc**: `../odd/tasks/fase-150-sync-multidispositivo.md`.
 
 ### Tareas
 
@@ -438,6 +443,7 @@ La fase quedó entregada y archivada en `COMPLETED.md`. Quedan fuera de alcance,
 ## Mejoras identificadas (sin fase asignada)
 
 - **Follow-up iOS — Abrir ajustes del sistema:** el botón se oculta en iOS; falta el plugin Swift y la verificación en Xcode/Mac (no se puede compilar en este equipo).
+- **iOS — HealthKit (pasos):** implementarlo en el build iOS antes del primer release iOS y, con eso hecho, revisar la política (`privacidad.secciones.salud`, `permisos` y Términos) contra la implementación real.
 
 ---
 

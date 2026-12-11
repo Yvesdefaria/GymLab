@@ -4,6 +4,8 @@
 
 **Límite**: auditoría estática. Los huérfanos y duplicados son de mecanismo, no medidos sobre una base real.
 
+> **Actualización 2026-12-11**: la v22 quedó ocupada por F158 (`achievementClaims`, `migrations.ts:512`), así que la migración de F148 es **v23**. La tabla **30** (`achievementClaims`, fuera de `SYNC_TABLES`) **no** está cubierta por esta auditoría: entra al alcance de F148.1/148.2 al decidir su `uid` y su sync. El cuerpo de abajo es historia y no se reescribe.
+
 ## Mapa por tabla
 
 `sync` = está en `SYNC_TABLES` (`schema.ts:69-77`). `uid` = tiene `uid` en el tipo **y** índice único `&uid` hoy.

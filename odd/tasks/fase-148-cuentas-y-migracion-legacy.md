@@ -6,7 +6,7 @@
 
 ## Specs
 
-- **S0 — Auditoría de datos antes de decidir nada.** Recorrer las 29 tablas del esquema v21 (v22 tras esta fase) y responder: ¿cada fila puede recibir un `uid` sin colisión?, ¿las FKs numéricas sobreviven a la migración?, ¿hay filas huérfanas o duplicadas? Sin esta respuesta no se escribe código. Es el primer task.
+- **S0 — Auditoría de datos antes de decidir nada.** Recorrer las 29 tablas del esquema v21 (v23 tras esta fase) y responder: ¿cada fila puede recibir un `uid` sin colisión?, ¿las FKs numéricas sobreviven a la migración?, ¿hay filas huérfanas o duplicadas? Sin esta respuesta no se escribe código. Es el primer task.
 - **S1 — Instalaciones nuevas: cuenta obligatoria.** El primer arranque pide login. No existe modo anónimo para instalaciones nuevas.
 - **S2 — Instalaciones existentes: solo-lectura al final de la ventana.** Tres meses desde el release de esta fase. Al día 91 la app queda en solo-lectura con un mensaje que explique el motivo, para que no parezca un fallo. El mensaje nombra la causa y la salida: crear cuenta.
 - **S3 — Nadie pierde datos.** Migración aditiva: el login agrega identidad, nunca reemplaza la base local. Antes de la primera escritura se exporta la base completa y se ofrece la descarga. El export queda disponible siempre, también en solo-lectura.
@@ -21,7 +21,7 @@
 - [ ] T2 (S6) — Cerrar C1–C14 contra el spec existente y registrar cada decisión. `inline`
 - [ ] T3 (S1, S5) — Detección legacy/nueva y gate de arranque. `inline`
 - [ ] T4 (S1) — Auth: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. `delegated`
-- [ ] T5 (S3) — Backup previo, export descargable y migración **v22** con `uid` v7 en las tablas que falten. `delegated`
+- [ ] T5 (S3) — Backup previo, export descargable y migración **v23** con `uid` v7 en las tablas que falten. `delegated`
 - [ ] T6 (S4) — Flujo de adopción (cuenta vacía) y de elección (cuenta con datos). `delegated`
 - [ ] T7 (S2, S7) — Ventana de tres meses, recordatorios, solo-lectura al día 91 con mensaje explicativo. `inline`
 
@@ -39,3 +39,4 @@
 - **L6 (2026-11-13) — Orden impuesto por la realidad.** La auditoría de datos (T1) y las decisiones C1–C14 (T2) van antes de cualquier código: `PLAN.md:158` ya marca que las FKs numéricas y `max(id)+1` no están resueltas, y encima de eso no se construye auth.
 - **L7 (2026-11-14) — T1 completada.** Auditoría estática de las 29 tablas en `fase-148-0-auditoria-tablas.md`. Respuestas: (a) toda fila puede recibir uid v7 sin colisión de bits, pero solo 7 tablas tienen plomería y los singletons necesitan clave natural; (b) las FKs sobreviven al upgrade, **no** a un merge (`max(id)+1` + custom desde 10000 en cada dispositivo); (c) hay 3 mecanismos de huérfanos y 3 de duplicados documentados. Correcciones al plan: la migración de F148 es **v22** (la v21 es de F147) y el esquema real es v21. Blockers registrados: el hook `creating` pisa `updatedAt` en restore/reseed, `clear()` no genera tombstones, `&uid` + `bulkPut` aborta con mismo uid/otra PK, `dailySteps` lanza en vez de fusionar y el spec asume `exerciseSlug`/`visibility` que no existen.
 - **L8 (2026-11-14) — C1 sin respuesta; sesión cerrada.** Se presentó C1 (cambio de cuenta: bloquear vs particionar vs cuenta fija) con la evidencia de la auditoría y el usuario la difirió para otra sesión. **Ninguna de C1–C14 está cerrada** y no se escribe código de F148 hasta T2. Próxima sesión: retomar por C1 y seguir C2–C8.
+- **L9 (2026-12-11) — La migración de F148 es v23, no v22.** F158 ya tomó la **v22** con `achievementClaims` (`migrations.ts:512`), la 30.ª tabla, que hoy **no** está en `SYNC_TABLES` (7 tablas). El esquema real tiene **30 tablas** y la auditoría de T1 cubrió 29: la 30.ª no está auditada, y su `uid`/sync se decide en T2 y se implementa en T5. Corregidos S0 y T5 de este doc; evidencia en `gymlab-app/PLAN.md` (F148) y `odd/tasks/fase-148-0-auditoria-tablas.md`.
