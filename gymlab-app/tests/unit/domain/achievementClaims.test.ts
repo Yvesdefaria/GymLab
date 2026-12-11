@@ -4,6 +4,7 @@ import {
   cycleProgressForAll,
   cumulativeBaseFromStats,
   evaluateClaimCandidates,
+  policyActivationDates,
   REPEAT_POLICIES,
   type ClaimEvaluationFacts,
 } from '@/domain/achievementClaims'
@@ -114,6 +115,10 @@ describe('repeatable achievement claim policy', () => {
         'cuerpo-30-pesos',
         'cuerpo-10-fotos',
         'nutricion-30-dias',
+        'cincuenta-mil-semana',
+        'maraton',
+        'racha-7-dias',
+        'racha-30-dias',
       ].sort(),
     )
   })
@@ -563,10 +568,14 @@ describe('claim edge cases (T1 follow-ups)', () => {
       .map((candidate) => candidate.claimKey)
       .sort()
 
+    // T9a: los mismos días también cumplen maraton (42k/día) y la semana de 50k.
     expect(candidates).toEqual([
+      'cincuenta-mil-semana:week:2026-11-02',
       'diez-mil-dia:day:2026-11-02',
       'diez-mil-dia:day:2026-11-03',
       'doscientos-mil-mes:month:2026-11',
+      'maraton:day:2026-11-02',
+      'maraton:day:2026-11-03',
     ])
   })
 
@@ -708,5 +717,114 @@ describe('claim edge cases (T1 follow-ups)', () => {
       expect(base['cuerpo-10-fotos']).toBe(2)
       expect(base['nutricion-30-dias']).toBe(31)
     })
+  })
+})
+
+// T9a (paso 2): pasos por período y por bloque de días con 10k.
+describe('logros de pasos repetibles (T9a)', () => {
+  const of = (id: string, candidates: ReturnType<typeof evaluateClaimCandidates>) =>
+    ids(candidates).filter((key) => key.startsWith(`${id}:`))
+  const days = (start: string, count: number, steps: number, firstId = 100) =>
+    Array.from({ length: count }, (_, i) => {
+      const date = new Date(`${start}T12:00:00`)
+      date.setDate(date.getDate() + i)
+      const local = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      return step(firstId + i, local, steps)
+    })
+
+  it('maraton reclama cada día con 42.000 pasos y no con 41.999', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({ stepDays: [step(1, '2026-12-02', 41_999), step(2, '2026-12-03', 42_000)] }),
+    )
+    expect(of('maraton', candidates)).toEqual(['maraton:day:2026-12-03'])
+  })
+
+  it('cincuenta-mil-semana reclama la semana con 50.000 y no con 49.999', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        stepDays: [
+          step(1, '2026-11-30', 25_000),
+          step(2, '2026-12-01', 24_999),
+          step(3, '2026-12-07', 25_000),
+          step(4, '2026-12-08', 25_000),
+        ],
+      }),
+    )
+    expect(of('cincuenta-mil-semana', candidates)).toEqual(['cincuenta-mil-semana:week:2026-12-07'])
+  })
+
+  it('racha-7-dias no reclama 6 días y reclama un bloque con 7', () => {
+    expect(of('racha-7-dias', evaluateClaimCandidates(facts({ stepDays: days('2026-12-01', 6, 10_000) })))).toEqual([])
+    expect(of('racha-7-dias', evaluateClaimCandidates(facts({ stepDays: days('2026-12-01', 7, 10_000) })))).toEqual([
+      'racha-7-dias:run:day:2026-12-01:1',
+    ])
+  })
+
+  it('racha-7-dias da un solo bloque con 13 días y dos con 14', () => {
+    expect(of('racha-7-dias', evaluateClaimCandidates(facts({ stepDays: days('2026-12-01', 13, 10_000) })))).toHaveLength(1)
+    expect(of('racha-7-dias', evaluateClaimCandidates(facts({ stepDays: days('2026-12-01', 14, 10_000) })))).toEqual([
+      'racha-7-dias:run:day:2026-12-01:1',
+      'racha-7-dias:run:day:2026-12-01:2',
+    ])
+  })
+
+  it('un día con 9.999 pasos corta la racha y la reinicia', () => {
+    const stepDays = [
+      ...days('2026-12-01', 4, 10_000),
+      step(50, '2026-12-05', 9_999),
+      ...days('2026-12-06', 7, 10_000, 200),
+    ]
+    expect(of('racha-7-dias', evaluateClaimCandidates(facts({ stepDays })))).toEqual([
+      'racha-7-dias:run:day:2026-12-06:1',
+    ])
+  })
+
+  it('racha-30-dias no reclama 29 días y reclama con 30', () => {
+    expect(of('racha-30-dias', evaluateClaimCandidates(facts({ stepDays: days('2026-11-10', 29, 10_000) })))).toEqual([])
+    expect(of('racha-30-dias', evaluateClaimCandidates(facts({ stepDays: days('2026-11-10', 30, 10_000) })))).toEqual([
+      'racha-30-dias:run:day:2026-11-10:1',
+    ])
+  })
+
+  it('no duplica el mismo ciclo con filas repetidas del día', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({ stepDays: [step(1, '2026-12-03', 42_000), step(2, '2026-12-03', 43_000)] }),
+    )
+    expect(of('maraton', candidates)).toEqual(['maraton:day:2026-12-03'])
+  })
+
+  it('respeta la activación propia de una política nueva', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        stepDays: [step(1, '2026-12-03', 42_000), step(2, '2026-12-12', 42_000)],
+        policyActivation: { maraton: '2026-12-11' },
+      }),
+    )
+    expect(of('maraton', candidates)).toEqual(['maraton:day:2026-12-12'])
+    // El piloto sigue usando la activación global (comportamiento previo).
+    expect(of('diez-mil-dia', candidates)).toEqual([
+      'diez-mil-dia:day:2026-12-03',
+      'diez-mil-dia:day:2026-12-12',
+    ])
+  })
+
+  it('policyActivationDates fija hoy solo para las políticas nuevas que falten', () => {
+    expect(policyActivationDates({ maraton: '2026-12-01' }, '2026-12-11')).toEqual({
+      maraton: '2026-12-01',
+      'cincuenta-mil-semana': '2026-12-11',
+      'racha-7-dias': '2026-12-11',
+      'racha-30-dias': '2026-12-11',
+    })
+    expect(policyActivationDates(null, '2026-12-11')).not.toHaveProperty('diez-mil-dia')
+  })
+
+  it('muestra el progreso del ciclo actual de cada política nueva', () => {
+    const current = facts({
+      stepDays: [...days('2026-12-27', 3, 10_000), step(9, '2026-12-30', 12_000), step(10, '2026-12-31', 30_000)],
+    })
+    expect(currentCycleProgress('maraton', current)).toMatchObject({ unit: 'day', current: 30_000, target: 42_000 })
+    expect(currentCycleProgress('cincuenta-mil-semana', current)).toMatchObject({ unit: 'week', target: 50_000 })
+    expect(currentCycleProgress('racha-7-dias', current)).toMatchObject({ unit: 'run', current: 5, target: 7 })
+    expect(currentCycleProgress('racha-30-dias', current)).toMatchObject({ unit: 'run', current: 5, target: 30 })
   })
 })

@@ -6,3 +6,5 @@ export const COLLECTIBLES_KEY = 'collectibles'
 export const ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY = 'achievementClaimsActivatedAt'
 // Base de las medidas acumulativas al activar la política (JSON id→valor).
 export const ACHIEVEMENT_CUMULATIVE_BASE_KEY = 'achievementCumulativeBase'
+// Activación propia de las políticas sumadas después de F158 (JSON id→fecha local).
+export const ACHIEVEMENT_POLICY_ACTIVATION_KEY = 'achievementPolicyActivation'

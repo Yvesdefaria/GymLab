@@ -13,6 +13,7 @@ import {
   currentRunLength,
   maximalRuns,
   qualifyingMealDates,
+  qualifyingStepDates,
   qualifyingWeekStarts,
   stepsByDay,
   stepsByMonth,
@@ -23,7 +24,7 @@ import type { DailyStepsEntry, MealEntry, Workout, WorkoutSet } from './types'
 
 export type RepeatUnit = 'day' | 'week' | 'month'
 export type CycleMeasure = 'volume' | 'steps'
-export type RunMeasure = 'workoutWeeks' | 'mealDays'
+export type RunMeasure = 'workoutWeeks' | 'mealDays' | 'stepDays10k'
 
 export type RepeatPolicy =
   | {
@@ -32,6 +33,9 @@ export type RepeatPolicy =
       measure: CycleMeasure
       target: number
       criteriaVersion: string
+      // Política sumada después de la activación global: arranca en su propia
+      // fecha para no re-pagar días que ya se ganaron como `:once`.
+      ownActivation?: true
     }
   | {
       kind: 'run'
@@ -39,6 +43,7 @@ export type RepeatPolicy =
       measure: RunMeasure
       blockSize: number
       criteriaVersion: string
+      ownActivation?: true
     }
   | {
       // Acumulación: cada `step` unidades totales dan un reclamo. La base se
@@ -49,7 +54,7 @@ export type RepeatPolicy =
       criteriaVersion: string
     }
 
-// Piloto aprobado: cinco logros de constancia con señal disponible.
+// Mapa aprobado 24/12 (spec, Revisión 2026-12-11): período, bloque y acumulación.
 export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
   'volumen-semanal': {
     kind: 'period',
@@ -86,6 +91,39 @@ export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
     blockSize: 7,
     criteriaVersion: '1',
   },
+  // Paso 2 (T9a): pasos por período y por bloque de días con 10k.
+  'cincuenta-mil-semana': {
+    kind: 'period',
+    unit: 'week',
+    measure: 'steps',
+    target: 50_000,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  maraton: {
+    kind: 'period',
+    unit: 'day',
+    measure: 'steps',
+    target: 42_000,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  'racha-7-dias': {
+    kind: 'run',
+    unit: 'day',
+    measure: 'stepDays10k',
+    blockSize: 7,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  'racha-30-dias': {
+    kind: 'run',
+    unit: 'day',
+    measure: 'stepDays10k',
+    blockSize: 30,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
   // Acumulación (paso 1 del rediseño de repetición): cada N total premia una
   // vez. La base se captura al activar y no se retrocede.
   'sesiones-50': { kind: 'cumulative', measure: 'workoutCount', step: 50, criteriaVersion: '1' },
@@ -120,6 +158,8 @@ export interface ClaimEvaluationFacts {
   stats: AchievementStats
   // Valor de cada medida acumulativa al activar la política (por logro).
   cumulativeBase?: Record<string, number>
+  // Fecha de activación propia de las políticas `ownActivation` (por logro).
+  policyActivation?: Record<string, string>
   activationLocalDate: string
   todayLocalDate: string
 }
@@ -161,6 +201,25 @@ const firstEligibleStart = (
   if (policy.unit === 'day') return addLocalDays(activation, 1)
   if (policy.unit === 'week') return addLocalDays(weekStartKey(activation), 7)
   return firstOfNextMonth(activation)
+}
+
+// La activación efectiva es la más tardía entre la global y la propia.
+const activationFor = (achievementId: string, facts: ClaimEvaluationFacts): string => {
+  const own = facts.policyActivation?.[achievementId]
+  return own && own > facts.activationLocalDate ? own : facts.activationLocalDate
+}
+
+// Completa la activación propia de las políticas nuevas que todavía no la
+// tienen (hoy); las ya guardadas no se pisan. El hook la persiste en meta.
+export const policyActivationDates = (
+  stored: Record<string, string> | null,
+  todayLocalDate: string,
+): Record<string, string> => {
+  const dates: Record<string, string> = {}
+  for (const [achievementId, policy] of Object.entries(REPEAT_POLICIES)) {
+    if (policy.kind !== 'cumulative' && policy.ownActivation) dates[achievementId] = todayLocalDate
+  }
+  return { ...dates, ...(stored ?? {}) }
 }
 
 const periodStart = (unit: RepeatUnit, date: string): string => {
@@ -221,7 +280,7 @@ const periodCandidates = (
   facts: ClaimEvaluationFacts,
   maps: PeriodMaps,
 ): AchievementClaimCandidate[] => {
-  const first = firstEligibleStart(policy, facts.activationLocalDate)
+  const first = firstEligibleStart(policy, activationFor(achievementId, facts))
   const candidates: AchievementClaimCandidate[] = []
   for (const start of periodStarts(policy.unit, first, facts.todayLocalDate)) {
     if (periodMeasure(policy, start, maps) < policy.target) continue
@@ -238,10 +297,13 @@ const periodCandidates = (
   return candidates
 }
 
-const runDates = (policy: Extract<RepeatPolicy, { kind: 'run' }>, facts: ClaimEvaluationFacts) =>
-  policy.measure === 'workoutWeeks'
-    ? qualifyingWeekStarts(facts.workouts)
-    : qualifyingMealDates(facts.meals)
+const STEP_DAY_TARGET = 10_000
+
+const runDates = (policy: Extract<RepeatPolicy, { kind: 'run' }>, facts: ClaimEvaluationFacts) => {
+  if (policy.measure === 'workoutWeeks') return qualifyingWeekStarts(facts.workouts)
+  if (policy.measure === 'stepDays10k') return qualifyingStepDates(facts.stepDays, STEP_DAY_TARGET)
+  return qualifyingMealDates(facts.meals)
+}
 
 // T1.f1: un run que empezó antes de la activación se recorta a la primera
 // ventana elegible en vez de descartarse entero (los bloques previos no se pagan).
@@ -260,7 +322,7 @@ const runCandidates = (
   policy: Extract<RepeatPolicy, { kind: 'run' }>,
   facts: ClaimEvaluationFacts,
 ): AchievementClaimCandidate[] => {
-  const first = firstEligibleStart(policy, facts.activationLocalDate)
+  const first = firstEligibleStart(policy, activationFor(achievementId, facts))
   const gapDays = policy.unit === 'week' ? 7 : 1
   const unitDays = policy.unit === 'week' ? 7 : 1
   const runs = maximalRuns(runDates(policy, facts), gapDays)
@@ -379,7 +441,7 @@ export const currentCycleProgress = (
 
   // T1.f2: el progreso visible no promete un award que la elegibilidad todavía
   // no permite. Un período/racha anterior a la primera ventana elegible vale 0.
-  const firstEligible = firstEligibleStart(policy, facts.activationLocalDate)
+  const firstEligible = firstEligibleStart(policy, activationFor(achievementId, facts))
 
   if (policy.kind === 'period') {
     const start = periodStart(policy.unit, facts.todayLocalDate)

@@ -29,7 +29,12 @@ import {
 import { type Collectible } from '@/domain/achievements'
 import { readModelFromClaims } from '@/domain/achievementClaimReadModel'
 import { cycleProgressForAll, type CycleProgress } from '@/domain/achievementClaims'
-import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, COLLECTIBLES_KEY } from '@/domain/achievementKeys'
+import {
+  ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY,
+  ACHIEVEMENT_CUMULATIVE_BASE_KEY,
+  ACHIEVEMENT_POLICY_ACTIVATION_KEY,
+  COLLECTIBLES_KEY,
+} from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
 import type {
   AchievementClaimRow,
@@ -99,6 +104,15 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   const [claims, claimsReady] = useLiveListState(() => achievementClaimRepo.getAll())
   const activationRaw = useLiveQuery(
     () => metaRepo.getJson<string | null>(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, null),
+    []
+  )
+  // La barra usa la misma base y activación propia que los claims (T9a).
+  const cumulativeBaseRaw = useLiveQuery(
+    () => metaRepo.getJson<Record<string, number> | null>(ACHIEVEMENT_CUMULATIVE_BASE_KEY, null),
+    []
+  )
+  const policyActivationRaw = useLiveQuery(
+    () => metaRepo.getJson<Record<string, string> | null>(ACHIEVEMENT_POLICY_ACTIVATION_KEY, null),
     []
   )
   const collectiblesRaw = useLiveQuery(
@@ -226,10 +240,12 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
       stepDays,
       meals,
       stats,
+      cumulativeBase: cumulativeBaseRaw ?? undefined,
+      policyActivation: policyActivationRaw ?? undefined,
       activationLocalDate: activationRaw,
       todayLocalDate: toLocalDateStr(),
     })
-  }, [activationRaw, workouts, completedSets, stepDays, meals, stats])
+  }, [activationRaw, cumulativeBaseRaw, policyActivationRaw, workouts, completedSets, stepDays, meals, stats])
 
   const value = useMemo<AchievementsData>(
     () => ({

@@ -710,12 +710,12 @@ share: {
     achievements: {
       primerosPasos: { name: 'Primeros pasos', desc: 'Registra pasos por primera vez.' },
       diezMilDia: { name: 'Diez mil en un día', desc: 'Logra 10.000 pasos en un día.' },
-      racha7Dias: { name: 'Racha de 7 días', desc: 'Cumple 10.000 pasos 7 días seguidos.' },
-      racha30Dias: { name: 'Racha de 30 días', desc: 'Cumple 10.000 pasos 30 días seguidos.' },
-      cincuentaMilSemana: { name: 'Semana intensa', desc: 'Suma 50.000 pasos en una semana.' },
+      racha7Dias: { name: 'Racha de 7 días', desc: 'Cada bloque de 7 días seguidos con 10.000 pasos.' },
+      racha30Dias: { name: 'Racha de 30 días', desc: 'Cada bloque de 30 días seguidos con 10.000 pasos.' },
+      cincuentaMilSemana: { name: 'Semana intensa', desc: 'Cada semana con 50.000 pasos.' },
       doscientosMilMes: { name: 'Mes de fondo', desc: 'Suma 200.000 pasos en un mes.' },
       millonTotal: { name: 'Millón de pasos', desc: 'Acumula 1.000.000 de pasos en total.' },
-      maraton: { name: 'Maratón', desc: 'Logra 42.000 pasos en un día.' },
+      maraton: { name: 'Maratón', desc: 'Cada día con 42.000 pasos.' },
     },
   },
 

@@ -63,6 +63,13 @@ export const qualifyingWeekStarts = (workouts: Workout[]): string[] =>
 export const qualifyingMealDates = (meals: MealEntry[]): string[] =>
   sortedUnique(meals.map((meal) => meal.localDate))
 
+// Días que alcanzan la meta de pasos, con la última escritura del día (T1.f3).
+export const qualifyingStepDates = (stepDays: DailyStepsEntry[], minSteps: number): string[] =>
+  [...stepsByDay(stepDays)]
+    .filter(([, steps]) => steps >= minSteps)
+    .map(([date]) => date)
+    .sort()
+
 // Runs maximales de fechas separadas exactamente por `gapDays` (7 semanas, 1 día).
 export const maximalRuns = (dates: string[], gapDays: number): DateRun[] => {
   const sorted = sortedUnique(dates)

@@ -152,9 +152,17 @@ describe('useAchievements — evaluación por claims (F158/T5)', () => {
       { achievementId: 'volumen-semanal', variantId: 'polished' },
     ])
     // La verdad sale de claims: el camino viejo de meta no se escribe; sólo
-    // se persiste la base acumulativa al activar.
-    expect(ctx.setJson).toHaveBeenCalledTimes(1)
+    // se persisten la base acumulativa y la activación propia (T9a) al activar.
+    expect(ctx.setJson).toHaveBeenCalledTimes(2)
     expect(ctx.setJson.mock.calls[0]![0]).toBe('achievementCumulativeBase')
+    expect(ctx.setJson.mock.calls[1]![0]).toBe('achievementPolicyActivation')
+    const activation = ctx.setJson.mock.calls[1]![1] as Record<string, string>
+    expect(Object.keys(activation).sort()).toEqual(
+      ['cincuenta-mil-semana', 'maraton', 'racha-30-dias', 'racha-7-dias'],
+    )
+    // El evaluador recibe la misma activación que se persistió.
+    const evaluated = (ctx.evaluateClaimCandidates.mock.calls as unknown as [{ policyActivation?: unknown }][])[0]![0]
+    expect(evaluated.policyActivation).toEqual(activation)
   })
 
   it('un segundo pase sin claims nuevos no anuncia ni vuelve a insertar de más', async () => {

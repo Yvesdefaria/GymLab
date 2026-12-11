@@ -87,7 +87,7 @@ Checks: `npm test` y `npm run build` verdes por sub-tarea; e2e `test_f158_claims
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | done | `2a8c8df6` |
 | T8 | S6 | Paso 1 · acumulación: motor `cumulative` (`{ measure, step }`), las 9 políticas de acumulación, base en `meta.achievementCumulativeBase` (sin pisar políticas existentes), medidas `daysSinceFirstWorkoutTotal` y `readMeasure`, i18n `achievements.cycle.total` / `achievements.detail.repeatCumulative` y contrato e2e `data-times-earned` / `data-open-achievement`. | inline | done | `80cc1725` |
 | T9 | S6–S7 | Paso 2 · período y bloque: extender `CycleMeasure`/`RunMeasure` y cargar las 9 políticas pendientes del mapa con barra por ciclo y copy es/en. Partir en T9a–T9c al empezar. | por decidir | pending | — |
-| T9a | S6–S7 | Pasos: `cincuenta-mil-semana` (semana, 50k), `maraton` (día, 42k), `racha-7-dias` y `racha-30-dias` (run de días con 10k). | por decidir | pending | — |
+| T9a | S6–S7 | Pasos: `cincuenta-mil-semana` (semana, 50k), `maraton` (día, 42k), `racha-7-dias` y `racha-30-dias` (run de días con 10k). | inline | done (pending commit) | — |
 | T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | por decidir | pending | — |
 | T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | por decidir | pending | — |
 | T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar. Peso corporal, asistidos y unilaterales **excluidos** (L20): solo cuentan ejercicios con peso externo registrado > 0 kg. | por decidir | pending | — |
@@ -343,3 +343,13 @@ T2 de `odd/tasks/saneamiento-plan.md` (S3): alinear la spec y este logbook con e
 
 - `racha-4`: «Umbral fijo: 3+ sesiones por semana» (no el objetivo semanal del plan). Copy sin «según tu plan».
 - `pr-10kg`: «Excluirlos del evento» — peso corporal, asistidos y unilaterales no cuentan; solo ejercicios con peso externo registrado > 0 kg. T10 deja de estar bloqueada.
+
+### L21 — T9a: logros de pasos repetibles (2026-12-11)
+
+- **Ruta**: inline (el escritor delegado no arrancó: «Writer bootstrap requires the original safe project root», la sesión está fuera del repo).
+- **RED**: 11 tests nuevos/actualizados en `tests/unit/domain/achievementClaims.test.ts` fallaron por ausencia de política (`expected [] to deeply equal [ 'maraton:day:2026-12-03' ]`, lista de políticas 14 vs 18, `policyActivationDates` inexistente).
+- **GREEN**: `maraton` y `cincuenta-mil-semana` (período `steps`), `racha-7-dias`/`racha-30-dias` (run `stepDays10k`, `qualifyingStepDates` en `achievementCycleStats.ts`). Actualización estructural esperada: «returns the full repeatable candidate set» suma `maraton` y `cincuenta-mil-semana` para los mismos días.
+- **Decisión técnica (agente)**: las políticas nuevas llevan `ownActivation` y una fecha propia en `meta.achievementPolicyActivation` (llenada por el hook con hoy, sin pisar lo guardado). Sin esto, los días entre la activación global de F158 y la llegada de la política se pagarían otra vez aunque ya se hubieran ganado como `:once`. Los cinco pilotos siguen con la activación global (test de preservación: `diez-mil-dia` reclama los mismos días).
+- **Arreglo colateral**: `useAchievementsData` no pasaba `cumulativeBase` a `cycleProgressForAll`, así que la barra de las acumulativas ignoraba la base del paso 1; ahora recibe base y activación propia (mismas fuentes que los claims).
+- **Hook**: `useAchievementsWiring.test.tsx` verifica que se persisten `achievementCumulativeBase` y `achievementPolicyActivation` y que el evaluador recibe esa activación.
+- **Copy es/en**: los 4 textos de la tabla T9a.

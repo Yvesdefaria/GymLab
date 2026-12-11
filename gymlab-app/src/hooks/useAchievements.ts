@@ -5,7 +5,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { achievementClaimRepo, metaRepo } from '@/data/repositories'
 import { getAchievement, type Achievement } from '@/domain/achievements'
-import { cumulativeBaseFromStats, evaluateClaimCandidates } from '@/domain/achievementClaims'
+import {
+  cumulativeBaseFromStats,
+  evaluateClaimCandidates,
+  policyActivationDates,
+} from '@/domain/achievementClaims'
 import {
   grantedCollectibles,
   mergeCollectibles,
@@ -14,7 +18,10 @@ import {
 } from '@/domain/achievementCollectibles'
 import { countsFromClaims } from '@/domain/achievementClaimReadModel'
 import { daysSinceFirstWorkout, daysSinceFirstWorkoutTotal } from '@/domain/achievementProgress'
-import { ACHIEVEMENT_CUMULATIVE_BASE_KEY } from '@/domain/achievementKeys'
+import {
+  ACHIEVEMENT_CUMULATIVE_BASE_KEY,
+  ACHIEVEMENT_POLICY_ACTIVATION_KEY,
+} from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
 import type { DailyStepsEntry, MealEntry, Workout } from '@/domain/types'
 import { useAchievementsData } from './useAchievementsData'
@@ -128,6 +135,21 @@ export const useAchievements = () => {
         await metaRepo.setJson(ACHIEVEMENT_CUMULATIVE_BASE_KEY, cumulativeBase)
       }
 
+      // Activación propia de las políticas nuevas (T9a): arrancan hoy para no
+      // re-pagar días que ya se ganaron como `:once` antes de ser repetibles.
+      const todayLocalDate = toLocalDateStr()
+      const storedActivation = await metaRepo.getJson<Record<string, string> | null>(
+        ACHIEVEMENT_POLICY_ACTIVATION_KEY,
+        null,
+      )
+      const policyActivation = policyActivationDates(storedActivation, todayLocalDate)
+      if (
+        !storedActivation ||
+        Object.keys(policyActivation).length !== Object.keys(storedActivation).length
+      ) {
+        await metaRepo.setJson(ACHIEVEMENT_POLICY_ACTIVATION_KEY, policyActivation)
+      }
+
       const candidates = evaluateClaimCandidates({
         workouts,
         completedSets,
@@ -135,8 +157,9 @@ export const useAchievements = () => {
         meals,
         stats: freshStats,
         cumulativeBase,
+        policyActivation,
         activationLocalDate,
-        todayLocalDate: toLocalDateStr(),
+        todayLocalDate,
       })
       if (candidates.length === 0) return
 

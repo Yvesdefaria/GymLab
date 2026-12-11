@@ -710,12 +710,12 @@ share: {
     achievements: {
       primerosPasos: { name: 'First steps', desc: 'Log steps for the first time.' },
       diezMilDia: { name: 'Ten thousand in one day', desc: 'Hit 10,000 steps in one day.' },
-      racha7Dias: { name: '7-day streak', desc: 'Hit 10,000 steps 7 days in a row.' },
-      racha30Dias: { name: '30-day streak', desc: 'Hit 10,000 steps 30 days in a row.' },
-      cincuentaMilSemana: { name: 'Intense week', desc: 'Total 50,000 steps in a week.' },
+      racha7Dias: { name: '7-day streak', desc: 'Every block of 7 straight days with 10,000 steps.' },
+      racha30Dias: { name: '30-day streak', desc: 'Every block of 30 straight days with 10,000 steps.' },
+      cincuentaMilSemana: { name: 'Intense week', desc: 'Every week with 50,000 steps.' },
       doscientosMilMes: { name: 'Endurance month', desc: 'Total 200,000 steps in a month.' },
       millonTotal: { name: 'Million steps', desc: 'Accumulate 1,000,000 steps overall.' },
-      maraton: { name: 'Marathon', desc: 'Hit 42,000 steps in one day.' },
+      maraton: { name: 'Marathon', desc: 'Every day with 42,000 steps.' },
     },
   },
 
