@@ -53,6 +53,26 @@ Acceptance: user approves this spec before the implementation plan and any sourc
 
 Checks: builder-check complete; review findings resolved or explicitly listed for the user.
 
+### S6 — Mapa aprobado 24/12 (cuatro tipos)
+
+El usuario aprobó el diseño el **2026-12-07**, registrado en `PLAN.md`, «Repetición de logros — rediseño (2026-12-07)»: «Reparto final: **24 repetibles y 12 de una sola vez**. La chapa no muestra número; el `×N` vive en el detalle/modal».
+
+Scope: cuatro tipos — período (`day:`/`week:`/`month:`), bloque/racha (`run:<unit>:<inicio>:<bloque>`), acumulación (`total:<N>`) y evento (`pr-10kg:exercise:<exerciseId>:<kg>`) — sobre `claimKey = ${id}:${cycleKey}`, con `${id}:once` para los de una sola vez. Los claims legacy (`${id}:once`, `${id}:legacy:<N>`) de un logro que pasa a repetible se conservan y siguen contando para el `×N`; nada los migra y `onceCandidates` salta los ids con política. Decisión cerrada: «La base de las políticas acumulativas se captura **al activar** (`meta.achievementCumulativeBase`): no se premia el historial previo y se evita una cascada de reclamos.»
+
+Acceptance: la spec `2026-12-06-logros-repetibles-por-ciclo-design.md` (sección «Revisión 2026-12-11») y este logbook describen el mismo mapa y las mismas claves que el código.
+
+Checks: las claves citadas coinciden con `domain/achievementClaims.ts` (`:141`, `:276`, `:299`, `:325`, `:329`) y `data/achievementClaimsBootstrap.ts` (`:24-25,56`).
+
+### S7 — Paso 2 y paso 3 (aceptación por familia)
+
+`PLAN.md` deja pendiente: «**Paso 2 · período y bloque**: extender `CycleMeasure` (proteína, distancia, segundos de cardio, sesión máxima del día) y `RunMeasure` (días con 10k, días entrenados); cargar las 14 políticas de período/bloque del mapa; barra por ciclo.» y «**Paso 3 · evento PR**: motor de hitos por ejercicio con base en el récord actual, clave `pr-10kg:exercise:<id>:<kg>`, sin barra.», más «Actualizar los textos i18n de los logros transformados («en un día», «cada semana», «por bloque»)» y «e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida; revisar el modal con reclamos acumulados.»
+
+Scope: cada sub-tarea entrega medida + política(s) + tests puros de dominio + copy es/en del logro transformado + barra por ciclo. El evento `pr-10kg` sale sin barra y con `×N` en el detalle.
+
+Acceptance: los 24 ids del mapa aprobado tienen política, el copy dice la repetición de forma explícita y el e2e cubre una acumulación real con base persistida.
+
+Checks: `npm test` y `npm run build` verdes por sub-tarea; e2e `test_f158_claims.py` ampliado en T11. Decisión abierta fuera de T9: el evento no puede derivar kg reales en peso corporal, asistidos ni unilaterales (F154.6 diferida; peso corporal = `weight <= 0` en `domain/progression.ts:116`); T10 la registra antes de código.
+
 ## Tasks
 
 | ID | Spec | Task | Route | Status | Commit |
@@ -65,6 +85,49 @@ Checks: builder-check complete; review findings resolved or explicitly listed fo
 | T5 | S1–S4 | Connect provider/evaluation to claim insertion; keep prior claims durable and celebrate only newly inserted claims. | inline | done | `0d0760e3` |
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | done | `c65db29f` |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | done | `2a8c8df6` |
+| T8 | S6 | Paso 1 · acumulación: motor `cumulative` (`{ measure, step }`), las 9 políticas de acumulación, base en `meta.achievementCumulativeBase` (sin pisar políticas existentes), medidas `daysSinceFirstWorkoutTotal` y `readMeasure`, i18n `achievements.cycle.total` / `achievements.detail.repeatCumulative` y contrato e2e `data-times-earned` / `data-open-achievement`. | inline | done | `80cc1725` |
+| T9 | S6–S7 | Paso 2 · período y bloque: extender `CycleMeasure`/`RunMeasure` y cargar las 9 políticas pendientes del mapa con barra por ciclo y copy es/en. Partir en T9a–T9c al empezar. | por decidir | pending | — |
+| T9a | S6–S7 | Pasos: `cincuenta-mil-semana` (semana, 50k), `maraton` (día, 42k), `racha-7-dias` y `racha-30-dias` (run de días con 10k). | por decidir | pending | — |
+| T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | por decidir | pending | — |
+| T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | por decidir | pending | — |
+| T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar. Bloqueada por la decisión de peso corporal/asistidos (F154.6). | por decidir | pending | — |
+| T11 | S7 | e2e de una acumulación real + base persistida + modal con reclamos acumulados. | por decidir | pending | — |
+
+### Subtareas del paso 2 (T9)
+
+Partir por familia de medida al empezar. La barra y el intervalo ya son genéricos (`REPEAT_POLICIES` → `currentCycleProgress`/`cycleProgressForAll`, T6/L14), así que cada sub-tarea sólo añade medida, política(s), tests y copy.
+
+**T9a — Pasos (período y racha).** `cincuenta-mil-semana` y `maraton` reutilizan `CycleMeasure: 'steps'` con unidad `week`/`day`; `racha-7-dias` y `racha-30-dias` necesitan una `RunMeasure` de días con ≥10.000 pasos (`blockSize` 7 y 30) derivada de `stepsByDay` (última escritura del día, regla de L18).
+
+| id | es (actual → nuevo) | en (actual → nuevo) |
+|---|---|---|
+| `cincuenta-mil-semana` | «Suma 50.000 pasos en una semana.» → «Cada semana con 50.000 pasos.» | «Total 50,000 steps in a week.» → «Every week with 50,000 steps.» |
+| `maraton` | «Logra 42.000 pasos en un día.» → «Cada día con 42.000 pasos.» | «Hit 42,000 steps in one day.» → «Every day with 42,000 steps.» |
+| `racha-7-dias` | «Cumple 10.000 pasos 7 días seguidos.» → «Cada bloque de 7 días seguidos con 10.000 pasos.» | «Hit 10,000 steps 7 days in a row.» → «Every block of 7 straight days with 10,000 steps.» |
+| `racha-30-dias` | «Cumple 10.000 pasos 30 días seguidos.» → «Cada bloque de 30 días seguidos con 10.000 pasos.» | «Hit 10,000 steps 30 days in a row.» → «Every block of 30 straight days with 10,000 steps.» |
+
+Tests: 9.999 vs 10.000 pasos en un día; 49.999 vs 50.000 en semana; 41.999 vs 42.000 en día; 6 de 7 días (y 29 de 30) no reclaman; 13/14 días dan un solo bloque; run roto reinicia; frontera de activación; mismo ciclo no duplica.
+
+**T9b — Nutrición.** `nutricion-proteina` (día, 150 g) necesita `CycleMeasure` de proteína diaria (hoy `maxDailyProteinG` es el máximo histórico, no por fecha).
+
+| id | es (actual → nuevo) | en (actual → nuevo) |
+|---|---|---|
+| `nutricion-proteina` | «Suma 150 g de proteína en un día.» → «Cada día con 150 g de proteína.» | «Hit 150 g of protein in a single day.» → «Every day with 150 g of protein.» |
+
+Tests: 149 vs 150 g en un día; dos días que cumplen dan dos claims; día sin comidas; frontera de activación; sin duplicado.
+
+**T9c — Entreno.** `entreno-90min` necesita `CycleMeasure` de la sesión más larga **del día** (hoy `longestSessionMin` es el máximo histórico); `entreno-5-dias` necesita una `RunMeasure` de días entrenados; `entreno-12-semanas` reutiliza `workoutWeeks` con `blockSize: 12`; `racha-4` usa la derivación plan-aware de `calcStreak`/`weeklyTargetFor` (`domain/streak.ts`), con el umbral del plan vigente aplicado a todas las semanas (resuelve la objeción de L6).
+
+| id | es (actual → nuevo) | en (actual → nuevo) |
+|---|---|---|
+| `entreno-90min` | «Completa una sesión de 90 minutos o más.» → «Cada día con una sesión de 90 minutos o más.» | «Complete a session of 90+ minutes.» → «Every day with a 90+ minute session.» |
+| `entreno-5-dias` | «Entrena 5 días seguidos.» → «Cada bloque de 5 días seguidos entrenando.» | «Train 5 days in a row.» → «Every block of 5 straight training days.» |
+| `entreno-12-semanas` | «Suma 12 semanas seguidas con al menos una sesión.» → «Cada bloque de 12 semanas seguidas con al menos una sesión.» | «Keep at least one session per week for 12 straight weeks.» → «Every 12-week block with at least one session per week.» |
+| `racha-4` | «Entrenaste 3+ veces por semana durante 4 semanas seguidas.» → «Cada bloque de 4 semanas con 3+ entrenos por semana (según tu plan).» | «Trained 3+ times a week for 4 consecutive weeks.» → «Every 4-week block with 3+ sessions per week (per your plan).» |
+
+Tests: 89 vs 90 min en la sesión del día; 4 vs 5 días seguidos; 11 vs 12 semanas; semana que no cumple el mínimo del plan rompe el run; frontera de activación; sin duplicado.
+
+**T10 — decisión abierta antes de código.** El evento necesita kg reales por ejercicio; peso corporal, asistidos y unilaterales no los tienen (F154.6 diferida; `weight <= 0` en `domain/progression.ts:116`). Decidir si se excluyen esos ejercicios o si se usa otra señal antes de implementar.
 
 ## Log
 
@@ -242,6 +305,18 @@ python tests/e2e/scripts/with_server.py tests/e2e/test_f158_claims.py --port 523
 - Observed checks: focused domain/data/hooks **57 green**; full suite **295 files / 2571 passed + 1 skipped**; `npm run build` exit 0.
 - Risk: none for stored data (claims are additive and idempotent); the clipping can award a block that was previously not awarded, per the review recommendation.
 - Commit `cb0d335b`.
+
+### L19 — Realineación con el mapa aprobado 24/12 (2026-12-11)
+
+T2 de `odd/tasks/saneamiento-plan.md` (S3): alinear la spec y este logbook con el mapa aprobado por el usuario el 2026-12-07 (`PLAN.md`, «Repetición de logros — rediseño») y con el código. Cambio **solo documental**: sin código, tests ni commit.
+
+- **Paso 1 registrado como hecho** (`80cc1725`): motor `cumulative`, las 9 políticas de acumulación, base en `meta.achievementCumulativeBase`, medidas `daysSinceFirstWorkoutTotal`/`readMeasure`, i18n `achievements.cycle.total` y `achievements.detail.repeatCumulative`, contrato e2e `data-times-earned`/`data-open-achievement`.
+- **Spec** `2026-12-06-logros-repetibles-por-ciclo-design.md`: nueva sección «Revisión 2026-12-11 — mapa aprobado 24/12» con los cuatro tipos, el reparto 24/12, las claves reales del código, los claims legacy de un logro que pasa a repetible, la base acumulativa, la regla del evento `pr-10kg` y los criterios de aceptación por paso. Marcadas en línea como reemplazadas: el non-goal de entrenos diarios repetibles, `:36` («no todos repetibles» + `once:<rule-version>`) y `:54` (`entreno-5-dias`/`racha-4`).
+- **Logbook**: S6 (mapa aprobado y claves), S7 (aceptación del paso 2/3) y T8–T11 con las subtareas T9a–T9c por familia de medida, cada una con su copy es/en y sus tests.
+- **Hechos verificados en código**: `claimKey` = `${id}:${cycleKey}` (`achievementClaims.ts:141`); `id:once` (`:329`); run `run:<unit>:<inicio>:<bloque>` (`:276`); acumulación `total:<N>` (`:299`); `onceCandidates` salta los ids con política (`:325`); bootstrap `${id}:legacy:<N>` y `${id}:once` (`achievementClaimsBootstrap.ts:24-25,56`); base acumulativa rellenada sin pisar (`useAchievements.ts:121-128`).
+- **`entreno-90min` existe**: id del catálogo (`achievements.ts:202`), target 90 sobre `longestSessionMin` (`achievementProgress.ts:104`) y copy es/en (`achievements.items.entreno90Min`, `es/core.ts:101` y `en/core.ts:101`). Falta la política de período «día» con la sesión más larga **del día** (hoy la medida es el máximo histórico).
+- **Abierto (no decidido aquí)**: el evento `pr-10kg` no tiene kg reales en peso corporal, asistidos ni unilaterales (F154.6 diferida; `weight <= 0` en `domain/progression.ts:116`); lo decide T10 antes de escribir código.
+- **Sin cambios en**: código, tests, e2e, `test_f95.py` (T5) ni el estado de T2 en `saneamiento-plan.md` (queda sin marcar hasta commit).
 
 ## Follow-ups from the T2/T3 verification
 
