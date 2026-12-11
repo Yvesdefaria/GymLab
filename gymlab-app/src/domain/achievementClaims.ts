@@ -12,6 +12,7 @@ import { addLocalDays, diffLocalDays, weekStartKey } from './dates'
 import {
   currentRunLength,
   maximalRuns,
+  proteinByDay,
   qualifyingMealDates,
   qualifyingStepDates,
   qualifyingWeekStarts,
@@ -23,7 +24,7 @@ import {
 import type { DailyStepsEntry, MealEntry, Workout, WorkoutSet } from './types'
 
 export type RepeatUnit = 'day' | 'week' | 'month'
-export type CycleMeasure = 'volume' | 'steps'
+export type CycleMeasure = 'volume' | 'steps' | 'protein'
 export type RunMeasure = 'workoutWeeks' | 'mealDays' | 'stepDays10k'
 
 export type RepeatPolicy =
@@ -121,6 +122,15 @@ export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
     unit: 'day',
     measure: 'stepDays10k',
     blockSize: 30,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  // Paso 2 (T9b): proteína por día.
+  'nutricion-proteina': {
+    kind: 'period',
+    unit: 'day',
+    measure: 'protein',
+    target: 150,
     criteriaVersion: '1',
     ownActivation: true,
   },
@@ -261,7 +271,16 @@ interface PeriodMaps {
   stepsDay: Map<string, number>
   stepsWeek: Map<string, number>
   stepsMonth: Map<string, number>
+  proteinDay: Map<string, number>
 }
+
+const buildPeriodMaps = (facts: ClaimEvaluationFacts): PeriodMaps => ({
+  volume: volumeByWeek(facts.workouts, facts.completedSets),
+  stepsDay: stepsByDay(facts.stepDays),
+  stepsWeek: stepsByWeek(facts.stepDays),
+  stepsMonth: stepsByMonth(facts.stepDays),
+  proteinDay: proteinByDay(facts.meals),
+})
 
 const periodMeasure = (
   policy: Extract<RepeatPolicy, { kind: 'period' }>,
@@ -269,6 +288,8 @@ const periodMeasure = (
   maps: PeriodMaps,
 ): number => {
   if (policy.measure === 'volume') return maps.volume.get(weekStartKey(start)) ?? 0
+  // La proteína solo se declara por día (no hay meta semanal ni mensual).
+  if (policy.measure === 'protein') return maps.proteinDay.get(start) ?? 0
   if (policy.unit === 'day') return maps.stepsDay.get(start) ?? 0
   if (policy.unit === 'week') return maps.stepsWeek.get(weekStartKey(start)) ?? 0
   return maps.stepsMonth.get(start.slice(0, 7)) ?? 0
@@ -400,12 +421,7 @@ const onceCandidates = (facts: ClaimEvaluationFacts): AchievementClaimCandidate[
 export const evaluateClaimCandidates = (
   facts: ClaimEvaluationFacts,
 ): AchievementClaimCandidate[] => {
-  const maps: PeriodMaps = {
-    volume: volumeByWeek(facts.workouts, facts.completedSets),
-    stepsDay: stepsByDay(facts.stepDays),
-    stepsWeek: stepsByWeek(facts.stepDays),
-    stepsMonth: stepsByMonth(facts.stepDays),
-  }
+  const maps = buildPeriodMaps(facts)
 
   const candidates: AchievementClaimCandidate[] = []
   for (const [achievementId, policy] of Object.entries(REPEAT_POLICIES)) {
@@ -445,12 +461,7 @@ export const currentCycleProgress = (
 
   if (policy.kind === 'period') {
     const start = periodStart(policy.unit, facts.todayLocalDate)
-    const maps: PeriodMaps = {
-      volume: volumeByWeek(facts.workouts, facts.completedSets),
-      stepsDay: stepsByDay(facts.stepDays),
-      stepsWeek: stepsByWeek(facts.stepDays),
-      stepsMonth: stepsByMonth(facts.stepDays),
-    }
+    const maps = buildPeriodMaps(facts)
     return {
       unit: policy.unit,
       current: start < firstEligible ? 0 : periodMeasure(policy, start, maps),

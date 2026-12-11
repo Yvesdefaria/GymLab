@@ -92,7 +92,7 @@ racha4: { title: 'En racha', desc: 'Entrenaste 3+ veces por semana durante 4 sem
       // Medallas de familias nuevas (F109.2): nutrición, cuerpo, entreno, cardio y pasos.
       nutricionPrimera: { title: 'Primer bocado', desc: 'Registra tu primera comida en Nutrición.' },
       nutricionSemana: { title: 'Semana registrada', desc: 'Registra comidas 7 días seguidos.' },
-      nutricionProteina: { title: 'Día proteico', desc: 'Suma 150 g de proteína en un día.' },
+      nutricionProteina: { title: 'Día proteico', desc: 'Cada día con 150 g de proteína.' },
       nutricion30Dias: { title: 'Nutrición de hierro', desc: 'Registra comidas en 30 días distintos.' },
       cuerpoPrimerPeso: { title: 'Autoconocimiento', desc: 'Registra tu peso por primera vez.' },
       cuerpo30Pesos: { title: 'Báscula fiel', desc: 'Registra tu peso 30 veces.' },

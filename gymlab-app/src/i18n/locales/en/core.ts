@@ -92,7 +92,7 @@ racha4: { title: 'On a roll', desc: 'Trained 3+ times a week for 4 consecutive w
       // New family medals (F109.2): nutrition, body, training, cardio and steps.
       nutricionPrimera: { title: 'First bite', desc: 'Log your first meal in Nutrition.' },
       nutricionSemana: { title: 'Logged week', desc: 'Log meals 7 days in a row.' },
-      nutricionProteina: { title: 'Protein day', desc: 'Hit 150 g of protein in a single day.' },
+      nutricionProteina: { title: 'Protein day', desc: 'Every day with 150 g of protein.' },
       nutricion30Dias: { title: 'Iron nutrition', desc: 'Log meals on 30 different days.' },
       cuerpoPrimerPeso: { title: 'Know thyself', desc: 'Log your weight for the first time.' },
       cuerpo30Pesos: { title: 'Steady scale', desc: 'Record your weight 30 times.' },

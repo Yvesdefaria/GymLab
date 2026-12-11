@@ -119,6 +119,7 @@ describe('repeatable achievement claim policy', () => {
         'maraton',
         'racha-7-dias',
         'racha-30-dias',
+        'nutricion-proteina',
       ].sort(),
     )
   })
@@ -814,6 +815,7 @@ describe('logros de pasos repetibles (T9a)', () => {
       'cincuenta-mil-semana': '2026-12-11',
       'racha-7-dias': '2026-12-11',
       'racha-30-dias': '2026-12-11',
+      'nutricion-proteina': '2026-12-11',
     })
     expect(policyActivationDates(null, '2026-12-11')).not.toHaveProperty('diez-mil-dia')
   })
@@ -826,5 +828,59 @@ describe('logros de pasos repetibles (T9a)', () => {
     expect(currentCycleProgress('cincuenta-mil-semana', current)).toMatchObject({ unit: 'week', target: 50_000 })
     expect(currentCycleProgress('racha-7-dias', current)).toMatchObject({ unit: 'run', current: 5, target: 7 })
     expect(currentCycleProgress('racha-30-dias', current)).toMatchObject({ unit: 'run', current: 5, target: 30 })
+  })
+})
+
+// T9b (paso 2): proteína por día.
+describe('logro de proteína repetible (T9b)', () => {
+  const proteinMeal = (id: number, localDate: string, ...grams: number[]): MealEntry => ({
+    ...meal(id, localDate),
+    items: grams.map((proteinG) => ({ proteinG }) as MealEntry['items'][number]),
+  })
+  const of = (candidates: ReturnType<typeof evaluateClaimCandidates>) =>
+    ids(candidates).filter((key) => key.startsWith('nutricion-proteina:'))
+
+  it('reclama el día con 150 g y no con 149', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({ meals: [proteinMeal(1, '2026-12-02', 149), proteinMeal(2, '2026-12-03', 150)] }),
+    )
+    expect(of(candidates)).toEqual(['nutricion-proteina:day:2026-12-03'])
+  })
+
+  it('suma la proteína de todas las comidas del día y da un claim por día', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        meals: [
+          proteinMeal(1, '2026-12-04', 80, 20),
+          proteinMeal(2, '2026-12-04', 50),
+          proteinMeal(3, '2026-12-05', 160),
+        ],
+      }),
+    )
+    expect(of(candidates)).toEqual([
+      'nutricion-proteina:day:2026-12-04',
+      'nutricion-proteina:day:2026-12-05',
+    ])
+  })
+
+  it('no reclama días sin comidas ni comidas sin proteína', () => {
+    expect(of(evaluateClaimCandidates(facts({ meals: [meal(1, '2026-12-04')] })))).toEqual([])
+    expect(of(evaluateClaimCandidates(facts()))).toEqual([])
+  })
+
+  it('respeta la activación propia de la política', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        meals: [proteinMeal(1, '2026-12-05', 200), proteinMeal(2, '2026-12-12', 200)],
+        policyActivation: { 'nutricion-proteina': '2026-12-11' },
+      }),
+    )
+    expect(of(candidates)).toEqual(['nutricion-proteina:day:2026-12-12'])
+  })
+
+  it('muestra la proteína de hoy como progreso del ciclo', () => {
+    expect(
+      currentCycleProgress('nutricion-proteina', facts({ meals: [proteinMeal(1, '2026-12-31', 90, 10)] })),
+    ).toMatchObject({ unit: 'day', current: 100, target: 150 })
   })
 })

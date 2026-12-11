@@ -63,6 +63,16 @@ export const qualifyingWeekStarts = (workouts: Workout[]): string[] =>
 export const qualifyingMealDates = (meals: MealEntry[]): string[] =>
   sortedUnique(meals.map((meal) => meal.localDate))
 
+// Proteína total por día: suma todas las comidas de la misma fecha local.
+export const proteinByDay = (meals: MealEntry[]): Map<string, number> => {
+  const byDay = new Map<string, number>()
+  for (const meal of meals) {
+    const protein = meal.items.reduce((sum, item) => sum + (item.proteinG || 0), 0)
+    byDay.set(meal.localDate, (byDay.get(meal.localDate) ?? 0) + protein)
+  }
+  return byDay
+}
+
 // Días que alcanzan la meta de pasos, con la última escritura del día (T1.f3).
 export const qualifyingStepDates = (stepDays: DailyStepsEntry[], minSteps: number): string[] =>
   [...stepsByDay(stepDays)]
