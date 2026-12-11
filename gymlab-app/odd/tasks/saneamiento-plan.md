@@ -9,6 +9,7 @@ documentación que no coincide y después arreglar las tareas una por una. Rama:
 - **S2** — «primero verifica si la tarea se ha hecho , cuando ya estemos seguro del estado del proyecto empezamos a trabajar .»
 - **S3** — «cuando ya sepamos el estado del proyecto vamos arreglando tarea a tarea una por una y asi comenzamos desde una base solida»
 - **S4** — Decisión del usuario (2026-12-11): los cambios de diseño sin commitear se «Commitearlos aparte primero».
+- **S6** — «termina lo que queda» (usuario, 2026-12-11): los dos pendientes de código de `PLAN.md` (textos de las acumulativas del paso 1 y e2e de acumulación). Las acciones del owner quedan fuera: requieren sus cuentas.
 - **S5** — Decisión del usuario (2026-12-11): «iOS sí se publicará» (se mantienen HealthKit y Apple; revierte la decisión de F126 del 2026-11-03 de ajustar el texto).
 
 ## Tasks
@@ -24,6 +25,9 @@ documentación que no coincide y después arreglar las tareas una por una. Rama:
 - [x] T7 (S3) — `navy.ts` usaba constantes métricas sobre medidas en pulgadas (hombre −6 pts, mujer −23 pts). `inline` · commit `fix: use centimetres in the Navy body-fat formula`
 - [x] T8 (S3) — Reestructurar `PLAN.md`: sección «Acciones del owner», Play deduplicado, F133 archivada (C1–C14 a F148), F100 colapsada, chapas y F146 a `COMPLETED.md`. `inline` · commit `docs: restructure PLAN.md around owner actions and open work`
 
+- [x] T9 (S6) — Copy explícito de repetición en los 24 logros repetibles (las 9 acumulativas del paso 1 y los 5 pilotos de F158 usaban copy de hito único). `inline` · commit `feat: say how every repeatable achievement repeats`
+- [ ] T10 (S6) — e2e de una acumulación real con base persistida y modal con reclamos acumulados (T11 de `logros-repetibles.md`). `inline`
+
 ## Log
 
 - **L1** (usuario, 2026-12-11): «ProyectoGymLab: revisa el archivo plan.md y teniendo en cuenta el contexto del proyecto , dime que las tareas estan bien enfocadas o necesitan ajustes, usa las skills necesarias»
@@ -38,3 +42,4 @@ documentación que no coincide y después arreglar las tareas una por una. Rama:
 - **L10** (T6): RED con 2 tests en `achievementTile.test.tsx` (aria-label en inglés seguía diciendo «hierro»; el detalle de un logro de hierro mostraba `achievements.tier.iron`). Causa del segundo: F93.16 sumó el tier `iron` sin su clave i18n. GREEN: `AchievementMedal` usa `t('achievements.tier.<tier>')` en minúscula y se agregan `iron: 'Hierro' / 'Iron'`. El test en inglés usa `applyLanguage('en')` (el bundle EN es dinámico).
 - **L11** (T7): RED con 3 tests de referencia en `navy.test.ts` (hombre 180/38/85 → 9,8 % en vez de ~16,1; mujer 165/33/75/100 → 6,3 % en vez de ~29,5; masa grasa/magra derivada). Referencias contrastadas con la versión imperial oficial de la fórmula. Ningún test fijaba el valor de la fórmula (solo los cortes de clasificación), por eso el bug pasó desapercibido. GREEN: `calcNavyMen`/`calcNavyWomen` operan en cm. Único consumidor: `NavyCalculator` (pasa cm). Esto cierra el pendiente de F146 en `PLAN.md`.
 - **L12** (T8): `PLAN.md` pasa de 590 a ~520 líneas. Nueva sección «Acciones del owner (fuera del código)» con los 9 bloqueos que solo resuelve el dueño de las cuentas (D-U-N-S, declaraciones de Play, Sentry, AAB/ficha, keystore, titular, MFA, DNSSEC —verificado sin DS/DNSKEY—, Bot Fight Mode). «Play Store — revisión» queda como puntero a `docs/PLAY-STORE-DATA-SAFETY.md`/F130. F133 se archiva en `COMPLETED.md` y sus decisiones abiertas C1–C14 pasan a F148 (siguen abiertas para 148.2). F100 conserva solo 100.1; el resto es una tabla de punteros. Chapas-medalla y F146 (cerradas) se archivan; la idea «forma independiente del metal» pasa a Mejoras. Pendientes de logros actualizados: textos de las 9 acumulativas del paso 1 y e2e de acumulación (T11).
+- **L13** (T9): test de regla nuevo `tests/unit/domain/achievementRepeatCopy.test.ts` — los 24 repetibles existen y su descripción empieza con «Cada» (es) y «Every» (en). RED: fallaban exactamente 14 (9 acumulativas + 5 pilotos: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s`, `nutricion-semana`). GREEN: copy actualizado en `core.ts`/`features.ts` es/en. Ningún test ni e2e referenciaba los textos viejos.
