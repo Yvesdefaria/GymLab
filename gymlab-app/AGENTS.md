@@ -46,7 +46,9 @@ UI (pages/components) → hooks → repositories (interface) → Dexie impl
 ## Diseño y UX
 
 - **Mobile-first**, UI tipo app (tab bar inferior).
-- Tema oscuro GymLab: `#121214`, `#242422`, acentos `#D9B384` / `#FDDDB4`, CTA `#D9B384`.
+- **Sistema de diseño: `docs/DESIGN.md`** — documento único y verificado (tokens, paletas noche/día,
+  tipografía, superficies, componentes, movimiento). No dupliques valores de diseño acá: si cambia un
+  token, se actualiza ese archivo.
 - Touch targets ≥ 44×44px; gap ≥ 8px; `touch-action: manipulation`.
 - Respetar `prefers-reduced-motion`.
 - **Scroll sin barra de scroll**: ningún scrollbar visible en ninguna página (ocultar con `scrollbar-width: none`, `-ms-overflow-style: none` y `::-webkit-scrollbar { display: none }`).

@@ -1,34 +1,29 @@
 ---
 name: GymLab App
-description: Entrena mejor con datos — rutinas, registro de series y composición corporal en una app web local-first.
+description: Sistema de diseño único y verificado de GymLab — identidad Iron Lab compuesta en Nocturno Minimal.
 colors:
-  molten-gold: "#d9b384"
+  bg: "#121214"
+  bg-elevated: "#242422"
+  fg: "#f8fafc"
+  gold: "#d9b384"
   gold-bright: "#fdddb4"
-  brass: "#b99050"
-  carbon: "#121214"
-  gunmetal: "#242422"
-  chalk: "#f8fafc"
-  dark-brass: "#3a352b"
-  bronze-dust: "#a39b8c"
-  success-green: "#22c55e"
-  danger-red: "#ef4444"
-  info-blue: "#3b82f6"
+  cta-deep: "#b99050"
+  border: "#3a352b"
+  muted: "#a39b8c"
+  success: "#22c55e"
+  warning: "#f59e0b"
+  danger: "#ef4444"
+  info: "#3b82f6"
 typography:
   display:
     fontFamily: "Oswald, sans-serif"
-    fontWeight: 700
+    fontWeight: 300
     fontSize: "clamp(1.75rem, 8vw, 3.25rem)"
     lineHeight: 0.95
     letterSpacing: "0.02em"
-  headline:
-    fontFamily: "Oswald, sans-serif"
-    fontWeight: 600
-    fontSize: "clamp(1.5rem, 6vw, 2.25rem)"
-    lineHeight: 1
-    letterSpacing: "0.02em"
   title:
     fontFamily: "Oswald, sans-serif"
-    fontWeight: 600
+    fontWeight: 500
     fontSize: "24px"
     lineHeight: 1.15
     letterSpacing: "0.02em"
@@ -37,227 +32,851 @@ typography:
     fontWeight: 400
     fontSize: "16px"
     lineHeight: 1.5
-  label:
+  eyebrow:
     fontFamily: "Barlow, system-ui, sans-serif"
     fontWeight: 600
-    fontSize: "12px"
-    letterSpacing: "0.08em"
-rounded:
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "20px"
-  full: "9999px"
-spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "16px"
-  lg: "24px"
-  xl: "32px"
-components:
-  button-primary:
-    backgroundColor: "{colors.molten-gold}"
-    textColor: "{colors.carbon}"
-    rounded: "{rounded.lg}"
-    height: "52px"
-    padding: "0 20px"
-    typography: "{typography.headline}"
-  button-primary-hover:
-    backgroundColor: "{colors.gold-bright}"
-    textColor: "{colors.carbon}"
-  button-outline:
-    backgroundColor: "transparent"
-    textColor: "{colors.chalk}"
-    rounded: "{rounded.lg}"
-    height: "52px"
-    padding: "0 20px"
-  button-accent:
-    backgroundColor: "{colors.molten-gold}"
-    textColor: "{colors.gold-bright}"
-    rounded: "{rounded.lg}"
-    height: "52px"
-    padding: "0 20px"
-  input-text:
-    backgroundColor: "{colors.carbon}"
-    textColor: "{colors.chalk}"
-    rounded: "{rounded.sm}"
-    height: "44px"
-    padding: "0 12px"
-  chip:
-    backgroundColor: "transparent"
-    textColor: "{colors.gold-bright}"
-    rounded: "{rounded.full}"
-    height: "44px"
-    padding: "0 16px"
-  card-panel:
-    backgroundColor: "{colors.gunmetal}"
-    textColor: "{colors.chalk}"
-    rounded: "{rounded.lg}"
+    fontSize: "10px"
+    textTransform: "uppercase"
+    letterSpacing: "0.2em"
 ---
 
-# Design System: GymLab App
+# GymLab — Sistema de diseño
 
-## Overview
+> **Este es el ÚNICO documento de diseño de la app.** Si algo no está acá, no es pauta: es deuda.
+>
+> - `docs/design/NOCTURNO-MINIMAL.md` y `docs/design/README.md` son **punteros** a este archivo
+>   (se conservan solo porque specs y planes históricos los referencian).
+> - `docs/DESIGN.md` (este archivo) reemplaza a todos. No crear otro documento de diseño.
+>
+> **Verificado contra el código el 2026-12-07** sobre `src/**` (724 archivos, `grep` sobre `.tsx/.ts`)
+> y el cierre de la fase 132 (2026-10-26, 42 rutas + TabBar). Los números de uso citados acá son
+> conteos reales, no estimaciones. Al final está el comando para re-verificar.
 
-**Creative North Star: "The Iron Lab"**
+---
 
-A dark gym-as-laboratory: near-black iron surfaces, a single warm metal accent, and numbers that read like precision instrument readouts. Every screen is a workbench where effort becomes data — the interface recedes so the athlete's own figures (volume, sets, PRs, body composition) carry the visual weight.
+## 1. Qué es GymLab visualmente
 
-The system is **bold industrial-premium**: confident, high-contrast, unapologetically dark by default, with the gold reserved for merit. Oswald's condensed, athletic geometry drives headlines and metric values; Barlow handles the reading body so nothing fights the numbers. Depth comes from tonal layering — a surface gradient with a top highlight and a whisper of gold border — never from hard shadows. The app is mobile-first and tactile: generous 44px+ targets, press feedback (scale, pop, row flash), and sound/haptics in the workout session.
+**Marca: «The Iron Lab».** Un gimnasio-laboratorio oscuro: superficies casi negras, **un único acento
+metálico cálido** (dorado por defecto) y números que se leen como instrumentos de precisión. La
+interfaz retrocede para que las cifras del atleta carguen el peso visual.
 
-**Key Characteristics:**
+**Composición: «Nocturno Minimal».** Es la expresión **vigente** y la que se replica en toda pantalla
+nueva: **hairline en vez de tarjeta, un solo héroe por pantalla, Oswald liviano, aire**.
 
-- One accent metal (gold by default) used sparingly — the rarity is the point.
-- Dark industrial atmosphere with subtle film grain over the whole app.
-- A single photographic layer: a dark gym photo behind the Home hero, gold-tinted and scrimmed into the background; imagery is scarce, never decorative chrome.
-- Tonal elevation: gradient + top highlight + soft gold border; no decorative glows.
-- Oswald display numbers with tabular figures; Barlow body text.
-- Mobile-first single-column shell, bottom tab bar, one primary CTA per view.
-- Earned data is the hero: PRs, records and stats glow in the metal gradient.
+La identidad (color, fuentes, textura) viene del Iron Lab. La estructura de pantalla es Nocturno
+Minimal. No son dos estilos alternativos: son marca + composición.
 
-## Variantes de expresión
+**Prueba de que está implementado:** la fase 132 cerró el **2026-10-26** con las **42 rutas** y la
+TabBar migradas, **0 apariciones** de `.panel-light` / `.panel-chart` / `.panel-hero` en pantallas.
 
-- **Nocturno Minimal** (`docs/design/NOCTURNO-MINIMAL.md`): composición con más aire, hairlines en lugar de tarjetas por defecto, un solo héroe circular y el verde reservado para lo cumplido. Nace en `/pasos` (2026-10-23) y se apoya en los mismos tokens, paletas y temas de este documento; no crea una paleta nueva.
+---
 
-## Colors
+## 2. Principios (no negociables)
 
-The palette is a dark metal shop warmed by a single gold accent. The accent is tokenized as a family (`gold`/`gold-bright`/`cta-deep`) so it can be swapped across six palettes (gold, energy, crimson, electric, violet, gray) × night/day themes via `data-palette`/`data-theme`; the values below are the default **gold + night** pairing, and every swap only retunes the accent family and neutral tints, keeping the same roles.
+1. **Un solo héroe por pantalla.** Un anillo, un número grande o un título grande. Una acción
+   primaria. Si hay un segundo dato importante, va en fila o barra — nunca en un segundo anillo.
+2. **Hairline en vez de tarjeta.** El separador por defecto es `border-t border-border/40`
+   (133 usos en el código). Si el borde es lo primero que se ve, está demasiado fuerte.
+3. **Un acento con significado.** Dorado = progreso/marca. Verde = meta/PR/cumplido. Rojo = error.
+   Nada más compite.
+4. **Círculos = progreso o logro.** Anillo del héroe, celdas de calendario, medallas, discos de
+   días cumplidos. No son decoración.
+5. **Aire y ritmo vertical.** 16 px lateral, 20–28 px entre secciones, 12–16 px dentro de un bloque.
+   El scroll es parte del diseño: no se comprime la tipografía para que entre más.
+6. **Honestidad del dato.** Sin datos se dice; una estimación se etiqueta; los meses futuros y las
+   horas sin datos quedan **vacíos**, no en cero.
+7. **Solo los overlays flotan.** Sheets y modales llevan sombra ambiental; las secciones de contenido
+   nunca.
+8. **Un CTA primario por vista.** El resto es outline / accent / ghost.
+9. **Todo número vivo usa `tabular-nums`** (138 usos) para que los dígitos no bailen.
 
-### Primary
+---
 
-- **Molten Gold** (#d9b384): the accent metal. CTAs, the active tab, progress fills, `stat-value` numbers, focus rings, and the gold border glow. In day mode it deepens to a dark bronze so it stays readable on white.
-- **Gold Bright** (#fdddb4): the top of the gradient. Highlighted numbers, `accent-soft` text (links, back links, chip labels), the bright end of any gold gradient.
-- **Brass** (#b99050): the deep end of the CTA gradient (`cta-deep`). Grounds the gradient so buttons feel like metal, not neon.
+## 3. Color
 
-### Neutral
+### 3.1 Tokens base (paleta `gold` + tema `night`)
 
-- **Carbon** (#121214): the app background (night default). Pure near-black with a cold blue cast; the base everything sits on.
-- **Gunmetal** (#242422): elevated surface for panels, inputs, chips and the tab bar; the canvas that receives the top-light highlight.
-- **Chalk** (#f8fafc): primary foreground text.
-- **Dark Brass** (#3a352b): borders and dividers at rest (night). Warm enough to belong to the same metal family.
-- **Bronze Dust** (#a39b8c): muted text, kickers, placeholders, inactive tabs.
+Los tokens viven en `src/index.css` (`@theme`). **Nunca hardcodear hex en componentes**: las 6 paletas
+× 2 temas dependen de estas variables.
 
-### Semantic
+| Variable | Valor | Rol |
+|---|---|---|
+| `--color-bg` | `#121214` | Fondo |
+| `--color-bg-elevated` | `#242422` | Superficie elevada (inputs, sheets, hover) |
+| `--color-fg` | `#f8fafc` | Texto principal |
+| `--color-accent` | `#d9b384` | Acento |
+| `--color-accent-soft` | `#fdddb4` | Acento claro (links, chips) |
+| `--color-gold` | `#d9b384` | Alias del acento |
+| `--color-gold-bright` | `#fdddb4` | Tope del gradiente |
+| `--color-cta` | `#d9b384` | Acción, anillo, foco |
+| `--color-cta-deep` | `#b99050` | Fondo del gradiente |
+| `--color-success` | `#22c55e` | Logro / PR / cumplido |
+| `--color-warning` | `#f59e0b` | Aviso |
+| `--color-danger` | `#ef4444` | Error / destructivo |
+| `--color-info` | `#3b82f6` | Informativo |
+| `--color-border` | `#3a352b` | Bordes y divisores |
+| `--color-muted` | `#a39b8c` | Texto secundario |
+| `--color-on-gold` | `#121214` | Texto sobre CTA |
 
-- **Success Green** (#22c55e): completed sets, trained days in the calendar, deload-on, positive insights.
-- **Danger Red** (#ef4444): destructive actions, errors, empty states, the last 3 s of the rest timer.
-- **Info Blue** (#3b82f6): informational accents and chart references.
+### 3.2 Paletas (noche)
 
-### Named Rules
+Cada paleta retoca **solo** la familia del acento y los neutros. Los semánticos cambian únicamente por
+tema (y `gray` los desatura).
 
-**The Rare-Metal Rule.** The gold gradient is reserved for the single primary CTA of a view and for earned data (PRs, records, hero stats). Supporting actions use outline/accent/ghost, and resting surfaces stay monochrome, so the metal reads as reward, not chrome.
+| Paleta | accent / cta | accent-soft | cta-deep | border | muted | on-gold | bg-elevated |
+|---|---|---|---|---|---|---|---|
+| `gold` | `#d9b384` | `#fdddb4` | `#b99050` | `#3a352b` | `#a39b8c` | `#121214` | `#242422` |
+| `energy` | `#a3e635` | `#d9f99d` | `#84cc16` | `#39402b` | `#a3a08c` | `#121214` | `#242420` |
+| `crimson` | `#e5484d` | `#ffb3b6` | `#c03035` | `#3a2f2d` | `#a38f8c` | `#ffffff` | `#242221` |
+| `electric` | `#38bdf8` | `#bae6fd` | `#0284c7` | `#2b3a40` | `#8ca3a3` | `#0b1120` | `#212426` |
+| `violet` | `#a78bfa` | `#ddd6fe` | `#8b5cf6` | `#372f40` | `#9c8ca3` | `#ffffff` | `#232124` |
+| `gray` | `#b9b9bf` | `#e4e4e7` | `#8a8a92` | `#2e2e32` | `#9a9aa0` | `#0f0f11` | `#1c1c1f` |
 
-**The Subtle-Border Rule.** Panel borders are gold at 20–28% opacity. If the border is the first thing you see, it is too strong: hierarchy comes from tonal change and whitespace, not outlines.
+`gray` en noche además desatura los semánticos: `success #7d9c85`, `warning #c4a24e`,
+`danger #b06a6a`, `info #7c8f9c`.
 
-## Typography
+### 3.3 Paletas (día)
 
-**Display Font:** Oswald (500/600/700) with sans-serif fallback
-**Body Font:** Barlow (400/500/600/700) with system-ui fallback
+| Paleta | bg | bg-elevated | fg | accent / cta | accent-soft | cta-deep | border | muted |
+|---|---|---|---|---|---|---|---|---|
+| `gold` | `#ffffff` | `#f5f3ee` | `#17171a` | `#7a4f10` | `#8a6620` | `#5f4308` | `#e3dacb` | `#6b6455` |
+| `energy` | `#ffffff` | `#f4f5ed` | `#17171a` | `#4d7c0f` | `#3f6212` | `#3f6212` | `#dfe6ca` | `#5f6b4d` |
+| `crimson` | `#ffffff` | `#f7efef` | `#17171a` | `#b91c1c` | `#7f1d1d` | `#7f1d1d` | `#e6cece` | `#6b5656` |
+| `electric` | `#ffffff` | `#eff4f6` | `#17171a` | `#0369a1` | `#075985` | `#075985` | `#cce0e8` | `#556b70` |
+| `violet` | `#ffffff` | `#f6effa` | `#17171a` | `#6d28d9` | `#5b21b6` | `#5b21b6` | `#ddd0ea` | `#6b576b` |
+| `gray` | `#fafafa` | `#f0f0f1` | `#17171a` | `#6b6b70` | `#4a4a4f` | `#525257` | `#dedee0` | `#6e6e72` |
 
-**Character:** condensed athletic display + legible technical body. Oswald supplies the power of a scoreboard or gym plaque — tight, uppercase-friendly, perfect for metric values. Barlow lowers the intensity in paragraphs, labels and controls so reading stays effortless.
+Semánticos en día: `success #15803d`, `warning #b45309`, `danger #b91c1c`, `info #1d4ed8`.
+`gray` en día: `success #4e7a5a`, `warning #9a7d3a`, `danger #a03f3f`, `info #4a6a80`.
 
-### Hierarchy
+> El acento **se oscurece en día** a propósito. El dorado brillante **no** se usa como texto sobre
+> blanco: en día se usa `--color-accent` (oscuro).
 
-- **Display** (Oswald 700, `clamp(1.75rem, 8vw, 3.25rem)`, 0.95): hero numbers — the "Hoy toca" day on Home, the session timer, PR figures.
-- **Headline** (Oswald 600, `clamp(1.5rem, 6vw, 2.25rem)`, 1): section heroes and peak moments.
-- **Title** (Oswald 600, 24px, 1.15): page titles (`AppHeader` h1) and card titles.
-- **Body** (Barlow 400, 16px, 1.5): default text; secondary text drops to 14px via the same family.
-- **Label** (Barlow 600, 12px, uppercase, 0.08em): chips, buttons with labels, and the `kicker` pattern uses an even smaller variant (0.65rem, 600, uppercase, 0.2em, bronze dust).
+### 3.4 Swatches del selector de paleta
 
-### Named Rules
+`gold #d9b384` · `energy #a3e635` · `crimson #e5484d` · `electric #38bdf8` ·
+`violet #a78bfa` · `gray #a3a3ab`
 
-**The Numbers Rule.** Every live or dynamic figure — stats, timers, weights — uses Oswald with `font-variant-numeric: tabular-nums` so digits don't jitter as they tick or change.
+### 3.5 Aplicación del tema (anti-flash)
 
-**The Kicker Rule.** Hierarchy arrives by weight and color before size. Section labels are uppercase kickers in bronze dust; you should be able to remove a heading's size and still read the hierarchy from weight and tone alone.
+Dos atributos en `<html>`: `data-theme` (`night` | `day`) y `data-palette` (las 6). Se setean en un
+script inline **antes del primer paint**, leyendo `localStorage`:
 
-## Layout
+```js
+(function () {
+  var root = document.documentElement
+  var palettes = ['gold', 'energy', 'crimson', 'electric', 'violet', 'gray']
+  var savedPalette = localStorage.getItem('gymlab.palette')
+  root.dataset.palette = palettes.indexOf(savedPalette) !== -1 ? savedPalette : 'gold'
+  root.dataset.theme = localStorage.getItem('gymlab.theme') === 'day' ? 'day' : 'night'
+})()
+```
 
-Mobile-first app shell: a centered `max-w-lg` column with a fixed bottom TabBar (Entrenar · Rutinas · Estadísticas · Más) and a sticky `AppHeader` (title + subtitle) honoring safe-area insets. The grid is 8-pt; gaps are never below 8px and touch targets never below 44px.
+Claves persistidas: `gymlab.theme`, `gymlab.palette`. `<meta name="theme-color">` arranca en
+`#D9B384` y se sincroniza en runtime con `--color-cta`.
 
-Home is an asymmetric hero (`panel-hero`) — kicker, oversized program day, muscle chips, progress ring and a single contextual CTA — followed by stacked panels (streak, weekly volume, insights, calendar). Long catalogs (873 exercises) virtualize rather than shrink type or spacing. One visual focus per view: the primary CTA, never duplicated.
+---
 
-## Elevation & Depth
+## 4. Tipografía
 
-Tonal, not shadow-driven. Confirmed strategy: **surface gradient + 1px top inset highlight (white 4–7%) + subtle gold border**, with ambient shadow only beneath. A surface must lift by lightness before it is allowed any shadow; the gradient and highlight are what separate it from the carbon background in dark mode.
+### 4.1 Familias
 
-Three elevation levels: **panel** (cards, `rounded 16px`, gold border 20%, ambient `0 14px 32px -20px` at black 60%), **panel-floating** (overlays/sheets/modals, `rounded 20px`, gold border 28%, deeper ambient shadow), and **panel-hero** (section heroes: CTA radial wash at the top, 14% CTA ring, soft CTA glow). The gold glow (`gold-border-glow`) is reserved for heroes and active-program emphasis, never for resting cards.
+| Rol | Familia | Pesos | Archivos |
+|---|---|---|---|
+| Display | **Oswald** | 500 / 600 / 700 | `public/fonts/oswald-{500,600,700}.woff2` |
+| Body | **Barlow** | 400 / 500 / 600 / 700 | `public/fonts/barlow-{400,500,600,700}.woff2` |
 
-### Shadow Vocabulary
+Self-hosted, subset latin, `font-display: swap`. La app es offline-first: **no** se depende de Google
+Fonts en runtime.
 
-- **panel ambient** (`0 14px 32px -20px rgb(0 0 0 / 0.6)`): resting cards.
-- **panel-floating ambient** (`0 24px 48px -20px rgb(0 0 0 / 0.75)`): overlays, sheets, modals.
-- **panel-hero glow** (`0 0 0 1px` CTA 14%, `0 22px 44px -24px` CTA 40%): hero surfaces only.
-- **gold-border-glow** (`0 0 0 1px` CTA 25%, `0 8px 30px -12px` CTA 35%): active program emphasis, celebration moments.
+```css
+--font-display: 'Oswald', sans-serif;
+--font-body: 'Barlow', system-ui, sans-serif;
+```
 
-### Named Rules
+### 4.2 Escala
 
-**The Elevation-by-Tone Rule.** In dark mode, elevation reads from tonal lift (gradient + highlight) first; box-shadows are ambient accents underneath, never the depth signal. If a card needs a hard shadow to float, its background is too close to the page background.
+| Rol | Fuente | Peso | Tamaño | Line-height | Tracking |
+|---|---|---|---|---|---|
+| Cifra héroe | Oswald | **300** | `clamp(1.75rem, 8vw, 3.25rem)` | 0.95 | 0.02em |
+| Headline | Oswald | 400–500 | `clamp(1.5rem, 6vw, 2.25rem)` | 1 | 0.02em |
+| Título de página | Oswald | 500 | 24 px (`text-2xl`) | 1.15 | `tracking-wide` |
+| Cuerpo | Barlow | 400 | 16 px | 1.5 | — |
+| Cuerpo secundario | Barlow | 400 | 13–15 px | relaxed | — |
+| Label / botón | Barlow | 600 | 12–13 px | — | 0.08em |
+| Eyebrow / kicker | Barlow | 600 | 10 px | — | 0.2em, MAYÚSCULAS |
 
-## Shapes
+`h1–h4` usan `--font-display`, peso 600 por CSS base; en pantalla se ajusta con clases.
 
-Rounded, concentric corners: **outer radius = inner radius + padding** (a button's radius grows with its padding). Inputs are 8px (`rounded-lg`), buttons 12–16px (`rounded-xl`/`2xl`), panels 16px (20px when floating), and chips/pills are fully round. Focus-visible is a 2px CTA ring with a 2px offset. Number inputs hide their native spinners for a clean, instrument-like field.
+### 4.3 Microtipografía — la firma real
 
-## Components
+Conteos verificados de tamaños arbitrarios en `.tsx`:
 
-### Buttons
-- **Shape:** rounded 12–16px (sm/md/lg), min-height 44/52/56px, inline-flex centered, text sizes 14/16/18px.
-- **Primary:** gold gradient (bright → cta → deep), Oswald semibold, text on carbon, `shadow-cta/20`, `active:scale-[0.98]`. Exactly one primary per view — it is the view's focus.
-- **Outline:** 1px `border` on carbon, chalk text; hover swaps border to the accent and text to gold-bright.
-- **Accent:** 1px accent border, accent fill at 15%, gold-bright text; hover raises the fill to 25%. The "secondary highlighted" action (e.g. export backup).
-- **Ghost:** bronze-dust text, hover to gold-bright.
-- **States:** hover, active (scale), `focus-visible` (2px CTA ring), disabled (`opacity-50`, no pointer events).
+| Tamaño | Usos | Para qué |
+|---|---|---|
+| `text-[10px]` | **191** | Eyebrows, metas, subtítulos, labels de sección |
+| `text-[9px]` | 73 | Meta de eje, leyendas, calendario |
+| `text-[11px]` | 59 | Chips, meta de héroe |
+| `text-[9.5px]` | 30 | Ayuda de campo |
+| `text-[8px]` | 28 | Leyendas mínimas, unidades |
+| `text-[0.65rem]` | 24 | `.kicker` |
+| `text-[13px]` | 20 | Botón `sm` |
 
-### Chips
-- **Style:** fully round pills, 44px tall, 1px accent border at 40%, accent fill at 12%, uppercase 12px label at 0.08em tracking, gold-bright text.
-- **State:** selected (`aria-pressed="true"`) fills with the solid accent and flips text to carbon; unselected is the translucent pill.
+**Peso real de Oswald:** `font-light` (300) aparece **66 veces** junto a `font-display`; `semibold`
+21, `normal` 16, `bold` 14, `medium` 10. O sea: **la cifra grande va liviana**; la negrita es la
+excepción, no la regla.
 
-### Cards / Containers
-- **Corner Style:** 16px; 20px when floating.
-- **Background:** gunmetal with a 180° top-light gradient (4–8% white blend) and the 1px white top inset.
-- **Shadow Strategy:** ambient only (see Elevation).
-- **Border:** gold at 20% (28% floating).
-- **Internal Padding:** 16–20px (spacing md/lg).
+**La jerarquía se construye con peso + color + tracking, no con tamaño.** Si una pantalla usa 16/18/20
+px para todo, dejó de ser GymLab.
 
-### Inputs / Fields
-- **Style:** 44px tall, 8px radius, 1px `border` on carbon background, chalk text; number spinners hidden.
-- **Focus:** border shifts to the accent; `focus-visible` 2px CTA ring.
-- **Error / Disabled:** live error text with `role="alert"` + danger styling; values clamped (`clamp()`); disabled at 50% opacity.
+### 4.4 Reglas
 
-### Navigation
-- **TabBar:** fixed bottom, `border-t` in border tone, carbon at 95% with backdrop blur, safe-area inset. Active tab gets a translucent accent pill (15%) behind the icon, the icon scales to 105% with stroke 2.5, and the label becomes gold-gradient text; inactive tabs are bronze dust with a press `scale-95`.
-- **AppHeader:** sticky top, hairline bottom border, carbon at 90% with blur; h1 in Oswald 24px bold with a muted subtitle beneath.
-- **BackLink:** arrow + contextual label, min-height 44px, gold-bright text.
+- **The Numbers Rule.** Toda cifra viva: Oswald + `font-variant-numeric: tabular-nums`.
+- **The Kicker Rule.** Un heading se reconoce por peso y tono antes que por tamaño.
+- **Regla de los dos pesos.** Máximo dos pesos de Oswald por sección. Cifra 300, título 400–500.
+- `.stat-value` (700) y la clase `.chip` **existen en CSS pero no se usan**: son legado del Iron Lab.
+  No las uses en pantallas nuevas.
 
-### ProgressRing
-- SVG ring, 8px stroke, border-tone track and accent fill with round caps, rotated −90°, value text in Oswald bold accent in the center; `role="progressbar"`. Reserved for the single focus of a view (hero). Secondary progress uses a gold-gradient bar with `role="progressbar"` instead of a second ring.
+---
 
-### Toggle (Settings)
-- `role="switch"`, 44×56px, knob `size-6` traveling `translate-x-6`, active background is the accent.
+## 5. Espaciado, radios, sombras
 
-### RestTimer
-- Circular arc SVG with a large Oswald countdown; the last 3 s turn danger-red and pulse (`animate-timer-peak`) alongside the warning beeps and haptics. A peak moment by design.
+| Token | Valor | Uso |
+|---|---|---|
+| Padding de página | 16 px (`px-4`) | Lateral universal |
+| Gap entre secciones | 20–28 px (`space-y-5` / `space-y-7`) | Ritmo vertical |
+| Padding interno | 12–16 px | Filas, sheets |
+| Grid base | 8 pt | Gaps nunca < 8 px |
+| Radio input | 8 px (`rounded-lg`) | Campos |
+| Radio control | 12 px (`rounded-xl`) | Botón `sm`, tiles de calculadora |
+| Radio botón md/lg | 16 px (`rounded-2xl`) | CTA |
+| Radio overlay | 20 px (1.25rem) | `panel-floating` |
+| Radio sheet | 24 px arriba (`rounded-t-3xl`) | Bottom sheets |
+| Radio pill | 9999 px | Chips, círculos |
+| Touch target | ≥ 44 px | `min-h-11` (49 usos), `size-11` (35 usos) |
 
-### Hero Atmosphere (signature)
-- A dark gym photograph (`public/images/home-hero.jpg`, Pexels, free license) sits as an absolutely-positioned atmosphere layer behind the Home hero content (`hero-atmosphere` in `index.css`).
-- **Treatment:** `object-fit: cover` at `opacity 0.5`, a background-velocity scrim (left/bottom gradient in `--color-bg` keeping text at ≥ 4.5:1 contrast), and a `soft-light` overlay of the accent at 24% for the duotone gold feel. `pointer-events: none`, so content stays interactive; the layer is `aria-hidden` with an empty `alt` (pure decoration).
-- **Day mode:** the image fades to `opacity 0.16` so it never fights the light panel.
-- **Rule of scarcity:** this is the app's only photographic surface. Adding photos elsewhere must clear the Rare-Metal test first — if the accent or an existing panel could carry the job, it should.
+**Sombras.** En Nocturno Minimal casi no hay: `shadow-*` aparece **12 veces** en todo el código.
 
-## Do's and Don'ts
+| Nombre | Valor | Uso |
+|---|---|---|
+| sheet | `0 -24px 60px rgba(0,0,0,.6)` | Bottom sheet |
+| botón primario | `shadow-lg shadow-cta/20` | CTA |
+| panel-floating | `inset 0 1px 0` blanco 7 % + `0 24px 48px -20px rgb(0 0 0 / .75)` | Overlays con `.panel-floating` |
 
-### Do:
-- **Do** reserve the gold gradient for exactly one CTA per view and for earned data (PRs, records, hero stats); everything else demotes to outline/accent/ghost.
-- **Do** build surfaces from `panel` / `panel-floating` / `panel-hero` tokens instead of bespoke card styles.
-- **Do** keep every touch target ≥ 44px and every gap ≥ 8px.
-- **Do** set dynamic numbers in Oswald with `tabular-nums` (`.stat-value`) and body copy in Barlow.
-- **Do** honor `prefers-reduced-motion`: page-in/reveal/burst animations are disabled; scroll behavior returns to `auto`.
-- **Do** use lucide-react icons for UI — never emoji as icons.
-- **Do** apply hero photography only through the `hero-atmosphere` treatment (dark scrim + gold tint + `pointer-events: none` + decorative `aria-hidden`), so text contrast never drops.
+Prohibidos: glows decorativos y sombras duras en secciones.
 
-### Don't:
-- **Don't** give resting cards hard drop shadows or decorative glows; depth comes from tone (Elevation-by-Tone Rule).
-- **Don't** strengthen panel borders past gold 28% (Subtle-Border Rule).
-- **Don't** duplicate the primary CTA in a view — one focus per screen.
-- **Don't** place light gold text on the gold gradient in day mode without checking contrast (the accent darkens in day to stay readable).
-- **Don't** hardcode colors outside the palette×theme system — always go through the CSS variables so the six palettes keep working.
-- **Don't** add photographs outside the hero without the Rare-Metal test — the dark-gold identity survives on scarcity, not on wallpapering panels with images.
+---
+
+## 6. Superficies
+
+### 6.1 Default: hairline
+
+```html
+<section class="border-t border-border/40 pt-4">
+  <h2 class="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">SECCIÓN</h2>
+  <!-- contenido -->
+</section>
+```
+
+Evidencia de que es el default: **133** usos de `border-t border-border/40`, **63** de
+`border-b border-border/40` y **9** de `divide-border/40`. `bg-bg-elevated` aparece **74 veces**, y
+solo para inputs, sheets y hover.
+
+### 6.2 Tarjetas sancionadas (las únicas)
+
+| Superficie | Receta | Dónde |
+|---|---|---|
+| Tarjeta editorial de rutina | `routine-card rounded-2xl border bg-bg-elevated` (+ portada + scrim) | `RoutineCard` (5 usos) |
+| Héroe de rutina | `rounded-2xl border border-border/55 bg-bg-elevated` | `RoutineHero` |
+| Tile de calculadora | `rounded-xl border border-border/40 bg-bg-elevated/20` | `CalculatorCard` |
+| Estado vacío | `rounded-2xl border border-dashed` (`border-gold/40` o `border-border`) + `bg-bg-elevated/50` | `EmptyState` |
+| Toast / aviso | `rounded-2xl border border-gold/60 bg-bg-elevated` | `UndoToast`, `EmptyDayToast`, `InstallBanner`, `SectionTipHost` |
+| Cardio en sesión | `rounded-2xl border border-border bg-bg-elevated` | `CardioTracker` |
+| Slot de captura / wearable | borde punteado | `ProgressPhotosCapture`, `WearableSyncView` |
+
+Reglas: **borde `border-border`, nunca dorado**, salvo toasts (acento) y sheets (`gold/25` en el
+borde superior). Nada de grillas 2×2 de tarjetas.
+
+### 6.3 Sheets
+
+```html
+<div class="fixed inset-0 z-[120] flex items-end justify-center bg-black/60">
+  <div role="dialog" aria-modal="true"
+       class="w-full max-w-md rounded-t-3xl border-t border-gold/25 bg-bg px-4 pt-2.5
+              pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-24px_60px_rgba(0,0,0,0.6)]">
+    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-fg/20"></div>
+    <h2 class="font-display text-xl font-normal tracking-wide text-fg">Título</h2>
+    <p class="mt-1 text-[10px] text-muted">Subtítulo</p>
+  </div>
+</div>
+```
+
+Variante con superficie: `panel-floating w-full max-w-md rounded-t-3xl p-5 sm:rounded-3xl`
+(**8 usos, todos sheets**). Foco inicial en el panel, Escape cierra, backdrop `bg-black/60`.
+
+**Nunca modal centrado en mobile.**
+
+### 6.4 Clases legadas (existen en `index.css`, NO usar)
+
+| Clase | Estado real |
+|---|---|
+| `.panel` | **1 uso**: `ExercisePickerRow`. Migrar a hairline en la próxima pasada |
+| `.panel-light` | 0 usos |
+| `.panel-hero` | 0 usos |
+| `.panel-chart` | 0 usos (su rol lo cumple `ChartCard` minimal) |
+| `.panel-elevated` | 0 usos |
+| `.hero-atmosphere` | 0 usos (la reemplazó `home-hero`) |
+| `.gold-border-glow` | 0 usos |
+| `.chip` | 0 usos (los chips son `Chip` / `FilterChip` con Tailwind) |
+| `.stat-value` | 0 usos |
+
+`ChartCard` conserva una variante `panel` con gradiente dorado que **hoy no se renderiza en ninguna
+pantalla**: todos sus consumidores cuelgan de `ChartCardVariantProvider variant="minimal"`
+(`EstadisticasPage`, `GrasaCorporalPage`, `MedidasCorporalesPage`) o pasan `variant="minimal"`
+(`E1rmChart` en la ficha de ejercicio). Es la rama muerta más grande del sistema.
+
+---
+
+## 7. Componentes
+
+### 7.1 Botones (`ui/Button.tsx`)
+
+Base: `inline-flex select-none items-center justify-center font-medium transition-all
+disabled:pointer-events-none disabled:opacity-50`.
+
+| Variante | Clases |
+|---|---|
+| `primary` | `gold-gradient font-display font-semibold text-on-gold shadow-lg shadow-cta/20 active:scale-[0.98]` |
+| `flat` | `bg-cta font-display font-semibold text-on-gold active:scale-[0.98]` |
+| `outline` | `border border-border bg-bg text-fg hover:border-cta hover:text-accent-soft` |
+| `accent` | `border border-cta bg-cta/15 text-accent-soft hover:bg-cta/25` |
+| `ghost` | `text-muted hover:text-accent-soft` |
+| `danger` | `bg-danger font-display font-semibold text-white shadow-lg shadow-danger/20 active:scale-[0.98]` |
+
+| Tamaño | Clases | Alto |
+|---|---|---|
+| `sm` | `min-h-[44px] gap-1.5 rounded-xl px-3.5 text-sm` | 44 px |
+| `md` | `min-h-[52px] gap-2 rounded-2xl px-5 text-base` | 52 px |
+| `lg` | `min-h-[56px] gap-2 rounded-2xl px-6 text-lg` | 56 px |
+
+**Un `primary` por vista.** El héroe del home usa `flat` `sm` para no competir.
+
+### 7.2 Chips (`ui/Chip.tsx`, `ui/FilterChips.tsx`)
+
+`inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-xs font-medium`.
+
+- Activo: `border-cta bg-cta/20 text-accent-soft` + `aria-pressed="true"`.
+- Inactivo: `border-border text-muted hover:border-cta hover:text-accent-soft`.
+- Píldoras de rango/objetivo usan `border-gold/50 bg-gold/10 text-gold-bright` cuando están activas.
+
+### 7.3 Header de página (`layout/AppHeader.tsx`)
+
+```html
+<header class="sticky top-0 z-40 border-b border-border/60 bg-bg/90 px-4 pb-3
+               pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md"
+        style="height:var(--app-header-h)">
+  <div class="flex min-h-[3.5rem] items-center justify-between gap-3">
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">KICKER</p>
+      <h1 class="truncate font-display text-2xl font-bold tracking-wide text-fg">Título</h1>
+      <p class="mt-0.5 truncate text-sm text-muted">Subtítulo</p>
+    </div>
+    <div class="shrink-0"><!-- acciones --></div>
+  </div>
+</header>
+```
+
+Altura: `--app-header-h: calc(max(0.75rem, env(safe-area-inset-top)) + 4.25rem)`.
+Acción secundaria: `⋯` redondo `size-11`, `text-muted`, sin fondo.
+
+> **Residuo:** el `h1` usa `font-bold` (700). El canon pide 400–500. No lo copies en pantallas nuevas.
+
+### 7.4 Tab bar (`layout/TabBar.tsx`)
+
+- Contenedor: `fixed inset-x-0 bottom-0 z-50 border-t border-border/40 bg-bg/95 backdrop-blur-md
+  pb-[env(safe-area-inset-bottom)]`.
+- Item: `min-h-[56px] flex-col items-center justify-center gap-1`,
+  `text-[0.5625rem] font-semibold uppercase leading-none tracking-[0.14em]`.
+- Activo: `text-cta` + regla `absolute -top-px h-0.5 w-6 rounded-full bg-cta`.
+- Iconos lucide **21 px**, `strokeWidth={2}`.
+- 4 tabs: Entrenar · Rutinas · Estadísticas · Más.
+
+### 7.5 Ring de progreso (`ui/ProgressRing.tsx`)
+
+- SVG con track `text-border` y fill `text-cta`, `strokeLinecap="round"`, `-rotate-90`.
+- Default `size=88 stroke=8`; héroe del home `size=58 stroke=3.5`.
+- `transition-[stroke-dashoffset] duration-300`.
+- Centro: `font-display font-bold text-accent` (el héroe usa `font-light text-fg`).
+- `role="progressbar"` + `aria-valuenow/min/max/label`.
+- **Uno por pantalla.**
+
+### 7.6 Filas hairline (patrón dominante)
+
+```html
+<!-- Ajustes: grupo + fila -->
+<section class="border-t border-border/40 pb-1 pt-3">
+  <h2 class="text-[10px] font-semibold uppercase leading-5 tracking-[0.2em] text-muted">APARIENCIA</h2>
+  <div class="flex min-h-11 items-center justify-between gap-3 py-1.5 text-sm text-fg">
+    <p>Tema</p>
+    <select class="h-11 bg-transparent text-right text-sm text-fg">…</select>
+  </div>
+</section>
+
+<!-- Acción con icono en círculo tenue -->
+<button class="flex w-full items-center gap-3 border-t border-border/40 py-3 text-left first:border-t-0">
+  <span class="flex size-9 items-center justify-center rounded-full bg-gold/10 text-gold"><!-- icono --></span>
+  <span class="min-w-0 flex-1">
+    <span class="block text-xs font-medium text-fg">Título</span>
+    <span class="block text-[9px] text-muted">Subtítulo</span>
+  </span>
+  <span class="text-muted"><!-- chevron --></span>
+</button>
+```
+
+### 7.7 Stat row (3 columnas)
+
+```html
+<div class="grid grid-cols-3 divide-x divide-border/40 border-y border-border/40 py-3 text-center">
+  <div class="px-2">
+    <strong class="block font-display text-2xl font-light tabular-nums text-fg">8.200</strong>
+    <span class="text-[8px] uppercase tracking-[0.12em] text-muted">kg volumen</span>
+  </div>
+</div>
+```
+
+Máximo 3 columnas. Una cuarta métrica va en fila aparte o se elimina.
+
+### 7.8 Héroe con foto (`home-hero`)
+
+- Alto `21.25rem` (18 rem en landscape), `overflow:hidden`, hairline inferior.
+- Imagen `object-fit:cover; object-position:center 35%; filter:grayscale(.55) brightness(.48) contrast(1.05)`.
+- Velo: `linear-gradient(180deg, bg 16 % → bg 52 % @46 % → bg 100 %)`.
+- Día: imagen a `opacity .2`, `grayscale(.35) brightness(1.05)`, velo 42/74/100.
+- Contenido abajo: kicker dorado, título Oswald 300 `2.6rem leading-[0.98]`, grupos
+  `text-[11px] tracking-[0.06em] text-fg/70`, CTA `flat` `sm`, anillo 58 px a la derecha.
+- Es la **única** superficie fotográfica de la app. Cualquier foto nueva debe pasar el test del metal
+  raro.
+
+### 7.9 Inputs y campos
+
+- Alto 44 px, radio 8 px, `border-border` sobre `bg`, texto `fg`.
+- Foco: borde → cta; `:focus-visible` outline 2 px cta con offset 2 px.
+- Spinners de `input[type=number]` ocultos.
+- Error: `role="alert"` + `text-danger`.
+- En Ajustes el campo pierde la caja: `border-0 border-b border-border/50 bg-transparent`,
+  alineado a la derecha, `tabular-nums`.
+
+### 7.10 Toggle
+
+`role="switch"`, área 44×48. Track `h-7 w-12 rounded-full`, activo `bg-cta`, inactivo `bg-border`.
+Knob `size-5 rounded-full`, activo `left-6 bg-bg`, inactivo `left-1 bg-muted`.
+
+### 7.11 Tabs internos (`ui/TabNav.tsx`)
+
+- Lista `flex gap-1 overflow-x-auto border-b border-border/40`; item `min-h-[44px] px-3 text-sm font-medium`.
+- Activo `text-accent-soft`; inactivo `text-muted hover:text-fg`.
+- Indicador `absolute bottom-0 h-0.5 rounded-full bg-cta transition-transform duration-200`.
+- Variante `compact` (Estadísticas): `px-2 text-[10px] tracking-[0.04em]`, activo `text-gold-bright`.
+
+### 7.12 Gráficos
+
+- **Sin grilla, sin eje Y, eje X con 5–7 marcas.**
+- Área con gradiente del acento **42 % → 0 %**.
+- Meta punteada (`strokeDasharray="5 5"`, opacidad .5).
+- Un solo punto destacado (último o pico).
+- Alturas: `220` área / `240` barra / `200` donut en móvil; **`110/110/160`** en Stats y pantallas
+  con `ChartCard` minimal.
+- Eje Y `width: 36`; ticks `muted` 11 px.
+- Tooltip: `bg-elevated` al 85 %, borde `gold 25 % + border`, radio 12 px, 13 px, `blur(8px)`.
+- Sin leyenda si hay una sola serie.
+- Datos futuros: se omiten, no se dibujan como cero.
+- La clase `.stats-minimal` oculta grilla, eje Y y labels de Recharts (1 uso: Estadísticas).
+
+### 7.13 Medallas
+
+- Forma por tier: `iron` rect, `bronze` penta, `silver` hexa, `gold` octa, `platinum` circle.
+- Metales (d / m / l / hi):
+
+| Tier | d | m | l | hi |
+|---|---|---|---|---|
+| iron | `#26262a` | `#55565a` | `#8b8b8e` | `#adadb0` |
+| bronze | `#5f2a0d` | `#cc6a2c` | `#f2a35e` | `#ffd3a2` |
+| silver | `#5c6875` | `#b3c0ce` | `#f0f5fb` | `#ffffff` |
+| gold | `#7a5207` | `#e2b52c` | `#ffe37c` | `#fff9c8` |
+| platinum | `#0d3f39` | `#2f8f81` | `#6fd6c5` | `#b4ece3` |
+
+- Cinta base `#7a241c` / `#c06050` / `#2a0b09`, franja `#d9b384`. Bloqueada: grises
+  `#23262a…#07080a`.
+- Todo SVG, sin imágenes ni emojis.
+
+---
+
+## 8. Layout y responsive
+
+- Shell: `mx-auto flex min-h-dvh w-full max-w-lg md:max-w-3xl flex-col bg-bg overflow-x-clip`.
+  - `max-w-lg` = 512 px, `md:max-w-3xl` = 768 px. Tablet probada: 768 portrait / 1024 landscape.
+  - En ≥ 769 px aparecen dos degradados laterales del CTA al 11 % y dos líneas verticales de 1 px
+    (`.app-shell-frame`) para que los bordes no queden planos.
+- `main`: `flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))]`.
+- Padding lateral 16 px; secciones `space-y-5/7`.
+- Safe areas iOS en header, tab bar y sheets.
+- Fondo: tres radiales del CTA (9 % / 6 % / 5 %) sobre `bg`, más `.app-grain` (SVG `feTurbulence`
+  160×160, `opacity .05`, `z-70`, `pointer-events:none`).
+- Formato día/noche × 6 paletas son ortogonales: cualquier componente debe verse bien en las 12.
+
+---
+
+## 9. Color semántico y paleta de datos
+
+### 9.1 Semántica
+
+| Rol | Color | Regla |
+|---|---|---|
+| Progreso / marca | `--color-cta` | Anillo, barra, punto de hoy, foco |
+| Logro / PR / meta | `--color-success` | **Exclusivo**: nunca «progreso» genérico |
+| Error / destructivo | `--color-danger` | — |
+| Aviso | `--color-warning` | — |
+| Informativo | `--color-info` | — |
+
+El verde no se usa para grupos musculares, categorías ni series. Pierna va en teal justamente para no
+robarle el significado.
+
+### 9.2 Paleta categórica de datos
+
+Solo marcas pequeñas (puntos 5–7 px, barras ≤ 6 px, líneas 1–2 px, badges, swatches).
+
+| Token | Noche | Día | Uso |
+|---|---|---|---|
+| `--color-data-chest` | `#e07a5f` | `#c9654f` | Pecho |
+| `--color-data-back` | `#5b8fb9` | `#3f7ea6` | Espalda |
+| `--color-data-legs` | `#4fa8a0` | `#2f8c85` | Pierna |
+| `--color-data-shoulders` | `#c98a3d` | `#b7792f` | Hombro |
+| `--color-data-arms` | `#a78bfa` | `#7c5ce0` | Brazo |
+| `--color-data-core` | `#d98cb3` | `#c05c86` | Core |
+| `--color-data-cardio` | `#5ba8d6` | `#2e8fb5` | Cardio / IMC |
+| `--color-data-fat` | `#e0a458` | `#c07a2e` | Grasa corporal |
+| `--color-data-rest` | `#8a8f98` | `#6b7280` | Resto |
+
+Reglas: máximo 3–4 colores por viewport; siempre con etiqueta o valor; si sacás el color, la pantalla
+sigue funcionando.
+
+### 9.3 Paleta de gráficos (orden fijo)
+
+`accent` · `success` · `#3b82f6` · `#a855f7` · `danger` · `#eab308` · `#14b8a6` · `#ec4899` ·
+`accent −15 % luminosidad`.
+
+---
+
+## 10. Movimiento
+
+| Movimiento | Duración | Curva |
+|---|---|---|
+| `.animate-page-in` | 320 ms | `cubic-bezier(.22,.8,.32,1)`, `translateY(10px)→0` |
+| `.reveal-1..5` | 400 ms | delays 50→250 ms |
+| `.stagger-fade-1..8` | 300 ms | delays 30→240 ms |
+| Cambio de tab | 200–240 ms | `outCubic`, slide ±24 px |
+| `.animate-pop` | 300 ms | `scale .4 → 1.25 → 1` |
+| `.animate-row-flash` | 800 ms | verde 25 % → transparente |
+| `.animate-timer-peak` | 800 ms ∞ | `opacity 1 → .4 → 1` |
+| anime.js default | 300 ms | `outCubic`; stagger 40–50 ms |
+| Confeti | 900 ms | 28 piezas, stagger ~13 ms |
+
+Curvas preferidas: `ease-out`, `cubic-bezier(.22, 1, .36, 1)`. **Sin rebotes.**
+`prefers-reduced-motion: reduce` desactiva todas las animaciones y los helpers aplican el estado
+final (nunca dejan un elemento invisible).
+
+---
+
+## 11. Iconografía
+
+- **lucide-react** exclusivamente. **Nunca emojis como iconos.**
+- Tamaños: `size-4` (16), `size-5` (20), `size-[21px]` (tab bar).
+- Trazo `2`; el tab activo histórico usaba `2.5`.
+- Decorativos `aria-hidden="true"`; informativos con `aria-label`.
+- Icono en círculo tenue: `flex size-9 items-center justify-center rounded-full bg-gold/10 text-gold`.
+
+---
+
+## 12. Imágenes
+
+- Una sola superficie fotográfica: el héroe del home. El resto es tonal + tipografía.
+- Portadas de rutina: tarjeta editorial con scrim (único velo, sin sombras), aprobada como
+  Dirección E el 2026-10-24.
+- Scrim: `180deg` `rgb(10 10 11 / .5) 0% → .1 26% → .16 46% → .72 78% → .95 100%`.
+- Fotos de ejercicios: `public/exercises/<slug>/{0,1}.jpg`, con `runtimeCaching` de 60 días.
+
+---
+
+## 13. Accesibilidad
+
+- Contraste: texto normal ≥ 4.5:1, grande ≥ 3:1. `success` como relleno/badge, no como texto pequeño
+  sobre oscuro; en día se oscurece a `#15803d`.
+- Foco: outline 2 px `--color-cta`, offset 2 px, radio 4 px. Nunca `outline:none` sin reemplazo.
+- Touch ≥ 44×44 px reales; separación ≥ 8 px.
+- Sheets: `role="dialog"`, `aria-modal`, foco al panel, Escape, sin scroll de fondo.
+- Anillo: `role="progressbar"` con `aria-valuenow/valuemin/valuemax` y label.
+- Calendario: cada celda es `<button>` con `aria-label` (fecha + valor + cumplimiento) y `aria-pressed`.
+- Gráficos: `role="img"` + `aria-label` con el resumen; si el gráfico es la única vía al dato, agregar
+  resumen textual.
+- Skip link al contenido, visible al foco.
+- `prefers-reduced-motion` obligatorio.
+
+---
+
+## 14. Do / Don't
+
+### Do
+
+- Un héroe por pantalla; el resto, secciones.
+- `border-t border-border/40` + 20–28 px de aire como estructura.
+- Dorado para progreso, verde para logro, rojo para error.
+- Cifras en Oswald **300** con `tabular-nums`.
+- Sheets para acciones y edición; `panel-floating` solo ahí.
+- Probar en noche **y** día, con al menos dos paletas.
+- Etiquetar «estimado» cuando corresponde.
+
+### Don't
+
+- No grillas 2×2 de tarjetas.
+- No dos anillos en la misma vista.
+- No verde para progreso.
+- No más de un acento semántico por vista.
+- No bordes dorados en superficies de contenido (solo toasts y borde superior de sheet).
+- No sombras en secciones.
+- No meses futuros ni horas inventadas como cero.
+- No modales centrados en mobile.
+- No emojis como iconos.
+- No comprimir tipografía para que entre más contenido.
+- No hardcodear colores: siempre variables (así las 6 paletas siguen funcionando).
+- No crear un segundo documento de diseño.
+
+---
+
+## 15. Residuos conocidos (deuda, no pauta)
+
+Verificado el 2026-12-07. **No replicar**; sirve para saber qué se puede borrar.
+
+| Residuo | Estado |
+|---|---|
+| `.panel` | 1 uso (`ExercisePickerRow`) — migrar a hairline |
+| `.panel-light` / `.panel-hero` / `.panel-chart` / `.panel-elevated` | 0 usos |
+| `.hero-atmosphere` | 0 usos (reemplazada por `home-hero`) |
+| `.gold-border-glow` / `.chip` / `.stat-value` | 0 usos |
+| Rama `panel` de `ChartCard` | Nunca se renderiza: todos los consumidores usan `minimal` |
+| `AppHeader` `h1` con `font-bold` | El canon pide 400–500 |
+| `gold-gradient` / `gold-text` | 2 y 1 usos respectivamente: bien, son raros a propósito |
+
+---
+
+## 16. Cómo replicar el sistema en la web
+
+La app vive en `app.gymlab.dev` (`noindex`); el sitio indexable es `gymlab.dev`. Deben verse hermanos:
+mismos tokens, misma tipografía, misma jerarquía; distinta navegación.
+
+### 16.1 Copiar tal cual
+
+1. Las dos fuentes self-hosted (mismos `.woff2` y pesos).
+2. La matriz de tokens de §3 y el script anti-flash de §3.5.
+3. El gradiente metálico y las clases `.kicker` (y `panel-floating` solo para overlays).
+4. La microtipografía de §4.3 — es la firma.
+5. El grano al 5 % y los radiales del acento de §8.
+6. El foco de 2 px en cta.
+
+### 16.2 Adaptar
+
+| App | Web |
+|---|---|
+| Tab bar inferior | Top nav sticky, hairline inferior, `bg-bg/95 backdrop-blur`, activo `text-cta` |
+| Shell `max-w-lg` | Contenedor 1120 px; bloques de producto a 512 px |
+| Safe-area insets | Solo si hay PWA instalable |
+| Scroll por arrastre / scrollbars ocultas | Opcional en desktop, mantener en mobile |
+| Bottom sheet | Sheet lateral en desktop, bottom sheet en mobile |
+| `data-tour` | No aplica |
+
+### 16.3 Estructura de landing concordante
+
+```
+[ header sticky: wordmark + nav + CTA primario único ]
+[ hero: kicker dorado · H1 Oswald 300/400 clamp · subtítulo Barlow 16/1.5 · 1 primary + 1 ghost ]
+[ prueba social: StatRow de 3 columnas con hairlines verticales ]
+[ bloque producto: captura de app enmarcada a 512 px (única "tarjeta" admitida) ]
+[ secciones: hairline superior + eyebrow 10 px + título Oswald 24 + cuerpo Barlow 15/1.6 ]
+[ features: filas hairline con icono en círculo tenue (bg-gold/10 text-gold) ]
+[ precios: 3 columnas con hairlines verticales, no 3 cards flotantes ]
+[ footer: hairline superior, muted, 10–11 px ]
+```
+
+### 16.4 Regla de oro
+
+> Si la pantalla se ve bien en **noche+gold**, **día+gold** y **noche+crimson**, está bien hecha.
+> Si el layout depende del color para entenderse, no lo está.
+
+### 16.5 Checklist de paridad
+
+- [ ] Oswald + Barlow self-hosted, mismos pesos.
+- [ ] Cero hex sueltos: todo sale de variables.
+- [ ] Un solo CTA `primary` por vista.
+- [ ] En día, el dorado brillante nunca es texto sobre blanco.
+- [ ] Hairline `border-border/40` como separador por defecto; sin grilla de tarjetas.
+- [ ] Cifras héroe en Oswald **300** + `tabular-nums`.
+- [ ] Eyebrows 10 px, 600, mayúsculas, tracking .2em.
+- [ ] Touch ≥ 44 px, gaps ≥ 8 px.
+- [ ] Foco visible 2 px cta.
+- [ ] `prefers-reduced-motion` respetado.
+- [ ] Grano al 5 % + radiales del acento.
+- [ ] Funciona en 6 paletas × 2 temas sin CSS por página.
+
+---
+
+## 17. CSS de referencia
+
+`src/index.css` es la verdad ejecutable. Bloque mínimo para arrancar otra superficie (web) con
+paridad:
+
+```css
+/* Fuentes (copiar los .woff2 desde gymlab-app/public/fonts/) */
+@font-face { font-family:'Oswald'; font-style:normal; font-weight:500; font-display:swap;
+  src:url('/fonts/oswald-500.woff2') format('woff2'); }
+@font-face { font-family:'Oswald'; font-style:normal; font-weight:600; font-display:swap;
+  src:url('/fonts/oswald-600.woff2') format('woff2'); }
+@font-face { font-family:'Oswald'; font-style:normal; font-weight:700; font-display:swap;
+  src:url('/fonts/oswald-700.woff2') format('woff2'); }
+@font-face { font-family:'Barlow'; font-style:normal; font-weight:400; font-display:swap;
+  src:url('/fonts/barlow-400.woff2') format('woff2'); }
+@font-face { font-family:'Barlow'; font-style:normal; font-weight:500; font-display:swap;
+  src:url('/fonts/barlow-500.woff2') format('woff2'); }
+@font-face { font-family:'Barlow'; font-style:normal; font-weight:600; font-display:swap;
+  src:url('/fonts/barlow-600.woff2') format('woff2'); }
+@font-face { font-family:'Barlow'; font-style:normal; font-weight:700; font-display:swap;
+  src:url('/fonts/barlow-700.woff2') format('woff2'); }
+
+/* Tokens: gold + night */
+@theme {
+  --color-bg:#121214;            --color-bg-elevated:#242422;
+  --color-fg:#f8fafc;            --color-accent:#d9b384;
+  --color-accent-soft:#fdddb4;   --color-gold:#d9b384;
+  --color-gold-bright:#fdddb4;   --color-cta:#d9b384;
+  --color-cta-deep:#b99050;      --color-success:#22c55e;
+  --color-warning:#f59e0b;       --color-danger:#ef4444;
+  --color-info:#3b82f6;          --color-border:#3a352b;
+  --color-muted:#a39b8c;         --color-on-gold:#121214;
+  --font-display:'Oswald', sans-serif;
+  --font-body:'Barlow', system-ui, sans-serif;
+}
+
+html[data-theme='day'] {
+  --color-bg:#ffffff;            --color-bg-elevated:#f5f3ee;
+  --color-fg:#17171a;            --color-accent:#7a4f10;
+  --color-accent-soft:#8a6620;   --color-gold:#7a4f10;
+  --color-gold-bright:#8a6620;   --color-cta:#7a4f10;
+  --color-cta-deep:#5f4308;      --color-success:#15803d;
+  --color-warning:#b45309;       --color-danger:#b91c1c;
+  --color-info:#1d4ed8;          --color-border:#e3dacb;
+  --color-muted:#6b6455;         --color-on-gold:#f8fafc;
+}
+
+/* Base */
+body {
+  margin:0; min-height:100dvh;
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(1100px 520px at 88% -12%, color-mix(in srgb, var(--color-cta) 9%, transparent), transparent 60%),
+    radial-gradient(900px 480px at -12% 28%,  color-mix(in srgb, var(--color-cta) 6%, transparent), transparent 55%),
+    radial-gradient(720px 520px at 50% 118%, color-mix(in srgb, var(--color-cta) 5%, transparent), transparent 60%);
+  color: var(--color-fg);
+  font-family: var(--font-body); font-size:16px; line-height:1.5;
+}
+h1,h2,h3,h4 { font-family: var(--font-display); font-weight:600; letter-spacing:.02em; }
+:focus-visible { outline:2px solid var(--color-cta); outline-offset:2px; border-radius:4px; }
+
+/* Superficie por defecto */
+.hairline { border-top:1px solid color-mix(in srgb, var(--color-border) 40%, transparent); }
+.eyebrow {
+  font-size:10px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.2em; color: var(--color-muted);
+}
+.kicker { font-size:.65rem; font-weight:600; text-transform:uppercase;
+  letter-spacing:.2em; color: var(--color-muted); }
+
+/* Metal */
+.gold-gradient { background-image:linear-gradient(135deg,
+  var(--color-gold-bright) 0%, var(--color-cta) 60%, var(--color-cta-deep) 100%); }
+.gold-text { background-image:linear-gradient(135deg,
+  var(--color-gold-bright) 0%, var(--color-cta) 55%, var(--color-cta-deep) 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+/* Overlay (única tarjeta) */
+.panel-floating {
+  border-radius:1.25rem;
+  border:1px solid color-mix(in srgb, var(--color-gold) 28%, transparent);
+  background:linear-gradient(180deg,
+    color-mix(in srgb, var(--color-bg-elevated) 92%, #ffffff 8%), var(--color-bg-elevated));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 7%, transparent),
+              0 24px 48px -20px rgb(0 0 0 / .75);
+}
+
+/* Grano */
+.app-grain {
+  position:fixed; inset:0; z-index:70; pointer-events:none; opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+}
+
+/* Movimiento */
+@keyframes page-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+.animate-page-in { animation: page-in .32s cubic-bezier(.22,.8,.32,1) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration:.01ms !important; animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+```
+
+Las otras 5 paletas × 2 temas se copian de §3.2/§3.3 o, mejor, de `src/index.css`, que es la fuente
+ejecutable.
+
+---
+
+## 18. Cómo re-verificar este documento
+
+Si cambiás un token, una superficie o un componente, actualizá este archivo **y** corré:
+
+```powershell
+cd gymlab-app
+# superficies y clases en uso
+Select-String -Path (Get-ChildItem src -Recurse -File -Include *.tsx,*.ts) `
+  -Pattern 'border-t border-border/40','panel-','hero-atmosphere','stat-value','gold-gradient'
+# pesos reales de Oswald
+Select-String -Path (Get-ChildItem src -Recurse -File -Include *.tsx) -Pattern 'font-display'
+# microtipografía
+Select-String -Path (Get-ChildItem src -Recurse -File -Include *.tsx) -Pattern 'text-\[(\d+)px\]' -AllMatches
+```
+
+Regla: **si un conteo contradice una afirmación de este documento, gana el conteo** y el documento se
+corrige en el mismo commit.
+
+---
+
+## 19. Mapa de archivos
+
+| Qué | Dónde |
+|---|---|
+| Tokens, paletas, temas, animaciones | `src/index.css` |
+| **Este documento (fuente única de diseño)** | `docs/DESIGN.md` |
+| Botones | `src/components/ui/Button.tsx` |
+| Chips / filtros | `src/components/ui/{Chip,FilterChips}.tsx` |
+| Header / shell / tab bar | `src/components/layout/{AppHeader,AppShell,TabBar,shellWidth}.ts` |
+| Sheets | `src/components/ui/{BottomSheet,ConfirmSheet}.tsx` |
+| Ring de progreso | `src/components/ui/ProgressRing.tsx` |
+| Empty state | `src/components/ui/EmptyState.tsx` |
+| Tabs internos | `src/components/ui/TabNav.tsx` |
+| Primitivas de ajustes | `src/components/settings/SettingsUI.tsx` |
+| Tema y paletas en runtime | `src/hooks/{useTheme,useThemeColors}.ts`, `src/components/settings/AppearanceSection.tsx` |
+| Gráficos | `src/components/charts/{chartStyle,ChartCard,ChartTooltip,ChartCardVariant}.tsx` |
+| Paleta de datos | `src/hooks/useDataColors.ts`, `src/domain/chartTokens.ts` |
+| Medallas | `src/components/achievements/{medalPalette,medalEmblems}.ts` |
+| Animaciones (anime.js) | `src/lib/animations.ts` |
+| Fuentes | `public/fonts/*.woff2` |
+| Fotos | `public/images/home-hero.jpg`, `public/images/routines/` |
+| Meta / PWA | `index.html`, `vite.config.ts` |
