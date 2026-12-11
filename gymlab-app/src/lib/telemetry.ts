@@ -8,7 +8,7 @@ import {
   type TelemetryKeys,
 } from '@/domain/telemetry'
 import { syncNativeTelemetryConsent } from '@/data/appSettings'
-import type { BeforeSendFn, CaptureResult, PostHog } from 'posthog-js'
+import type { BeforeSendFn, CaptureResult, PostHog, PostHogConfig } from 'posthog-js'
 
 export const TELEMETRY_KEYS: TelemetryKeys = {
   posthogKey: (import.meta.env.VITE_POSTHOG_PROJECT_KEY as string | undefined) || undefined,
@@ -58,7 +58,7 @@ export const beforeSend: BeforeSendFn = (result) => {
 
 // Configuración que recibe `posthog.init`: la de domain (pura y testeable) más el
 // redactor. Se expone para que un test pruebe el cableado real, no una copia.
-export const posthogInitConfig = (): Record<string, unknown> => ({
+export const posthogInitConfig = (): Partial<PostHogConfig> => ({
   ...POSTHOG_INIT_OPTIONS,
   before_send: beforeSend,
 })
