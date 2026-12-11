@@ -12,6 +12,8 @@ documentación que no coincide y después arreglar las tareas una por una. Rama:
 - **S6** — «termina lo que queda» (usuario, 2026-12-11): los dos pendientes de código de `PLAN.md` (textos de las acumulativas del paso 1 y e2e de acumulación). Las acciones del owner quedan fuera: requieren sus cuentas.
 - **S5** — Decisión del usuario (2026-12-11): «iOS sí se publicará» (se mantienen HealthKit y Apple; revierte la decisión de F126 del 2026-11-03 de ajustar el texto).
 
+- **S7** — «si la quiero, ya despues lidiamos con data safety» (usuario, 2026-12-11, respuesta a «¿querés un mapa de calor de clics de verdad?»).
+
 ## Tasks
 
 - [x] T0 (S1, S2) — Auditoría read-only de todos los pendientes de `PLAN.md`. `inline + 4 explore` · sin commit (Engram `plan/audit-2026-12-11`).
@@ -27,6 +29,8 @@ documentación que no coincide y después arreglar las tareas una por una. Rama:
 
 - [x] T9 (S6) — Copy explícito de repetición en los 24 logros repetibles (las 9 acumulativas del paso 1 y los 5 pilotos de F158 usaban copy de hito único). `inline` · `20915626`
 - [x] T10 (S6) — e2e de una acumulación real con base persistida y modal con reclamos acumulados (T11 de `logros-repetibles.md`). `inline` · commit `test: cover a real cumulative claim with its persisted base`
+- [x] T11a (S7) — Verificación de la configuración del heatmap en el build de producción (ver L17). `inline`
+- [ ] T11 (S7) — Heatmap de clics real en PostHog: `enable_heatmaps` con `autocapture` apagado (el clickmap es lo único que lo exige) y redactor que recorta la query de las URLs-clave de `$heatmap_data`. Data safety/política quedan para después (pedido explícito). Risk: item 2 (guard de privacidad de la telemetría). `inline`
 
 ## Log
 
@@ -46,3 +50,7 @@ documentación que no coincide y después arreglar las tareas una por una. Rama:
 - **L14** (T10): `tests/e2e/test_t11_acumulacion.py` simula una actualización con historial (49 sesiones y sin estado de F158 en meta). A1: la base de `sesiones-50` se persiste en 49, no hay claim y la barra marca 0. A2: con 50 sesiones más aparece exactamente `sesiones-50:total:1`, el modal lo anuncia y el detalle muestra ×1. A3: recargar no duplica, no re-anuncia ni mueve la base. **ALL OK** en dos corridas; `test_f158_claims.py` (helpers reutilizados) sigue **ALL OK**. Suite 296 archivos / 2.639 passed + 1 skipped; build limpio.
 - **L15** (usuario, 2026-12-11): «lee plan.md y lo que ya este terminado(con evidencia) , pasalo a completed y documentalo tambien en changelog». Evidencia verificada antes de mover (9 commits con `git cat-file`, tests y e2e presentes, docs de detalle existentes). Archivados en `COMPLETED.md`: rediseño de repetición de logros (pasos 1–3, copy, e2e), revisión de políticas de Play (código cerrado), puntero de F133 y las subtareas cerradas F124 (PostHog), 145.1 y 148.1 (sección «Ítems resueltos de fases abiertas»). CHANGELOG actualizado.
 - **L16** (usuario, 2026-12-11): «quiero que integres la fase 100 en las otras fases que son de la misma tematica, ya que veo que es mas de lo mismo , solo que se formulo mucho antes , por lo que puede ser que haya que revisarla». Texto original de F100 recuperado de `2ab6ad0d`/`2573b2a2`. Revisión: 100.1 reformulada (heatmap → uso por función; el heatmap real choca con `autocapture` apagado y Data safety) → F124; 100.5 diferida → F124; 100.3 → F148.9 (no había tarea que la implementara); 100.4 ya cubierta por 148.8 + 150.2; 100.6 → criterio de 148.4; 100.2 → F150.3 (faltaban los disparadores de sync). Docs ODD de F148 (S8–S10, T8–T9, L10) y F150 (S6, L5) actualizados. Skills: `writing-plans` (tamaño de tareas), `cognitive-doc-design` (agrupar por tema, una sola fuente por tarea).
+- **L17** (T11a, verificación 2026-12-11): se construyó el build de producción y se sirvió con `vite preview` en `:4180`, y se inspeccionó el bundle y el runtime.
+  - **Probado**: el chunk `telemetry-*.js` contiene `enable_heatmaps: !0`, `autocapture: !1` y `capture_performance: !1` junto a `api_host: eu.i.posthog.com`; con `settings.telemetry = true` PostHog inicializa y descarga `eu-assets.i.posthog.com/static/1.438.7/dead-clicks-autocapture.js`, que sólo se pide con la captura de heatmap activa; `telemetry.test.ts` cubre la config y el redactor (16 tests).
+  - **No probado en local**: que el evento `$$heatmap` llegue al endpoint. En headless no se emite ningún evento — es la trampa del user-agent bot que ya documenta F124 —, y las variantes con intercepción completa rompían los assets del SDK (`config.js` y `dead-clicks-autocapture.js` se servían como JSON). El envío real se confirma en el dashboard de PostHog con la build publicada (159.2b, owner).
+  - **Higiene**: nada salió a la red de PostHog durante la verificación (requests interceptadas o bloqueadas) y los scripts del arnés se borraron; no quedaron en el repo.
