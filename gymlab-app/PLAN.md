@@ -14,7 +14,7 @@ Fuente de contenido offline: `../content/training-library/`.
 Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de las cuentas. Cada ítem se marca en su fase.
 
 - [ ] **Cuenta de organización de Play + D-U-N-S** (F130) — exime del closed testing con 12 testers.
-- [ ] **Declaraciones de Play Console** (F126/F130): Health apps, Data safety (respuestas en `docs/PLAY-STORE-DATA-SAFETY.md`), content rating y público objetivo. *Crash logs* espera la verificación de Sentry (F124).
+- [ ] **Declaraciones de Play Console** (F130; el contenido lo prepara F126): Health apps, Data safety, content rating y público objetivo. *Crash logs* espera la verificación de Sentry (F124).
 - [ ] **Verificar el transporte de Sentry** en su dashboard (F124) — excepción sintética con el gate ON; OFF sin eventos.
 - [ ] **Play App Signing, subida del AAB a testing interno y de la ficha** (`release/play-store/`) (F130).
 - [ ] **Segunda copia del keystore** fuera de KeePass (F130).
@@ -51,7 +51,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ## Fases 124 y 126 — Telemetría móvil y legal (2026-10-22)
 
-> Origen: verificación del build publicado en `app.gymlab.dev` y del contenedor Android. Hallazgos: (1) el build de producción corre **sin** `VITE_SENTRY_DSN` ni `VITE_POSTHOG_PROJECT_KEY`, así que la telemetría está apagada y la declaración de Data safety redactada no coincide con el código; (2) `android:allowBackup="true"` sin reglas permitía que Android Auto Backup subiera el almacenamiento del WebView al Drive del usuario (**resuelto en F125**: `allowBackup="false"` + `dataExtractionRules`); (3) los avatares predefinidos se piden a `images.unsplash.com`, el único request a un tercero en runtime; (4) iOS es solo scaffolding de Capacitor y no implementa HealthKit, aunque la política lo menciona.
+> Origen (2026-10-22): verificación del build publicado en `app.gymlab.dev` y del contenedor Android. Estado de cada hallazgo al 2026-12-11: (1) build de producción sin claves de telemetría → **resuelto para PostHog** (eventos verificados en el release el 2026-12-06); Sentry sigue sin verificar (F124); (2) `android:allowBackup="true"` → **resuelto en F125** (`allowBackup="false"` + `dataExtractionRules`); (3) avatares pedidos a `images.unsplash.com` → **resuelto en F125** (12 presets locales en `public/avatars/`, 0 requests a Unsplash); (4) iOS sin HealthKit aunque la política lo menciona → bloque «Release iOS» en Mejoras.
 
 ### Fase 124 — Telemetría móvil activa: Sentry + PostHog — EN CURSO (red verificada 2026-12-06; queda el transporte de Sentry)
 
@@ -70,25 +70,45 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [x] **Verificar la red del build release (PostHog)** — hecho 2026-12-06; evidencia archivada en `COMPLETED.md` («Ítems resueltos de fases abiertas»).
 - [ ] **Verificar el transporte de Sentry** con una excepción sintética sin datos personales y el gate ON: el evento debe verse en el dashboard de Sentry (`ingest.de.sentry.io`); con el toggle OFF no debe enviarse ningún evento. Bloquea declarar **Crash logs** en Data safety (F130).
 
-#### Analítica de uso (integrada desde F100 el 2026-12-11)
-
-- [ ] **Uso por función (ex 100.1, nota de prueba #3)** — origen: «telemetría de qué usan los usuarios para saber en qué mejorar/enfocarse». **Revisado 2026-12-11**: un mapa de calor de clics necesita `autocapture`, que está apagado a propósito (`capture_pageview`, `autocapture` y `capture_performance` en `false`; `before_send` borra texto, valores, hrefs y atributos) y Data safety solo declara *App interactions*. Alcance nuevo: medir **qué pantallas y funciones se usan** con los eventos que ya existen (`screen_view`, `calculator_opened`, `workout_started/completed`, `entry_saved`, `steps_synced`…) en un dashboard de PostHog, sumando eventos de función solo donde falten. Reportar siempre sobre la **cohorte opt-in** (la telemetría es OFF por defecto). **Decisión del owner** si se quiere un heatmap de clics real: exige activar `autocapture` y cambia la declaración de Data safety (F126).
-- [ ] **Warehouse de PostHog (ex 100.5)** — origen: «recién con backend tiene sentido conectar Supabase/Postgres como fuente para cruzar producto con datos de cuenta». **Diferida**: depende de que exista el backend (F148–F150) y de la decisión C10 (identidad en telemetría), porque cruzar uso con cuenta deja de ser pseudónimo. No se empieza sin una pregunta de producto concreta.
+> La analítica de producto (heatmap, uso por función, warehouse) se movió a **F159** el 2026-12-11: F124 solo cubre que la telemetría llegue y se cierra con la verificación de Sentry.
 
 **Trampa de verificación (2026-10-22)**: `posthog-js` descarta eventos si el user-agent parece un bot, y `HeadlessChrome` está en esa lista. Con Chrome headless se ve `config.js` y `surveys.js` pero **cero POST**, aunque todo funcione. Hay que falsear el UA (`Network.setUserAgentOverride`) antes de concluir que la telemetría está rota.
 
 **Criterio de aceptación**: con el toggle ON y claves válidas, Exportar produce `data_exported` visible en PostHog EU. Con OFF no se envía ese evento ni sale una captura nueva de PostHog. Sentry no recibe eventos de éxito; su transporte se verifica aparte con una excepción sintética sin datos personales y con el gate correspondiente. Sin claves, los builds de desarrollo no descargan ningún SDK.
 
-### Fase 126 — Legal y Play alineados con el código — EN CURSO (faltan las declaraciones de Play y HealthKit en el build iOS)
+### Fase 126 — Legal y Play alineados con el código — EN CURSO (contenido de Data safety con el heatmap y titular de la política)
 
 **Objetivo**: que política, términos y declaraciones digan lo que el código hace, y nada más.
 
-- [ ] **Data safety**: respuestas en `docs/PLAY-STORE-DATA-SAFETY.md` (App interactions, Crash logs, Device IDs; **sin Diagnostics**; telemetría **OFF por defecto**; Ads/IAP: no; eliminación: reset/desinstalar/email). Falta cargar en Play Console.
-- [ ] **Health apps declaration**: sin cambios por estas fases (pasos + Health Connect); la declaración está en `docs/PLAY-STORE-DATA-SAFETY.md`; falta cargarla en Play Console.
-- [ ] **iOS / HealthKit en la política**: el build iOS no implementa HealthKit y la política lo menciona en 4+ cadenas es/en (`privacidad.secciones.salud`, `permisos` y sus equivalentes de Términos). **Se mantiene el texto de HealthKit**: el 2026-12-11 el usuario revocó la decisión del 2026-11-03 de ajustarlo (S5: «iOS sí se publicará»). HealthKit (pasos) debe implementarse en el build iOS **antes del primer release iOS** y entonces se revisa el texto de la política contra esa implementación.
-- **Cuentas (Fases 148–150)**: actualizar política, Data safety y App Privacy solo después de resolver C10 y el contrato de borrado. F148.8 cubre la baja de cuenta y F150.2 la propagación de borrados; no usar F133 como fase ejecutable.
+- [ ] **Data safety (contenido)**: que `docs/PLAY-STORE-DATA-SAFETY.md` declare exactamente lo que sale del dispositivo (App interactions, Crash logs, Device IDs; **sin Diagnostics**; telemetría **OFF por defecto**; Ads/IAP: no; eliminación: reset/desinstalar/email). **Pendiente desde el 2026-12-11 (decisión del usuario: «ya despues lidiamos con data safety»)**: sumar el heatmap de PostHog de F159 — confirmar que *App interactions* cubre coordenadas de toques y reemplazar el `heatmaps_opt_in: false` del doc, que el código ahora anula con `enable_heatmaps: true`. La **carga** en Play Console es de F130.
+- [ ] **Health apps (contenido)**: sin cambios por estas fases (pasos + Health Connect); la declaración ya está redactada en `docs/PLAY-STORE-DATA-SAFETY.md`. La **carga** en Play Console es de F130.
+- [ ] **Política de privacidad (app y web) con el heatmap**: nombrar el heatmap de coordenadas de PostHog (F159) junto a los eventos de uso, antes del próximo release.
+- [ ] **Titular de la política**: nombre/razón social y NIF del responsable en la política de la app y de la web (dato del owner; GDPR, más urgente con cuentas — C13).
+- **iOS / HealthKit**: el texto de HealthKit se mantiene (iOS se publicará); su revisión contra la implementación vive en Mejoras → «Release iOS».
+- **Cuentas (Fases 148–150)**: actualizar política, Data safety y App Privacy solo después de resolver C10 (148.9) y el contrato de borrado (148.8 + 150.2).
 
-**Criterio de aceptación**: una fila de Data safety por cada dato que sale del dispositivo y ninguna que declare algo que el código no hace; la política nombra los hosts externos reales (`eu.i.posthog.com`, `ingest.de.sentry.io`) y el backup del sistema está desactivado.
+**Criterio de aceptación**: una fila de Data safety por cada dato que sale del dispositivo y ninguna que declare algo que el código no hace (incluido el heatmap de F159); la política nombra los hosts externos reales (`eu.i.posthog.com`, `ingest.de.sentry.io`). El backup del sistema desactivado ya se cumplió en F125.
+
+---
+
+## Fase 159 — Analítica de producto (PostHog) — EN CURSO (2026-12-11)
+
+**Objetivo**: saber qué usan los usuarios para decidir en qué mejorar, sin romper el posicionamiento de privacidad.
+
+**Origen**: F100 («telemetría de qué usan los usuarios para saber en qué mejorar/enfocarse», nota de prueba #3), separada de F124 el 2026-12-11 por decisión del usuario («Fase propia de analítica»).
+
+**Depende de**: F124 (que la telemetría llegue). **Las declaraciones** (Data safety, política) las actualiza F126; su carga, F130.
+
+**Reglas que no cambian**: solo con telemetría consentida (OFF por defecto); `autocapture` apagado (no salen textos ni atributos de la UI); todo pasa por el redactor de `domain/telemetry.ts`; los números se reportan sobre la cohorte opt-in.
+
+### Tareas
+
+- [ ] **159.1 — Heatmap de clics (código hecho en el árbol de trabajo, falta commit + review: T11 de `odd/tasks/saneamiento-plan.md`)** — decisión del usuario: «si la quiero, ya despues lidiamos con data safety». `enable_heatmaps: true` con `autocapture` **apagado**: el heatmap solo manda `x`/`y`, `target_fixed`, el tipo (clic, rage click, dead click, movimiento) y la URL en un único evento `$$heatmap` (verificado en el SDK `posthog-js` 1.438.7); el clickmap (qué elemento se tocó) es lo único que exige autocapture y no se activa. La config del código prevalece sobre `heatmaps_opt_in: false` del proyecto. El redactor recorta la query de las URLs-clave de `$heatmap_data` (la búsqueda escribe texto libre en `?q=`). Config fijada en `POSTHOG_INIT_OPTIONS` (`domain/telemetry.ts`) con tests. Detalle: T11 de `odd/tasks/saneamiento-plan.md`.
+- [ ] **159.2 — Verificar el heatmap en PostHog** con la telemetría ON (web `app.gymlab.dev` o release Android): llegan eventos `$$heatmap` sin `?q=` en las URLs y el overlay del toolbar los pinta. Con OFF no sale nada.
+- [ ] **159.3 — Uso por función (ex 100.1, nota de prueba #3)** — origen: «telemetría de qué usan los usuarios para saber en qué mejorar/enfocarse». Además del heatmap, un dashboard de qué pantallas y funciones se usan con los eventos existentes (`screen_view`, `calculator_opened`, `workout_started/completed`, `entry_saved`, `steps_synced`…), sumando eventos de función solo donde falten. Reportar siempre sobre la **cohorte opt-in** (telemetría OFF por defecto).
+- [ ] **159.4 — Warehouse de PostHog (ex 100.5)** — origen: «recién con backend tiene sentido conectar Supabase/Postgres como fuente para cruzar producto con datos de cuenta». **Diferida**: depende de que exista el backend (F148–F150) y de la decisión C10 (identidad en telemetría), porque cruzar uso con cuenta deja de ser pseudónimo. No se empieza sin una pregunta de producto concreta.
+
+---
 
 ## Fase 129 — Monetización — PROPUESTA (2026-10-22)
 
@@ -120,7 +140,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [ ] **Play App Signing**: activar/decidir al subir el AAB.
 - [ ] **AAB probado desde testing interno**: instalación desde Play y verificación en dispositivo real.
 - [ ] **Subir la ficha** (`release/play-store/`) a Play Console — activos y textos ES/EN listos (2026-10-30).
-- [ ] **Declaraciones**: Health apps, Data safety con la telemetría activa, content rating, público objetivo.
+- [ ] **Declaraciones**: cargar en Play Console Health apps, Data safety (contenido de F126, en `docs/PLAY-STORE-DATA-SAFETY.md`, incluido el heatmap de F159), content rating y público objetivo.
 - [ ] **Cuenta de organización** verificada (D-U-N-S si aplica): exime del closed testing con 12 testers que se exige a las cuentas personales nuevas.
 - [ ] **Segunda copia del keystore fuera de KeePass** — la copia en KeePass está confirmada (2026-10-30).
 - [ ] **Verificación final** en dispositivo real desde producción: instalación, onboarding, entreno completo, export de backup.
@@ -309,8 +329,11 @@ La fase quedó entregada y archivada en `COMPLETED.md`. Quedan fuera de alcance,
 ## Mejoras identificadas (sin fase asignada)
 
 - **Chapas — forma independiente del metal:** hoy la forma se deriva del tier. Para un oro-rectángulo (dificultad ≠ nivel) hace falta un campo de dificultad en el dominio (`AchievementMedal` ya acepta `shape`).
-- **Follow-up iOS — Abrir ajustes del sistema:** el botón se oculta en iOS; falta el plugin Swift y la verificación en Xcode/Mac (no se puede compilar en este equipo).
-- **iOS — HealthKit (pasos):** implementarlo en el build iOS antes del primer release iOS y, con eso hecho, revisar la política (`privacidad.secciones.salud`, `permisos` y Términos) contra la implementación real.
+- **Release iOS (sin fase hasta decidir la fecha de publicación; iOS sí se publicará — decisión del 2026-12-11):**
+  - **HealthKit (pasos)**: implementarlo en el build iOS antes del primer release.
+  - **Abrir ajustes del sistema**: el botón se oculta en iOS; falta el plugin Swift y su verificación en Xcode/Mac (no se puede compilar en este equipo).
+  - **Política**: revisar `privacidad.secciones.salud`, `permisos` y Términos (app y web) contra la implementación real de HealthKit.
+  - **App Store**: completar App Privacy (equivalente de Data safety) y, si hay cuentas, el login con Apple de F148.4.
 
 ---
 
