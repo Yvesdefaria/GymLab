@@ -14,16 +14,21 @@
 - **S5 — Detección de legacy sin flags manuales.** Si la base local tiene filas, es legacy; si está vacía, es instalación nueva. Cero configuración.
 - **S6 — Las 14 decisiones abiertas se cierran antes del código.** `gymlab-app/PLAN.md:155-170` lista C1–C14 (authority, ownership, conflictos, borrados, RLS). El spec `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` es el punto de partida, no la respuesta.
 - **S7 — El prompt de cuenta nunca aparece en medio de un entrenamiento.** Solo al abrir la app o al terminar un workout. Perder un set por un modal es un fallo de producto.
+- **S8 — Identidad en telemetría (integrada desde F100.3 el 2026-12-11).** Texto original: «resolver C10 en F148.2 antes de decidir si `distinct_id` se vincula a `user.id` o permanece pseudónimo por dispositivo. Implementar solo la decisión aprobada, mantener el gate de consentimiento y actualizar política/Data safety en F126.»
+- **S9 — Borrado a pedido (integrado desde F100.4 el 2026-12-11).** Texto original: «implementar el borrado local/remoto de cuenta en F148.8 y la propagación de tombstones en F150.2; verificar además borrado de persona/contexto en PostHog/Sentry. No marcarlo hecho hasta comprobar que datos borrados no reaparecen tras sync.» Play exige además la URL web de eliminación (C14).
+- **S10 — Región del backend (integrada desde F100.6 el 2026-12-11).** Texto original: «la decisión de diseño es Supabase EU (Frankfurt); crear/verificar el proyecto en F148.4 y comprobar que la app usa esa región antes de actualizar la política. No declarar la región como implementada hasta tener evidencia del proyecto activo.»
 
 ## Tasks
 
 - [x] T1 (S0) — Auditoría de las 29 tablas: `uid` asignable, FKs intactas, huérfanos y duplicados. Resultado en `odd/tasks/fase-148-0-auditoria-tablas.md`. `delegated`
 - [ ] T2 (S6) — Cerrar C1–C14 contra el spec existente y registrar cada decisión. `inline`
 - [ ] T3 (S1, S5) — Detección legacy/nueva y gate de arranque. `inline`
-- [ ] T4 (S1) — Auth: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. `delegated`
+- [ ] T4 (S1, S10) — Auth: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. `delegated`
 - [ ] T5 (S3) — Backup previo, export descargable y migración **v23** con `uid` v7 en las tablas que falten. `delegated`
 - [ ] T6 (S4) — Flujo de adopción (cuenta vacía) y de elección (cuenta con datos). `delegated`
 - [ ] T7 (S2, S7) — Ventana de tres meses, recordatorios, solo-lectura al día 91 con mensaje explicativo. `inline`
+- [ ] T8 (S9) — Borrado de cuenta end-to-end: local + remoto, sesión revocada, persona/contexto retirados de PostHog/Sentry, URL web de eliminación; coordina tombstones con F150 T2 y prueba que nada resucita tras sync. `inline`
+- [ ] T9 (S8) — Identidad en telemetría: implementar solo la decisión C10 de T2 (`identify`/`reset` o pseudónimo por dispositivo), sin tocar el gate de consentimiento; si se vincula, F126 actualiza política y Data safety antes del release. `inline`
 
 ## Log
 
@@ -40,3 +45,4 @@
 - **L7 (2026-11-14) — T1 completada.** Auditoría estática de las 29 tablas en `fase-148-0-auditoria-tablas.md`. Respuestas: (a) toda fila puede recibir uid v7 sin colisión de bits, pero solo 7 tablas tienen plomería y los singletons necesitan clave natural; (b) las FKs sobreviven al upgrade, **no** a un merge (`max(id)+1` + custom desde 10000 en cada dispositivo); (c) hay 3 mecanismos de huérfanos y 3 de duplicados documentados. Correcciones al plan: la migración de F148 es **v22** (la v21 es de F147) y el esquema real es v21. Blockers registrados: el hook `creating` pisa `updatedAt` en restore/reseed, `clear()` no genera tombstones, `&uid` + `bulkPut` aborta con mismo uid/otra PK, `dailySteps` lanza en vez de fusionar y el spec asume `exerciseSlug`/`visibility` que no existen.
 - **L8 (2026-11-14) — C1 sin respuesta; sesión cerrada.** Se presentó C1 (cambio de cuenta: bloquear vs particionar vs cuenta fija) con la evidencia de la auditoría y el usuario la difirió para otra sesión. **Ninguna de C1–C14 está cerrada** y no se escribe código de F148 hasta T2. Próxima sesión: retomar por C1 y seguir C2–C8.
 - **L9 (2026-12-11) — La migración de F148 es v23, no v22.** F158 ya tomó la **v22** con `achievementClaims` (`migrations.ts:512`), la 30.ª tabla, que hoy **no** está en `SYNC_TABLES` (7 tablas). El esquema real tiene **30 tablas** y la auditoría de T1 cubrió 29: la 30.ª no está auditada, y su `uid`/sync se decide en T2 y se implementa en T5. Corregidos S0 y T5 de este doc; evidencia en `gymlab-app/PLAN.md` (F148) y `odd/tasks/fase-148-0-auditoria-tablas.md`.
+- **L10 (2026-12-11) — F100 integrada.** El usuario pidió integrar la Fase 100 en las fases de la misma temática («veo que es mas de lo mismo, solo que se formulo mucho antes»). Entran acá S8 (identidad, ex 100.3), S9 (borrado, ex 100.4; el doc no tenía tarea de borrado aunque `PLAN.md` sí: se agrega T8) y S10 (región, ex 100.6, criterio sumado a T4). El resto de F100 va a F150 (sync, ex 100.2) y a F124 (analítica, ex 100.1 y 100.5).

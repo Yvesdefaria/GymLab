@@ -25,24 +25,6 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
 
 ---
 
-## Fase 100 — Con cuentas: telemetría + sync nube (post-cuentas)
-
-**NOTA: hacerlo más adelante.** Depende del modelo de cuentas y sync de F147–F150 (hoy la app es local-first).
-
-- [ ] **100.1 — Mapa de calor de uso (#3)**: telemetría de qué usan los usuarios para saber en qué mejorar. Hoy solo existen eventos generales (`screen_view`, `calculator_opened`, …); requiere definir la población opt-in.
-
-Los demás ítems de esta fase son tareas de otras fases (no se marcan acá):
-
-| Ítem | Dónde se hace |
-|---|---|
-| 100.2 — Sync local ↔ nube | F150 (requiere Auth de F148); no se entrega sin el test de dos dispositivos |
-| 100.3 — Identidad en telemetría | Decidir C10 en F148.2; implementar con el gate de consentimiento y actualizar F126 |
-| 100.4 — Borrado a pedido | F148.8 + tombstones en F150.2; verificar PostHog/Sentry y que nada resucite tras sync |
-| 100.5 — Warehouse de PostHog | Cuando exista el backend de F148–F150 y una pregunta de producto concreta |
-| 100.6 — Región del backend | Supabase EU (Frankfurt), verificar en F148.4 antes de actualizar la política |
-
----
-
 ## Fase 117 — Rediseño de flujo del planificador y onboarding (más allá de lo visual) — PENDIENTE
 
 > **Nota (2026-12-06)**: las fases **114**, **115** y **116** de este bloque están archivadas en `COMPLETED.md`; esta es la única que sigue abierta.
@@ -87,6 +69,11 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 - [x] **Verificar la red del build release (PostHog)** — hecho 2026-12-06; evidencia archivada en `COMPLETED.md` («Ítems resueltos de fases abiertas»).
 - [ ] **Verificar el transporte de Sentry** con una excepción sintética sin datos personales y el gate ON: el evento debe verse en el dashboard de Sentry (`ingest.de.sentry.io`); con el toggle OFF no debe enviarse ningún evento. Bloquea declarar **Crash logs** en Data safety (F130).
+
+#### Analítica de uso (integrada desde F100 el 2026-12-11)
+
+- [ ] **Uso por función (ex 100.1, nota de prueba #3)** — origen: «telemetría de qué usan los usuarios para saber en qué mejorar/enfocarse». **Revisado 2026-12-11**: un mapa de calor de clics necesita `autocapture`, que está apagado a propósito (`capture_pageview`, `autocapture` y `capture_performance` en `false`; `before_send` borra texto, valores, hrefs y atributos) y Data safety solo declara *App interactions*. Alcance nuevo: medir **qué pantallas y funciones se usan** con los eventos que ya existen (`screen_view`, `calculator_opened`, `workout_started/completed`, `entry_saved`, `steps_synced`…) en un dashboard de PostHog, sumando eventos de función solo donde falten. Reportar siempre sobre la **cohorte opt-in** (la telemetría es OFF por defecto). **Decisión del owner** si se quiere un heatmap de clics real: exige activar `autocapture` y cambia la declaración de Data safety (F126).
+- [ ] **Warehouse de PostHog (ex 100.5)** — origen: «recién con backend tiene sentido conectar Supabase/Postgres como fuente para cruzar producto con datos de cuenta». **Diferida**: depende de que exista el backend (F148–F150) y de la decisión C10 (identidad en telemetría), porque cruzar uso con cuenta deja de ser pseudónimo. No se empieza sin una pregunta de producto concreta.
 
 **Trampa de verificación (2026-10-22)**: `posthog-js` descarta eventos si el user-agent parece un bot, y `HeadlessChrome` está en esa lista. Con Chrome headless se ve `config.js` y `surveys.js` pero **cero POST**, aunque todo funcione. Hay que falsear el UA (`Network.setUserAgentOverride`) antes de concluir que la telemetría está rota.
 
@@ -250,11 +237,12 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 - [x] **148.1 — Auditoría de las 29 tablas** — hecha 2026-11-14 (la 30.ª, `achievementClaims`, queda para 148.2); evidencia en `COMPLETED.md`.
 - [ ] **148.2 — Cerrar C1–C14** contra `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` y registrar cada decisión antes de escribir código. C15 ya está confirmado; registrar la versión/fecha de corte al preparar el release F148. Incluye decidir si `achievementClaims` (30.ª tabla, hoy fuera de `SYNC_TABLES`) recibe `uid` sincronizable o queda solo local.
 - [ ] **148.3 — Detección legacy/nueva**: no usar la mera existencia de filas como detector, porque el seed crea ejercicios y rutinas en una instalación nueva. Detectar la cohorte antes del seed o distinguir filas de usuario de filas sembradas con un marcador fiable. Aplicar C15: desde el release F148, las instalaciones nuevas requieren cuenta; la cohorte legacy mantiene acceso anónimo tres meses desde el corte. Probar base limpia después del seed y base legacy con datos reales; ninguna debe clasificarse como legacy por filas de catálogo.
-- [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro.
+- [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. **Región (ex 100.6)**: crear el proyecto en Supabase EU (Frankfurt) y comprobar que la app apunta a esa región antes de actualizar la política (F126); no declararla implementada sin el proyecto activo como evidencia.
 - [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a **v23** (la v21 es de F147 y la v22 de F158: `achievementClaims`).
 - [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada. Antes de habilitar merge, mapear cada FK numérica local al padre ya fusionado y remapear las relaciones en una transacción. Probar dos bases con ids numéricos coincidentes pero `uid` distintos, incluyendo `workoutSets→workouts`, `routineDays→routines` y `routineItems→routineDays`; no debe haber huérfanos, cruces entre usuarios ni pérdida de filas. Si una relación no puede remapearse sin pérdida, detener el merge automático y usar la opción explícita de conservar/exportar.
 - [ ] **148.7 — Ventana y cierre**: tres meses con recordatorios; al día 91, solo-lectura con un mensaje que explique el motivo y la salida. El prompt nunca aparece en medio de un entrenamiento.
-- [ ] **148.8 — Borrado de cuenta end-to-end**: borrar datos locales y remotos, revocar/invalidar la sesión y retirar la identidad/contexto de PostHog y Sentry. Coordinar tombstones con F150.2 y publicar la URL web de eliminación para Play. Probar que una sincronización posterior no resucita registros borrados; no declarar el borrado terminado hasta verificar el flujo in-app y la URL.
+- [ ] **148.8 — Borrado de cuenta end-to-end (incluye ex 100.4)**: borrar datos locales y remotos, revocar/invalidar la sesión y retirar la identidad/contexto de PostHog y Sentry. Coordinar tombstones con F150.2 y publicar la URL web de eliminación para Play. Probar que una sincronización posterior no resucita registros borrados; no declarar el borrado terminado hasta verificar el flujo in-app y la URL.
+- [ ] **148.9 — Identidad en telemetría (ex 100.3)**: implementar **solo** la decisión C10 de 148.2 — vincular `distinct_id` a `user.id` (`identify` al loguear, `reset` al cerrar sesión o borrar la cuenta) o mantenerlo pseudónimo por dispositivo. El gate de consentimiento no cambia (sin opt-in no sale nada). Si se vincula, actualizar política y Data safety («vinculado a la identidad») en F126 antes del release.
 
 ### Decisiones abiertas C1–C14 (se cierran en 148.2; origen: F133, archivada en `COMPLETED.md`)
 
@@ -305,8 +293,8 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 ### Tareas
 
 - [ ] **150.1 — Contrato de escritura**: `updated_at` lo asigna el servidor; `client_updated_at` queda local y solo informa.
-- [ ] **150.2 — Tombstones**: borrados que se propagan como marca, con test de no-resurrección.
-- [ ] **150.3 — Push/pull con cursor**: subida de la outbox y bajada desde el último cursor, idempotente por `uid`.
+- [ ] **150.2 — Tombstones (incluye ex 100.4)**: borrados que se propagan como marca, con test de no-resurrección; cubre el borrado a pedido junto con 148.8.
+- [ ] **150.3 — Push/pull con cursor**: subida de la outbox y bajada desde el último cursor, idempotente por `uid`. **Cuándo se sincroniza (ex 100.2, nota de prueba #5: «sincronizar los datos de usuario con Supabase manualmente o por periodo»)**: automático al reconectar (listener de 149.5) y periódico con la app abierta, más un botón «Sincronizar ahora» en Ajustes con estado visible (pendientes / última sincronización / error). Ningún disparador interrumpe un entreno en curso.
 - [ ] **150.4 — Colisiones**: resolución por `uid`; solo ante colisión real se ofrece el flujo de elección de 148.6.
 - [ ] **150.5 — Prueba de dos dispositivos**: ambos offline, ambos escriben y reconectan; comparar la misma proyección normalizada de datos de usuario sincronizados por `uid` y sus relaciones. Excluir `client_updated_at`, ids locales, cursores, outbox y estado propio del dispositivo; no exigir igualdad byte a byte de las bases Dexie. Verificar además que no queden FKs huérfanas ni tombstones que resuciten.
 
