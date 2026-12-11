@@ -91,7 +91,7 @@ Checks: `npm test` y `npm run build` verdes por sub-tarea; e2e `test_f158_claims
 | T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | inline | done | `4ccb37af` |
 | T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | inline | done | `3ca5b377` |
 | T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar; solo series con peso > 0 (L20, L24). | inline | done (pending commit) | — |
-| T11 | S7 | e2e de una acumulación real + base persistida + modal con reclamos acumulados. | por decidir | pending | — |
+| T11 | S7 | e2e de una acumulación real + base persistida + modal con reclamos acumulados. | inline | done | `tests/e2e/test_t11_acumulacion.py` (saneamiento T10) |
 
 ### Subtareas del paso 2 (T9)
 

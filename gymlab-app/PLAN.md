@@ -66,7 +66,7 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
 - ~~**Paso 3 · evento PR**~~ **hecho (2026-12-11, T10)**: solo series con peso > 0 (decisión del usuario; asistidos/unilaterales no son detectables). Texto original:
   **Paso 3 · evento PR**: motor de hitos por ejercicio con base en el récord actual, clave `pr-10kg:exercise:<id>:<kg>`, sin barra.
 - ~~Textos i18n de las 9 acumulativas del paso 1~~ **hecho (2026-12-11, T9 de `odd/tasks/saneamiento-plan.md`)**: los 24 repetibles dicen «Cada…»/«Every…», fijado por `achievementRepeatCopy.test.ts`.
-- e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida; revisar el modal con reclamos acumulados (**T11** de `odd/tasks/logros-repetibles.md`).
+- ~~e2e de una acumulación real~~ **hecho (2026-12-11)**: `tests/e2e/test_t11_acumulacion.py` (base persistida 49, `sesiones-50:total:1`, modal, ×1 y recarga idempotente). **Con esto el rediseño de repetición queda completo.**
 ## Play Store — revisión de políticas (2026-10-19 · código cerrado 2026-10-21)
 
 Las respuestas de Data safety y Health apps están listas en `docs/PLAY-STORE-DATA-SAFETY.md`; el detalle por tarea vive en `../odd/tasks/play-store-revision.md`. Cargarlas es **acción del owner** (ver «Acciones del owner») y se sigue en **F130**; el titular de la política, en **F126**. Los términos no son requisito de Play.
