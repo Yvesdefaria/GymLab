@@ -90,7 +90,7 @@ Checks: `npm test` y `npm run build` verdes por sub-tarea; e2e `test_f158_claims
 | T9a | S6–S7 | Pasos: `cincuenta-mil-semana` (semana, 50k), `maraton` (día, 42k), `racha-7-dias` y `racha-30-dias` (run de días con 10k). | por decidir | pending | — |
 | T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | por decidir | pending | — |
 | T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | por decidir | pending | — |
-| T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar. Bloqueada por la decisión de peso corporal/asistidos (F154.6). | por decidir | pending | — |
+| T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar. Peso corporal, asistidos y unilaterales **excluidos** (L20): solo cuentan ejercicios con peso externo registrado > 0 kg. | por decidir | pending | — |
 | T11 | S7 | e2e de una acumulación real + base persistida + modal con reclamos acumulados. | por decidir | pending | — |
 
 ### Subtareas del paso 2 (T9)
@@ -116,14 +116,14 @@ Tests: 9.999 vs 10.000 pasos en un día; 49.999 vs 50.000 en semana; 41.999 vs 4
 
 Tests: 149 vs 150 g en un día; dos días que cumplen dan dos claims; día sin comidas; frontera de activación; sin duplicado.
 
-**T9c — Entreno.** `entreno-90min` necesita `CycleMeasure` de la sesión más larga **del día** (hoy `longestSessionMin` es el máximo histórico); `entreno-5-dias` necesita una `RunMeasure` de días entrenados; `entreno-12-semanas` reutiliza `workoutWeeks` con `blockSize: 12`; `racha-4` usa la derivación plan-aware de `calcStreak`/`weeklyTargetFor` (`domain/streak.ts`), con el umbral del plan vigente aplicado a todas las semanas (resuelve la objeción de L6).
+**T9c — Entreno.** `entreno-90min` necesita `CycleMeasure` de la sesión más larga **del día** (hoy `longestSessionMin` es el máximo histórico); `entreno-5-dias` necesita una `RunMeasure` de días entrenados; `entreno-12-semanas` reutiliza `workoutWeeks` con `blockSize: 12`; `racha-4` usa un **umbral fijo de 3+ sesiones por semana** (decisión del usuario, L20), no el objetivo semanal del plan: una `RunMeasure` de semanas con ≥3 sesiones y `blockSize: 4`.
 
 | id | es (actual → nuevo) | en (actual → nuevo) |
 |---|---|---|
 | `entreno-90min` | «Completa una sesión de 90 minutos o más.» → «Cada día con una sesión de 90 minutos o más.» | «Complete a session of 90+ minutes.» → «Every day with a 90+ minute session.» |
 | `entreno-5-dias` | «Entrena 5 días seguidos.» → «Cada bloque de 5 días seguidos entrenando.» | «Train 5 days in a row.» → «Every block of 5 straight training days.» |
 | `entreno-12-semanas` | «Suma 12 semanas seguidas con al menos una sesión.» → «Cada bloque de 12 semanas seguidas con al menos una sesión.» | «Keep at least one session per week for 12 straight weeks.» → «Every 12-week block with at least one session per week.» |
-| `racha-4` | «Entrenaste 3+ veces por semana durante 4 semanas seguidas.» → «Cada bloque de 4 semanas con 3+ entrenos por semana (según tu plan).» | «Trained 3+ times a week for 4 consecutive weeks.» → «Every 4-week block with 3+ sessions per week (per your plan).» |
+| `racha-4` | «Entrenaste 3+ veces por semana durante 4 semanas seguidas.» → «Cada bloque de 4 semanas con 3+ entrenos por semana.» | «Trained 3+ times a week for 4 consecutive weeks.» → «Every 4-week block with 3+ sessions per week.» |
 
 Tests: 89 vs 90 min en la sesión del día; 4 vs 5 días seguidos; 11 vs 12 semanas; semana que no cumple el mínimo del plan rompe el run; frontera de activación; sin duplicado.
 
@@ -338,3 +338,8 @@ T2 de `odd/tasks/saneamiento-plan.md` (S3): alinear la spec y este logbook con e
 - `T1.f8` `R3-CALENDAR-BOUNDARIES`: CLOSED in L18 — week across the year, 31-day month and leap February.
 - `T1.f9` `R3-EMPTY-INPUTS`: CLOSED in L18 — empty inputs produce no candidates and zero progress.
 - `T1.f10` validator follow-up: CLOSED in L18 — mid-week weekly run keeps counting the previous week.
+
+### L20 — Decisiones del usuario para T9c y T10 (2026-12-11)
+
+- `racha-4`: «Umbral fijo: 3+ sesiones por semana» (no el objetivo semanal del plan). Copy sin «según tu plan».
+- `pr-10kg`: «Excluirlos del evento» — peso corporal, asistidos y unilaterales no cuentan; solo ejercicios con peso externo registrado > 0 kg. T10 deja de estar bloqueada.
