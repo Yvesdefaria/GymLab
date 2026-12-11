@@ -3,6 +3,7 @@ import {
   shouldEnableTelemetry,
   describeTelemetryState,
   scrubTelemetryProperties,
+  POSTHOG_INIT_OPTIONS,
   type TelemetryKeys,
 } from '@/domain/telemetry'
 
@@ -73,5 +74,80 @@ describe('scrubTelemetryProperties', () => {
   it('no toca strings que no son URLs', () => {
     const props = { reason: 'client_timeout', kind: 'fitness', message: '¿todo bien?' }
     expect(scrubTelemetryProperties(props)).toEqual(props)
+  })
+})
+
+// T11 (saneamiento): heatmap de clics real sin autocapture. El heatmap solo manda
+// coordenadas por URL; el clickmap (elemento clickeado) es lo único que exige autocapture.
+describe('configuración de PostHog', () => {
+  it('activa el heatmap', () => {
+    expect(POSTHOG_INIT_OPTIONS.enable_heatmaps).toBe(true)
+  })
+
+  it('mantiene apagado todo lo que manda contenido o grabaciones', () => {
+    expect(POSTHOG_INIT_OPTIONS).toMatchObject({
+      api_host: 'https://eu.i.posthog.com',
+      autocapture: false,
+      capture_pageview: false,
+      capture_performance: false,
+      disable_session_recording: true,
+    })
+  })
+})
+
+describe('scrubTelemetryProperties con $heatmap_data', () => {
+  const point = (x: number, y: number) => ({ x, y, target_fixed: false, type: 'click' })
+
+  it('quita la query de las URLs que vienen como claves (la búsqueda escribe texto en ?q=)', () => {
+    const scrubbed = scrubTelemetryProperties({
+      $heatmap_data: { 'https://app.gymlab.dev/ejercicios?q=sentadilla%20b%C3%BAlgara': [point(10, 20)] },
+    }) as { $heatmap_data: Record<string, unknown[]> }
+    expect(Object.keys(scrubbed.$heatmap_data)).toEqual(['https://app.gymlab.dev/ejercicios'])
+    expect(JSON.stringify(scrubbed)).not.toContain('sentadilla')
+  })
+
+  it('une los puntos de URLs que quedan iguales y conserva las coordenadas', () => {
+    const scrubbed = scrubTelemetryProperties({
+      $heatmap_data: {
+        'https://app.gymlab.dev/ejercicios?q=a': [point(1, 2)],
+        'https://app.gymlab.dev/ejercicios#top': [point(3, 4)],
+        'https://app.gymlab.dev/rutinas': [point(5, 6)],
+      },
+    }) as { $heatmap_data: Record<string, unknown[]> }
+    expect(scrubbed.$heatmap_data).toEqual({
+      'https://app.gymlab.dev/ejercicios': [point(1, 2), point(3, 4)],
+      'https://app.gymlab.dev/rutinas': [point(5, 6)],
+    })
+  })
+})
+
+// Cableado real: la config que recibe `posthog.init` lleva el heatmap activado y el
+// redactor que limpia `$heatmap_data` (no una copia de la lógica en el test).
+describe('posthogInitConfig (cableado de producción)', () => {
+  it('activa el heatmap y adjunta el redactor', async () => {
+    const { posthogInitConfig } = await import('@/lib/telemetry')
+    const config = posthogInitConfig()
+    expect(config.enable_heatmaps).toBe(true)
+    expect(config.autocapture).toBe(false)
+    expect(typeof config.before_send).toBe('function')
+  })
+
+  it('el before_send real recorta la query de la URL del heatmap', async () => {
+    const { posthogInitConfig } = await import('@/lib/telemetry')
+    const beforeSend = posthogInitConfig().before_send as (result: unknown) => { properties: Record<string, unknown> }
+    const out = beforeSend({
+      event: '$$heatmap',
+      properties: {
+        $heatmap_data: { 'https://app.gymlab.dev/ejercicios?q=sentadilla%20bulgara': [{ x: 10, y: 20, type: 'click' }] },
+        $current_url: 'https://app.gymlab.dev/logros?tab=2',
+        $el_text: 'texto del usuario',
+      },
+    })
+    expect(Object.keys(out.properties.$heatmap_data as Record<string, unknown>)).toEqual([
+      'https://app.gymlab.dev/ejercicios',
+    ])
+    expect(out.properties.$current_url).toBe('https://app.gymlab.dev/logros')
+    expect(JSON.stringify(out)).not.toContain('sentadilla')
+    expect(out.properties).not.toHaveProperty('$el_text')
   })
 })

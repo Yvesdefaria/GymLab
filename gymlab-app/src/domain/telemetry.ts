@@ -52,6 +52,32 @@ export const stripTelemetryUrlQuery = (value: string): string => {
   return cut === -1 ? value : value.slice(0, cut)
 }
 
+// Configuración de PostHog (pura para poder fijarla con tests). El heatmap solo
+// manda coordenadas x/y por URL (clic, rage/dead click, movimiento); el clickmap,
+// que identifica el elemento clickeado, es lo único que exige autocapture y queda
+// apagado: no salen textos ni atributos de la UI.
+export const POSTHOG_INIT_OPTIONS = {
+  // PostHog EU Cloud: los eventos no salen de la UE (igual que Sentry, ingest.de).
+  api_host: 'https://eu.i.posthog.com',
+  capture_pageview: false,
+  disable_session_recording: true,
+  autocapture: false,
+  capture_performance: false,
+  enable_heatmaps: true,
+} as const
+
+// `$heatmap_data` agrupa los puntos con la URL como CLAVE: se recorta su query
+// (la búsqueda del catálogo escribe texto libre en `?q=`) y se unen las que quedan iguales.
+const scrubHeatmapData = (data: Record<string, unknown>): Record<string, unknown> => {
+  const out: Record<string, unknown[]> = {}
+  for (const [url, points] of Object.entries(data)) {
+    const key = stripTelemetryUrlQuery(url)
+    const scrubbed = scrubTelemetryProperties(points)
+    out[key] = [...(out[key] ?? []), ...(Array.isArray(scrubbed) ? scrubbed : [scrubbed])]
+  }
+  return out
+}
+
 // Copia recursiva del payload sin contenido de usuario. No muta la entrada.
 export const scrubTelemetryProperties = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(scrubTelemetryProperties)
@@ -60,9 +86,11 @@ export const scrubTelemetryProperties = (value: unknown): unknown => {
     for (const [key, entry] of Object.entries(value)) {
       if (FORBIDDEN_TELEMETRY_KEYS.has(key) || key.startsWith('attr__')) continue
       out[key] =
-        URL_TELEMETRY_KEYS.has(key) && typeof entry === 'string'
-          ? stripTelemetryUrlQuery(entry)
-          : scrubTelemetryProperties(entry)
+        key === '$heatmap_data' && entry && typeof entry === 'object' && !Array.isArray(entry)
+          ? scrubHeatmapData(entry as Record<string, unknown>)
+          : URL_TELEMETRY_KEYS.has(key) && typeof entry === 'string'
+            ? stripTelemetryUrlQuery(entry)
+            : scrubTelemetryProperties(entry)
     }
     return out
   }

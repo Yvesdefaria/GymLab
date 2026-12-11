@@ -1,9 +1,14 @@
 // Telemetría pseudónima de uso (Sentry + PostHog). El gating vive en domain/telemetry:
 // sin build de producción + claves + consentimiento, estas funciones son no-op y no
 // cargan ningún SDK (imports dinámicos solo dentro del guard, para no romper el tree-shake).
-import { describeTelemetryState, scrubTelemetryProperties, type TelemetryKeys } from '@/domain/telemetry'
+import {
+  describeTelemetryState,
+  POSTHOG_INIT_OPTIONS,
+  scrubTelemetryProperties,
+  type TelemetryKeys,
+} from '@/domain/telemetry'
 import { syncNativeTelemetryConsent } from '@/data/appSettings'
-import type { BeforeSendFn, PostHog } from 'posthog-js'
+import type { BeforeSendFn, CaptureResult, PostHog } from 'posthog-js'
 
 export const TELEMETRY_KEYS: TelemetryKeys = {
   posthogKey: (import.meta.env.VITE_POSTHOG_PROJECT_KEY as string | undefined) || undefined,
@@ -45,11 +50,20 @@ const gate = (consent: boolean) =>
 
 // El redactor vive en domain/telemetry (puro y testeable): descarta claves con
 // contenido de usuario y recorta la query de las URLs antes de enviar.
-const beforeSend: BeforeSendFn = (result) => {
+export const beforeSend: BeforeSendFn = (result) => {
   if (!result) return result
   result.properties = scrubTelemetryProperties(result.properties) as typeof result.properties
   return result
 }
+
+// Configuración que recibe `posthog.init`: la de domain (pura y testeable) más el
+// redactor. Se expone para que un test pruebe el cableado real, no una copia.
+export const posthogInitConfig = (): Record<string, unknown> => ({
+  ...POSTHOG_INIT_OPTIONS,
+  before_send: beforeSend,
+})
+
+export type { CaptureResult }
 
 // Se invoca al arrancar la app y al volver a activar el consentimiento; idempotente (HMR-safe).
 export const initTelemetry = async (consent = true): Promise<void> => {
@@ -63,18 +77,10 @@ export const initTelemetry = async (consent = true): Promise<void> => {
   const mod = await import('posthog-js').catch(() => null)
   if (!mod || !TELEMETRY_KEYS.posthogKey) return
   const posthog: PostHog = mod.posthog ?? (mod as unknown as { default: PostHog }).default
-  posthog.init(TELEMETRY_KEYS.posthogKey, {
-    // PostHog EU Cloud: los eventos no salen de la UE (igual que Sentry, ingest.de).
-    api_host: 'https://eu.i.posthog.com',
-    capture_pageview: false,
-    // PostHog solo recibe los eventos `track` propios: sin autocapture,
-    // sin performance/web vitals y sin grabación. La configuración del proyecto
-    // también está en modo privado, pero el código no depende de eso.
-    disable_session_recording: true,
-    autocapture: false,
-    capture_performance: false,
-    before_send: beforeSend,
-  })
+  // Eventos `track` propios + heatmap de coordenadas (T11): sin autocapture, sin
+  // performance/web vitals y sin grabación (ver POSTHOG_INIT_OPTIONS). El redactor
+  // también limpia `$heatmap_data`.
+  posthog.init(TELEMETRY_KEYS.posthogKey, posthogInitConfig())
   posthogClient = posthog
   if (TELEMETRY_KEYS.sentryDsn) {
     const sentry = await loadSentry()
