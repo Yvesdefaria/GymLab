@@ -124,12 +124,21 @@ describe('scrubTelemetryProperties con $heatmap_data', () => {
 // Cableado real: la config que recibe `posthog.init` lleva el heatmap activado y el
 // redactor que limpia `$heatmap_data` (no una copia de la lógica en el test).
 describe('posthogInitConfig (cableado de producción)', () => {
-  it('activa el heatmap y adjunta el redactor', async () => {
+  // Guarda completa: si el cableado pierde cualquier flag de privacidad, falla.
+  it('entrega exactamente la config esperada, con el redactor adjunto', async () => {
     const { posthogInitConfig } = await import('@/lib/telemetry')
-    const config = posthogInitConfig()
-    expect(config.enable_heatmaps).toBe(true)
-    expect(config.autocapture).toBe(false)
-    expect(typeof config.before_send).toBe('function')
+    const { before_send: beforeSend, ...rest } = posthogInitConfig() as Record<string, unknown> & {
+      before_send?: unknown
+    }
+    expect(rest).toEqual({
+      api_host: 'https://eu.i.posthog.com',
+      capture_pageview: false,
+      disable_session_recording: true,
+      autocapture: false,
+      capture_performance: false,
+      enable_heatmaps: true,
+    })
+    expect(typeof beforeSend).toBe('function')
   })
 
   it('el before_send real recorta la query de la URL del heatmap', async () => {
@@ -149,5 +158,29 @@ describe('posthogInitConfig (cableado de producción)', () => {
     expect(out.properties.$current_url).toBe('https://app.gymlab.dev/logros')
     expect(JSON.stringify(out)).not.toContain('sentadilla')
     expect(out.properties).not.toHaveProperty('$el_text')
+  })
+})
+
+// T12 (159.5): agujeros que encontró el verificador independiente.
+describe('scrubTelemetryProperties: properties de sesión y forma de array', () => {
+  it('recorta la query de las URLs de entrada de sesión', () => {
+    const out = scrubTelemetryProperties({
+      $session_entry_url: 'https://app.gymlab.dev/ejercicios?q=sentadilla%20bulgara',
+      $session_entry_pathname: '/ejercicios?q=sentadilla',
+      $session_entry_referrer: 'https://www.google.com/search?q=peso%20muerto',
+    }) as Record<string, string>
+    expect(out.$session_entry_url).toBe('https://app.gymlab.dev/ejercicios')
+    expect(out.$session_entry_pathname).toBe('/ejercicios')
+    expect(out.$session_entry_referrer).toBe('https://www.google.com/search')
+    expect(JSON.stringify(out)).not.toMatch(/sentadilla|peso%20muerto/)
+  })
+
+  it('también limpia las URLs-clave cuando $heatmap_data llega como array', () => {
+    const point = { x: 1, y: 2, type: 'click' }
+    const out = scrubTelemetryProperties({
+      $heatmap_data: [{ 'https://app.gymlab.dev/rutinas?q=full%20body': [point] }],
+    }) as { $heatmap_data: Record<string, unknown>[] }
+    expect(Object.keys(out.$heatmap_data[0]!)).toEqual(['https://app.gymlab.dev/rutinas'])
+    expect(JSON.stringify(out)).not.toContain('full%20body')
   })
 })

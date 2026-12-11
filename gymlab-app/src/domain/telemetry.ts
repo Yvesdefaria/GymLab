@@ -45,6 +45,11 @@ const URL_TELEMETRY_KEYS = new Set([
   '$pathname',
   '$referrer',
   'referrer',
+  // posthog-js adjunta la URL de entrada de la sesión a TODOS los eventos: sin
+  // estas claves, un deep link con `?q=` (búsqueda del catálogo) se colaba.
+  '$session_entry_url',
+  '$session_entry_pathname',
+  '$session_entry_referrer',
 ])
 
 export const stripTelemetryUrlQuery = (value: string): string => {
@@ -86,11 +91,18 @@ export const scrubTelemetryProperties = (value: unknown): unknown => {
     for (const [key, entry] of Object.entries(value)) {
       if (FORBIDDEN_TELEMETRY_KEYS.has(key) || key.startsWith('attr__')) continue
       out[key] =
-        key === '$heatmap_data' && entry && typeof entry === 'object' && !Array.isArray(entry)
-          ? scrubHeatmapData(entry as Record<string, unknown>)
-          : URL_TELEMETRY_KEYS.has(key) && typeof entry === 'string'
-            ? stripTelemetryUrlQuery(entry)
-            : scrubTelemetryProperties(entry)
+        key === '$heatmap_data' && Array.isArray(entry)
+          ? // Forma de array: cada elemento es un mapa URL→puntos; se limpia igual.
+            entry.map((item) =>
+              item && typeof item === 'object' && !Array.isArray(item)
+                ? scrubHeatmapData(item as Record<string, unknown>)
+                : scrubTelemetryProperties(item),
+            )
+          : key === '$heatmap_data' && entry && typeof entry === 'object'
+            ? scrubHeatmapData(entry as Record<string, unknown>)
+            : URL_TELEMETRY_KEYS.has(key) && typeof entry === 'string'
+              ? stripTelemetryUrlQuery(entry)
+              : scrubTelemetryProperties(entry)
     }
     return out
   }
