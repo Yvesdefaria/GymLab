@@ -9,6 +9,22 @@ Fuente de contenido offline: `../content/training-library/`.
 > **Fases totalmente cerradas → `COMPLETED.md`** (no requieren revisión).
 > **Este archivo contiene SOLO lo pendiente o por revisar.**
 
+## Acciones del owner (fuera del código) — verificado 2026-12-11
+
+Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de las cuentas. Cada ítem se marca en su fase.
+
+- [ ] **Cuenta de organización de Play + D-U-N-S** (F130) — exime del closed testing con 12 testers.
+- [ ] **Declaraciones de Play Console** (F126/F130): Health apps, Data safety (respuestas en `docs/PLAY-STORE-DATA-SAFETY.md`), content rating y público objetivo. *Crash logs* espera la verificación de Sentry (F124).
+- [ ] **Verificar el transporte de Sentry** en su dashboard (F124) — excepción sintética con el gate ON; OFF sin eventos.
+- [ ] **Play App Signing, subida del AAB a testing interno y de la ficha** (`release/play-store/`) (F130).
+- [ ] **Segunda copia del keystore** fuera de KeePass (F130).
+- [ ] **Titular de la política** (nombre/razón social y NIF) en app y web (F126) — más urgente con cuentas (C13).
+- [ ] **MFA en la cuenta de Cloudflare** (F131).
+- [ ] **DNSSEC** (F131): activar en Cloudflare **y** cargar el DS en DonDominio. Comprobado 2026-12-11: `gymlab.dev` no publica DS ni DNSKEY.
+- [ ] **Decidir** Bot Fight Mode y AI Labyrinth (F131).
+
+---
+
 ## Repetición de logros — rediseño (2026-12-07)
 
 **Objetivo aprobado:** la mayoría de los logros se pueden ganar más de una vez. Reparto final: **24 repetibles y 12 de una sola vez**. La chapa no muestra número; el `×N` vive en el detalle/modal.
@@ -45,71 +61,33 @@ Fuente de contenido offline: `../content/training-library/`.
 - Verificación: build limpio; suite **295 archivos / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**; assess committed-only **medium / under_budget**. Commit `80cc1725`.
 
 ### Pendiente
-- ~~**Paso 2 · período y bloque**~~ **hecho (2026-12-11)**: T9a `c4041162` (pasos), T9b `4ccb37af` (proteína), T9c (entreno; `racha-4` con umbral fijo 3+). Activación propia por política (`meta.achievementPolicyActivation`) para no re-pagar días ganados como `:once`. Texto original:
+- ~~**Paso 2 · período y bloque**~~ **hecho (2026-12-11)**: T9a `c4041162` (pasos), T9b `4ccb37af` (proteína), T9c `3ca5b377` (entreno; `racha-4` con umbral fijo 3+). Activación propia por política (`meta.achievementPolicyActivation`) para no re-pagar días ganados como `:once`. Texto original:
   **Paso 2 · período y bloque**: extender `CycleMeasure` (proteína, distancia, segundos de cardio, sesión máxima del día) y `RunMeasure` (días con 10k, días entrenados); cargar las **9 políticas que faltan** de período/bloque (5 de las 14 del mapa ya existen: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s` y `nutricion-semana`, esta última implementada como bloque de 7 días); barra por ciclo. Subtareas T9a–T9c en `odd/tasks/logros-repetibles.md`.
 - ~~**Paso 3 · evento PR**~~ **hecho (2026-12-11, T10)**: solo series con peso > 0 (decisión del usuario; asistidos/unilaterales no son detectables). Texto original:
   **Paso 3 · evento PR**: motor de hitos por ejercicio con base en el récord actual, clave `pr-10kg:exercise:<id>:<kg>`, sin barra.
-- Actualizar los textos i18n de los logros transformados («en un día», «cada semana», «por bloque»).
-- e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida; revisar el modal con reclamos acumulados.
-## Rediseño de chapas-medalla — 2026-12-07
-
-**Estado:** implementado, verificado y commiteado en `9b799c35`. Assess nativo: **medium / under_budget** (sin review due).
-
-### Hecho
-- **Sistema de tres ejes**: forma = dificultad (rectángulo vertical → pentágono → hexágono → octágono → círculo), metal = tier (hierro, bronce, plata, oro, platino con paleta estilo League) y emblema sólido = logro. Cinta de tela + tope superior comunes a todas.
-- **Dominio**: `AchievementTier` suma `iron`; los hitos de primera vez (`primer-paso`, `inaugural`, `primer-reto`, `primera-marca`, `primera-cardio`, `primeros-pasos`, `nutricion-primera`, `cuerpo-primer-peso`) pasan a hierro.
-- **Arte**: `medalPalette.ts` (metales, formas, cintas por variante), `medalEmblems.ts` (25 siluetas sólidas) y `MedalSvg.tsx` (placa, bisel, cuenca, rayos, grano, tope, cinta y emblema). `AchievementMedal.tsx` reescrito a 72/88/112 px y sin ×N (el nivel se lee en el color).
-- **Variantes F95.1**: re-tiñen la franja de la cinta, no el metal.
-- **Tests**: contrato nuevo en `achievementMedal.test.ts`; `achievementTile` y `achievements.test` actualizados; e2e `test_f93_16_chapas.py` con entreno e idioma es sembrados. Build limpio; suite **295 archivos / 2.574 passed + 1 skipped**; e2e f93 **ALL OK**.
-
-### Pendiente
-- ~~`test_f95.py` rojo~~ **resuelto (2026-12-11, T5 de `odd/tasks/saneamiento-plan.md`)**: eran expectativas viejas (idioma, `primer-reto`, tarjeta detrás de «Compartir como imagen», variantes sobre claims, `pr-10kg` sin barra); **ALL OK**.
-- ~~i18n del nombre del metal en el `aria-label`~~ **resuelto (2026-12-11, T6)**: sale de `achievements.tier.*`; se agregó la clave `iron` que faltaba.
-- Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
-- Repaso visual en emulador: el cambio es sólo UI; el e2e web y las capturas de `/logros` y `/perfil` cubren el render.
-
----
-
+- Textos i18n de las **9 acumulativas del paso 1** (hoy dicen «Completaste 50 sesiones»; deberían decir «Cada 50 sesiones»…). Los del paso 2 y el paso 3 ya están actualizados (2026-12-11).
+- e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida; revisar el modal con reclamos acumulados (**T11** de `odd/tasks/logros-repetibles.md`).
 ## Play Store — revisión de políticas (2026-10-19 · código cerrado 2026-10-21)
 
-Contexto: la web ya publica la política de privacidad y los términos en `https://gymlab.dev/privacidad` y `/terminos` (repo `WebGymLab`, T9/T10). Estado de cada punto para la revisión de Play Console:
-
-> Detalle completo, specs y evidencia por tarea: `../odd/tasks/play-store-revision.md`.
-
-- [ ] **Health apps declaration** en Play Console (App content → Health apps) — **acción del usuario**. Declarar: acceso a Health Connect, tipo «Activity / steps», lectura diaria de pasos + lectura en segundo plano para el widget; uso solo en el dispositivo, sin publicidad, sin venta; permiso revocable por el usuario.
-- [ ] **Data safety** — **acción del usuario**. Respuestas listas en `docs/PLAY-STORE-DATA-SAFETY.md`:
-  - `App activity → App interactions` — recogido · **opcional** (toggle `telemetry`, **OFF por defecto**) · no compartido · cifrado.
-  - `App info and performance → Crash logs` (Sentry) — recogido · opcional · no compartido · cifrado.
-  - `Device or other IDs` (distinct_id pseudónimo de PostHog) — recogido · opcional · no compartido · cifrado.
-  - **No** se declara `Diagnostics`: PostHog tiene `capture_performance` y `capture_performance_opt_in` en `false`.
-  - `Health and fitness`, `Location`, `Personal info`, `Financial info`, `Photos` — **no recogidos** (todo queda en IndexedDB; PostHog no usa autocapture y el `before_send` borra texto, valores, hrefs y atributos).
-  - Ads: **No** (AdMob no instalado). IAP: **No**.
-  - Sentry y PostHog son encargados del tratamiento bajo DPA; ambos tienen IP descartada. Sin `Approximate location`.
-- [ ] **Titular** — no bloquea Play; sí GDPR. Requiere nombre/razón social y NIF del responsable en la política (dato del usuario, no del código).
-- Términos: no son requisito de Play; no bloquean.
+Las respuestas de Data safety y Health apps están listas en `docs/PLAY-STORE-DATA-SAFETY.md`; el detalle por tarea vive en `../odd/tasks/play-store-revision.md`. Cargarlas es **acción del owner** (ver «Acciones del owner») y se sigue en **F130**; el titular de la política, en **F126**. Los términos no son requisito de Play.
 
 ---
 
 ## Fase 100 — Con cuentas: telemetría + sync nube (post-cuentas)
 
-*(Origen: 26 notas de prueba ordenadas y agrupadas en 6 clusters. La exploración de cada fase puede reestructurar estos ítems en tareas concretas; cuando una fase se cierra, marcar sus checkboxes y actualizar CHANGELOG.md.)*
+**NOTA: hacerlo más adelante.** Depende del modelo de cuentas y sync de F147–F150 (hoy la app es local-first).
 
-**NOTA: hacerlo más adelante.** Depende de completar el modelo de cuentas y sync dividido entre F147–F150 (hoy la app es local-first: Dexie/IndexedDB, PWA, Capacitor). F133 conserva el diseño histórico, pero no es una fase ejecutable; no marcar trabajo de F147–F150 como hecho por referencia a F133.
+- [ ] **100.1 — Mapa de calor de uso (#3)**: telemetría de qué usan los usuarios para saber en qué mejorar. Hoy solo existen eventos generales (`screen_view`, `calculator_opened`, …); requiere definir la población opt-in.
 
-Notas origen: **#3, #5**
+Los demás ítems de esta fase son tareas de otras fases (no se marcan acá):
 
-- [ ] **100.1 — Mapa de calor de uso (#3)**: telemetría de qué usan los usuarios para saber en qué mejorar/enfocarse.
-- [ ] **100.2 — Sync local ↔ nube (#5)**: al crear la cuenta real, sincronizar los datos de usuario con Supabase manualmente o por periodo. Depende de Auth en F148 y se implementa/prueba en F150; no marcar como entregado hasta el test de dos dispositivos.
-
-### Qué cambia en telemetría y datos cuando exista backend (decidido 2026-10-22)
-
-> Con cuentas, la telemetría deja de ser anónima por definición y aparecen obligaciones nuevas. Nada de esto se hace ahora; queda registrado para que la Fase 124 no se diseñe como si el backend no fuera a existir.
-
-- [ ] **100.3 — Identidad en telemetría**: resolver C10 en F148.2 antes de decidir si `distinct_id` se vincula a `user.id` o permanece pseudónimo por dispositivo. Implementar solo la decisión aprobada, mantener el gate de consentimiento y actualizar política/Data safety en F126.
-- [ ] **100.4 — Borrado a pedido**: implementar el borrado local/remoto de cuenta en F148.8 y la propagación de tombstones en F150.2; verificar además borrado de persona/contexto en PostHog/Sentry. No marcarlo hecho hasta comprobar que datos borrados no reaparecen tras sync.
-- [ ] **100.5 — Warehouse de PostHog**: recién con backend tiene sentido conectar Supabase/Postgres como fuente para cruzar producto con datos de cuenta. Hoy no hay nada que conectar: los datos viven en el IndexedDB de cada teléfono.
-- [ ] **100.6 — Región del backend**: la decisión de diseño es Supabase EU (Frankfurt); crear/verificar el proyecto en F148.4 y comprobar que la app usa esa región antes de actualizar la política. No declarar la región como implementada hasta tener evidencia del proyecto activo.
-
+| Ítem | Dónde se hace |
+|---|---|
+| 100.2 — Sync local ↔ nube | F150 (requiere Auth de F148); no se entrega sin el test de dos dispositivos |
+| 100.3 — Identidad en telemetría | Decidir C10 en F148.2; implementar con el gate de consentimiento y actualizar F126 |
+| 100.4 — Borrado a pedido | F148.8 + tombstones en F150.2; verificar PostHog/Sentry y que nada resucite tras sync |
+| 100.5 — Warehouse de PostHog | Cuando exista el backend de F148–F150 y una pregunta de producto concreta |
+| 100.6 — Región del backend | Supabase EU (Frankfurt), verificar en F148.4 antes de actualizar la política |
 
 ---
 
@@ -225,64 +203,9 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ---
 
-## Fase 133 — Cuentas + sync multi-dispositivo — REFERENCIA HISTÓRICA (reemplazada por F147–F150)
+## Fase 133 — Cuentas + sync — ARCHIVADA (reemplazada por F147–F150)
 
-> **2026-11-13 — Esta fase se parte en 147 (UUID v7), 148 (cuentas + legacy), 149 (offline) y 150 (sync).** El diseño y C1–C14 se conservan como referencia para F148. No ejecutar ni marcar los ítems 133.0–133.5; el tracking vigente está en F147–F150.
-
-**Objetivo**: que el usuario pueda crear una cuenta (Google, Apple o email) y ver **los mismos datos en cualquier dispositivo**, sin romper el local-first: la app sigue funcionando sin cuenta y sin red, y el servidor no es requisito para usarla.
-
-**Origen (verbatim)**: «activa multisesion, vamos a pensar como implementar el backend y cuentas con oauth con gmail, etc, vamos a planificar».
-
-**Diseño de referencia**: `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` (rama histórica `cuentas-oauth`, worktree `.worktrees/cuentas-oauth`). Las decisiones pendientes C1–C14 se cierran en F148.2; la implementación se divide entre F147–F150.
-
-**Decisiones base**: Supabase (Postgres + Auth) región EU/Frankfurt; login Google + Apple + email link mágico; cuenta opcional con prompt después del primer entreno; sync bidireccional por outbox + cursor + LWW + tombstones; identidad global `uid` (UUID) con ids numéricos locales; referencias al catálogo por `slug`/`foodKey`; servidor con tabla genérica `sync_records` + RLS; privado por defecto; fotos, social y Watch/Wear fuera de esta fase.
-
-### Desglose histórico (referencia, no ejecutable)
-
-- **133.0 — Decisiones abiertas** → F148.2 (C1–C14).
-- **133.1 — Preparación local** → F147 (UUID v7) y F148.5 (migración).
-- **133.2 — Supabase + Auth** → F148.4; borrado de cuenta → F148.8.
-- **133.3 — Motor de sync** → F150; modo offline → F149.
-- **133.4 — Endurecimiento + legal** → F148.2/F148.4 y F126.
-- **133.5 — Cierre** → F150.5 para sync multi-dispositivo y F156.5 para el smoke de release.
-
-### Impacto en otras fases
-
-| Ítem de PLAN.md | Qué pasa |
-|---|---|
-| 100.2 — Sync local ↔ nube | F150; requiere cuenta de F148 |
-| 100.3 — Identidad en telemetría | Decidir C10 en F148.2; implementar con consentimiento y actualizar F126 |
-| 100.4 — Borrado a pedido | F148.8 (cuenta/local/telemetría) + F150.2 (tombstones) |
-| 100.6 — Región del backend | F148.4, después de cerrar decisiones de F148.2 |
-| 100.1 — Mapa de calor | Sigue pendiente; es analítica de uso y requiere definir población opt-in |
-| 100.5 — Warehouse de PostHog | Posponer hasta que el backend de F148–F150 exista y haya una pregunta de producto concreta |
-| M4 — Suscripción (Fase 129) | Depende de F148/F150; necesita fase propia (billing, entitlement, restore, compra anónima → reclamar) |
-| Fase 126 — Legal | Actualizar datos de cuenta/borrado después de decisiones y tareas de F148.2/F148.8 |
-| Fase 130 — Play | Declaraciones y verificación de login/sync dependen de F148–F150 y del contenido del release |
-| Sección Producto — “Supabase en fase social” | Actualizada: Supabase entra para cuentas/sync en F148–F150; social puede reutilizarlo después |
-| Modelo Dexie (sección Producto) | Actualizado a las 29 tablas reales |
-| AGENTS.md — “no auth/backend en MVP sin pedirlo” | Cumplido: esta fase lo pide explícitamente |
-
-### Conflictos / decisiones abiertas (resolver en la próxima sesión)
-
-- **C1 — Cambio de cuenta en el mismo dispositivo**: la spec conserva lo local al hacer logout (S8) y sube todo en el primer login (S6). Entrar con otra cuenta subiría los datos de A a B, y el cursor de A saltearía los de B. Decidir: particionar Dexie/outbox/cursor por cuenta, o bloquear el cambio hasta borrar lo local.
-- **C2 — FKs al seed**: `workoutSets.workoutId`, `routineDays.routineId`, `routineItems.routineDayId` y `sessionJournals.workoutId` son ids numéricos locales; `workouts.routineId`/`routineDayId` y `activeProgram.routineId` apuntan a rutinas del seed, que no viajan y cuyo `uid` se regenera en cada `SEED_VERSION`. Decidir: traducir todo a uid o usar `slug` + `dayIndex` para el seed.
-- **C3 — Singletons**: `profile` (id=1), `activeProgram` (id=1), `meta` (PK=key) y `exerciseNotes` (PK=exerciseId). `activeProgramRepo.set` hace `clear()`+`add`, así que cada activación genera un `uid` nuevo. Decidir: uid determinístico por singleton/clave, o apply por clave ignorando el uid.
-- **C4 — Tablas por día**: `dailySteps` tiene índice único `&localDate`; `bodyWeight`, `bodyMeasurements`, `skinfolds` y `mealEntries` también son por día. La spec los trata como hechos que se suman, pero dos dispositivos el mismo día chocan con el índice único. Decidir: merge por día (LWW) o unión por uid quitando el índice.
-- **C5 — Restore de backup con sync**: `importBackup` hace `clear()`+`bulkAdd`; `clear()` no dispara hooks `deleting`, así que no hay tombstones y `bulkAdd` encola todo. Decidir: restore solo local (y el pull revive lo borrado), “verdad local” (push + tombstones de lo que falta) o exigir logout/wipe antes.
-- **C6 — Contrato de revisión/cursor**: el `revision` del push no debe avanzar el cursor (saltearía registros de otros dispositivos), y un UPDATE debe generar revisión nueva (hoy el default `nextval` solo aplica en INSERT). Definir el RPC y el loop.
-- **C7 — Tombstone vs edición posterior**: la spec define la regla solo para series. Para workouts, rutinas y notas: ¿una edición posterior resucita? Es la garantía central de S5.
-- **C8 — `periodizationPlans.isActive`**: dos dispositivos activan planes distintos → dos filas `isActive: true`; el LWW por fila no lo resuelve. Decidir si activar uno desactiva el resto.
-- **C9 — Compra anónima (M4)**: si la cuenta es opcional, un usuario puede comprar sin cuenta. Definir el flujo de “reclamar compra” al registrarse.
-- **C10 — Identidad en telemetría**: `identify` con `user.id` cambia Data safety de “pseudónimo” a “vinculado a la identidad”. Confirmar la decisión y el gate de consentimiento.
-- **C11 — Stub social obsoleto**: `socialProfiles`/`posts`/`postMedia` con `remoteId`/`syncedAt` no se sincronizan en esta fase; no construir sobre ese stub.
-- **C12 — Auto Backup apagado**: la Fase 125 dejó `allowBackup="false"`; los anónimos no tienen respaldo. Mitigación: prompt de cuenta + export. Confirmar que se mantiene.
-- **C13 — Titular de la política**: el titular de la Fase 126 sigue pendiente; con cuenta pasa a ser más urgente (GDPR).
-- **C14 — Borrado de cuenta en Play**: requiere URL web además del flujo in-app.
-
-### Fuera de alcance
-
-Fotos de progreso, feed social, Watch/Wear OS, tiempo real, CRDT, cuenta obligatoria y billing.
+Diseño de referencia y desglose histórico en `COMPLETED.md`. Sus decisiones abiertas C1–C14 viven ahora en **F148**.
 
 ---
 
@@ -362,16 +285,6 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 146 — Movida al repo web (2026-11-14) — CERRADA (2026-12-11)
-
-Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **Phase 9** (no «T18»): copia de las funciones puras, `calculators.vectors.json` y `scripts/check-calculators.mjs`.
-
-**Hecho del lado web** (commit `3a5e38f`): 63 vectores escritos en la web (`src/data/calculators.vectors.json`) y el check enganchado a `npm run verify`. WebGymLab **no tiene CI** (no hay `.github/workflows`), así que el check corre en el `verify` local. Como los vectores se escribieron en la web —la app no tiene `calculators.vectors.json`— es una regresión de la web, **no** una paridad app ↔ web. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`.
-
-**Cerrado (2026-12-11)**: el bug de la app que registró WebGymLab (`navy.ts` convertía cm a pulgadas antes de aplicar las constantes métricas) se corrigió en **T7** de `odd/tasks/saneamiento-plan.md`, con tests de referencia. La app ya coincide con la copia web.
-
----
-
 ## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO (2026-11-14): T1 hecha, T2 pendiente
 
 **Objetivo**: cuentas reales y migración de los usuarios existentes **sin perder un solo dato**, con ventana de tres meses y solo-lectura al final.
@@ -396,6 +309,23 @@ Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PL
 - [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada. Antes de habilitar merge, mapear cada FK numérica local al padre ya fusionado y remapear las relaciones en una transacción. Probar dos bases con ids numéricos coincidentes pero `uid` distintos, incluyendo `workoutSets→workouts`, `routineDays→routines` y `routineItems→routineDays`; no debe haber huérfanos, cruces entre usuarios ni pérdida de filas. Si una relación no puede remapearse sin pérdida, detener el merge automático y usar la opción explícita de conservar/exportar.
 - [ ] **148.7 — Ventana y cierre**: tres meses con recordatorios; al día 91, solo-lectura con un mensaje que explique el motivo y la salida. El prompt nunca aparece en medio de un entrenamiento.
 - [ ] **148.8 — Borrado de cuenta end-to-end**: borrar datos locales y remotos, revocar/invalidar la sesión y retirar la identidad/contexto de PostHog y Sentry. Coordinar tombstones con F150.2 y publicar la URL web de eliminación para Play. Probar que una sincronización posterior no resucita registros borrados; no declarar el borrado terminado hasta verificar el flujo in-app y la URL.
+
+### Decisiones abiertas C1–C14 (se cierran en 148.2; origen: F133, archivada en `COMPLETED.md`)
+
+- **C1 — Cambio de cuenta en el mismo dispositivo**: la spec conserva lo local al hacer logout (S8) y sube todo en el primer login (S6). Entrar con otra cuenta subiría los datos de A a B, y el cursor de A saltearía los de B. Decidir: particionar Dexie/outbox/cursor por cuenta, o bloquear el cambio hasta borrar lo local.
+- **C2 — FKs al seed**: `workoutSets.workoutId`, `routineDays.routineId`, `routineItems.routineDayId` y `sessionJournals.workoutId` son ids numéricos locales; `workouts.routineId`/`routineDayId` y `activeProgram.routineId` apuntan a rutinas del seed, que no viajan y cuyo `uid` se regenera en cada `SEED_VERSION`. Decidir: traducir todo a uid o usar `slug` + `dayIndex` para el seed.
+- **C3 — Singletons**: `profile` (id=1), `activeProgram` (id=1), `meta` (PK=key) y `exerciseNotes` (PK=exerciseId). `activeProgramRepo.set` hace `clear()`+`add`, así que cada activación genera un `uid` nuevo. Decidir: uid determinístico por singleton/clave, o apply por clave ignorando el uid.
+- **C4 — Tablas por día**: `dailySteps` tiene índice único `&localDate`; `bodyWeight`, `bodyMeasurements`, `skinfolds` y `mealEntries` también son por día. La spec los trata como hechos que se suman, pero dos dispositivos el mismo día chocan con el índice único. Decidir: merge por día (LWW) o unión por uid quitando el índice.
+- **C5 — Restore de backup con sync**: `importBackup` hace `clear()`+`bulkAdd`; `clear()` no dispara hooks `deleting`, así que no hay tombstones y `bulkAdd` encola todo. Decidir: restore solo local (y el pull revive lo borrado), “verdad local” (push + tombstones de lo que falta) o exigir logout/wipe antes.
+- **C6 — Contrato de revisión/cursor**: el `revision` del push no debe avanzar el cursor (saltearía registros de otros dispositivos), y un UPDATE debe generar revisión nueva (hoy el default `nextval` solo aplica en INSERT). Definir el RPC y el loop.
+- **C7 — Tombstone vs edición posterior**: la spec define la regla solo para series. Para workouts, rutinas y notas: ¿una edición posterior resucita? Es la garantía central de S5.
+- **C8 — `periodizationPlans.isActive`**: dos dispositivos activan planes distintos → dos filas `isActive: true`; el LWW por fila no lo resuelve. Decidir si activar uno desactiva el resto.
+- **C9 — Compra anónima (M4)**: si la cuenta es opcional, un usuario puede comprar sin cuenta. Definir el flujo de “reclamar compra” al registrarse.
+- **C10 — Identidad en telemetría**: `identify` con `user.id` cambia Data safety de “pseudónimo” a “vinculado a la identidad”. Confirmar la decisión y el gate de consentimiento.
+- **C11 — Stub social obsoleto**: `socialProfiles`/`posts`/`postMedia` con `remoteId`/`syncedAt` no se sincronizan en esta fase; no construir sobre ese stub.
+- **C12 — Auto Backup apagado**: la Fase 125 dejó `allowBackup="false"`; los anónimos no tienen respaldo. Mitigación: prompt de cuenta + export. Confirmar que se mantiene.
+- **C13 — Titular de la política**: el titular de la Fase 126 sigue pendiente; con cuenta pasa a ser más urgente (GDPR).
+- **C14 — Borrado de cuenta en Play**: requiere URL web además del flujo in-app.
 
 ---
 
@@ -444,6 +374,7 @@ La fase quedó entregada y archivada en `COMPLETED.md`. Quedan fuera de alcance,
 
 ## Mejoras identificadas (sin fase asignada)
 
+- **Chapas — forma independiente del metal:** hoy la forma se deriva del tier. Para un oro-rectángulo (dificultad ≠ nivel) hace falta un campo de dificultad en el dominio (`AchievementMedal` ya acepta `shape`).
 - **Follow-up iOS — Abrir ajustes del sistema:** el botón se oculta en iOS; falta el plugin Swift y la verificación en Xcode/Mac (no se puede compilar en este equipo).
 - **iOS — HealthKit (pasos):** implementarlo en el build iOS antes del primer release iOS y, con eso hecho, revisar la política (`privacidad.secciones.salud`, `permisos` y Términos) contra la implementación real.
 

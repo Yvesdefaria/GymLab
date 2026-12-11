@@ -1455,6 +1455,83 @@ Build + tests verdes, emulador sin pantalla negra, y ningún archivo AGPL en el 
 
 ---
 
+## Rediseño de chapas-medalla — 2026-12-07
+
+**Estado:** implementado, verificado y commiteado en `9b799c35`. Assess nativo: **medium / under_budget** (sin review due).
+
+### Hecho
+- **Sistema de tres ejes**: forma = dificultad (rectángulo vertical → pentágono → hexágono → octágono → círculo), metal = tier (hierro, bronce, plata, oro, platino con paleta estilo League) y emblema sólido = logro. Cinta de tela + tope superior comunes a todas.
+- **Dominio**: `AchievementTier` suma `iron`; los hitos de primera vez (`primer-paso`, `inaugural`, `primer-reto`, `primera-marca`, `primera-cardio`, `primeros-pasos`, `nutricion-primera`, `cuerpo-primer-peso`) pasan a hierro.
+- **Arte**: `medalPalette.ts` (metales, formas, cintas por variante), `medalEmblems.ts` (25 siluetas sólidas) y `MedalSvg.tsx` (placa, bisel, cuenca, rayos, grano, tope, cinta y emblema). `AchievementMedal.tsx` reescrito a 72/88/112 px y sin ×N (el nivel se lee en el color).
+- **Variantes F95.1**: re-tiñen la franja de la cinta, no el metal.
+- **Tests**: contrato nuevo en `achievementMedal.test.ts`; `achievementTile` y `achievements.test` actualizados; e2e `test_f93_16_chapas.py` con entreno e idioma es sembrados. Build limpio; suite **295 archivos / 2.574 passed + 1 skipped**; e2e f93 **ALL OK**.
+
+### Pendiente
+- ~~`test_f95.py` rojo~~ **resuelto (2026-12-11, T5 de `odd/tasks/saneamiento-plan.md`)**: eran expectativas viejas (idioma, `primer-reto`, tarjeta detrás de «Compartir como imagen», variantes sobre claims, `pr-10kg` sin barra); **ALL OK**.
+- ~~i18n del nombre del metal en el `aria-label`~~ **resuelto (2026-12-11, T6)**: sale de `achievements.tier.*`; se agregó la clave `iron` que faltaba.
+- Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
+- Repaso visual en emulador: el cambio es sólo UI; el e2e web y las capturas de `/logros` y `/perfil` cubren el render.
+
+---
+
+## Fase 133 — Cuentas + sync multi-dispositivo — REFERENCIA HISTÓRICA (reemplazada por F147–F150)
+
+> **2026-11-13 — Esta fase se parte en 147 (UUID v7), 148 (cuentas + legacy), 149 (offline) y 150 (sync).** El diseño y C1–C14 se conservan como referencia para F148. No ejecutar ni marcar los ítems 133.0–133.5; el tracking vigente está en F147–F150.
+
+**Objetivo**: que el usuario pueda crear una cuenta (Google, Apple o email) y ver **los mismos datos en cualquier dispositivo**, sin romper el local-first: la app sigue funcionando sin cuenta y sin red, y el servidor no es requisito para usarla.
+
+**Origen (verbatim)**: «activa multisesion, vamos a pensar como implementar el backend y cuentas con oauth con gmail, etc, vamos a planificar».
+
+**Diseño de referencia**: `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` (rama histórica `cuentas-oauth`, worktree `.worktrees/cuentas-oauth`). Las decisiones pendientes C1–C14 se cierran en F148.2; la implementación se divide entre F147–F150.
+
+**Decisiones base**: Supabase (Postgres + Auth) región EU/Frankfurt; login Google + Apple + email link mágico; cuenta opcional con prompt después del primer entreno; sync bidireccional por outbox + cursor + LWW + tombstones; identidad global `uid` (UUID) con ids numéricos locales; referencias al catálogo por `slug`/`foodKey`; servidor con tabla genérica `sync_records` + RLS; privado por defecto; fotos, social y Watch/Wear fuera de esta fase.
+
+### Desglose histórico (referencia, no ejecutable)
+
+- **133.0 — Decisiones abiertas** → F148.2 (C1–C14).
+- **133.1 — Preparación local** → F147 (UUID v7) y F148.5 (migración).
+- **133.2 — Supabase + Auth** → F148.4; borrado de cuenta → F148.8.
+- **133.3 — Motor de sync** → F150; modo offline → F149.
+- **133.4 — Endurecimiento + legal** → F148.2/F148.4 y F126.
+- **133.5 — Cierre** → F150.5 para sync multi-dispositivo y F156.5 para el smoke de release.
+
+### Impacto en otras fases
+
+| Ítem de PLAN.md | Qué pasa |
+|---|---|
+| 100.2 — Sync local ↔ nube | F150; requiere cuenta de F148 |
+| 100.3 — Identidad en telemetría | Decidir C10 en F148.2; implementar con consentimiento y actualizar F126 |
+| 100.4 — Borrado a pedido | F148.8 (cuenta/local/telemetría) + F150.2 (tombstones) |
+| 100.6 — Región del backend | F148.4, después de cerrar decisiones de F148.2 |
+| 100.1 — Mapa de calor | Sigue pendiente; es analítica de uso y requiere definir población opt-in |
+| 100.5 — Warehouse de PostHog | Posponer hasta que el backend de F148–F150 exista y haya una pregunta de producto concreta |
+| M4 — Suscripción (Fase 129) | Depende de F148/F150; necesita fase propia (billing, entitlement, restore, compra anónima → reclamar) |
+| Fase 126 — Legal | Actualizar datos de cuenta/borrado después de decisiones y tareas de F148.2/F148.8 |
+| Fase 130 — Play | Declaraciones y verificación de login/sync dependen de F148–F150 y del contenido del release |
+| Sección Producto — “Supabase en fase social” | Actualizada: Supabase entra para cuentas/sync en F148–F150; social puede reutilizarlo después |
+| Modelo Dexie (sección Producto) | Actualizado a las 29 tablas reales |
+| AGENTS.md — “no auth/backend en MVP sin pedirlo” | Cumplido: esta fase lo pide explícitamente |
+
+### Conflictos / decisiones abiertas
+
+Movidas a **F148** («Decisiones abiertas C1–C14») el 2026-12-11: siguen abiertas y se cierran en 148.2.
+
+### Fuera de alcance
+
+Fotos de progreso, feed social, Watch/Wear OS, tiempo real, CRDT, cuenta obligatoria y billing.
+
+---
+
+## Fase 146 — Movida al repo web (2026-11-14) — CERRADA (2026-12-11)
+
+Las calculadoras en la web no son de este dominio. La fase vive en `WebGymLab/PLAN.md` → **Phase 9** (no «T18»): copia de las funciones puras, `calculators.vectors.json` y `scripts/check-calculators.mjs`.
+
+**Hecho del lado web** (commit `3a5e38f`): 63 vectores escritos en la web (`src/data/calculators.vectors.json`) y el check enganchado a `npm run verify`. WebGymLab **no tiene CI** (no hay `.github/workflows`), así que el check corre en el `verify` local. Como los vectores se escribieron en la web —la app no tiene `calculators.vectors.json`— es una regresión de la web, **no** una paridad app ↔ web. Este repo solo mantiene puras las fórmulas de `src/domain/calculators/`.
+
+**Cerrado (2026-12-11)**: el bug de la app que registró WebGymLab (`navy.ts` convertía cm a pulgadas antes de aplicar las constantes métricas) se corrigió en **T7** de `odd/tasks/saneamiento-plan.md`, con tests de referencia. La app ya coincide con la copia web.
+
+---
+
 ## Notas
 
 - **Tests**: 458 (42 archivos) + E2E 48/45 (10 scripts)
