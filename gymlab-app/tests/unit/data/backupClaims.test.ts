@@ -80,12 +80,13 @@ describe('importBackup + claims (F158/T4)', () => {
 
     await importBackup(
       backupWith({
-        meta: legacyMeta(['volumen-semanal', 'racha-4'], { 'volumen-semanal': 2, 'racha-4': 1 }),
+        // racha-8 sigue siendo de una sola vez (racha-4 pasó a repetible en T9c).
+        meta: legacyMeta(['volumen-semanal', 'racha-8'], { 'volumen-semanal': 2, 'racha-8': 1 }),
       }),
     )
 
     expect(await claimKeys()).toEqual([
-      'racha-4:once',
+      'racha-8:once',
       'volumen-semanal:legacy:1',
       'volumen-semanal:legacy:2',
     ])

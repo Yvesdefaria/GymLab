@@ -120,6 +120,10 @@ describe('repeatable achievement claim policy', () => {
         'racha-7-dias',
         'racha-30-dias',
         'nutricion-proteina',
+        'entreno-90min',
+        'entreno-5-dias',
+        'entreno-12-semanas',
+        'racha-4',
       ].sort(),
     )
   })
@@ -816,6 +820,10 @@ describe('logros de pasos repetibles (T9a)', () => {
       'racha-7-dias': '2026-12-11',
       'racha-30-dias': '2026-12-11',
       'nutricion-proteina': '2026-12-11',
+      'entreno-90min': '2026-12-11',
+      'entreno-5-dias': '2026-12-11',
+      'entreno-12-semanas': '2026-12-11',
+      'racha-4': '2026-12-11',
     })
     expect(policyActivationDates(null, '2026-12-11')).not.toHaveProperty('diez-mil-dia')
   })
@@ -882,5 +890,82 @@ describe('logro de proteína repetible (T9b)', () => {
     expect(
       currentCycleProgress('nutricion-proteina', facts({ meals: [proteinMeal(1, '2026-12-31', 90, 10)] })),
     ).toMatchObject({ unit: 'day', current: 100, target: 150 })
+  })
+})
+
+// T9c (paso 2): logros de entreno por día y por bloque.
+describe('logros de entreno repetibles (T9c)', () => {
+  const of = (id: string, candidates: ReturnType<typeof evaluateClaimCandidates>) =>
+    ids(candidates).filter((key) => key.startsWith(`${id}:`))
+  const session = (id: number, localDate: string, minutes: number | null): Workout => ({
+    ...workout(id, localDate),
+    startedAt: `${localDate}T10:00:00.000Z`,
+    finishedAt:
+      minutes === null ? null : new Date(Date.parse(`${localDate}T10:00:00.000Z`) + minutes * 60_000).toISOString(),
+  })
+  const addDays = (start: string, n: number) => {
+    const date = new Date(`${start}T12:00:00`)
+    date.setDate(date.getDate() + n)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+  const dailyWorkouts = (start: string, count: number, firstId = 100) =>
+    Array.from({ length: count }, (_, i) => workout(firstId + i, addDays(start, i)))
+  // `perWeek` sesiones (lunes, martes, miércoles…) en `weeks` semanas seguidas.
+  const weeklyWorkouts = (monday: string, weeks: number, perWeek: number, firstId = 300) =>
+    Array.from({ length: weeks * perWeek }, (_, i) =>
+      workout(firstId + i, addDays(monday, Math.floor(i / perWeek) * 7 + (i % perWeek))),
+    )
+
+  it('entreno-90min reclama el día con una sesión de 90 min y no de 89', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({ workouts: [session(1, '2026-12-02', 89), session(2, '2026-12-03', 90)] }),
+    )
+    expect(of('entreno-90min', candidates)).toEqual(['entreno-90min:day:2026-12-03'])
+  })
+
+  it('entreno-90min da un claim por día aunque haya dos sesiones largas, e ignora la sesión en curso', () => {
+    const candidates = evaluateClaimCandidates(
+      facts({
+        workouts: [session(1, '2026-12-04', 95), session(2, '2026-12-04', 120), session(3, '2026-12-05', null)],
+      }),
+    )
+    expect(of('entreno-90min', candidates)).toEqual(['entreno-90min:day:2026-12-04'])
+  })
+
+  it('entreno-5-dias no reclama 4 días seguidos y reclama un bloque por cada 5', () => {
+    expect(of('entreno-5-dias', evaluateClaimCandidates(facts({ workouts: dailyWorkouts('2026-12-01', 4) })))).toEqual([])
+    expect(of('entreno-5-dias', evaluateClaimCandidates(facts({ workouts: dailyWorkouts('2026-12-01', 10) })))).toEqual([
+      'entreno-5-dias:run:day:2026-12-01:1',
+      'entreno-5-dias:run:day:2026-12-01:2',
+    ])
+  })
+
+  it('entreno-12-semanas no reclama 11 semanas y reclama con 12', () => {
+    const early = { activationLocalDate: '2026-08-01' }
+    expect(
+      of('entreno-12-semanas', evaluateClaimCandidates(facts({ ...early, workouts: weeklyWorkouts('2026-08-03', 11, 1) }))),
+    ).toEqual([])
+    expect(
+      of('entreno-12-semanas', evaluateClaimCandidates(facts({ ...early, workouts: weeklyWorkouts('2026-08-03', 12, 1) }))),
+    ).toEqual(['entreno-12-semanas:run:week:2026-08-03:1'])
+  })
+
+  it('racha-4 exige 3+ sesiones en cada una de 4 semanas seguidas', () => {
+    expect(of('racha-4', evaluateClaimCandidates(facts({ workouts: weeklyWorkouts('2026-11-02', 4, 3) })))).toEqual([
+      'racha-4:run:week:2026-11-02:1',
+    ])
+    // Una semana con 2 sesiones corta el bloque aunque haya entrenado.
+    const broken = [...weeklyWorkouts('2026-11-02', 2, 3), ...weeklyWorkouts('2026-11-16', 1, 2, 400), ...weeklyWorkouts('2026-11-23', 2, 3, 500)]
+    expect(of('racha-4', evaluateClaimCandidates(facts({ workouts: broken })))).toEqual([])
+  })
+
+  it('muestra el progreso del ciclo actual de los logros de entreno', () => {
+    const current = facts({
+      workouts: [...dailyWorkouts('2026-12-29', 3), session(9, '2026-12-31', 75), ...weeklyWorkouts('2026-12-14', 3, 3)],
+    })
+    expect(currentCycleProgress('entreno-90min', current)).toMatchObject({ unit: 'day', current: 75, target: 90 })
+    // 28/12 (semanal) + 29–31/12 (diarios) = 4 días seguidos.
+    expect(currentCycleProgress('entreno-5-dias', current)).toMatchObject({ unit: 'run', current: 4, target: 5 })
+    expect(currentCycleProgress('racha-4', current)).toMatchObject({ unit: 'run', target: 4 })
   })
 })

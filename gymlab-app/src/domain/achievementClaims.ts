@@ -11,8 +11,11 @@ import {
 import { addLocalDays, diffLocalDays, weekStartKey } from './dates'
 import {
   currentRunLength,
+  longestSessionByDay,
   maximalRuns,
   proteinByDay,
+  qualifyingBusyWeekStarts,
+  qualifyingWorkoutDates,
   qualifyingMealDates,
   qualifyingStepDates,
   qualifyingWeekStarts,
@@ -24,8 +27,13 @@ import {
 import type { DailyStepsEntry, MealEntry, Workout, WorkoutSet } from './types'
 
 export type RepeatUnit = 'day' | 'week' | 'month'
-export type CycleMeasure = 'volume' | 'steps' | 'protein'
-export type RunMeasure = 'workoutWeeks' | 'mealDays' | 'stepDays10k'
+export type CycleMeasure = 'volume' | 'steps' | 'protein' | 'sessionMinutes'
+export type RunMeasure =
+  | 'workoutWeeks'
+  | 'mealDays'
+  | 'stepDays10k'
+  | 'workoutDays'
+  | 'busyWorkoutWeeks'
 
 export type RepeatPolicy =
   | {
@@ -131,6 +139,39 @@ export const REPEAT_POLICIES: Readonly<Record<string, RepeatPolicy>> = {
     unit: 'day',
     measure: 'protein',
     target: 150,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  // Paso 2 (T9c): entreno por día y por bloque.
+  'entreno-90min': {
+    kind: 'period',
+    unit: 'day',
+    measure: 'sessionMinutes',
+    target: 90,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  'entreno-5-dias': {
+    kind: 'run',
+    unit: 'day',
+    measure: 'workoutDays',
+    blockSize: 5,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  'entreno-12-semanas': {
+    kind: 'run',
+    unit: 'week',
+    measure: 'workoutWeeks',
+    blockSize: 12,
+    criteriaVersion: '1',
+    ownActivation: true,
+  },
+  'racha-4': {
+    kind: 'run',
+    unit: 'week',
+    measure: 'busyWorkoutWeeks',
+    blockSize: 4,
     criteriaVersion: '1',
     ownActivation: true,
   },
@@ -272,6 +313,7 @@ interface PeriodMaps {
   stepsWeek: Map<string, number>
   stepsMonth: Map<string, number>
   proteinDay: Map<string, number>
+  sessionDay: Map<string, number>
 }
 
 const buildPeriodMaps = (facts: ClaimEvaluationFacts): PeriodMaps => ({
@@ -280,6 +322,7 @@ const buildPeriodMaps = (facts: ClaimEvaluationFacts): PeriodMaps => ({
   stepsWeek: stepsByWeek(facts.stepDays),
   stepsMonth: stepsByMonth(facts.stepDays),
   proteinDay: proteinByDay(facts.meals),
+  sessionDay: longestSessionByDay(facts.workouts),
 })
 
 const periodMeasure = (
@@ -290,6 +333,7 @@ const periodMeasure = (
   if (policy.measure === 'volume') return maps.volume.get(weekStartKey(start)) ?? 0
   // La proteína solo se declara por día (no hay meta semanal ni mensual).
   if (policy.measure === 'protein') return maps.proteinDay.get(start) ?? 0
+  if (policy.measure === 'sessionMinutes') return maps.sessionDay.get(start) ?? 0
   if (policy.unit === 'day') return maps.stepsDay.get(start) ?? 0
   if (policy.unit === 'week') return maps.stepsWeek.get(weekStartKey(start)) ?? 0
   return maps.stepsMonth.get(start.slice(0, 7)) ?? 0
@@ -319,10 +363,14 @@ const periodCandidates = (
 }
 
 const STEP_DAY_TARGET = 10_000
+const BUSY_WEEK_SESSIONS = 3
 
 const runDates = (policy: Extract<RepeatPolicy, { kind: 'run' }>, facts: ClaimEvaluationFacts) => {
   if (policy.measure === 'workoutWeeks') return qualifyingWeekStarts(facts.workouts)
   if (policy.measure === 'stepDays10k') return qualifyingStepDates(facts.stepDays, STEP_DAY_TARGET)
+  if (policy.measure === 'workoutDays') return qualifyingWorkoutDates(facts.workouts)
+  if (policy.measure === 'busyWorkoutWeeks')
+    return qualifyingBusyWeekStarts(facts.workouts, BUSY_WEEK_SESSIONS)
   return qualifyingMealDates(facts.meals)
 }
 

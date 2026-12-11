@@ -3,6 +3,7 @@
 // No conoce logros, Dexie ni React; solo fechas locales y series completadas.
 import { diffLocalDays, weekStartKey } from './dates'
 import { buildVolumeByWorkout, volumeOf } from './volume'
+import { workoutDurationMin } from './workouts'
 import type { DailyStepsEntry, MealEntry, Workout, WorkoutSet } from './types'
 
 export interface DateRun {
@@ -62,6 +63,31 @@ export const qualifyingWeekStarts = (workouts: Workout[]): string[] =>
 
 export const qualifyingMealDates = (meals: MealEntry[]): string[] =>
   sortedUnique(meals.map((meal) => meal.localDate))
+
+// Sesión finalizada más larga de cada día (minutos); las en curso no cuentan.
+export const longestSessionByDay = (workouts: Workout[]): Map<string, number> => {
+  const byDay = new Map<string, number>()
+  for (const workout of workouts) {
+    const minutes = workoutDurationMin(workout)
+    if (minutes === null) continue
+    if (minutes > (byDay.get(workout.localDate) ?? 0)) byDay.set(workout.localDate, minutes)
+  }
+  return byDay
+}
+
+export const qualifyingWorkoutDates = (workouts: Workout[]): string[] =>
+  sortedUnique(workouts.map((workout) => workout.localDate))
+
+// Semanas (lunes) con al menos `minSessions` sesiones: racha-4 usa un umbral
+// fijo de 3+ por decisión de producto, no el objetivo semanal del plan.
+export const qualifyingBusyWeekStarts = (workouts: Workout[], minSessions: number): string[] => {
+  const byWeek = new Map<string, number>()
+  for (const workout of workouts) {
+    const key = weekStartKey(workout.localDate)
+    byWeek.set(key, (byWeek.get(key) ?? 0) + 1)
+  }
+  return [...byWeek].filter(([, count]) => count >= minSessions).map(([week]) => week).sort()
+}
 
 // Proteína total por día: suma todas las comidas de la misma fecha local.
 export const proteinByDay = (meals: MealEntry[]): Map<string, number> => {

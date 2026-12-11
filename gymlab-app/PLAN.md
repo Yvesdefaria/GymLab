@@ -45,7 +45,8 @@ Fuente de contenido offline: `../content/training-library/`.
 - Verificación: build limpio; suite **295 archivos / 2.580 passed + 1 skipped**; e2e `test_f158_claims.py` **ALL OK**; assess committed-only **medium / under_budget**. Commit `80cc1725`.
 
 ### Pendiente
-- **Paso 2 · período y bloque**: extender `CycleMeasure` (proteína, distancia, segundos de cardio, sesión máxima del día) y `RunMeasure` (días con 10k, días entrenados); cargar las **9 políticas que faltan** de período/bloque (5 de las 14 del mapa ya existen: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s` y `nutricion-semana`, esta última implementada como bloque de 7 días); barra por ciclo. Subtareas T9a–T9c en `odd/tasks/logros-repetibles.md`.
+- ~~**Paso 2 · período y bloque**~~ **hecho (2026-12-11)**: T9a `c4041162` (pasos), T9b `4ccb37af` (proteína), T9c (entreno; `racha-4` con umbral fijo 3+). Activación propia por política (`meta.achievementPolicyActivation`) para no re-pagar días ganados como `:once`. Texto original:
+  **Paso 2 · período y bloque**: extender `CycleMeasure` (proteína, distancia, segundos de cardio, sesión máxima del día) y `RunMeasure` (días con 10k, días entrenados); cargar las **9 políticas que faltan** de período/bloque (5 de las 14 del mapa ya existen: `volumen-semanal`, `diez-mil-dia`, `doscientos-mil-mes`, `consistencia-4s` y `nutricion-semana`, esta última implementada como bloque de 7 días); barra por ciclo. Subtareas T9a–T9c en `odd/tasks/logros-repetibles.md`.
 - **Paso 3 · evento PR**: motor de hitos por ejercicio con base en el récord actual, clave `pr-10kg:exercise:<id>:<kg>`, sin barra.
 - Actualizar los textos i18n de los logros transformados («en un día», «cada semana», «por bloque»).
 - e2e de una acumulación real (p. ej. `sesiones-50`) y de la base persistida; revisar el modal con reclamos acumulados.

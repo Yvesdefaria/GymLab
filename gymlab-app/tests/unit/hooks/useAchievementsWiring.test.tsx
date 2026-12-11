@@ -158,7 +158,7 @@ describe('useAchievements — evaluación por claims (F158/T5)', () => {
     expect(ctx.setJson.mock.calls[1]![0]).toBe('achievementPolicyActivation')
     const activation = ctx.setJson.mock.calls[1]![1] as Record<string, string>
     expect(Object.keys(activation).sort()).toEqual(
-      ['cincuenta-mil-semana', 'maraton', 'nutricion-proteina', 'racha-30-dias', 'racha-7-dias'],
+      ['cincuenta-mil-semana', 'entreno-12-semanas', 'entreno-5-dias', 'entreno-90min', 'maraton', 'nutricion-proteina', 'racha-30-dias', 'racha-4', 'racha-7-dias'],
     )
     // El evaluador recibe la misma activación que se persistió.
     const evaluated = (ctx.evaluateClaimCandidates.mock.calls as unknown as [{ policyActivation?: unknown }][])[0]![0]

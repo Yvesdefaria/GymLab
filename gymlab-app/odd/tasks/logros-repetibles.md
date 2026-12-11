@@ -86,10 +86,10 @@ Checks: `npm test` y `npm run build` verdes por sub-tarea; e2e `test_f158_claims
 | T6 | S1 | Show cycle progress and repeat interval in achievement detail/gallery; preserve current medal and accessibility behavior; update es/en. | inline | done | `c65db29f` |
 | T7 | S1–S5 | Add focused end-to-end coverage; run complete suite/build and required review/verification. | inline | done | `2a8c8df6` |
 | T8 | S6 | Paso 1 · acumulación: motor `cumulative` (`{ measure, step }`), las 9 políticas de acumulación, base en `meta.achievementCumulativeBase` (sin pisar políticas existentes), medidas `daysSinceFirstWorkoutTotal` y `readMeasure`, i18n `achievements.cycle.total` / `achievements.detail.repeatCumulative` y contrato e2e `data-times-earned` / `data-open-achievement`. | inline | done | `80cc1725` |
-| T9 | S6–S7 | Paso 2 · período y bloque: extender `CycleMeasure`/`RunMeasure` y cargar las 9 políticas pendientes del mapa con barra por ciclo y copy es/en. Partir en T9a–T9c al empezar. | por decidir | pending | — |
+| T9 | S6–S7 | Paso 2 · período y bloque: extender `CycleMeasure`/`RunMeasure` y cargar las 9 políticas pendientes del mapa con barra por ciclo y copy es/en. Partir en T9a–T9c al empezar. | inline | done (T9a–T9c) | `c4041162`, `4ccb37af`, T9c |
 | T9a | S6–S7 | Pasos: `cincuenta-mil-semana` (semana, 50k), `maraton` (día, 42k), `racha-7-dias` y `racha-30-dias` (run de días con 10k). | inline | done | `c4041162` |
-| T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | inline | done (pending commit) | — |
-| T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | por decidir | pending | — |
+| T9b | S6–S7 | Nutrición: `nutricion-proteina` (día, 150 g) con medida de proteína por día. | inline | done | `4ccb37af` |
+| T9c | S6–S7 | Entreno: `entreno-90min` (día, sesión ≥90 min), `entreno-5-dias` (5 días seguidos), `entreno-12-semanas` (12 semanas), `racha-4` (4 semanas cumplidas). | inline | done (pending commit) | — |
 | T10 | S6–S7 | Paso 3 · evento `pr-10kg` por ejercicio e hito, clave `pr-10kg:exercise:<id>:<kg>`, sin barra, base = récord actual al activar. Peso corporal, asistidos y unilaterales **excluidos** (L20): solo cuentan ejercicios con peso externo registrado > 0 kg. | por decidir | pending | — |
 | T11 | S7 | e2e de una acumulación real + base persistida + modal con reclamos acumulados. | por decidir | pending | — |
 
@@ -360,3 +360,12 @@ T2 de `odd/tasks/saneamiento-plan.md` (S3): alinear la spec y este logbook con e
 - **GREEN**: `CycleMeasure` suma `'protein'`; `proteinByDay` (en `achievementCycleStats.ts`) suma la proteína de todas las comidas de la fecha; `nutricion-proteina` = período `day`, 150 g, `ownActivation`. Refactor: `buildPeriodMaps` reemplaza los dos armados duplicados de mapas de período.
 - **Copy es/en**: «Cada día con 150 g de proteína.» / «Every day with 150 g of protein.»
 - T9a quedó en `c4041162` (assess committed-only medium / under_budget, sin review due).
+
+### L23 — T9c: logros de entreno repetibles (2026-12-11)
+
+- **RED**: 8 tests fallaron (lista de políticas, `policyActivationDates`, 89/90 min, dos sesiones largas el mismo día + sesión en curso, 4 vs 5/10 días, 11 vs 12 semanas, racha-4 con semana de 2 sesiones, progreso).
+- **GREEN**: `CycleMeasure` suma `'sessionMinutes'` (`longestSessionByDay`: sesión finalizada más larga del día); `RunMeasure` suma `'workoutDays'` (`qualifyingWorkoutDates`) y `'busyWorkoutWeeks'` (`qualifyingBusyWeekStarts`, umbral fijo 3 por L20). `entreno-12-semanas` reutiliza `workoutWeeks` con `blockSize: 12`. Las cuatro con `ownActivation`.
+- **Corrección del test**: el fixture de progreso sumaba el 28/12 por las sesiones semanales; la racha diaria real era 4, no 3 (se corrigió la expectativa, no el código).
+- **Copy es/en**: los 4 textos de la tabla T9c (`entreno-90min` por día, `racha-4` sin «según tu plan»).
+- **Regresión detectada y resuelta**: `backupClaims.test.ts` usaba `racha-4` como ejemplo de hito único; al pasar a repetible, el bootstrap legacy escribe `racha-4:legacy:1` (correcto: cuenta igual para el `×N`). El test pasa a usar `racha-8`, que sigue siendo único, para conservar la cobertura del camino `:once`.
+- Con T9c, las 9 políticas pendientes del paso 2 quedan cargadas: 23 políticas repetibles + `pr-10kg` (T10) = 24.
