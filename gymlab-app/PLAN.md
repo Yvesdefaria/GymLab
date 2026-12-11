@@ -64,7 +64,7 @@ Fuente de contenido offline: `../content/training-library/`.
 
 ### Pendiente
 - ~~`test_f95.py` rojo~~ **resuelto (2026-12-11, T5 de `odd/tasks/saneamiento-plan.md`)**: eran expectativas viejas (idioma, `primer-reto`, tarjeta detrás de «Compartir como imagen», variantes sobre claims, `pr-10kg` sin barra); **ALL OK**.
-- i18n del nombre del metal en el `aria-label`: sigue hardcodeado en español (deuda previa).
+- ~~i18n del nombre del metal en el `aria-label`~~ **resuelto (2026-12-11, T6)**: sale de `achievements.tier.*`; se agregó la clave `iron` que faltaba.
 - Forma independiente del metal: hoy se deriva del tier. Si se quiere un oro-rectángulo (dificultad ≠ nivel), hace falta un campo de dificultad en el dominio.
 - Repaso visual en emulador: el cambio es sólo UI; el e2e web y las capturas de `/logros` y `/perfil` cubren el render.
 

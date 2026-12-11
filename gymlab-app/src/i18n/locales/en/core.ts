@@ -46,6 +46,7 @@
       month: 'month',
     },
     tier: {
+      iron: 'Iron',
       bronze: 'Bronze',
       silver: 'Silver',
       gold: 'Gold',

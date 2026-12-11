@@ -46,6 +46,7 @@
       month: 'mes',
     },
     tier: {
+      iron: 'Hierro',
       bronze: 'Bronce',
       silver: 'Plata',
       gold: 'Oro',

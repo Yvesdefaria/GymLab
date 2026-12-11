@@ -4,7 +4,7 @@
 // target 0 no pinte una barra vacía ni un «0 de 0».
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { i18n } from '@/i18n'
+import { applyLanguage, i18n } from '@/i18n'
 import { AchievementTile } from '@/components/achievements/AchievementTile'
 import { AchievementDetailSheet } from '@/components/achievements/AchievementDetailSheet'
 import type { Achievement } from '@/domain/achievements'
@@ -82,6 +82,22 @@ describe('AchievementTile', () => {
     const label = medal?.getAttribute('aria-label') ?? ''
     expect(label).toContain('hierro')
     expect(label).toContain('chapa bloqueada')
+  })
+
+  it('traduce el nombre del metal en el aria-label según el idioma', async () => {
+    // EN es un bundle dinámico: applyLanguage lo carga antes de cambiar.
+    await applyLanguage('en')
+    render(<AchievementTile achievement={ACH} unlocked={false} count={0} lang="en" onOpen={() => {}} />)
+    const label = document.querySelector('[data-achievement="primer-paso"]')?.getAttribute('aria-label') ?? ''
+    expect(label).toContain('iron')
+    expect(label).not.toContain('hierro')
+    await i18n.changeLanguage('es')
+  })
+
+  it('el detalle nombra el tier hierro con su traducción, no con la clave cruda', () => {
+    render(<AchievementDetailSheet achievement={ACH} unlocked count={1} lang="es" onClose={() => {}} />)
+    expect(document.body.textContent).not.toContain('achievements.tier.iron')
+    expect(document.body.textContent).toContain('Hierro')
   })
 
   // F158/T6: un repetible pinta el ciclo actual (no el máximo histórico) y su
