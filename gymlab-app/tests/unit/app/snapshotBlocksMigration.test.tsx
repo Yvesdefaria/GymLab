@@ -25,6 +25,8 @@ it('sin copia previa no se abre db ni corre la migración', async () => {
     ensurePreMigrationSnapshot: async () => 'failed',
     listSnapshots: async () => [],
     latestSnapshot: async () => null,
+    exportInstalledDatabase: async () => ({ app: 'GymLab', version: 1, exportedAt: 'x', tables: {} }),
+    snapshotToBackupFile: () => ({ app: 'GymLab', version: 1, exportedAt: 'x', tables: {} }),
   }))
   vi.doMock('@/data/repositories/dexie/migrations', async () => {
     const actual = await vi.importActual<typeof import('@/data/repositories/dexie/migrations')>(
@@ -53,7 +55,7 @@ it('sin copia previa no se abre db ni corre la migración', async () => {
   }
   render(React.createElement(Providers, null, React.createElement(Shell)))
 
-  expect(await screen.findByRole('button')).toBeTruthy()
+  expect(await screen.findAllByRole('button')).toHaveLength(3)
   expect(screen.queryByText('shell')).toBeNull()
   expect(db.isOpen()).toBe(false)
   expect(migrated).toBe(false)

@@ -107,6 +107,16 @@ export const createSeedingStore = (deps: SeedingDeps) => {
     return running
   }
 
+  // El usuario ya descargó sus datos desde la pantalla de copia fallida y elige seguir:
+  // se omite la copia en este arranque y continúa el flujo normal (migración incluida).
+  const continueWithoutSnapshot = (): Promise<void> => {
+    if (!state.blocked) return Promise.resolve()
+    snapshotChecked = true
+    running = null
+    publish({ blocked: false, status: 'idle', error: null })
+    return prepare()
+  }
+
   const retry = () => {
     if (state.status !== 'error') return
     void prepare()
@@ -122,6 +132,7 @@ export const createSeedingStore = (deps: SeedingDeps) => {
     },
     prepare,
     retry,
+    continueWithoutSnapshot,
   }
 }
 

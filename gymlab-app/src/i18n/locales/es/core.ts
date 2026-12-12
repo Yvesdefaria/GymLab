@@ -194,6 +194,9 @@ racha4: { title: 'En racha', desc: 'Cada bloque de 4 semanas con 3+ entrenos por
     restaurar: 'Restaurar',
     cancelar: 'Cancelar',
     backupExported: 'Backup exportado correctamente.',
+    preMigrationSnapshot: 'Copia previa a la actualización',
+    preMigrationSnapshotDesc: 'Guardada el {{date}}, antes de actualizar.',
+    preMigrationSnapshotDownload: 'Descargar',
     backupExportError: 'No se pudo exportar el backup.',
     backupInvalid: 'Archivo no válido. Usa un backup de GymLab.',
     backupReadError: 'No se pudo leer el archivo.',
@@ -294,6 +297,17 @@ backupRestoreError: 'No se pudo restaurar el backup.',
     resetError: 'No se pudo completar el reset. Inténtalo de nuevo.',
   },
 
+  snapshotGate: {
+    titulo: 'No pudimos guardar una copia de seguridad',
+    cuerpo:
+      'Antes de actualizar tus datos, GymLab guarda una copia por si algo sale mal. Esta vez no se pudo, casi siempre por falta de espacio.',
+    intactos: 'Tus datos siguen intactos.',
+    reintentar: 'Reintentar',
+    descargar: 'Descargar mis datos',
+    continuar: 'Continuar sin copia',
+    descargado: 'Ya descargaste tus datos: podés continuar.',
+    errorDescarga: 'No se pudieron descargar los datos. Reintentá.',
+  },
   app: {
     loading: 'Cargando GymLab...',
   },

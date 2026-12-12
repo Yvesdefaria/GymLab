@@ -6,6 +6,7 @@ import {
   APP_DB_NAME,
   BACKUP_DB_NAME,
   ensurePreMigrationSnapshot,
+  exportInstalledDatabase,
   latestSnapshot,
   listSnapshots,
 } from '@/data/migrationSnapshot'
@@ -116,5 +117,17 @@ describe('versión objetivo', () => {
     expect(db.isOpen()).toBe(false)
     expect(db.verno).toBeGreaterThanOrEqual(22)
     expect(db.isOpen()).toBe(false)
+  })
+})
+
+describe('exportInstalledDatabase', () => {
+  it('exporta la base instalada en formato de backup sin migrarla', async () => {
+    await seedOld(22)
+    const file = await exportInstalledDatabase()
+    expect(file.app).toBe('GymLab')
+    expect(file.version).toBe(1)
+    expect(file.schemaVersion).toBe(22)
+    expect(file.tables.workouts).toHaveLength(2)
+    expect((await readOld()).version).toBe(22)
   })
 })

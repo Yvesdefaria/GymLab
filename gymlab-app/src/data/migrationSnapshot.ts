@@ -4,6 +4,7 @@
 // aparte (`GymLabBackup`). Sin copia no se migra: el arranque lo decide con el resultado.
 // No importa el singleton `db` para no abrirlo (ni migrarlo) por accidente.
 import Dexie from 'dexie'
+import type { BackupFile } from './backup'
 
 export const APP_DB_NAME = 'GymLabDB'
 export const BACKUP_DB_NAME = 'GymLabBackup'
@@ -69,6 +70,31 @@ export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise
   } finally {
     source?.close()
     backup?.close()
+  }
+}
+
+// Formato de backup importable (mismo que `exportBackup`) a partir de una copia guardada.
+export const snapshotToBackupFile = (s: MigrationSnapshot): BackupFile => ({
+  app: 'GymLab',
+  version: 1,
+  schemaVersion: s.fromVersion,
+  exportedAt: s.createdAt,
+  tables: s.tables,
+})
+
+// Exporta la base tal como está instalada, sin migrarla (modo dinámico). Lo usa la
+// pantalla de copia fallida para que el usuario descargue sus datos antes de seguir.
+export const exportInstalledDatabase = async (): Promise<BackupFile> => {
+  const source = new Dexie(APP_DB_NAME)
+  try {
+    await source.open()
+    const tables: Record<string, unknown[]> = {}
+    await source.transaction('r', source.tables, async () => {
+      for (const table of source.tables) tables[table.name] = await table.toArray()
+    })
+    return { app: 'GymLab', version: 1, schemaVersion: source.verno, exportedAt: new Date().toISOString(), tables }
+  } finally {
+    source.close()
   }
 }
 

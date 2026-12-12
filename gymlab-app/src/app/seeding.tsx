@@ -4,11 +4,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { metaRepo, profileRepo } from '@/data/repositories'
 import { db, SEED_VERSION } from '@/data/repositories/dexie/db'
-import { ensurePreMigrationSnapshot } from '@/data/migrationSnapshot'
 import { SETTINGS_META_KEY, type AppSettings } from '@/domain/settings'
 import { applyLanguage } from '@/i18n'
 import { logger } from '@/lib/logger'
-import { SeedingGate } from '@/components/layout/SeedingGate'
+import { SnapshotFailedGate } from '@/components/layout/SnapshotFailedGate'
+import { downloadBackup } from '@/data/backup'
+import { ensurePreMigrationSnapshot, exportInstalledDatabase } from '@/data/migrationSnapshot'
 import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedingStore'
 
 // Deps reales: el fast path no importa el chunk del reseeder (mismo criterio
@@ -53,7 +54,16 @@ export const SeedingProvider = ({ children }: { children: ReactNode }) => {
 
   // Sin copia previa no se monta ningún hijo: cualquiera que lea Dexie abriría la base y
   // migraría sin respaldo. El gate solo usa i18n.
-  if (state.blocked) return <SeedingGate status="error" error={state.error} onRetry={store.retry} />
+  if (state.blocked) {
+    return (
+      <SnapshotFailedGate
+        onRetry={store.retry}
+        onContinue={() => void store.continueWithoutSnapshot()}
+        exportInstalled={exportInstalledDatabase}
+        download={downloadBackup}
+      />
+    )
+  }
 
   return (
     <SeedingContext.Provider

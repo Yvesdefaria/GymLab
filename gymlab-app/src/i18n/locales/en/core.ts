@@ -194,6 +194,9 @@ racha4: { title: 'On a roll', desc: 'Every 4-week block with 3+ sessions per wee
     restaurar: 'Restore',
     cancelar: 'Cancel',
     backupExported: 'Backup exported successfully.',
+    preMigrationSnapshot: 'Backup from before the update',
+    preMigrationSnapshotDesc: 'Saved on {{date}}, before updating.',
+    preMigrationSnapshotDownload: 'Download',
     backupExportError: 'Could not export the backup.',
     backupInvalid: 'Invalid file. Use a GymLab backup.',
     backupReadError: 'Could not read the file.',
@@ -294,6 +297,17 @@ backupRestoreError: 'Could not restore the backup.',
     resetError: 'Could not complete the reset. Please try again.',
   },
 
+  snapshotGate: {
+    titulo: "We couldn't save a backup",
+    cuerpo:
+      "Before updating your data, GymLab saves a copy in case something goes wrong. This time it couldn't, usually because the device is out of space.",
+    intactos: 'Your data is still intact.',
+    reintentar: 'Try again',
+    descargar: 'Download my data',
+    continuar: 'Continue without a backup',
+    descargado: 'You downloaded your data: you can continue.',
+    errorDescarga: "Your data couldn't be downloaded. Try again.",
+  },
   app: {
     loading: 'Loading GymLab...',
   },

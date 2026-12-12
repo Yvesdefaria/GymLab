@@ -192,4 +192,31 @@ describe('seedingStore', () => {
     expect(calls).toContain('settings')
     expect(store.getState()).toMatchObject({ status: 'ready', blocked: false })
   })
+
+  it('continuar sin copia: arranca sin volver a intentar la copia', async () => {
+    let snapshots = 0
+    const { deps, calls } = makeDeps({
+      ensureSnapshot: async () => {
+        snapshots += 1
+        return 'failed'
+      },
+    })
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(store.getState().blocked).toBe(true)
+    await store.continueWithoutSnapshot()
+    expect(snapshots).toBe(1)
+    expect(calls).toContain('settings')
+    expect(store.getState()).toMatchObject({ status: 'ready', blocked: false })
+  })
+
+  it('continuar sin copia no hace nada si no está bloqueado', async () => {
+    const { deps, calls } = makeDeps({})
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    const before = [...calls]
+    await store.continueWithoutSnapshot()
+    expect(calls).toEqual(before)
+  })
 })
+
