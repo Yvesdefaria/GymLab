@@ -36,6 +36,7 @@
 - **A**: todo por `uid`. Inviable para el seed (uid inestable). Costo S, riesgo: refs colgadas tras cada reseed.
 - **B**: híbrido — `uid` para filas de usuario, `slug`+`dayIndex` para el seed y remapeo de FK al aplicar pull/merge. Costo L. Riesgo: remapeo incompleto = huérfanos silenciosos.
 - **Recomendación**: **B** — el reseed hace imposible un `uid` estable para el seed.
+- **DECIDIDA (2026-12-11)**: **B**, por «la opcion mas recomendable para que sea escalable y de menos errores a futuro».
 - **Bloquea**: 148.5 (v23), 148.6, F150.
 
 ## C3 — Singletons (`profile`, `activeProgram`, `meta`, `exerciseNotes`)
@@ -52,6 +53,7 @@
 - **A**: LWW por día (normalizar `&localDate` en pasos, peso, medidas y pliegues). Costo M. Riesgo: se pierde el valor del otro dispositivo para ese día (es un escalar diario).
 - **B**: unión por `uid` quitando el índice único. Costo L. Riesgo: N filas por día rompen `getByDate`, `getRange` y `orderBy('localDate')`.
 - **Recomendación**: **A** para las cuatro diarias; `mealEntries` queda fuera (varias comidas al día son hechos).
+- **DECIDIDA (2026-12-11)**: **A** — «Gana la última escritura del día».
 - **Bloquea**: 148.5, F150.
 
 ## C5 — Restore de backup con sync activo
