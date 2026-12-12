@@ -7,7 +7,9 @@ import type { RoutineRepository, RoutineDraft } from '../types'
 import { countItemsByRoutine } from '@/domain/routines'
 
 // Los ids de rutinas/días personalizadas empiezan en 10000 para no chocar con el seed.
-export const CUSTOM_ID_BASE = 10000
+// F148.5 (d): la constante vive en el dominio (la migración v23 la usa sin ciclo de imports).
+import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
+export { CUSTOM_ID_BASE }
 
 // Siguiente id personalizado, sin bajar de CUSTOM_ID_BASE (los seeds usan ids bajos).
 const nextCustomId = async <T extends { id: number }>(table: EntityTable<T, 'id'>) =>

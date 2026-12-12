@@ -1,6 +1,7 @@
 // Repositorio Dexie de entrenamientos: cabeceras de sesión ordenadas por inicio.
 import { db } from './db'
 import { nextId } from './base'
+import { resolveCatalogRef } from './catalogRefs'
 import type { WorkoutRepository } from '../types'
 
 export const workoutRepo: WorkoutRepository = {
@@ -16,7 +17,9 @@ export const workoutRepo: WorkoutRepository = {
   async create(workout) {
     // Id incremental manual (el seed usa ids bajos, los workouts van después).
     const id = await nextId(db.workouts)
-    await db.workouts.add({ ...workout, id })
+    // F148.5 (d): rutina del catálogo → también por slug + dayIndex (C2).
+    const ref = await resolveCatalogRef(workout.routineId, workout.routineDayId)
+    await db.workouts.add({ ...workout, ...ref, id })
     return id
   },
   update: (id, changes) => db.workouts.where('id').equals(id).modify(changes),

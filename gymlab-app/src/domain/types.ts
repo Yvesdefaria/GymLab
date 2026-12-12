@@ -104,6 +104,9 @@ export interface Workout {
   finishedAt: string | null
   routineId: number | null
   routineDayId: number | null
+  // F148.5 (d): solo si la rutina es del catálogo (C2): identidad entre dispositivos.
+  routineSlug?: string
+  dayIndex?: number
   localDate: string
   notes: string
   // LEGACY read-only: cache de volumen de filas viejas o seeds de e2e. Las escrituras
@@ -373,6 +376,8 @@ export interface Profile {
 export interface ActiveProgram {
   id: number
   routineId: number
+  // F148.5 (d): solo si la rutina es del catálogo (C2).
+  routineSlug?: string
   startDate: string
   weekdays: number[]
   createdAt: string

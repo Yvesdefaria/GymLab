@@ -63,7 +63,10 @@ describe('v23 sobre una base v17', () => {
     const seen = new Set<string>()
     for (const name of [...ORIGINAL_SYNC_TABLES, ...NEW_SYNCABLE_TABLES]) {
       const rows = (await db.table(name).toArray()) as unknown as Record<string, unknown>[]
-      const { uid, updatedAt, ...rest } = rows[0]
+      const { uid, updatedAt, routineSlug, ...rest } = rows[0]
+      // (d): el entreno apunta a la rutina 5000 del catálogo → gana su slug.
+      if (name === 'workouts') expect(routineSlug).toBe('r')
+      else expect(routineSlug).toBeUndefined()
       expect(rest, name).toEqual(ROWS[name][0])
       expect(isUidV7(uid as string), name).toBe(true)
       expect(seen.has(uid as string), name).toBe(false)

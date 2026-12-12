@@ -4,6 +4,7 @@ import type { GymLabDB } from './schema'
 import { SYNC_TABLES } from './schema'
 import { NEW_SYNCABLE_TABLES } from '@/domain/syncableTables'
 import { dedupeByLocalDate, PER_DAY_DEDUPE_ON_MIGRATION } from '@/domain/perDayTables'
+import { isSeededRoutineId } from '@/domain/catalogRefs'
 import { newUid } from './uid'
 import { migrateJournalNotesToWorkouts } from '@/data/sessionNoteMigration'
 import { rebuildPrsAndVolumes } from '@/data/migrations/rebuildPrsAndVolumes'
@@ -545,6 +546,36 @@ db.version(23)
     }
     if (Object.keys(dropped).length > 0) {
       await tx.table('meta').put({ key: 'migrationV23Dropped', value: JSON.stringify(dropped) })
+    }
+
+    // F148.5 (d): entrenos y programa activo de rutinas del catálogo guardan también
+    // `routineSlug`/`dayIndex` (C2). Un id que ya no está en el catálogo no se toca: el
+    // entreno sobrevive sin slug y se cuenta en meta.
+    const slugById = new Map<number, string>()
+    for (const r of (await tx.table('routines').toArray()) as { id: number; slug?: string }[]) {
+      if (isSeededRoutineId(r.id) && r.slug) slugById.set(r.id, r.slug)
+    }
+    const dayById = new Map<number, { routineId: number; dayIndex: number }>()
+    for (const d of (await tx.table('routineDays').toArray()) as { id: number; routineId: number; dayIndex: number }[]) {
+      if (isSeededRoutineId(d.routineId)) dayById.set(d.id, d)
+    }
+    const unresolved: Record<string, number> = {}
+    for (const name of ['workouts', 'activeProgram'] as const) {
+      await tx.table(name).toCollection().modify((row: Record<string, unknown>) => {
+        const routineId = row.routineId as number | null | undefined
+        if (!isSeededRoutineId(routineId)) return
+        const slug = slugById.get(routineId)
+        if (!slug) {
+          unresolved[name] = (unresolved[name] ?? 0) + 1
+          return
+        }
+        row.routineSlug ??= slug
+        const day = typeof row.routineDayId === 'number' ? dayById.get(row.routineDayId) : undefined
+        if (day && day.routineId === routineId) row.dayIndex ??= day.dayIndex
+      })
+    }
+    if (Object.keys(unresolved).length > 0) {
+      await tx.table('meta').put({ key: 'migrationV23Unresolved', value: JSON.stringify(unresolved) })
     }
 
     const now = new Date().toISOString()
