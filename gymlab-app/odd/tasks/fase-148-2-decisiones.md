@@ -29,6 +29,11 @@
 - **B**: particionar por cuenta (base/namespace + outbox + cursor por `userId`). Costo L. Riesgo: duplicar 30 tablas antes de que exista sync.
 - **Recomendación**: **A** — sin outbox ni cursor, particionar es una migración total; bloquear + exportar reusa `exportBackup` (`src/data/backup.ts:64`).
 - **Bloquea**: 148.4, 148.6, 148.7 y toda F149.
+- **DECIDIDA (2026-12-11)** — diseño del usuario, factible tal cual: **una base local por cuenta** y **adopción al iniciar sesión**. Verbatim: «base por cuenta y adopcion al iniciar sesion … si no hay datos, se muestre la opcion de iniciar sesion, ya despues se podra usar sin conexion, como el modo que tiene steam … para las personas que si tienen datos, en lugar de enseñar el login … quiero que se muestre la app como tal pero en maspage pueda iniciar sesion, para que cuando lo haga se sincronicen los datos con la cuenta».
+  - **Sin datos de usuario** → pantalla de login primero; después offline estilo Steam (F149).
+  - **Con datos de usuario** (cohorte actual, <100) → la app abre normal; login desde «Más»; al iniciar sesión se ofrece adoptar los datos del dispositivo.
+  - **Condiciones**: (1) «tener datos» se mide con datos del usuario, nunca con filas del seed (148.3); (2) si la cuenta ya tiene datos de otro dispositivo, rige la elección de 148.6 (fusionar o conservar como copia exportable), nunca adopción automática; (3) el primer login requiere red: instalación nueva sin conexión → «conectate para crear tu cuenta»; (4) sigue vigente la ventana de C15 (solo lectura al día 91 sin cuenta), ajustable en 148.7.
+  - **Qué queda por dispositivo y no por cuenta**: idioma, tema, consentimiento de telemetría, versión del seed.
 
 ## C2 — FKs al seed vs `uid`
 - **En juego**: cómo referenciar rutinas y días del catálogo cuando su `uid` se regenera.
@@ -45,6 +50,8 @@
 - **A**: `uid` determinístico por singleton/clave. Costo S. Riesgo: mismo uid con contenido distinto; el conflicto igual necesita regla por clave.
 - **B**: aplicar por clave natural (`profile.id=1`, `activeProgram.id=1`, `meta.key`, `exerciseNotes.exerciseId`) e ignorar el uid en el wire. Costo S. Riesgo: el servidor necesita modo «singleton».
 - **Recomendación**: **B** — el uid de `activeProgram` no es estable por diseño y las otras tres ya se identifican por clave.
+- **Verificación del uid v7 (pregunta del usuario)**: el uid v7 de F147 existe, pero `backfillUidV7` (`src/data/migrations/backfillUidV7.ts:10`) recorre solo `SYNC_TABLES` (7 tablas); `activeProgram`, `meta` y `exerciseNotes` no tienen uid y `activeProgram` regenera identidad en cada activación (`activeProgramRepo.ts:12-16`).
+- **DECIDIDA (2026-12-11)** — el usuario delegó «la opcion mas escalable a futuro»: **clave natural para las filas únicas** (`profile.id=1`, `activeProgram.id=1`, `exerciseNotes.exerciseId`) y **`meta` partida en dos listas explícitas**: claves que sincronizan (allowlist, p. ej. el puntero del plan activo de C8) y claves del dispositivo que nunca viajan (idioma, tema, seed, consentimiento). Una clave nueva de `meta` no sincroniza hasta que se la agregue a la allowlist.
 - **Bloquea**: 148.5, 148.6.
 
 ## C4 — Tablas por día
