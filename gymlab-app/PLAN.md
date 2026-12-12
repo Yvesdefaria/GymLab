@@ -371,7 +371,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
   - **Dependencia diferida**: la publicación de la página web va con la alineación final de la web (F126).
   - **Aceptación**: después de borrar y sincronizar desde otro dispositivo, ningún dato reaparece; flujo in-app y URL verificados.
 
-- [ ] **148.9 — Identidad en telemetría (ex 100.3)** · *decidida: no implementar*
+- [x] **148.9 — Identidad en telemetría (ex 100.3)** · *decidida: no implementar* — **hecha 2026-12-12**: guarda `tests/unit/domain/telemetryIdentityGuard.test.ts` (falla si aparece `.identify(` o `.alias(` en `src/`; sin RED posible porque la regla ya se cumple, verificada con una mutación temporal que la hizo fallar).
   - **Decisión (C10)**: la telemetría sigue **pseudónima por dispositivo**; **no** se llama a `identify()`. El redactor ya limpia `$set`/`$set_once` (159.6) por si eso cambia.
   - **Única acción**: un test que falle si aparece una llamada a `posthog.identify` en `src/`, para que el cambio no entre por accidente. Reabrir solo con un análisis concreto que lo requiera, su consentimiento y la actualización de Data safety (F126).
 
