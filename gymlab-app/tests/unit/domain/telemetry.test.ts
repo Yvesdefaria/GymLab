@@ -215,8 +215,45 @@ describe('initTelemetry: call site real', () => {
       capture_performance: false,
       enable_heatmaps: true,
     })
-    // El redactor tiene que ir adjunto: sin él saldría el texto del usuario.
-    expect(typeof config.before_send).toBe('function')
+    // Config exacta en el call site: una clave de más también falla.
+    expect(Object.keys(config).sort()).toEqual(
+      [
+        'api_host',
+        'autocapture',
+        'before_send',
+        'capture_pageview',
+        'capture_performance',
+        'disable_session_recording',
+        'enable_heatmaps',
+      ],
+    )
+    // El redactor tiene que ir adjunto Y funcionar: una función vacía no alcanza.
+    const scrubbed = config.before_send({
+      event: 'screen_view',
+      properties: {
+        ph_keyword: 'peso muerto',
+        $session_entry_ph_keyword: 'sentadilla',
+        $initial_referrer: 'https://www.google.com/search?q=rutina',
+        keep: 1,
+      },
+    })
+    expect(scrubbed.properties).toEqual({
+      $initial_referrer: 'https://www.google.com/search',
+      keep: 1,
+    })
+    expect(JSON.stringify(scrubbed)).not.toMatch(/peso muerto|sentadilla|q=rutina/)
+  })
+
+  it('sin consentimiento no inicializa PostHog', async () => {
+    vi.resetModules()
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_POSTHOG_PROJECT_KEY', 'phc_test')
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://abc@example.invalid/1')
+    const init = vi.fn()
+    vi.doMock('posthog-js', () => ({ posthog: { init } }))
+    const { initTelemetry } = await import('@/lib/telemetry')
+    await initTelemetry(false)
+    expect(init).not.toHaveBeenCalled()
   })
 })
 
