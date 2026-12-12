@@ -81,6 +81,13 @@ describe('ensurePreMigrationSnapshot', () => {
     expect(await listSnapshots()).toHaveLength(1)
   })
 
+  it('dos arranques simultáneos guardan una sola copia del mismo salto', async () => {
+    await seedOld(22)
+    const outcomes = await Promise.all([ensurePreMigrationSnapshot(23), ensurePreMigrationSnapshot(23)])
+    expect([...outcomes].sort()).toEqual(['created', 'exists'])
+    expect(await listSnapshots()).toHaveLength(1)
+  })
+
   it('conserva solo las dos copias más recientes', async () => {
     await seedOld(22)
     await ensurePreMigrationSnapshot(23)

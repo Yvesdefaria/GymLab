@@ -21,7 +21,9 @@ export type SnapshotOutcome = 'none' | 'created' | 'exists' | 'failed'
 
 const openBackupDb = () => {
   const backup = new Dexie(BACKUP_DB_NAME)
-  backup.version(1).stores({ snapshots: '++id, createdAt' })
+  // La clave única por salto evita copias duplicadas entre pestañas y permite comprobar
+  // si ya existe con `count()`, sin deserializar las copias guardadas.
+  backup.version(1).stores({ snapshots: '++id, createdAt, &[fromVersion+toVersion]' })
   return backup
 }
 
@@ -39,10 +41,8 @@ export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise
 
     backup = openBackupDb()
     const snapshots = snapshotsOf(backup)
-    const existing = await snapshots.toArray()
-    if (existing.some((s) => s.fromVersion === fromVersion && s.toVersion === targetVersion)) {
-      return 'exists'
-    }
+    const jump = snapshots.where('[fromVersion+toVersion]').equals([fromVersion, targetVersion])
+    if ((await jump.count()) > 0) return 'exists'
 
     // Lectura consistente de todas las tablas en una sola transacción de solo lectura.
     const src = source
@@ -51,13 +51,19 @@ export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise
       for (const table of src.tables) tables[table.name] = await table.toArray()
     })
 
+    let duplicate = false
     await backup.transaction('rw', snapshots, async () => {
+      // Otra pestaña pudo guardar el mismo salto mientras copiábamos.
+      if ((await jump.count()) > 0) {
+        duplicate = true
+        return
+      }
       await snapshots.add({ fromVersion, toVersion: targetVersion, createdAt: new Date().toISOString(), tables })
       const ids = await snapshots.orderBy(':id').primaryKeys()
       const stale = ids.slice(0, Math.max(0, ids.length - MAX_SNAPSHOTS))
       if (stale.length > 0) await snapshots.bulkDelete(stale)
     })
-    return 'created'
+    return duplicate ? 'exists' : 'created'
   } catch {
     return 'failed'
   } finally {

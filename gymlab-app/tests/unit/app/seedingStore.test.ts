@@ -51,12 +51,12 @@ describe('seedingStore', () => {
     })
     const store = createSeedingStore(deps)
 
-    expect(store.getState()).toEqual({ booted: false, status: 'idle', error: null })
+    expect(store.getState()).toEqual({ booted: false, status: 'idle', error: null, blocked: false })
 
     await store.prepare()
 
     expect(calls).toEqual(['settings', 'language:en', 'seedVersion', 'profile'])
-    expect(store.getState()).toEqual({ booted: true, status: 'ready', error: null })
+    expect(store.getState()).toEqual({ booted: true, status: 'ready', error: null, blocked: false })
   })
 
   it('sin idioma guardado aplica el default del producto (inglés)', async () => {
@@ -93,7 +93,7 @@ describe('seedingStore', () => {
     await pending
 
     expect(calls).toEqual(['settings', 'language:es', 'seedVersion', 'reseed'])
-    expect(store.getState()).toEqual({ booted: true, status: 'ready', error: null })
+    expect(store.getState()).toEqual({ booted: true, status: 'ready', error: null, blocked: false })
   })
 
   it('error: queda recuperable con mensaje y retry vuelve a sembrar', async () => {
@@ -110,7 +110,7 @@ describe('seedingStore', () => {
     const store = createSeedingStore(deps)
 
     await store.prepare()
-    expect(store.getState()).toEqual({ booted: true, status: 'error', error: 'catálogo caído' })
+    expect(store.getState()).toEqual({ booted: true, status: 'error', error: 'catálogo caído', blocked: false })
     expect(logged).toHaveLength(1)
 
     store.retry()
@@ -132,7 +132,7 @@ describe('seedingStore', () => {
     const store = createSeedingStore(deps)
 
     await store.prepare()
-    expect(store.getState()).toEqual({ booted: true, status: 'error', error: 'ajustes caídos' })
+    expect(store.getState()).toEqual({ booted: true, status: 'error', error: 'ajustes caídos', blocked: false })
 
     store.retry()
     await vi.waitFor(() => expect(store.getState().status).toBe('ready'))
@@ -184,12 +184,12 @@ describe('seedingStore', () => {
     const store = createSeedingStore(deps)
     await store.prepare()
     expect(calls).toEqual(['snapshot'])
-    expect(store.getState()).toMatchObject({ booted: true, status: 'error' })
+    expect(store.getState()).toMatchObject({ booted: true, status: 'error', blocked: true })
     expect(store.getState().error).toBe(SNAPSHOT_FAILED_MESSAGE)
     outcome = 'created'
     store.retry()
     await store.prepare()
     expect(calls).toContain('settings')
-    expect(store.getState().status).toBe('ready')
+    expect(store.getState()).toMatchObject({ status: 'ready', blocked: false })
   })
 })

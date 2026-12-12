@@ -11,6 +11,9 @@ export interface SeedingState {
   booted: boolean
   status: SeedingStatus
   error: string | null
+  // F148.5 (a): la copia previa falló. Nada que lea Dexie puede montarse (abriría la
+  // base y correría la migración sin copia); el provider muestra solo el gate.
+  blocked: boolean
 }
 
 // Dependencias inyectables: el store queda puro y testeable sin Dexie ni React.
@@ -34,7 +37,7 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Error al cargar'
 
 export const createSeedingStore = (deps: SeedingDeps) => {
-  let state: SeedingState = { booted: false, status: 'idle', error: null }
+  let state: SeedingState = { booted: false, status: 'idle', error: null, blocked: false }
   let running: Promise<void> | null = null
   // Diferente de `state.booted`: el error publica `booted:true` para que el gate
   // muestre el mensaje, pero el arranque mínimo no quedó aplicado y el retry
@@ -53,8 +56,12 @@ export const createSeedingStore = (deps: SeedingDeps) => {
   // (evita el parpadeo de idioma al arrancar).
   const minimalBoot = async () => {
     if (!snapshotChecked) {
-      if ((await deps.ensureSnapshot()) === 'failed') throw new Error(SNAPSHOT_FAILED_MESSAGE)
+      if ((await deps.ensureSnapshot()) === 'failed') {
+        publish({ blocked: true })
+        throw new Error(SNAPSHOT_FAILED_MESSAGE)
+      }
       snapshotChecked = true
+      if (state.blocked) publish({ blocked: false })
     }
     const stored = await deps.loadSettings()
     await deps.applyLanguage(stored.language ?? 'en')
