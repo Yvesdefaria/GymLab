@@ -42,8 +42,11 @@ for (const name of SYNCABLE_TABLES) {
   table.hook('updating', (mods, _primKey, _obj, tx) => {
     // Las migraciones rellenan `updatedAt` con la fecha original del dato: no re-estampar.
     if (isMigration(tx)) return undefined
-    // Restauración: si la fila del backup trae su `updatedAt`, ese manda.
-    if (isRestore(tx) && 'updatedAt' in mods) return undefined
+    // Restauración: nunca re-estampa. La fila del backup trae su `updatedAt` (que manda)
+    // o conserva el que ya tenía; Dexie pasa solo el diff, así que un `updatedAt` igual
+    // no aparece en `mods`, y las migraciones de datos viejos dentro de la restauración
+    // (p. ej. notas de journal → workouts.notes) no deben hacer ganar a esas filas.
+    if (isRestore(tx)) return undefined
     const keys = Object.keys(mods)
     if (keys.length === 0 || keys.every((key) => key === 'uid')) return undefined
     return { ...mods, updatedAt: new Date().toISOString() }

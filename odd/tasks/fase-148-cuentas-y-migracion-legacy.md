@@ -66,3 +66,4 @@
 - **L28 (2026-12-12) — 148.5 (d) implementada.** Usuario: «bien, documenta y continua, dale». Slug/dayIndex por migración y en escrituras (repos), con RED de comportamiento. `CUSTOM_ID_BASE` al dominio para evitar el ciclo `routineRepo → db → migrations`.
 - **L29 (2026-12-12) — verificador de (d): sin bloqueantes.** Tests de bordes + snapshot id→slug del seed; follow-ups (transacción restringida, backup pre-v23 sin slug) anotados en PLAN.
 - **L30 (2026-12-12) — 148.5 (e) implementada.** Marca de transacción de restauración en los hooks de sync; RED observado (replace y merge pisaban `updatedAt`). Tombstones de lo ausente (resto de C5) quedan para F150.2.
+- **L31 (2026-12-12) — verificador de (e): sin bloqueantes.** Bordes corregidos (restauración nunca re-estampa en `updating`); tensión C5×C7 anotada para F150.2 (L7 de F150).
