@@ -19,6 +19,7 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
 - [ ] **Play App Signing, subida del AAB a testing interno y de la ficha** (`release/play-store/`) (F130).
 - [ ] **Segunda copia del keystore** fuera de KeePass (F130).
 - [ ] **Titular de la política** (nombre/razón social y NIF) en app y web (F126) — más urgente con cuentas (C13).
+- [ ] **Proyecto de Supabase en la región EU (Frankfurt)** (F148.4) — crear el proyecto y pasar URL + anon key como variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin esto no arranca el login.
 - [ ] **MFA en la cuenta de Cloudflare** (F131).
 - [ ] **DNSSEC** (F131): activar en Cloudflare **y** cargar el DS en DonDominio. Comprobado 2026-12-11: `gymlab.dev` no publica DS ni DNSKEY.
 - [ ] **Decidir** Bot Fight Mode y AI Labyrinth (F131).
@@ -251,33 +252,118 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO (2026-11-14): T1 hecha, T2 pendiente
+## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO: 148.1 y 148.2 hechas; 148.3 es la siguiente
 
-**Objetivo**: cuentas reales y migración de los usuarios existentes **sin perder un solo dato**, con ventana de tres meses y solo-lectura al final.
+**Objetivo**: cuentas reales y migración de los usuarios existentes **sin perder un solo dato**. Las instalaciones nuevas entran con cuenta; las existentes conservan sus datos y deciden cuándo guardarlos en una cuenta.
 
 **Origen (verbatim)**: «añadir en la app, tener un modo sin conexion pero asociado a una cuenta para que cuando haya internet se actualice los datos, por tanto puede usar la app sin conexion pero debe estar logueada en la app,la app debe tener un modo sin conexion como steam, al principio debe poder usarse sin registar pero pudiendo hacer login en mas, mas adelante sera obligatorio el login pero tendra modo sin coneixon»
 
-**Decisiones base**: las versiones anteriores a F148 permiten uso anónimo; en el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque y la cohorte legacy conserva el modo anónimo **solo** durante tres meses. Migración aditiva con backup previo/export disponible; adopción automática si la cuenta está vacía y elección explícita si ya tiene datos; al día 91 solo-lectura con explicación. Auditar las 30 tablas y cerrar C1–C14 antes de escribir código.
+**Leé antes de tocar nada** (en este orden):
+1. `odd/tasks/fase-148-2-decisiones.md` — **todas** las decisiones de diseño (C1–C14) con el dato duro del código. Es la fuente de verdad: si algo de esta fase parece contradecirla, gana ese documento y se avisa al usuario.
+2. `../odd/tasks/fase-148-cuentas-y-migracion-legacy.md` — specs S0–S10, tareas T1–T9 y Log (L1–L14).
+3. `../odd/tasks/fase-148-0-auditoria-tablas.md` — auditoría de las 29 tablas (la 30.ª es `achievementClaims`).
+4. `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md` — diseño original (D1–D8). Donde choque con C1–C14, **ganan C1–C14**.
 
-**Rollout confirmado por el usuario (C15)**: desde el release de F148, las instalaciones nuevas requieren cuenta desde el primer arranque; la cohorte legacy conserva el uso anónimo durante tres meses desde el corte. Registrar en el release la versión/fecha exacta y probar ambas cohortes.
+**Reglas que valen para toda la fase**:
+- **Nadie pierde datos.** Toda migración es aditiva, con export previo disponible y sin `clear()` de tablas de usuario fuera de un flujo confirmado.
+- **Riesgo alto (item 1: datos guardados)** en 148.3, 148.5, 148.6 y 148.8: cada una lleva su propio commit, `assess` con `escalate` item 1, review nativo y verificador independiente. Nunca juntar dos de ellas en un candidato.
+- **TDD obligatorio**: RED observado antes de cada cambio de comportamiento (`AGENTS.md`). Las migraciones se prueban con una base real de la versión anterior abierta con fake-indexeddb.
+- **`brainstorming` + aprobación del usuario** antes de implementar cualquier UI nueva (login, prompt de adopción, solo lectura). Las decisiones visuales se muestran con mockups en el navegador.
+- **El prompt de cuenta nunca aparece durante un entrenamiento** (S7): cualquier aviso espera a que `useActiveSession` no tenga sesión activa.
+- **Probar en el emulador** todo lo que toque arranque, rutas o nativo (incluida al menos una ruta multi-segmento).
 
-**Depende de**: 147 (cerrada 2026-12-06). **Supersede**: Fase 133.
+**Decisiones de diseño ya cerradas (resumen; detalle en el dossier)**:
 
-**Doc**: `../odd/tasks/fase-148-cuentas-y-migracion-legacy.md`
+| # | Decisión | Qué implica para el código |
+|---|---|---|
+| C1 | **Base local por cuenta + adopción al iniciar sesión** *(yo recomendé: bloquear el cambio de cuenta; se eligió el diseño del usuario, factible)* | Una base Dexie por cuenta (`GymLabDB__<userId>`); la base anónima actual (`GymLabDB`) queda intacta hasta que el usuario adopta. Cambiar de cuenta abre otra base. |
+| C2 | Seed por `slug` + `dayIndex`; `uid` solo para filas del usuario *(recomendada)* | Las referencias a rutinas/días del catálogo viajan por `slug`+`dayIndex`; al fusionar se remapean las FK numéricas. |
+| C3 | Filas únicas por **clave natural**; `meta` partida *(recomendada)* | `profile.id=1`, `activeProgram.id=1`, `exerciseNotes.exerciseId`; `meta` con allowlist sincronizable y claves del dispositivo que nunca viajan. |
+| C4 | **Gana la última escritura del día** *(recomendada)* | `dailySteps`, `bodyWeight`, `bodyMeasurements`, `skinfolds`: una fila por día. `mealEntries` fuera (varias por día son hechos). |
+| C5 | **La copia manda** al restaurar *(recomendada)* | Restaurar = diff + upserts + tombstones de lo ausente; confirmación destructiva y export previo automático. |
+| C7 | **Gana lo más reciente** entre borrado y edición *(yo recomendé: el borrado gana siempre; el usuario eligió esta conociendo el riesgo del reloj)* | Hora del dispositivo, recortada por el servidor si viene del futuro; empate → borrado. |
+| C6 | Cursor por **número de revisión del servidor** *(recomendada)* | El cliente avanza el cursor solo con el pull; no depende de relojes. (Aplica en F150.) |
+| C8 | **Puntero único** al plan activo *(recomendada)* | `isActive` se deriva del puntero (clave sincronizable de `meta`). (Aplica en F150.) |
+| C10 | Telemetría **pseudónima** *(recomendada)* | **No** se llama a `identify()`. |
+| C14 | Borrado: **página web + app** *(recomendada)* | Edge Function `delete-account`; la página web se publica con la alineación final de la web. |
+| Extra | `achievementClaims` **sincroniza** por `claimKey` *(recomendada)* | Entra a la lista de tablas que viajan. |
+| C15 | Rollout | Instalación nueva → cuenta desde el primer arranque. Cohorte legacy → anónima hasta 3 meses después del corte; al día 91, solo lectura (ajustable en 148.7). |
+
+**Pendientes de decisión** (no implementar lo que dependa de ellas): **C13** (titular de la política: nombre/razón social y NIF, dato del owner; va con la política al final) y **C9** (compra anónima; se decide con M4).
+
+**Depende de**: 147 (cerrada 2026-12-06). **Supersede**: Fase 133. **Doc**: `../odd/tasks/fase-148-cuentas-y-migracion-legacy.md`.
 
 ### Tareas
 
-- [x] **148.1 — Auditoría de las 29 tablas** — hecha 2026-11-14 (la 30.ª, `achievementClaims`, queda para 148.2); evidencia en `COMPLETED.md`.
-- [x] **148.2 — Cerrar C1–C14 (2026-12-11)** — decisiones registradas con su evidencia en `odd/tasks/fase-148-2-decisiones.md` y en el Log de `../odd/tasks/fase-148-cuentas-y-migracion-legacy.md` (L11–L14). Resumen: base local **por cuenta** con adopción al iniciar sesión (sin datos → login primero; con datos → app normal y login en «Más»); seed por `slug`+día; singletons por clave natural y `meta` partida en allowlist; LWW por día; la copia manda al restaurar; **gana lo más reciente** entre borrado y edición (hora del dispositivo, recortada si viene del futuro); cursor por revisión del servidor; puntero único al plan activo; telemetría **pseudónima**; logros sincronizados por `claimKey`; borrado por página web + app. **Pendientes**: C13 (titular, dato del owner) y C9 (diferida hasta M4).
-- [ ] **148.3 — Detección legacy/nueva**: no usar la mera existencia de filas como detector, porque el seed crea ejercicios y rutinas en una instalación nueva. Detectar la cohorte antes del seed o distinguir filas de usuario de filas sembradas con un marcador fiable. Aplicar C15: desde el release F148, las instalaciones nuevas requieren cuenta; la cohorte legacy mantiene acceso anónimo tres meses desde el corte. Probar base limpia después del seed y base legacy con datos reales; ninguna debe clasificarse como legacy por filas de catálogo.
-- [ ] **148.4 — Auth**: Supabase EU, Google/Apple/magic-link, sesión persistida en almacenamiento seguro. **Región (ex 100.6)**: crear el proyecto en Supabase EU (Frankfurt) y comprobar que la app apunta a esa región antes de actualizar la política (F126); no declararla implementada sin el proyecto activo como evidencia.
-- [ ] **148.5 — Migración sin pérdida**: backup previo exportable, export siempre disponible y migración aditiva a **v23** (la v21 es de F147 y la v22 de F158: `achievementClaims`).
-- [ ] **148.6 — Adopción**: cuenta vacía → adopción automática; cuenta con datos → elegir entre fusionar por `uid` o conservar lo local como copia exportada. Antes de habilitar merge, mapear cada FK numérica local al padre ya fusionado y remapear las relaciones en una transacción. Probar dos bases con ids numéricos coincidentes pero `uid` distintos, incluyendo `workoutSets→workouts`, `routineDays→routines` y `routineItems→routineDays`; no debe haber huérfanos, cruces entre usuarios ni pérdida de filas. Si una relación no puede remapearse sin pérdida, detener el merge automático y usar la opción explícita de conservar/exportar.
-- [ ] **148.7 — Ventana y cierre**: tres meses con recordatorios; al día 91, solo-lectura con un mensaje que explique el motivo y la salida. El prompt nunca aparece en medio de un entrenamiento.
-- [ ] **148.8 — Borrado de cuenta end-to-end (incluye ex 100.4)**: borrar datos locales y remotos, revocar/invalidar la sesión y retirar la identidad/contexto de PostHog y Sentry. Coordinar tombstones con F150.2 y publicar la URL web de eliminación para Play. Probar que una sincronización posterior no resucita registros borrados; no declarar el borrado terminado hasta verificar el flujo in-app y la URL.
-- [ ] **148.9 — Identidad en telemetría (ex 100.3)**: implementar **solo** la decisión C10 de 148.2 — vincular `distinct_id` a `user.id` (`identify` al loguear, `reset` al cerrar sesión o borrar la cuenta) o mantenerlo pseudónimo por dispositivo. El gate de consentimiento no cambia (sin opt-in no sale nada). Si se vincula, actualizar política y Data safety («vinculado a la identidad») en F126 antes del release.
+- [x] **148.1 — Auditoría de las 29 tablas** — hecha 2026-11-14 (la 30.ª, `achievementClaims`, quedó para 148.2); evidencia en `COMPLETED.md`.
+- [x] **148.2 — Cerrar C1–C14** — hecha 2026-12-11. Decisiones con evidencia en `odd/tasks/fase-148-2-decisiones.md` y en el Log de F148 (L11–L14). Pendientes: C13 (dato del owner) y C9 (hasta M4).
 
-### Decisiones abiertas C1–C14 (se cierran en 148.2; origen: F133, archivada en `COMPLETED.md`)
+- [ ] **148.3 — Detección de cohorte: ¿instalación nueva o con datos del usuario?** · *Riesgo alto (item 1)* · *requiere `brainstorming` + aprobación del diseño antes de implementar*
+  - **Para qué**: decidir en el primer arranque del release F148 qué ve cada usuario (C1): **sin datos** → pantalla de login; **con datos** → la app normal con el login en «Más».
+  - **Trampa conocida**: no se puede contar filas, porque el seed (`src/data/seed/reseeder.ts:65-67`) siembra ejercicios y rutinas en **cualquier** instalación nueva.
+  - **Subtareas**:
+    1. Definir en `src/domain/` una función pura `hasUserData(snapshot)` que mire **solo** tablas de usuario: `workouts`, `workoutSets`, `dailySteps`, `bodyWeight`, `bodyMeasurements`, `skinfolds`, `mealEntries`, `progressPhotos`, `sessionJournals`, `exerciseNotes`, rutinas **custom** (`id >= CUSTOM_ID_BASE`, `routineRepo.ts:10`), `periodizationPlans`, `achievementClaims` sin origen legacy, y `profile` **solo si fue editado** (definir qué cuenta como editado en el diseño).
+    2. Repo/hook que arme ese snapshot con conteos baratos (`count()`, nunca cargar tablas enteras).
+    3. Persistir la cohorte una sola vez en `meta` (clave **del dispositivo**, no sincroniza: `accountCohort = 'new' | 'legacy'` + `cohortDecidedAt`), para que no cambie si después el usuario borra datos.
+    4. Registrar la fecha de corte de C15 (versión del release F148) como constante, para calcular la ventana de 148.7.
+  - **Tests (RED primero)**: base limpia **después** del seed → `new`; base con 1 entreno → `legacy`; base con solo rutina custom → `legacy`; base con solo perfil por defecto → `new`; la cohorte guardada no cambia al borrar datos; conteos sobre tablas grandes no cargan filas.
+  - **Aceptación**: ninguna instalación nueva se clasifica como legacy por el catálogo, y ningún usuario con datos ve el muro de login.
+
+- [ ] **148.4 — Auth con Supabase EU** · *Riesgo alto (item 2: credenciales/sesión)* · *requiere acción del owner*
+  - **Bloqueo del owner**: crear el proyecto de Supabase en la región **EU (Frankfurt)** y pasar URL + anon key por variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin eso la tarea no arranca.
+  - **Subtareas**:
+    1. Cliente Supabase detrás de una interfaz de repositorio (`src/data/repositories/authRepo.ts`), siguiendo la regla de capas de `AGENTS.md`: la UI no importa Supabase directo.
+    2. Proveedores: Google, Apple (iOS se publicará) y magic link por email.
+    3. Sesión persistida en almacenamiento seguro (Keychain/Keystore vía plugin de Capacitor; en web, almacenamiento del SDK). El refresh token **nunca** en IndexedDB en claro.
+    4. Abrir la base de la cuenta (C1): `createDb(name)` con `GymLabDB__<userId>`. Hoy `db` es un singleton (`src/data/repositories/dexie/db.ts`) que importan los repos: el diseño debe resolver el cambio de base (la opción más simple es recargar la app al cambiar de cuenta).
+    5. **Región (ex 100.6)**: verificar que la app apunta al proyecto EU antes de actualizar la política (F126). No declarar la región sin el proyecto activo como evidencia.
+  - **Tests**: interfaz con un fake; login → abre `GymLabDB__<id>`; logout → vuelve a la anónima sin borrar nada; credenciales nunca en logs ni telemetría.
+  - **Aceptación**: login y logout funcionan en web y en el emulador, y la base de cada cuenta queda aislada.
+
+- [ ] **148.5 — Migración v23 sin pérdida** · *Riesgo alto (item 1)*
+  - **Contexto**: v21 = F147 (`backfillUidV7`), v22 = F158 (`achievementClaims`). La siguiente es **v23** (`migrations.ts`).
+  - **Subtareas**:
+    1. **Backup previo automático** antes de migrar, descargable desde Ajustes (reusa `exportBackup`, `src/data/backup.ts:64`).
+    2. `uid` v7 en las tablas de usuario que todavía no lo tienen y que van a sincronizar; **no** en singletons (C3) ni en el catálogo (C2).
+    3. Sumar `achievementClaims` a la lista de tablas que viajan (decisión extra) — ojo: `backfillUidV7` recorre `SYNC_TABLES`, así que la lista nueva debe ser una constante aparte o un backfill propio de v23.
+    4. **C4**: normalizar una fila por día en `bodyWeight`, `bodyMeasurements` y `skinfolds` (hoy no tienen índice único). Si una base existente tiene dos filas el mismo día, conservar la más reciente y guardar las otras en el export previo; nunca borrar en silencio.
+    5. **C3**: preparar la allowlist de `meta` sincronizable (constante en `domain/`, con test).
+    6. **C2**: guardar `slug` + `dayIndex` junto a las FK de entrenos/programa que apuntan al catálogo, para poder remapear después.
+    7. **C5**: el hook `creating` (`syncHooks.ts:11-13`) debe respetar un `updatedAt` provisto (hoy lo pisa), requisito para restaurar sin falsear fechas.
+  - **Tests (RED primero)**: abrir una base v22 real con datos y migrar → mismas filas, mismas relaciones, cero pérdidas; duplicados por día resueltos según C4 con el resto en el export; migrar dos veces es idempotente; el backup previo se puede importar.
+  - **Aceptación**: la suite de migraciones existente sigue verde y ningún dato del usuario cambia salvo lo descrito.
+
+- [ ] **148.6 — Adopción al iniciar sesión** · *Riesgo alto (item 1)* · *requiere `brainstorming` + mockups*
+  - **Flujo (C1)**: al iniciar sesión desde «Más» con datos en la base anónima:
+    - **Cuenta vacía** → preguntar «¿Guardar los datos de este teléfono en tu cuenta?». Si acepta, los datos pasan a `GymLabDB__<userId>` y desde ahí pertenecen a esa cuenta.
+    - **Cuenta con datos** (de otro dispositivo) → nunca adopción automática: elegir entre **fusionar** o **conservar lo local como copia exportada**.
+  - **Subtareas**:
+    1. Copia transaccional de la base anónima a la de la cuenta, con verificación de conteos antes de marcar la adopción como hecha.
+    2. **Remapeo de FK** (C2): mapear cada FK numérica local al padre ya fusionado en una sola transacción (`workoutSets→workouts`, `routineDays→routines`, `routineItems→routineDays`, `sessionJournals→workouts`).
+    3. Si una relación no puede remapearse sin pérdida, **detener la fusión** y ofrecer conservar/exportar.
+    4. Después de adoptar, la base anónima queda vacía o se elimina (decidir en el diseño), y cambiar de cuenta no vuelve a mezclar datos.
+  - **Tests**: dos bases con ids numéricos que coinciden y `uid` distintos; sin huérfanos, sin cruces entre usuarios y sin pérdida de filas; adopción interrumpida a la mitad no deja datos a medias.
+  - **Aceptación**: cada cuenta ve solo lo suyo y lo adoptado conserva todas sus relaciones.
+
+- [ ] **148.7 — Ventana legacy y solo lectura** · *requiere `brainstorming` + mockups del aviso*
+  - **Regla (C15)**: la cohorte legacy usa la app sin cuenta hasta 3 meses después del corte, con recordatorios; al día 91, solo lectura con un mensaje que explique el motivo y la salida (iniciar sesión o exportar).
+  - **Subtareas**: cálculo puro de la ventana en `domain/` a partir de `cohortDecidedAt` y la fecha de corte; recordatorios espaciados; modo solo lectura que bloquee escrituras sin ocultar datos; export siempre disponible.
+  - **Restricciones**: nunca durante un entrenamiento (S7); el texto explica que Android no respalda los datos de la app (C12).
+  - **Tests**: bordes del día 90/91, cambio de zona horaria y cohorte `new` que nunca ve la ventana.
+
+- [ ] **148.8 — Borrado de cuenta end-to-end (incluye ex 100.4)** · *Riesgo alto (item 1)*
+  - **Decisión (C14)**: página web propia que borra de verdad + el mismo borrado dentro de la app, vía Edge Function `delete-account` con service role.
+  - **Subtareas**: borrado local (base de la cuenta) y remoto; revocar la sesión; tombstones coordinados con 150.2 para que nada resucite (C7 con empate → borrado); retirar contexto de PostHog/Sentry (con C10 no hay identidad vinculada, pero se borra el `distinct_id` local).
+  - **Dependencia diferida**: la publicación de la página web va con la alineación final de la web (F126).
+  - **Aceptación**: después de borrar y sincronizar desde otro dispositivo, ningún dato reaparece; flujo in-app y URL verificados.
+
+- [ ] **148.9 — Identidad en telemetría (ex 100.3)** · *decidida: no implementar*
+  - **Decisión (C10)**: la telemetría sigue **pseudónima por dispositivo**; **no** se llama a `identify()`. El redactor ya limpia `$set`/`$set_once` (159.6) por si eso cambia.
+  - **Única acción**: un test que falle si aparece una llamada a `posthog.identify` en `src/`, para que el cambio no entre por accidente. Reabrir solo con un análisis concreto que lo requiera, su consentimiento y la actualización de Data safety (F126).
+
+### Decisiones C1–C14 (registro histórico)
+
+La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fase-148-2-decisiones.md`. El texto original de los conflictos (heredado de F133) queda abajo como contexto.
 
 - **C1 — Cambio de cuenta en el mismo dispositivo**: la spec conserva lo local al hacer logout (S8) y sube todo en el primer login (S6). Entrar con otra cuenta subiría los datos de A a B, y el cursor de A saltearía los de B. Decidir: particionar Dexie/outbox/cursor por cuenta, o bloquear el cambio hasta borrar lo local.
 - **C2 — FKs al seed**: `workoutSets.workoutId`, `routineDays.routineId`, `routineItems.routineDayId` y `sessionJournals.workoutId` son ids numéricos locales; `workouts.routineId`/`routineDayId` y `activeProgram.routineId` apuntan a rutinas del seed, que no viajan y cuyo `uid` se regenera en cada `SEED_VERSION`. Decidir: traducir todo a uid o usar `slug` + `dayIndex` para el seed.
@@ -296,40 +382,73 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 
 ---
 
-## Fase 149 — Modo sin conexión estilo Steam — PLANIFICADA (2026-11-13)
+## Fase 149 — Modo sin conexión estilo Steam — PLANIFICADA
 
-**Objetivo**: app completa sin red después de un login online, con revalidación diferida y cola de salida que se vacía sola.
+**Objetivo**: después del primer login (con red), la app funciona completa sin conexión; los cambios quedan en cola y se suben solos cuando vuelve la red.
 
-**Decisiones**: login online una vez; revalidación cada 30 días con aviso a los 7; escritura offline limitada a entrenos terminados (append-only, sin editar rutinas); outbox con `pending`/`sent`/`failed`; refresh token en almacenamiento seguro (Keychain/Keystore).
+**Leé antes**: `../odd/tasks/fase-149-offline-real.md` (specs y Log) y las decisiones C1, C5 y C7 de `odd/tasks/fase-148-2-decisiones.md`.
 
-**Depende de**: cerrar F148.2–148.5 y tener sesión/token persistidos de forma segura en 148.4. **Doc**: `../odd/tasks/fase-149-offline-real.md`. No empezar el flujo offline antes de aprobar el gate de cuenta y la detección legacy/nueva.
+**Decisiones vigentes**: login online una sola vez (el primer login **requiere red**; una instalación nueva sin conexión ve «conectate para crear tu cuenta»); revalidación de la sesión cada 30 días con aviso a los 7; outbox persistida con `pending`/`sent`/`failed`; refresh token en Keychain/Keystore.
+
+**⚠ Decisión a confirmar antes de implementar 149.3** — la spec original (S3, L4 de 2026-11-13) limita la escritura offline a **entrenos terminados** y prohíbe editar rutinas sin red. Hoy la app es local-first y todo se edita sin conexión; con C1 (base por cuenta) y C7 (gana lo más reciente) ese recorte ya no hace falta para evitar conflictos, y aplicarlo sería una regresión. Opciones:
+- **Escritura offline completa** *(recomendada)*: todo lo que hoy se edita sin red se sigue editando; cada cambio va a la outbox y los conflictos los resuelve C7.
+- Mantener el recorte original: solo entrenos terminados offline; rutinas y demás requieren red.
+
+**Depende de**: 148.3, 148.4 y 148.5 terminadas (gate de cuenta, sesión segura y v23). **Doc**: `../odd/tasks/fase-149-offline-real.md`.
 
 ### Tareas
 
-- [ ] **149.1 — Gate de arranque**: con sesión local válida, la app abre sin red.
-- [ ] **149.2 — Revalidación**: ventana de 30 días, aviso a los 7 y flujo de reconexión.
-- [ ] **149.3 — Escritura offline**: registrar entrenos terminados sin red (append-only), con RED previo. Editar rutinas offline queda fuera de alcance.
-- [ ] **149.4 — Outbox**: `pending`/`sent`/`failed` persistida, reintento acotado, nada se descarta en silencio.
-- [ ] **149.5 — Listener de conectividad**: transición de modo automática que no interrumpe un entreno en curso.
-- [ ] **149.6 — Token**: refresh token en Keychain/Keystore y validación local por expiración.
+- [ ] **149.1 — Gate de arranque**: con sesión local válida, la app abre sin red y usa la base de la cuenta (C1). Sin sesión: cohorte `new` → login; cohorte `legacy` → app normal (148.3).
+  - **Tests**: arranque sin red con sesión válida, con sesión vencida y sin sesión; cada cohorte ve lo que corresponde.
+- [ ] **149.2 — Revalidación**: ventana de 30 días desde la última validación online, aviso a los 7 días y flujo de reconexión que no borra nada. Vencida la ventana sin red, la app queda en solo lectura (nunca pierde datos).
+  - **Tests**: bordes 23/30 días, cambio de zona horaria, revalidación exitosa que reinicia la ventana.
+- [ ] **149.3 — Escritura offline** *(depende de la decisión de arriba)*: con la opción recomendada, toda escritura local va a la outbox con su hora de dispositivo (C7). RED previo por cada tipo de escritura que entre.
+- [ ] **149.4 — Outbox**: tabla persistida por cuenta con `pending`/`sent`/`failed`, reintento con backoff acotado y **nada se descarta en silencio** (un `failed` definitivo queda visible en Ajustes con opción de exportar).
+  - **Tests**: corte de red a mitad de un envío, reintento idempotente, orden de envío estable.
+- [ ] **149.5 — Listener de conectividad**: transición automática offline ↔ online que **nunca interrumpe un entreno en curso** (S7) y dispara el sync de 150.3.
+- [ ] **149.6 — Token**: refresh token en Keychain/Keystore (plugin de Capacitor) y validación local por expiración; nunca en IndexedDB en claro. *Riesgo alto (item 2).*
 
 ---
 
-## Fase 150 — Sincronización multi-dispositivo — PLANIFICADA (2026-11-13)
+## Fase 150 — Sincronización multi-dispositivo — PLANIFICADA
 
 **Objetivo**: dos dispositivos con la misma cuenta convergen sin pérdida y sin pedirle al usuario que resuelva conflictos que no existen.
 
-**Decisiones**: LWW con `updated_at` asignado por el servidor; `client_updated_at` guardado aparte y usado solo para mostrar; tombstones para borrados; push/pull con cursor; cierre con prueba de dos dispositivos reales.
+**Leé antes**: `../odd/tasks/fase-150-sync-multidispositivo.md` (S1–S6, Log L1–L6) y C2–C8 de `odd/tasks/fase-148-2-decisiones.md`.
 
-**Depende de**: 147 (cerrada), 149 y los contratos de merge/borrado de 148.6/148.8. **Doc**: `../odd/tasks/fase-150-sync-multidispositivo.md`.
+**Decisiones vigentes (actualizadas con F148.2)**:
+
+| Tema | Regla | Decisión |
+|---|---|---|
+| Conflictos entre ediciones y borrados | **Gana lo más reciente según la hora del dispositivo** (`client_updated_at` / `deletedAt`), recortada por el servidor si viene del futuro; empate → borrado | C7 *(yo recomendé: el borrado gana siempre)* |
+| Cursor de descarga | **Número de revisión asignado por el servidor** en cada insert **y** update; el cliente avanza el cursor solo con el pull | C6 *(recomendada)* |
+| Filas únicas | Por clave natural; `meta` solo con las claves de la allowlist | C3 *(recomendada)* |
+| Datos por día | Una fila por día, gana la última escritura (pasos, peso, medidas, pliegues; comidas fuera) | C4 *(recomendada)* |
+| Catálogo | Referencias por `slug` + `dayIndex`, remapeo al aplicar el pull | C2 *(recomendada)* |
+| Plan activo | Puntero único en `meta` (allowlist) | C8 *(recomendada)* |
+| Restaurar copia | La copia manda: upserts + tombstones de lo ausente | C5 *(recomendada)* |
+| Logros | `achievementClaims` viaja por `claimKey` | Extra *(recomendada)* |
+
+**⚠ Cambio respecto de la planificación original**: 150.1 decía que `updated_at` del servidor resolvía los conflictos. Con C7 eso cambia: **la hora del servidor queda solo para el cursor**; los conflictos se resuelven con la hora del dispositivo recortada.
+
+**Depende de**: 147 (cerrada), F149 y los contratos de 148.5, 148.6 y 148.8. **Doc**: `../odd/tasks/fase-150-sync-multidispositivo.md`.
 
 ### Tareas
 
-- [ ] **150.1 — Contrato de escritura**: `updated_at` lo asigna el servidor; `client_updated_at` queda local y solo informa.
-- [ ] **150.2 — Tombstones (incluye ex 100.4)**: borrados que se propagan como marca, con test de no-resurrección; cubre el borrado a pedido junto con 148.8.
-- [ ] **150.3 — Push/pull con cursor**: subida de la outbox y bajada desde el último cursor, idempotente por `uid`. **Cuándo se sincroniza (ex 100.2, nota de prueba #5: «sincronizar los datos de usuario con Supabase manualmente o por periodo»)**: automático al reconectar (listener de 149.5) y periódico con la app abierta, más un botón «Sincronizar ahora» en Ajustes con estado visible (pendientes / última sincronización / error). Ningún disparador interrumpe un entreno en curso.
-- [ ] **150.4 — Colisiones**: resolución por `uid`; solo ante colisión real se ofrece el flujo de elección de 148.6.
-- [ ] **150.5 — Prueba de dos dispositivos**: ambos offline, ambos escriben y reconectan; comparar la misma proyección normalizada de datos de usuario sincronizados por `uid` y sus relaciones. Excluir `client_updated_at`, ids locales, cursores, outbox y estado propio del dispositivo; no exigir igualdad byte a byte de las bases Dexie. Verificar además que no queden FKs huérfanas ni tombstones que resuciten.
+- [ ] **150.1 — Contrato de escritura** · *Riesgo alto (item 1)*
+  - Cada fila sincronizable lleva `uid`, `client_updated_at` (hora del dispositivo) y, en borrados, `deletedAt`.
+  - El servidor **recorta** cualquier hora futura a su propia hora (guarda de reloj adelantado) y asigna `revision` en cada insert **y** update (trigger o RPC; el default `nextval` de la spec solo cubre INSERT, `cuentas-sync-design.md:157`).
+  - **Tests**: reloj adelantado recortado; update genera revisión nueva; empate borrado/edición → gana el borrado.
+- [ ] **150.2 — Tombstones (incluye ex 100.4)** · *Riesgo alto (item 1)*
+  - Borrados como marca propagada; `clear()` de Dexie **no** dispara `deleting`, así que los borrados masivos (reset, restore) generan tombstones explícitos (C5).
+  - Test de **no resurrección**: borrado en A + edición vieja en B → gana lo más reciente según C7, y un borrado nunca reaparece por un reloj atrasado.
+  - Cubre el borrado de cuenta junto con 148.8.
+- [ ] **150.3 — Push/pull con cursor**
+  - Subida de la outbox y bajada desde la última `revision` (C6), idempotente por `uid` (y por clave natural en singletons, C3).
+  - **Cuándo se sincroniza (ex 100.2, nota de prueba #5: «sincronizar los datos de usuario con Supabase manualmente o por periodo»)**: al reconectar (listener de 149.5), periódico con la app abierta y botón «Sincronizar ahora» en Ajustes con estado visible (pendientes / última sincronización / error). Nunca interrumpe un entreno.
+  - Al aplicar el pull, remapear referencias al catálogo por `slug` + `dayIndex` (C2).
+- [ ] **150.4 — Colisiones**: resolución automática por las reglas de la tabla; solo ante una colisión real que no cubra ninguna regla se ofrece el flujo de elección de 148.6.
+- [ ] **150.5 — Prueba de dos dispositivos**: ambos offline, ambos escriben (incluido un borrado contra una edición) y reconectan. Comparar la misma proyección normalizada de datos de usuario por `uid`/clave natural y sus relaciones. Excluir `client_updated_at`, ids locales, cursores, outbox y estado propio del dispositivo; no exigir igualdad byte a byte de las bases Dexie. Verificar además que no queden FKs huérfanas ni tombstones que resuciten.
 
 ---
 
