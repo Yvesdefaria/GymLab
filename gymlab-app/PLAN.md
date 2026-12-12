@@ -333,6 +333,9 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
     5. **(e) Restaurar sin falsear fechas (C5)**: el hook `creating` solo respeta `updatedAt` dentro de una restauración marcada.
     6. **(f) `meta` partida (C3)**: `SYNCED_META_KEYS` / `DEVICE_META_KEYS` con test de clasificación.
   - **Cierre**: e2e de upgrade desde v22 y upgrade real del APK con datos en el emulador.
+  - **Prueba en dispositivo físico (decidida 2026-12-12)** — Realme RMX5085 (`49IRZTYHUSDYLVZT`) con **los datos reales del usuario**. Estado leído (solo lectura, `dumpsys package com.gymlab.app`): `1.0.0` (versionCode 1), build release no debuggable firmado con `gymlab-release.jks`, instalado por adb, última actualización 2026-12-07 10:30 → casi seguro base v22, así que la copia solo se probará con v23. Reglas del usuario: «solo puedes usar la app, cuidado con romper o descontrolar el dispositivo, si necesitas algo concreto pregunta antes».
+    1. **Primero en emulador**: el usuario exporta un backup desde la app del teléfono (Ajustes › Datos); se importa en el emulador con la app v22 y se prueba ahí el salto a v23 (copia creada, datos intactos, fila en Ajustes).
+    2. **Recién si sale bien, el teléfono**: el agente genera el APK release con la configuración de firma existente (sin ver ni copiar contraseñas; si falta algo, pregunta) e instala **encima** con `adb install -r`, previo OK explícito. **Nunca** desinstalar, `pm clear` ni tocar datos de la app fuera de su UI.
 
 - [ ] **148.6 — Adopción al iniciar sesión** · *Riesgo alto (item 1)* · *requiere `brainstorming` + mockups*
   - **Flujo (C1)**: al iniciar sesión desde «Más» con datos en la base anónima:
