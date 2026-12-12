@@ -9,7 +9,7 @@ import { NEW_SYNCABLE_TABLES, SYNCABLE_TABLES } from '@/domain/syncableTables'
 
 const DB_NAME = 'GymLabDB'
 
-// Índices vigentes en v22 de las tablas que v23 toca (migrations.ts, bloque v17).
+// Índices vigentes en v22 de las tablas que v23 toca (migrations.ts, última declaración: v15).
 const V22_STORES: Record<string, string> = {
   dailySteps: 'id, &localDate',
   bodyMeasurements: 'id, localDate',

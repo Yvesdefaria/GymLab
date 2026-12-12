@@ -4,7 +4,7 @@
 // (`activeProgram`, `exerciseNotes`, `meta`; C3), el catálogo sembrado (C2), `prs` (se
 // reconstruye) y lo social (función no activa).
 
-// Las 7 originales (F133/F144.7); se repiten acá para que el dominio no dependa de Dexie.
+// Las 7 originales (F133/F144.7). Fuente única: `schema.SYNC_TABLES` la reexporta.
 export const ORIGINAL_SYNC_TABLES = [
   'workouts',
   'workoutSets',

@@ -176,6 +176,9 @@ export type BodyZone =
 
 // Registro de medidas por zonas corporales (solo las zonas medidas ese día, en cm).
 export interface BodyMeasurementEntry {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   localDate: string
   values: Partial<Record<BodyZone, number>>
@@ -195,6 +198,9 @@ export type SkinfoldSite =
 
 // Registro de pliegues cutáneos con los datos necesarios para Jackson-Pollock (sexo, edad y peso opcional).
 export interface SkinfoldEntry {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   localDate: string
   sex: Sex
@@ -212,6 +218,9 @@ export interface ExerciseNote {
 
 // Registro de bitácora post-entreno: energía, sueño, ánimo y dolor tras cada sesión.
 export interface SessionJournalEntry {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   workoutId: number
   energy: 1 | 2 | 3 | 4 | 5
@@ -223,6 +232,9 @@ export interface SessionJournalEntry {
 
 // Resultado de un test de benchmark: fuerza máxima estimada en ejercicios compuestos.
 export interface BenchmarkResult {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   exercise: 'sentadilla' | 'banca' | 'peso_muerto' | 'press_militar'
   weightKg: number
@@ -234,6 +246,9 @@ export interface BenchmarkResult {
 
 // Alimento con información nutricional por 100g.
 export interface FoodItem {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   name: string
   foodKey: string
@@ -262,6 +277,9 @@ export type MealType = 'desayuno' | 'almuerzo' | 'cena' | 'snack'
 
 // Registro de comida diaria.
 export interface MealEntry {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   localDate: string
   mealType: MealType
@@ -272,6 +290,9 @@ export interface MealEntry {
 
 // Suplemento: tracking de suplementos comunes con dosis y frecuencia.
 export interface SupplementEntry {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   name: string
   dose: string
@@ -287,6 +308,9 @@ export type StepSource = 'manual' | 'phone' | 'watch'
 
 // Registro diario de pasos: una fila por día (localDate única, upsert por fecha).
 export interface DailyStepsEntry {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   localDate: string
   steps: number
@@ -453,6 +477,9 @@ export interface ProgressPhotoEntry {
 
 // Templates de sesión rápida (custom del usuario).
 export interface WorkoutTemplate {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   name: string
   description: string
@@ -465,6 +492,9 @@ export interface WorkoutTemplate {
 
 // Plan de periodización guardado en Dexie.
 export interface PeriodizationPlanRow {
+  // F148.5 (b): identidad de sync (v23); opcionales porque las filas viejas los reciben al migrar.
+  uid?: string
+  updatedAt?: string
   id: number
   name: string
   startDate: string
