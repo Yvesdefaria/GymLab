@@ -99,7 +99,7 @@ describe('F147 S4 — v20 → v22 (v21 incluida) sobre las 7 tablas de sync', ()
 
     await db.open()
 
-    expect(db.verno).toBe(22)
+    expect(db.verno).toBeGreaterThanOrEqual(22)
     for (const name of SYNC_TABLES) {
       const table = await rows(name)
       expect(table).toHaveLength(seed[name].length)

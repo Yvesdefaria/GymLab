@@ -2,6 +2,7 @@
 // cada versión nueva se agrega al final sin modificar las anteriores.
 import type { GymLabDB } from './schema'
 import { SYNC_TABLES } from './schema'
+import { NEW_SYNCABLE_TABLES } from '@/domain/syncableTables'
 import { newUid } from './uid'
 import { migrateJournalNotesToWorkouts } from '@/data/sessionNoteMigration'
 import { rebuildPrsAndVolumes } from '@/data/migrations/rebuildPrsAndVolumes'
@@ -512,4 +513,31 @@ db.version(21).upgrade(backfillUidV7)
 db.version(22).stores({
   achievementClaims: '++id, achievementId, &claimKey, earnedLocalDate, &uid, updatedAt',
 })
+
+// v23: F148.5 (b) — identidad de sync para las tablas que van a viajar con la cuenta
+// (`NEW_SYNCABLE_TABLES`; las fotos quedan fuera por decisión del usuario). Mismo patrón
+// que v18: índice único `uid`, `updatedAt` indexado y relleno en el upgrade sin tocar
+// el resto de los campos. La copia previa (migrationSnapshot) corre antes de abrir.
+db.version(23)
+  .stores({
+    dailySteps: 'id, &localDate, &uid, updatedAt',
+    bodyMeasurements: 'id, localDate, &uid, updatedAt',
+    skinfolds: 'id, localDate, &uid, updatedAt',
+    sessionJournals: 'id, workoutId, &uid, updatedAt',
+    benchmarkResults: 'id, exercise, testedAt, &uid, updatedAt',
+    foods: 'id, name, category, &uid, updatedAt',
+    mealEntries: 'id, localDate, mealType, &uid, updatedAt',
+    supplements: 'id, name, active, &uid, updatedAt',
+    workoutTemplates: 'id, category, &uid, updatedAt',
+    periodizationPlans: 'id, isActive, createdAt, &uid, updatedAt',
+  })
+  .upgrade(async (tx) => {
+    const now = new Date().toISOString()
+    for (const name of NEW_SYNCABLE_TABLES) {
+      await tx.table(name).toCollection().modify((row: Record<string, unknown>) => {
+        row.uid ??= newUid()
+        row.updatedAt ??= row.createdAt ?? row.testedAt ?? row.localDate ?? now
+      })
+    }
+  })
 }
