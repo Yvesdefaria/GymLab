@@ -1,5 +1,7 @@
 # F148.2 — Material para cerrar C1–C14
 
+**Estado (2026-12-11): sesión cerrada.** Decididas C1, C2, C3, C4, C5, C6, C7, C8, C10, C14 y `achievementClaims`; cerradas por evidencia C11 y C12; **diferida** C9 (hasta M4); **pendiente de dato del owner** C13 (titular: nombre/razón social y NIF, va con la política, que se alinea al final).
+
 **Para qué:** abrir la sesión de decisiones de cuentas sin releer el código. Cada decisión trae el dato duro del repo, dos opciones con costo y riesgo, y una recomendación. **Ninguna decisión está tomada** (doble check de citas: 2026-12-11): las cierra el owner (usuario) en 148.2; este documento solo las prepara.
 
 **Cómo se usa:** ir en el orden de la tabla de abajo. Cada decisión cerrada se registra en `fase-148-cuentas-y-migracion-legacy.md` (Log) y, si cambia el modelo de datos, se refleja en la spec `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md`.
@@ -79,6 +81,7 @@
 - **B**: cursor por `updated_at`. Costo S. Riesgo: updates sin revisión nueva y relojes distintos → el otro dispositivo nunca baja el cambio.
 - **Recomendación**: **A**.
 - **Bloquea**: solo F150.
+- **DECIDIDA (2026-12-11)** — delegada («la opcion mas escalable y menos errores nos va a provocar»): **A, número de revisión asignado por el servidor en cada insert y update**; el cliente avanza el cursor **solo** con el pull. No depende de relojes y es idempotente; encaja con C7 (la hora del dispositivo resuelve conflictos, la revisión ordena la descarga).
 
 ## C7 — Tombstone vs edición posterior
 - **En juego**: la garantía central de S5 («lo borrado no resucita»).
@@ -96,6 +99,7 @@
 - **B**: puntero único (`meta.periodization.activeUid`) e `isActive` derivado. Costo M. Riesgo: cambia el lector del repo y el hook.
 - **Recomendación**: **B** — mismo patrón singleton que C3.
 - **Bloquea**: F150 (y 148.5 si la tabla entra en `SYNC_TABLES`).
+- **DECIDIDA (2026-12-11)**: **B — puntero único al plan activo** (clave sincronizable en la allowlist de `meta`, C3); `isActive` pasa a derivarse.
 
 ## C9 — Compra anónima (M4) — requiere dato del owner
 - **En juego**: si M4 se publica y con qué store.
@@ -103,6 +107,7 @@
 - **A**: cuenta obligatoria antes de comprar. Costo S, menos conversión. **B**: compra anónima + «reclamar compra» al registrarse. Costo L.
 - **Recomendación**: A, condicionada al owner; no se implementa nada en F148.
 - **Bloquea**: solo M4, después de F150.
+- **DIFERIDA (2026-12-11)**: «Decidirlo cuando llegue M4». No bloquea F148–F150.
 
 ## C10 — Identidad en telemetría
 - **En juego**: pasar de «pseudónimo por dispositivo» a «vinculado a la identidad» en Data safety.
@@ -128,6 +133,7 @@ Nombre/razón social y NIF del responsable. Sin eso, la política queda incomple
 - **B**: formulario/correo de solicitud. Costo S, pero Play pide una URL que funcione de punta a punta.
 - **Recomendación**: **A**.
 - **Bloquea**: 148.8, Data safety, release.
+- **DECIDIDA (2026-12-11)**: **A — página web propia que borra de verdad + el mismo borrado dentro de la app** (Edge Function `delete-account`). La publicación de la página web va junto con la alineación de la web, que el usuario difirió al final (F126).
 
 ---
 
