@@ -390,9 +390,9 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 
 **Decisiones vigentes**: login online una sola vez (el primer login **requiere red**; una instalación nueva sin conexión ve «conectate para crear tu cuenta»); revalidación de la sesión cada 30 días con aviso a los 7; outbox persistida con `pending`/`sent`/`failed`; refresh token en Keychain/Keystore.
 
-**⚠ Decisión a confirmar antes de implementar 149.3** — la spec original (S3, L4 de 2026-11-13) limita la escritura offline a **entrenos terminados** y prohíbe editar rutinas sin red. Hoy la app es local-first y todo se edita sin conexión; con C1 (base por cuenta) y C7 (gana lo más reciente) ese recorte ya no hace falta para evitar conflictos, y aplicarlo sería una regresión. Opciones:
-- **Escritura offline completa** *(recomendada)*: todo lo que hoy se edita sin red se sigue editando; cada cambio va a la outbox y los conflictos los resuelve C7.
-- Mantener el recorte original: solo entrenos terminados offline; rutinas y demás requieren red.
+**✅ Decisión cerrada (2026-12-11): escritura offline completa** — el usuario eligió «Todo, como hoy (recomendada)». La spec original (S3, L4 de 2026-11-13) limitaba la escritura offline a **entrenos terminados** y prohibía editar rutinas sin red; **ese recorte queda reemplazado**. Hoy la app es local-first y todo se edita sin conexión; con C1 (base por cuenta) y C7 (gana lo más reciente) ese recorte ya no hace falta para evitar conflictos, y aplicarlo sería una regresión. Opciones:
+- **Elegida — escritura offline completa** *(recomendada)*: todo lo que hoy se edita sin red se sigue editando; cada cambio va a la outbox y los conflictos los resuelve C7.
+- Descartada: mantener el recorte original (solo entrenos terminados offline).
 
 **Depende de**: 148.3, 148.4 y 148.5 terminadas (gate de cuenta, sesión segura y v23). **Doc**: `../odd/tasks/fase-149-offline-real.md`.
 
@@ -402,7 +402,7 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
   - **Tests**: arranque sin red con sesión válida, con sesión vencida y sin sesión; cada cohorte ve lo que corresponde.
 - [ ] **149.2 — Revalidación**: ventana de 30 días desde la última validación online, aviso a los 7 días y flujo de reconexión que no borra nada. Vencida la ventana sin red, la app queda en solo lectura (nunca pierde datos).
   - **Tests**: bordes 23/30 días, cambio de zona horaria, revalidación exitosa que reinicia la ventana.
-- [ ] **149.3 — Escritura offline** *(depende de la decisión de arriba)*: con la opción recomendada, toda escritura local va a la outbox con su hora de dispositivo (C7). RED previo por cada tipo de escritura que entre.
+- [ ] **149.3 — Escritura offline completa**: toda escritura local (entrenos, rutinas, comidas, peso, medidas, notas, planes) va a la outbox con su hora de dispositivo (C7). RED previo por cada tipo de escritura; ninguna pantalla debe pedir red para guardar.
 - [ ] **149.4 — Outbox**: tabla persistida por cuenta con `pending`/`sent`/`failed`, reintento con backoff acotado y **nada se descarta en silencio** (un `failed` definitivo queda visible en Ajustes con opción de exportar).
   - **Tests**: corte de red a mitad de un envío, reintento idempotente, orden de envío estable.
 - [ ] **149.5 — Listener de conectividad**: transición automática offline ↔ online que **nunca interrumpe un entreno en curso** (S7) y dispara el sync de 150.3.
