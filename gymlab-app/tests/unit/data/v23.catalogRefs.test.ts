@@ -77,6 +77,29 @@ describe('migración v23: referencias al catálogo', () => {
   })
 })
 
+describe('migración v23: bordes (verificador)', () => {
+  it('dayIndex 0 se escribe, un día de otra rutina no, y un slug existente no se pisa', async () => {
+    const legacy = new Dexie(DB_NAME)
+    legacy.version(22).stores(V22_STORES)
+    await legacy.open()
+    await legacy.table('routines').bulkAdd([...ROUTINES, { id: 2, slug: 'full-body', uid: 'r3' }])
+    await legacy.table('routineDays').bulkAdd([...DAYS, { id: 6, routineId: 2, dayIndex: 0, uid: 'd3' }])
+    await legacy.table('workouts').bulkAdd([
+      W(1, 2, 6),
+      W(2, 1, 6),
+      { ...W(3, 1, 5), routineSlug: 'legacy-slug', dayIndex: 7 },
+    ])
+    legacy.close()
+
+    await db.open()
+    const byId = new Map((await db.table('workouts').toArray()).map((w) => [w.id, w]))
+    expect(byId.get(1)).toMatchObject({ routineSlug: 'full-body', dayIndex: 0 })
+    expect(byId.get(2)).toMatchObject({ routineSlug: 'ppl-volumen' })
+    expect(byId.get(2)).not.toHaveProperty('dayIndex')
+    expect(byId.get(3)).toMatchObject({ routineSlug: 'legacy-slug', dayIndex: 7 })
+  })
+})
+
 describe('escrituras nuevas', () => {
   beforeEach(async () => {
     await db.open()

@@ -64,3 +64,4 @@
 - **L26 (2026-12-12) — 148.5 (c) implementada.** Usuario: «ok dale». Dedupe v23 + índice v24 + import por día. Hallazgos: replace de un backup viejo con duplicados abortaría con v24; merge ya tenía tres bugs (duplicar día, pisar otro día por id, abortar con pasos) — reproducidos en RED y corregidos.
 - **L27 (2026-12-12) — verificador de (c): bloqueante corregido.** Merge con fila sin `localDate` abortaba la importación (antes funcionaba). Fix + advisories (filas sin fecha no se borran; `uid` ajeno no aborta), con RED previo.
 - **L28 (2026-12-12) — 148.5 (d) implementada.** Usuario: «bien, documenta y continua, dale». Slug/dayIndex por migración y en escrituras (repos), con RED de comportamiento. `CUSTOM_ID_BASE` al dominio para evitar el ciclo `routineRepo → db → migrations`.
+- **L29 (2026-12-12) — verificador de (d): sin bloqueantes.** Tests de bordes + snapshot id→slug del seed; follow-ups (transacción restringida, backup pre-v23 sin slug) anotados en PLAN.
