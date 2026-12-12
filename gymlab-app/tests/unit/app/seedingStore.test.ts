@@ -218,5 +218,24 @@ describe('seedingStore', () => {
     await store.continueWithoutSnapshot()
     expect(calls).toEqual(before)
   })
+
+  it('continuar sin copia durante un reintento espera al reintento y no deja la app tapada', async () => {
+    let attempt = 0
+    const retryGate = deferred<'failed' | 'created'>()
+    const { deps } = makeDeps({
+      ensureSnapshot: async () => {
+        attempt += 1
+        return attempt === 1 ? 'failed' : retryGate.promise
+      },
+    })
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    store.retry()
+    const cont = store.continueWithoutSnapshot()
+    retryGate.resolve('failed')
+    await cont
+    await store.prepare()
+    expect(store.getState()).toMatchObject({ status: 'ready', blocked: false })
+  })
 })
 
