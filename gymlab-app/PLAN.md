@@ -316,18 +316,17 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
   - **Tests**: interfaz con un fake; login → abre `GymLabDB__<id>`; logout → vuelve a la anónima sin borrar nada; credenciales nunca en logs ni telemetría.
   - **Aceptación**: login y logout funcionan en web y en el emulador, y la base de cada cuenta queda aislada.
 
-- [ ] **148.5 — Migración v23 sin pérdida** · *Riesgo alto (item 1)*
-  - **Contexto**: v21 = F147 (`backfillUidV7`), v22 = F158 (`achievementClaims`). La siguiente es **v23** (`migrations.ts`).
-  - **Subtareas**:
-    1. **Backup previo automático** antes de migrar, descargable desde Ajustes (reusa `exportBackup`, `src/data/backup.ts:64`).
-    2. `uid` v7 en las tablas de usuario que todavía no lo tienen y que van a sincronizar; **no** en singletons (C3) ni en el catálogo (C2).
-    3. Sumar `achievementClaims` a la lista de tablas que viajan (decisión extra) — ojo: `backfillUidV7` recorre `SYNC_TABLES`, así que la lista nueva debe ser una constante aparte o un backfill propio de v23.
-    4. **C4**: normalizar una fila por día en `bodyWeight`, `bodyMeasurements` y `skinfolds` (hoy no tienen índice único). Si una base existente tiene dos filas el mismo día, conservar la más reciente y guardar las otras en el export previo; nunca borrar en silencio.
-    5. **C3**: preparar la allowlist de `meta` sincronizable (constante en `domain/`, con test).
-    6. **C2**: guardar `slug` + `dayIndex` junto a las FK de entrenos/programa que apuntan al catálogo, para poder remapear después.
-    7. **C5**: el hook `creating` (`syncHooks.ts:11-13`) debe respetar un `updatedAt` provisto (hoy lo pisa), requisito para restaurar sin falsear fechas.
-  - **Tests (RED primero)**: abrir una base v22 real con datos y migrar → mismas filas, mismas relaciones, cero pérdidas; duplicados por día resueltos según C4 con el resto en el export; migrar dos veces es idempotente; el backup previo se puede importar.
-  - **Aceptación**: la suite de migraciones existente sigue verde y ningún dato del usuario cambia salvo lo descrito.
+- [ ] **148.5 — Migración v23 sin pérdida** · *Riesgo alto (item 1)* · **diseño aprobado 2026-12-12**
+  - **Leé antes**: spec `docs/superpowers/specs/2026-12-12-migracion-v23-design.md` (hechos del código con citas) y plan `docs/superpowers/plans/2026-12-12-migracion-v23.md` (tareas con tests RED, archivos e interfaces). El plan manda sobre este resumen.
+  - **Decisiones del usuario**: aprobó las seis unidades; **las fotos de progreso no sincronizan por ahora** («Todo menos las fotos, por ahora»); grill omitido por recomendación del agente.
+  - **Orden obligatorio** (un commit de riesgo alto por unidad, con assess `escalate` item 1, review y verificador):
+    1. **(a) Backup automático previo** a cualquier migración: snapshot en la base aparte `GymLabBackup` (2 copias), sin copia no se migra (gate con descarga manual). Hoy no existe ningún backup previo.
+    2. **(b) v23 identidad**: `SYNCABLE_TABLES` = las 7 de `SYNC_TABLES` + medidas, pliegues, pasos, comidas, alimentos, diario, benchmarks, planes, plantillas, suplementos y `achievementClaims`; **sin** `progressPhotos`, singletons, catálogo, `prs` ni social.
+    3. **(c) Un registro por día (C4)**: dedupe en v23 (gana el más reciente; el resto queda en el snapshot y contado en `meta`) e índice `&localDate` en **v24** (en un solo paso IndexedDB aborta); import merge por `localDate`.
+    4. **(d) Catálogo por slug (C2)**: `routineSlug` + `dayIndex` en entrenos y programa activo; ids huérfanos sobreviven sin slug.
+    5. **(e) Restaurar sin falsear fechas (C5)**: el hook `creating` solo respeta `updatedAt` dentro de una restauración marcada.
+    6. **(f) `meta` partida (C3)**: `SYNCED_META_KEYS` / `DEVICE_META_KEYS` con test de clasificación.
+  - **Cierre**: e2e de upgrade desde v22 y upgrade real del APK con datos en el emulador.
 
 - [ ] **148.6 — Adopción al iniciar sesión** · *Riesgo alto (item 1)* · *requiere `brainstorming` + mockups*
   - **Flujo (C1)**: al iniciar sesión desde «Más» con datos en la base anónima:
