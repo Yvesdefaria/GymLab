@@ -70,6 +70,7 @@
 - **B**: restore = verdad local — diff antes del `clear`, upserts y tombstones de los uid ausentes. Costo L. Riesgo: un backup viejo borra la cuenta en todos los dispositivos.
 - **Recomendación**: **B** con confirmación destructiva y export previo obligatorio; exige que `creating` respete un `updatedAt` provisto (blocker 3 de T1).
 - **Bloquea**: 148.5, F150.2.
+- **DECIDIDA (2026-12-11)**: **B — la copia manda (verdad local)**, con confirmación destructiva y export previo automático. Requiere que el hook `creating` respete un `updatedAt` provisto.
 
 ## C6 — Contrato de `revision`/cursor
 - **En juego**: que el push no saltee registros de otros dispositivos.
@@ -86,6 +87,7 @@
 - **B**: regla por timestamp extendida a workouts, rutinas y notas. Costo M. Riesgo: un reloj adelantado resucita filas.
 - **Recomendación**: **A** — S5 es la promesa explícita y el desempate por reloj ya se descartó como fuente de verdad en C6.
 - **Bloquea**: 148.8, F150.2.
+- **DECIDIDA (2026-12-11)**: **B — gana lo más reciente**, verbatim: «gana el mas reciente, dependiendo la fecha y hora de la modificacion o el borrado». El usuario la eligió conociendo el riesgo del reloj. **Mitigaciones obligatorias**: (1) cada borrado y edición guarda la hora del dispositivo (`client_updated_at` / `deletedAt`); (2) el servidor **recorta** cualquier hora futura a su propia hora (guarda de reloj adelantado); (3) empate → gana el borrado. **Impacto en F150**: 150.1 deja de usar la hora del servidor para resolver conflictos; esa hora queda solo para el cursor (C6).
 
 ## C8 — `periodizationPlans.isActive`
 - **En juego**: dos planes activos tras mergear dos dispositivos.
@@ -109,6 +111,7 @@
 - **B**: pseudónimo por dispositivo, sin `identify`. Costo S. Riesgo: no se puede cruzar uso con cuenta (159.4).
 - **Recomendación**: **B para F148** — la declaración vigente y 159.4 diferida no justifican pagar el costo legal ahora.
 - **Bloquea**: 148.9, F126/Data safety, 159.4.
+- **DECIDIDA (2026-12-11)**: el usuario pidió «datos suficientes para los análisis, siempre cumpliendo la normativa». Aplicando minimización (RGPD art. 5.1.c — no es asesoramiento legal): **B, pseudónima por dispositivo**, sin `identify()`. Uso por pantalla, embudos y retención por dispositivo no necesitan identidad. Se reabre solo si aparece un análisis concreto que la requiera, con su propio texto de consentimiento y la actualización de Data safety (F126). 148.9 queda como «no implementar `identify`».
 
 ## C11 — Stub social — CERRADA
 `socialRepo` sin consumidores (`src/data/repositories/index.ts:12`); `visibility` existe solo en `Post` (`src/domain/types.ts:426`), no en `Workout`/`Routine` como asumía el spec. No se sincroniza ni se construye encima.
@@ -130,6 +133,8 @@ Nombre/razón social y NIF del responsable. Sin eso, la política queda incomple
 
 ## Decisión extra que T2 debe tomar (fuera de C1–C14)
 `achievementClaims` ya tiene `uid` v7 e índice `&uid` (`migrations.ts:512-513`) y una clave natural `claimKey` (`src/domain/types.ts:477-481`), pero está **fuera** de `SYNC_TABLES` (`schema.ts:71`). **Recomendación**: sincronizarla por `claimKey` (mismo patrón que C3); si no, cada dispositivo vuelve a ganar los mismos logros y el `×N` diverge.
+
+**DECIDIDA (2026-12-11)**: **sincronizar `achievementClaims` con la cuenta, por `claimKey`** (mismo patrón que C3). El `×N` es el mismo en todos los dispositivos.
 
 ## Incertidumbre reconocida
 El impacto exacto del `modify` masivo de C8 y del `creating` que pisa `updatedAt` (C5) se leyó en el hook (`syncHooks.ts:11-18`); no hay test que lo fije todavía.
