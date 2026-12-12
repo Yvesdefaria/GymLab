@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   shouldEnableTelemetry,
   describeTelemetryState,
@@ -182,5 +182,63 @@ describe('scrubTelemetryProperties: properties de sesión y forma de array', () 
     }) as { $heatmap_data: Record<string, unknown>[] }
     expect(Object.keys(out.$heatmap_data[0]!)).toEqual(['https://app.gymlab.dev/rutinas'])
     expect(JSON.stringify(out)).not.toContain('full%20body')
+  })
+})
+
+// T12c (159.5, advisory R3-001): no basta con probar la fábrica; hay que ver que
+// `posthog.init` reciba esa config (un cambio en el call site dejaría el redactor afuera).
+describe('initTelemetry: call site real', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.doUnmock('posthog-js')
+    vi.resetModules()
+  })
+
+  it('pasa a posthog.init la config completa de la fábrica', async () => {
+    vi.resetModules()
+    vi.stubEnv('PROD', true)
+    vi.stubEnv('VITE_POSTHOG_PROJECT_KEY', 'phc_test')
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://abc@example.invalid/1')
+    const init = vi.fn()
+    vi.doMock('posthog-js', () => ({ posthog: { init, opt_in_capturing: vi.fn() } }))
+    const { initTelemetry } = await import('@/lib/telemetry')
+    await initTelemetry(true)
+
+    expect(init).toHaveBeenCalledTimes(1)
+    const [key, config] = init.mock.calls[0]!
+    expect(key).toBe('phc_test')
+    expect(config).toMatchObject({
+      api_host: 'https://eu.i.posthog.com',
+      capture_pageview: false,
+      disable_session_recording: true,
+      autocapture: false,
+      capture_performance: false,
+      enable_heatmaps: true,
+    })
+    // El redactor tiene que ir adjunto: sin él saldría el texto del usuario.
+    expect(typeof config.before_send).toBe('function')
+  })
+})
+
+// T12d: otros portadores de la URL/texto del usuario que reportó el verificador.
+describe('scrubTelemetryProperties: portadores restantes', () => {
+  it('descarta la keyword de búsqueda de Google (no es una URL: se tira)', () => {
+    const out = scrubTelemetryProperties({
+      ph_keyword: 'peso muerto tecnica',
+      $session_entry_ph_keyword: 'sentadilla bulgara',
+    }) as Record<string, unknown>
+    expect(out).not.toHaveProperty('ph_keyword')
+    expect(out).not.toHaveProperty('$session_entry_ph_keyword')
+  })
+
+  it('recorta las URLs iniciales y la de clic externo', () => {
+    const out = scrubTelemetryProperties({
+      $initial_current_url: 'https://app.gymlab.dev/ejercicios?q=sentadilla',
+      $initial_referrer: 'https://www.google.com/search?q=rutina',
+      $external_click_url: 'https://store.example/x?ref=gymlab',
+    }) as Record<string, string>
+    expect(out.$initial_current_url).toBe('https://app.gymlab.dev/ejercicios')
+    expect(out.$initial_referrer).toBe('https://www.google.com/search')
+    expect(out.$external_click_url).toBe('https://store.example/x')
   })
 })

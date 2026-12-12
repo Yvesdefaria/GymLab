@@ -34,6 +34,10 @@ const FORBIDDEN_TELEMETRY_KEYS = new Set([
   'href',
   'name',
   '$el_text',
+  // posthog-js decodifica la búsqueda de Google desde `document.referrer` y la
+  // adjunta a todos los eventos: es texto libre del usuario, no una URL → se tira.
+  'ph_keyword',
+  '$session_entry_ph_keyword',
 ])
 
 // Claves que pueden llevar una URL: se les quita query y fragmento, porque la
@@ -50,6 +54,9 @@ const URL_TELEMETRY_KEYS = new Set([
   '$session_entry_url',
   '$session_entry_pathname',
   '$session_entry_referrer',
+  '$initial_current_url',
+  '$initial_referrer',
+  '$external_click_url',
 ])
 
 export const stripTelemetryUrlQuery = (value: string): string => {
