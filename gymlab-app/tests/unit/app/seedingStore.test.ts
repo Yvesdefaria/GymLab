@@ -2,7 +2,7 @@
 // Ajustes y aplica idioma; el seed corre detrás y su guarda impide ejecutarlo
 // dos veces (StrictMode monta los efectos dos veces en desarrollo).
 import { describe, expect, it, vi } from 'vitest'
-import { createSeedingStore, type SeedingDeps } from '@/app/seedingStore'
+import { createSeedingStore, SNAPSHOT_FAILED_MESSAGE, type SeedingDeps } from '@/app/seedingStore'
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -17,6 +17,7 @@ const deferred = <T>() => {
 const makeDeps = (overrides: Partial<SeedingDeps> = {}) => {
   const calls: string[] = []
   const deps: SeedingDeps = {
+    ensureSnapshot: async () => 'none',
     loadSettings: async () => {
       calls.push('settings')
       return { language: 'es' }
@@ -156,6 +157,39 @@ describe('seedingStore', () => {
 
     await store.prepare()
     expect(reseeds).toBe(1)
+    expect(store.getState().status).toBe('ready')
+  })
+
+  it('copia previa: corre antes de leer Ajustes', async () => {
+    const { deps, calls } = makeDeps({})
+    deps.ensureSnapshot = async () => {
+      calls.push('snapshot')
+      return 'created'
+    }
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(calls[0]).toBe('snapshot')
+    expect(calls[1]).toBe('settings')
+    expect(store.getState().status).toBe('ready')
+  })
+
+  it('copia previa fallida: no toca la base y queda en error recuperable', async () => {
+    let outcome: 'failed' | 'created' = 'failed'
+    const { deps, calls } = makeDeps({
+      ensureSnapshot: async () => {
+        calls.push('snapshot')
+        return outcome
+      },
+    })
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(calls).toEqual(['snapshot'])
+    expect(store.getState()).toMatchObject({ booted: true, status: 'error' })
+    expect(store.getState().error).toBe(SNAPSHOT_FAILED_MESSAGE)
+    outcome = 'created'
+    store.retry()
+    await store.prepare()
+    expect(calls).toContain('settings')
     expect(store.getState().status).toBe('ready')
   })
 })

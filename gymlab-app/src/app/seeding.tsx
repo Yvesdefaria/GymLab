@@ -3,7 +3,8 @@
 // seed sigue en segundo plano. La UI lo lee con `useSeedingStatus()`.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { metaRepo, profileRepo } from '@/data/repositories'
-import { SEED_VERSION } from '@/data/repositories/dexie/db'
+import { db, SEED_VERSION } from '@/data/repositories/dexie/db'
+import { ensurePreMigrationSnapshot } from '@/data/migrationSnapshot'
 import { SETTINGS_META_KEY, type AppSettings } from '@/domain/settings'
 import { applyLanguage } from '@/i18n'
 import { logger } from '@/lib/logger'
@@ -12,6 +13,8 @@ import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedi
 // Deps reales: el fast path no importa el chunk del reseeder (mismo criterio
 // que el providers bloqueante anterior).
 const defaultDeps: SeedingDeps = {
+  // `db.verno` es la versión declarada por el código y no abre la base.
+  ensureSnapshot: () => ensurePreMigrationSnapshot(db.verno),
   loadSettings: () => metaRepo.getJson<Partial<AppSettings>>(SETTINGS_META_KEY, {}),
   applyLanguage: (lang) => applyLanguage(lang),
   isSeedCurrent: async () => (await metaRepo.get('seedVersion'))?.value === SEED_VERSION,

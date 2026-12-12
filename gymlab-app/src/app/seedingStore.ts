@@ -2,6 +2,7 @@
 // idioma) aún en curso; `seeding` = seed en segundo plano; `ready` = contenido
 // habilitado; `error` = fallo recuperable (el gate ofrece reintento).
 import type { AppLanguage } from '@/domain/onboarding'
+import type { SnapshotOutcome } from '@/data/migrationSnapshot'
 
 export type SeedingStatus = 'idle' | 'seeding' | 'ready' | 'error'
 
@@ -14,6 +15,8 @@ export interface SeedingState {
 
 // Dependencias inyectables: el store queda puro y testeable sin Dexie ni React.
 export interface SeedingDeps {
+  // F148.5 (a): copia de la base antes de migrar; corre antes del primer acceso a Dexie.
+  ensureSnapshot: () => Promise<SnapshotOutcome>
   loadSettings: () => Promise<{ language?: AppLanguage }>
   applyLanguage: (lang: AppLanguage) => Promise<void>
   // Fast path: si el seed ya está al día no se descarga el chunk del reseeder.
@@ -22,6 +25,10 @@ export interface SeedingDeps {
   runReseed: () => Promise<void>
   logError: (message: string, error: unknown) => void
 }
+
+// Sin copia previa no se migra (spec 148.5 a). El gate muestra este mensaje con reintento.
+export const SNAPSHOT_FAILED_MESSAGE =
+  'No se pudo guardar la copia de seguridad previa a la actualización. Liberá espacio y reintentá.'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Error al cargar'
@@ -33,6 +40,8 @@ export const createSeedingStore = (deps: SeedingDeps) => {
   // muestre el mensaje, pero el arranque mínimo no quedó aplicado y el retry
   // debe re-ejecutarlo (idioma incluido).
   let minimalBootApplied = false
+  // La copia previa se verifica una vez por arranque exitoso; el retry la repite si falló.
+  let snapshotChecked = false
   const listeners = new Set<() => void>()
 
   const publish = (patch: Partial<SeedingState>) => {
@@ -43,6 +52,10 @@ export const createSeedingStore = (deps: SeedingDeps) => {
   // Arranque mínimo: una lectura de Ajustes + idioma antes del primer pintado
   // (evita el parpadeo de idioma al arrancar).
   const minimalBoot = async () => {
+    if (!snapshotChecked) {
+      if ((await deps.ensureSnapshot()) === 'failed') throw new Error(SNAPSHOT_FAILED_MESSAGE)
+      snapshotChecked = true
+    }
     const stored = await deps.loadSettings()
     await deps.applyLanguage(stored.language ?? 'en')
     minimalBootApplied = true

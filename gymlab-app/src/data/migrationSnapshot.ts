@@ -1,0 +1,83 @@
+// F148.5 (a): copia automática de la base local antes de cualquier migración de esquema.
+// Abre `GymLabDB` en modo dinámico (sin declarar versiones, así no migra) para leer la
+// versión instalada; si es menor que la del código, copia todas las tablas a una base
+// aparte (`GymLabBackup`). Sin copia no se migra: el arranque lo decide con el resultado.
+// No importa el singleton `db` para no abrirlo (ni migrarlo) por accidente.
+import Dexie from 'dexie'
+
+export const APP_DB_NAME = 'GymLabDB'
+export const BACKUP_DB_NAME = 'GymLabBackup'
+export const MAX_SNAPSHOTS = 2
+
+export interface MigrationSnapshot {
+  id?: number
+  fromVersion: number
+  toVersion: number
+  createdAt: string
+  tables: Record<string, unknown[]>
+}
+
+export type SnapshotOutcome = 'none' | 'created' | 'exists' | 'failed'
+
+const openBackupDb = () => {
+  const backup = new Dexie(BACKUP_DB_NAME)
+  backup.version(1).stores({ snapshots: '++id, createdAt' })
+  return backup
+}
+
+const snapshotsOf = (backup: Dexie) => backup.table<MigrationSnapshot, number>('snapshots')
+
+export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise<SnapshotOutcome> => {
+  let source: Dexie | null = null
+  let backup: Dexie | null = null
+  try {
+    if (!(await Dexie.exists(APP_DB_NAME))) return 'none'
+    source = new Dexie(APP_DB_NAME)
+    await source.open()
+    const fromVersion = source.verno
+    if (fromVersion >= targetVersion) return 'none'
+
+    backup = openBackupDb()
+    const snapshots = snapshotsOf(backup)
+    const existing = await snapshots.toArray()
+    if (existing.some((s) => s.fromVersion === fromVersion && s.toVersion === targetVersion)) {
+      return 'exists'
+    }
+
+    // Lectura consistente de todas las tablas en una sola transacción de solo lectura.
+    const src = source
+    const tables: Record<string, unknown[]> = {}
+    await src.transaction('r', src.tables, async () => {
+      for (const table of src.tables) tables[table.name] = await table.toArray()
+    })
+
+    await backup.transaction('rw', snapshots, async () => {
+      await snapshots.add({ fromVersion, toVersion: targetVersion, createdAt: new Date().toISOString(), tables })
+      const ids = await snapshots.orderBy(':id').primaryKeys()
+      const stale = ids.slice(0, Math.max(0, ids.length - MAX_SNAPSHOTS))
+      if (stale.length > 0) await snapshots.bulkDelete(stale)
+    })
+    return 'created'
+  } catch {
+    return 'failed'
+  } finally {
+    source?.close()
+    backup?.close()
+  }
+}
+
+// Copias guardadas, de la más vieja a la más reciente.
+export const listSnapshots = async (): Promise<MigrationSnapshot[]> => {
+  if (!(await Dexie.exists(BACKUP_DB_NAME))) return []
+  const backup = openBackupDb()
+  try {
+    return await snapshotsOf(backup).orderBy(':id').toArray()
+  } finally {
+    backup.close()
+  }
+}
+
+export const latestSnapshot = async (): Promise<MigrationSnapshot | null> => {
+  const all = await listSnapshots()
+  return all.at(-1) ?? null
+}
