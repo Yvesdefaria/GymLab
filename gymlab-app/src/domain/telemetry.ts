@@ -38,6 +38,7 @@ const FORBIDDEN_TELEMETRY_KEYS = new Set([
   // adjunta a todos los eventos: es texto libre del usuario, no una URL → se tira.
   'ph_keyword',
   '$session_entry_ph_keyword',
+  '$initial_ph_keyword',
 ])
 
 // Claves que pueden llevar una URL: se les quita query y fragmento, porque la

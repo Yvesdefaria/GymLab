@@ -53,6 +53,15 @@ const gate = (consent: boolean) =>
 export const beforeSend: BeforeSendFn = (result) => {
   if (!result) return result
   result.properties = scrubTelemetryProperties(result.properties) as typeof result.properties
+  // `$set` y `$set_once` viajan como campos de PRIMER NIVEL del payload (no dentro
+  // de `properties`) y llevan `$initial_*` y la keyword de búsqueda: se limpian igual.
+  const personFields = result as unknown as { $set?: unknown; $set_once?: unknown }
+  if (personFields.$set !== undefined) {
+    personFields.$set = scrubTelemetryProperties(personFields.$set)
+  }
+  if (personFields.$set_once !== undefined) {
+    personFields.$set_once = scrubTelemetryProperties(personFields.$set_once)
+  }
   return result
 }
 

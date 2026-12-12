@@ -279,3 +279,34 @@ describe('scrubTelemetryProperties: portadores restantes', () => {
     expect(out.$external_click_url).toBe('https://store.example/x')
   })
 })
+
+// 159.6: `$set` y `$set_once` viajan como campos de PRIMER NIVEL del payload, no
+// dentro de `properties`, así que el redactor también tiene que limpiarlos.
+describe('before_send limpia $set y $set_once', () => {
+  it('recorta URLs y descarta keywords en los campos de persona', async () => {
+    const { beforeSend } = await import('@/lib/telemetry')
+    const out = beforeSend({
+      event: '$pageview',
+      properties: { keep: 1 },
+      $set: { $initial_referrer: 'https://www.google.com/search?q=rutina', ph_keyword: 'rutina' },
+      $set_once: {
+        $initial_current_url: 'https://app.gymlab.dev/ejercicios?q=sentadilla',
+        $initial_ph_keyword: 'sentadilla bulgara',
+        plan: 'free',
+      },
+    } as never) as unknown as Record<string, unknown>
+    expect(out.$set).toEqual({ $initial_referrer: 'https://www.google.com/search' })
+    expect(out.$set_once).toEqual({
+      $initial_current_url: 'https://app.gymlab.dev/ejercicios',
+      plan: 'free',
+    })
+    expect(JSON.stringify(out)).not.toMatch(/rutina|sentadilla/)
+  })
+
+  it('no rompe cuando no hay campos de persona', async () => {
+    const { beforeSend } = await import('@/lib/telemetry')
+    const out = beforeSend({ event: 'e', properties: { a: 1 } } as never) as unknown as Record<string, unknown>
+    expect(out.properties).toEqual({ a: 1 })
+    expect(out.$set).toBeUndefined()
+  })
+})
