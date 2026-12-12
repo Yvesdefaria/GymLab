@@ -80,9 +80,9 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 **Objetivo**: que política, términos y declaraciones digan lo que el código hace, y nada más.
 
-- [ ] **Data safety (contenido)**: que `docs/PLAY-STORE-DATA-SAFETY.md` declare exactamente lo que sale del dispositivo (App interactions, Crash logs, Device IDs; **sin Diagnostics**; telemetría **OFF por defecto**; Ads/IAP: no; eliminación: reset/desinstalar/email). **Pendiente desde el 2026-12-11 (decisión del usuario: «ya despues lidiamos con data safety»)**: sumar el heatmap de PostHog de F159 — confirmar que *App interactions* cubre coordenadas de toques y reemplazar el `heatmaps_opt_in: false` del doc, que el código ahora anula con `enable_heatmaps: true`. La **carga** en Play Console es de F130.
+- [ ] **Data safety (contenido)**: que `docs/PLAY-STORE-DATA-SAFETY.md` declare exactamente lo que sale del dispositivo. **Hecho el 2026-12-11 para el heatmap**: el doc ya explica que el código activa `enable_heatmaps` con `autocapture` apagado y que las coordenadas entran en *App interactions*. Falta confirmar la declaración en Play Console (carga: F130) y sumar `$set_once` si algún día se usa `identify()` (F148.9).
 - [ ] **Health apps (contenido)**: sin cambios por estas fases (pasos + Health Connect); la declaración ya está redactada en `docs/PLAY-STORE-DATA-SAFETY.md`. La **carga** en Play Console es de F130.
-- [ ] **Política de privacidad (app y web) con el heatmap**: nombrar el heatmap de coordenadas de PostHog (F159) junto a los eventos de uso, antes del próximo release.
+- [ ] **Política de privacidad con el heatmap**: **hecho en la app (es/en, 2026-12-11)** — la política explica el mapa de calor de toques y qué no se envía. **Pendiente en la web** (repo `WebGymLab`, fuera de este repo: requiere autorización para escribir allí).
 - [ ] **Titular de la política**: nombre/razón social y NIF del responsable en la política de la app y de la web (dato del owner; GDPR, más urgente con cuentas — C13).
 - **iOS / HealthKit**: el texto de HealthKit se mantiene (iOS se publicará); su revisión contra la implementación vive en Mejoras → «Release iOS».
 - **Cuentas (Fases 148–150)**: actualizar política, Data safety y App Privacy solo después de resolver C10 (148.9) y el contrato de borrado (148.8 + 150.2).

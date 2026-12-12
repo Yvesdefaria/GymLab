@@ -118,7 +118,12 @@ La app **solo pide `READ_STEPS`** y el permiso de lectura en segundo plano:
   `autocapture_opt_out: true`, `autocapture_exceptions_opt_in: false`,
   `session_recording_opt_in: false`, `capture_performance_opt_in: false`,
   `capture_console_log_opt_in: false`, `surveys_opt_in: false`,
-  `heatmaps_opt_in: false`. No se envía `$web_vitals`; no aplica Diagnostics.
+  `heatmaps_opt_in: false` **en el proyecto**, pero el código lo anula con
+  `enable_heatmaps: true` (F159, 2026-12-11): se envían **coordenadas de toques**
+  (`$$heatmap`: x/y, tipo de clic y URL sin query) con `autocapture` apagado, así
+  que no se identifica el elemento tocado ni se graba la pantalla. Declarar el
+  heatmap dentro de **App interactions** (F126) antes del próximo release. No se
+  envía `$web_vitals`; no aplica Diagnostics.
 - **Consentimiento**: `src/components/settings/TelemetrySection.tsx` y
   `src/hooks/useTelemetryConsent.ts`; el toggle se aplica al arrancar
   (`src/components/layout/AppShell.tsx:51-58`). En Android el mismo gate
@@ -173,7 +178,7 @@ La app **solo pide `READ_STEPS`** y el permiso de lectura en segundo plano:
 
 | Categoría Play | Tipo | ¿Seleccionar? | Motivo |
 |---|---|---|---|
-| App activity | **App interactions** | **Sí** | PostHog: pantallas y acciones, solo con telemetría |
+| App activity | **App interactions** | **Sí** | PostHog: pantallas, acciones y **mapa de calor de toques** (coordenadas x/y, sin texto ni elemento tocado), solo con telemetría |
 | App info and performance | **Crash logs** | **Sí** | Sentry: errores del WebView y crashes/ANR del contenedor nativo, solo con telemetría |
 | Device or other IDs | **Device or other IDs** | **Sí** | PostHog distinct ID / contexto técnico; solo con telemetría |
 | Location | Approximate location | **No** (PostHog `anonymize_ips: true`; Sentry *Prevent Storing of IP Addresses* ON) | Ninguno de los dos almacena IP |

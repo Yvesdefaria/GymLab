@@ -546,6 +546,7 @@ share: {
         cuerpo: [
           'Para entender cómo se usa la aplicación y arreglar errores, GymLab puede enviar datos pseudónimos de uso (pantallas visitadas y funciones utilizadas) e informes de errores a nuestros proveedores de analítica Sentry y PostHog. Los informes cubren tanto errores de la interfaz web como fallos del contenedor nativo de Android (crashes y ANR).',
           'El envío solo contiene datos de uso y de error: no incluye tu nombre, tu correo, tu peso, tus entrenamientos ni ninguna otra información de la aplicación.',
+          'Entre esos datos de uso hay un mapa de calor de toques: se registran las coordenadas de los toques en cada pantalla para saber qué zonas se usan. No se guarda el texto que escribes, ni qué botón tocaste, ni se graba la pantalla.',
           'Sentry y PostHog actúan como encargados del tratamiento y alojan los datos en la Unión Europea (Sentry: ingest.de.sentry.io; PostHog: eu.i.posthog.com).',
           'La conservación depende del plan y la configuración de cada proveedor: Sentry conserva los errores hasta 30 días y PostHog los eventos hasta 1 año. No se usan para publicidad ni se venden.',
           'La telemetría está desactivada por defecto: solo se envía si la activás en Ajustes, y ese mismo interruptor habilita o deshabilita los informes nativos.',
