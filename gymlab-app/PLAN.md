@@ -298,16 +298,12 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
 - [x] **148.1 — Auditoría de las 29 tablas** — hecha 2026-11-14 (la 30.ª, `achievementClaims`, quedó para 148.2); evidencia en `COMPLETED.md`.
 - [x] **148.2 — Cerrar C1–C14** — hecha 2026-12-11. Decisiones con evidencia en `odd/tasks/fase-148-2-decisiones.md` y en el Log de F148 (L11–L14). Pendientes: C13 (dato del owner) y C9 (hasta M4).
 
-- [ ] **148.3 — Detección de cohorte: ¿instalación nueva o con datos del usuario?** · *Riesgo alto (item 1)* · *requiere `brainstorming` + aprobación del diseño antes de implementar*
-  - **Para qué**: decidir en el primer arranque del release F148 qué ve cada usuario (C1): **sin datos** → pantalla de login; **con datos** → la app normal con el login en «Más».
-  - **Trampa conocida**: no se puede contar filas, porque el seed (`src/data/seed/reseeder.ts:65-67`) siembra ejercicios y rutinas en **cualquier** instalación nueva.
-  - **Subtareas**:
-    1. Definir en `src/domain/` una función pura `hasUserData(snapshot)` que mire **solo** tablas de usuario: `workouts`, `workoutSets`, `dailySteps`, `bodyWeight`, `bodyMeasurements`, `skinfolds`, `mealEntries`, `progressPhotos`, `sessionJournals`, `exerciseNotes`, rutinas **custom** (`id >= CUSTOM_ID_BASE`, `routineRepo.ts:10`), `periodizationPlans`, `achievementClaims` sin origen legacy, y `profile` **solo si fue editado** (definir qué cuenta como editado en el diseño).
-    2. Repo/hook que arme ese snapshot con conteos baratos (`count()`, nunca cargar tablas enteras).
-    3. Persistir la cohorte una sola vez en `meta` (clave **del dispositivo**, no sincroniza: `accountCohort = 'new' | 'legacy'` + `cohortDecidedAt`), para que no cambie si después el usuario borra datos.
-    4. Registrar la fecha de corte de C15 (versión del release F148) como constante, para calcular la ventana de 148.7.
-  - **Tests (RED primero)**: base limpia **después** del seed → `new`; base con 1 entreno → `legacy`; base con solo rutina custom → `legacy`; base con solo perfil por defecto → `new`; la cohorte guardada no cambia al borrar datos; conteos sobre tablas grandes no cargan filas.
-  - **Aceptación**: ninguna instalación nueva se clasifica como legacy por el catálogo, y ningún usuario con datos ve el muro de login.
+- [x] **148.3 — Detección de cohorte: ¿instalación nueva o con datos del usuario?** — hecha 2026-12-11 (diseño aprobado por el usuario).
+  - **Código**: `src/domain/accountCohort.ts` (`hasUserData`, `classifyCohort`, `parseStoredCohort`, listas `USER_DATA_TABLES` y `USER_META_KEYS`) y `src/data/repositories/dexie/accountCohortRepo.ts` (`snapshot()` con conteos, `getStored()`, `decideOnce(now, appVersion)` en transacción rw). `profileRepo` usa `DEFAULT_PROFILE_NAME`/`DEFAULT_WEEKLY_GOAL` del dominio para que «perfil editado» no se desincronice.
+  - **Reglas**: cuentan como datos del usuario una fila en las 14 tablas de `USER_DATA_TABLES`, rutinas `id >= CUSTOM_ID_BASE`, un programa activado, más suplementos que la semilla, perfil editado y las claves de `meta` de onboarding/avatar/pasos (`onboardingDone` solo si vale `true`). El catálogo, `prs` y `achievementClaims` (derivadas de los entrenos) y las claves del dispositivo nunca cuentan. Los ejercicios propios no se miran: sin un entreno que los use no son datos que perder, y mirarlos exigiría cargar el catálogo.
+  - **Decisiones del usuario (L15)**: instalación previa sin uso → `new` (login); onboarding completado sin entrenos → `legacy`.
+  - **Tests**: `tests/unit/domain/accountCohort.test.ts` y `tests/unit/data/accountCohortRepo.test.ts` (38 tests; RED observado antes de implementar).
+  - **Sin cablear a propósito**: `decideOnce` se llama recién desde el gate de arranque (149.1). Cablearlo antes clasificaría a usuarios en un release sin cuentas y les quitaría la ventana de C15.
 
 - [ ] **148.4 — Auth con Supabase EU** · *Riesgo alto (item 2: credenciales/sesión)* · *requiere acción del owner*
   - **Bloqueo del owner**: crear el proyecto de Supabase en la región **EU (Frankfurt)** y pasar URL + anon key por variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin eso la tarea no arranca.
@@ -399,6 +395,8 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 ### Tareas
 
 - [ ] **149.1 — Gate de arranque**: con sesión local válida, la app abre sin red y usa la base de la cuenta (C1). Sin sesión: cohorte `new` → login; cohorte `legacy` → app normal (148.3).
+  - **Cableado de 148.3**: en el primer arranque del release F148, llamar `accountCohortRepo.decideOnce(new Date(), <versión de la app>)` **después** de abrir Dexie y antes de decidir qué pantalla mostrar.
+  - **Red de seguridad obligatoria**: en cada arranque sin sesión, recalcular `hasUserData(await accountCohortRepo.snapshot())`; si da `true`, **nunca** mostrar un login bloqueante aunque la cohorte guardada diga `new`. Test explícito de ese caso.
   - **Tests**: arranque sin red con sesión válida, con sesión vencida y sin sesión; cada cohorte ve lo que corresponde.
 - [ ] **149.2 — Revalidación**: ventana de 30 días desde la última validación online, aviso a los 7 días y flujo de reconexión que no borra nada. Vencida la ventana sin red, la app queda en solo lectura (nunca pierde datos).
   - **Tests**: bordes 23/30 días, cambio de zona horaria, revalidación exitosa que reinicia la ventana.

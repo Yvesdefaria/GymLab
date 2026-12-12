@@ -3,12 +3,13 @@ import { db } from './db'
 import { newUid } from './uid'
 import type { ProfileRepository } from '../types'
 import type { Profile } from '@/domain/types'
+import { DEFAULT_PROFILE_NAME, DEFAULT_WEEKLY_GOAL } from '@/domain/accountCohort'
 
 // Perfil por defecto para usuarios nuevos.
 const defaultProfile = (): Profile => ({
   id: 1,
-  displayName: 'Atleta',
-  weeklyGoal: 3,
+  displayName: DEFAULT_PROFILE_NAME,
+  weeklyGoal: DEFAULT_WEEKLY_GOAL,
   createdAt: new Date().toISOString(),
   userId: newUid(),
 })
