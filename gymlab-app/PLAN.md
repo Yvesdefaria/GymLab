@@ -364,6 +364,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
   - **Subtareas**: cálculo puro de la ventana en `domain/` a partir de `cohortDecidedAt` y la fecha de corte; recordatorios espaciados; modo solo lectura que bloquee escrituras sin ocultar datos; export siempre disponible.
   - **Restricciones**: nunca durante un entrenamiento (S7); el texto explica que Android no respalda los datos de la app (C12).
   - **Tests**: bordes del día 90/91, cambio de zona horaria y cohorte `new` que nunca ve la ventana.
+  - **Lógica pura hecha (2026-12-12)**: `src/domain/legacyWindow.ts` (`LEGACY_WINDOW_DAYS = 90`, `legacyWindowState({ cohort, cutoverLocalDate, todayLocalDate })` → `none | open | readOnly`, `day`, `daysLeft`, `readOnlyFrom`; reloj atrasado = día 1). Tests `tests/unit/domain/legacyWindow.test.ts` (9; días 1/90/91, cambio de horario, bisiesto, cohorte nueva) verdes en la TZ del sistema, `Europe/Madrid` y `America/Argentina/Buenos_Aires`. **Pendiente (requiere al usuario)**: cadencia de los recordatorios, qué bloquea exactamente el solo lectura, textos y mockups (`brainstorming`), y la fecha de corte real (versión del release F148).
 
 - [ ] **148.8 — Borrado de cuenta end-to-end (incluye ex 100.4)** · *Riesgo alto (item 1)*
   - **Decisión (C14)**: página web propia que borra de verdad + el mismo borrado dentro de la app, vía Edge Function `delete-account` con service role.
