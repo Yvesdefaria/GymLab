@@ -17,6 +17,7 @@ import { toLocalDateStr } from '@/domain/dates'
 import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY } from '@/domain/achievementKeys'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { WorkoutSet } from '@/domain/types'
+import { dedupeByLocalDate, isPerDayTable } from '@/domain/perDayTables'
 
 export interface BackupFile {
   app: string
@@ -200,6 +201,30 @@ const hasTable = (backup: BackupFile, name: string): boolean =>
 //   si viene vacía. Una tabla ausente (backup viejo) no se toca.
 // - `merge`: agrega/actualiza filas sin borrar las actuales.
 // Los PRs no se importan: son derivados y se reconstruyen desde `workoutSets`.
+type PerDayImportRow = { id: number; localDate: string } & Record<string, unknown>
+
+// Merge de una tabla de una fila por día: el día existente se actualiza conservando
+// su id; un día nuevo cuyo id ya usa otro día recibe un id libre (nunca pisa otro día).
+const mergePerDayRows = async (name: string, rows: PerDayImportRow[]): Promise<void> => {
+  const table = db.table(name)
+  for (const row of rows) {
+    const sameDay = (await table.where('localDate').equals(row.localDate).first()) as
+      | { id: number }
+      | undefined
+    if (sameDay) {
+      await table.put({ ...row, id: sameDay.id })
+      continue
+    }
+    const idTaken = (await table.get(row.id)) !== undefined
+    if (!idTaken) {
+      await table.put(row)
+      continue
+    }
+    const last = (await table.orderBy('id').last()) as { id: number } | undefined
+    await table.put({ ...row, id: (last?.id ?? 0) + 1 })
+  }
+}
+
 export const importBackup = async (
   backup: BackupFile,
   options: { mode?: 'replace' | 'merge' } = {}
@@ -219,9 +244,13 @@ export const importBackup = async (
       let rows = backup.tables[name] ?? []
       // La telemetría jamás se restaura: manda el consentimiento actual.
       if (name === 'meta') rows = pinTelemetryConsent(rows, currentConsent)
+      // F148.5 (c): una fila por día — un backup viejo puede traer duplicados.
+      if (isPerDayTable(name)) rows = dedupeByLocalDate(rows as { localDate?: string }[]).kept
       if (mode === 'replace') {
         await db.table(name).clear()
         if (rows.length > 0) await db.table(name).bulkAdd(rows as never[])
+      } else if (isPerDayTable(name)) {
+        await mergePerDayRows(name, rows as PerDayImportRow[])
       } else if (rows.length > 0) {
         await db.table(name).bulkPut(rows as never[])
       }

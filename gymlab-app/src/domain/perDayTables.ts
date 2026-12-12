@@ -1,0 +1,38 @@
+// F148.5 (c): tablas con una fila por día (C4: gana la última escritura del día).
+// `mealEntries` queda fuera: varias comidas el mismo día son hechos distintos.
+
+// Todas las tablas de una fila por día (pasos ya tenía `&localDate` desde v13).
+export const PER_DAY_TABLES = ['dailySteps', 'bodyWeight', 'bodyMeasurements', 'skinfolds'] as const
+
+// Las que v23 deduplica antes de que v24 agregue el índice único.
+export const PER_DAY_DEDUPE_ON_MIGRATION = ['bodyWeight', 'bodyMeasurements', 'skinfolds'] as const
+
+export const isPerDayTable = (name: string): boolean =>
+  (PER_DAY_TABLES as readonly string[]).includes(name)
+
+type PerDayRow = { id?: number; localDate?: string; updatedAt?: string; createdAt?: string }
+
+// Más reciente: `updatedAt`, después `createdAt`, después el id más alto.
+const isNewer = (a: PerDayRow, b: PerDayRow): boolean => {
+  const byUpdated = (a.updatedAt ?? '').localeCompare(b.updatedAt ?? '')
+  if (byUpdated !== 0) return byUpdated > 0
+  const byCreated = (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+  if (byCreated !== 0) return byCreated > 0
+  return (a.id ?? 0) > (b.id ?? 0)
+}
+
+// Deja una fila por `localDate` (la más reciente) y devuelve las descartadas.
+// Conserva el orden original de las que quedan.
+export const dedupeByLocalDate = <T extends PerDayRow>(rows: readonly T[]): { kept: T[]; dropped: T[] } => {
+  const winner = new Map<string, T>()
+  for (const row of rows) {
+    const key = row.localDate ?? ''
+    const current = winner.get(key)
+    if (!current || isNewer(row, current)) winner.set(key, row)
+  }
+  const winners = new Set(winner.values())
+  return {
+    kept: rows.filter((r) => winners.has(r)),
+    dropped: rows.filter((r) => !winners.has(r)),
+  }
+}

@@ -1,4 +1,4 @@
-// F148.5 (b): cadena completa v17 → v23 (propuesto por el verificador independiente).
+// F148.5 (b, c): cadena completa v17 → v24 (propuesto por el verificador independiente).
 // Cubre: índices exactos tras v23, payloads intactos en las 17 tablas, uid v7 único y
 // `updatedAt` con la fecha del dato (los hooks ya no re-estampan durante migraciones).
 import 'fake-indexeddb/auto'
@@ -59,7 +59,7 @@ describe('v23 sobre una base v17', () => {
     legacy.close()
 
     await db.open()
-    expect(db.verno).toBe(23)
+    expect(db.verno).toBe(24)
     const seen = new Set<string>()
     for (const name of [...ORIGINAL_SYNC_TABLES, ...NEW_SYNCABLE_TABLES]) {
       const rows = (await db.table(name).toArray()) as unknown as Record<string, unknown>[]
@@ -79,8 +79,12 @@ describe('v23 sobre una base v17', () => {
       const idx = db.table(name).schema.indexes
       expect(idx.map((i) => i.name).sort(), name).toEqual([...EXPECTED[name]].sort())
       expect(idx.find((i) => i.name === 'uid')?.unique, name).toBe(true)
-      if (name === 'dailySteps') expect(idx.find((i) => i.name === 'localDate')?.unique).toBe(true)
+      if (['dailySteps', 'bodyMeasurements', 'skinfolds'].includes(name)) {
+        expect(idx.find((i) => i.name === 'localDate')?.unique, name).toBe(true)
+      }
     }
     expect((await db.table('progressPhotos').toArray())[0]).toEqual(ROWS.progressPhotos[0])
+    // v24: peso también queda con una fila por día garantizada.
+    expect(db.table('bodyWeight').schema.indexes.find((i) => i.name === 'localDate')?.unique).toBe(true)
   })
 })

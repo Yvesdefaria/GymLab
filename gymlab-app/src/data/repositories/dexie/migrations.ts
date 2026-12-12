@@ -3,6 +3,7 @@
 import type { GymLabDB } from './schema'
 import { SYNC_TABLES } from './schema'
 import { NEW_SYNCABLE_TABLES } from '@/domain/syncableTables'
+import { dedupeByLocalDate, PER_DAY_DEDUPE_ON_MIGRATION } from '@/domain/perDayTables'
 import { newUid } from './uid'
 import { migrateJournalNotesToWorkouts } from '@/data/sessionNoteMigration'
 import { rebuildPrsAndVolumes } from '@/data/migrations/rebuildPrsAndVolumes'
@@ -532,6 +533,20 @@ db.version(23)
     periodizationPlans: 'id, isActive, createdAt, &uid, updatedAt',
   })
   .upgrade(async (tx) => {
+    // F148.5 (c): una fila por día (C4) antes del índice único de v24. Las descartadas
+    // quedan en la copia previa (migrationSnapshot) y se cuentan en meta.
+    const dropped: Record<string, number> = {}
+    for (const name of PER_DAY_DEDUPE_ON_MIGRATION) {
+      const rows = (await tx.table(name).toArray()) as { id: number; localDate?: string }[]
+      const { dropped: losers } = dedupeByLocalDate(rows)
+      if (losers.length === 0) continue
+      await tx.table(name).bulkDelete(losers.map((r) => r.id))
+      dropped[name] = losers.length
+    }
+    if (Object.keys(dropped).length > 0) {
+      await tx.table('meta').put({ key: 'migrationV23Dropped', value: JSON.stringify(dropped) })
+    }
+
     const now = new Date().toISOString()
     for (const name of NEW_SYNCABLE_TABLES) {
       await tx.table(name).toCollection().modify((row: Record<string, unknown>) => {
@@ -540,4 +555,12 @@ db.version(23)
       })
     }
   })
+
+// v24: F148.5 (c) — índice único por día en peso, medidas y pliegues (v23 ya dejó una
+// fila por día; en un solo paso IndexedDB abortaría la versión ante duplicados).
+db.version(24).stores({
+  bodyWeight: 'id, &localDate, &uid, updatedAt',
+  bodyMeasurements: 'id, &localDate, &uid, updatedAt',
+  skinfolds: 'id, &localDate, &uid, updatedAt',
+})
 }
