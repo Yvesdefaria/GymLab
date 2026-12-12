@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { db } from './repositories/dexie/db'
+import { markRestoreTransaction } from './repositories/dexie/syncHooks'
 import { achievementClaimRepo } from './repositories/dexie/achievementClaimRepo'
 import { metaRepo } from './repositories/dexie/metaRepo'
 import { ensureAchievementClaimsBootstrapped } from './achievementClaimsBootstrap'
@@ -242,6 +243,8 @@ export const importBackup = async (
   const mode = options.mode ?? 'replace'
   let imported = 0
   await db.transaction('rw', ALL_TABLES, async (tx) => {
+    // F148.5 (e): las filas restauradas conservan su `updatedAt` (C5).
+    markRestoreTransaction(tx)
     // Antes de tocar nada: el consentimiento que el usuario tiene hoy.
     const metaRows = (await tx.table('meta').toArray()) as MetaRow[]
     const currentConsent = parseTelemetryConsent(

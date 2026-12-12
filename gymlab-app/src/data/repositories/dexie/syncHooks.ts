@@ -10,13 +10,28 @@ import { newUid } from './uid'
 const isMigration = (tx: unknown): boolean =>
   (tx as { idbtrans?: IDBTransaction } | undefined)?.idbtrans?.mode === 'versionchange'
 
+// F148.5 (e): una restauración de backup (C5) conserva el `updatedAt` de cada fila; si
+// no, un backup viejo le ganaría a ediciones reales con «gana lo más reciente» (C7).
+// Solo la transacción marcada explícitamente por `importBackup` tiene ese permiso.
+const restoreTransactions = new WeakSet<object>()
+
+export const markRestoreTransaction = (tx: object): void => {
+  restoreTransactions.add(tx)
+}
+
+const isRestore = (tx: unknown): boolean => {
+  if (!tx || typeof tx !== 'object') return false
+  const parent = (tx as { parent?: object }).parent
+  return restoreTransactions.has(tx) || (parent !== undefined && restoreTransactions.has(parent))
+}
+
 export const installSyncHooks = (db: GymLabDB): void => {
 for (const name of SYNCABLE_TABLES) {
   const table = db.table(name)
   table.hook('creating', (_primKey, obj, tx) => {
     obj.uid ??= newUid()
     // Una migración (transacción `versionchange`) decide sus propios timestamps.
-    if (isMigration(tx)) {
+    if (isMigration(tx) || isRestore(tx)) {
       obj.updatedAt ??= new Date().toISOString()
       return
     }
@@ -27,6 +42,8 @@ for (const name of SYNCABLE_TABLES) {
   table.hook('updating', (mods, _primKey, _obj, tx) => {
     // Las migraciones rellenan `updatedAt` con la fecha original del dato: no re-estampar.
     if (isMigration(tx)) return undefined
+    // Restauración: si la fila del backup trae su `updatedAt`, ese manda.
+    if (isRestore(tx) && 'updatedAt' in mods) return undefined
     const keys = Object.keys(mods)
     if (keys.length === 0 || keys.every((key) => key === 'uid')) return undefined
     return { ...mods, updatedAt: new Date().toISOString() }
