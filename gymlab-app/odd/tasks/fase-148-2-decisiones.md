@@ -1,6 +1,6 @@
 # F148.2 — Material para cerrar C1–C14
 
-**Para qué:** abrir la sesión de decisiones de cuentas sin releer el código. Cada decisión trae el dato duro del repo, dos opciones con costo y riesgo, y una recomendación. **Ninguna decisión está tomada**: las cierra el owner (usuario) en 148.2; este documento solo las prepara.
+**Para qué:** abrir la sesión de decisiones de cuentas sin releer el código. Cada decisión trae el dato duro del repo, dos opciones con costo y riesgo, y una recomendación. **Ninguna decisión está tomada** (doble check de citas: 2026-12-11): las cierra el owner (usuario) en 148.2; este documento solo las prepara.
 
 **Cómo se usa:** ir en el orden de la tabla de abajo. Cada decisión cerrada se registra en `fase-148-cuentas-y-migracion-legacy.md` (Log) y, si cambia el modelo de datos, se refleja en la spec `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md`.
 
@@ -32,7 +32,7 @@
 
 ## C2 — FKs al seed vs `uid`
 - **En juego**: cómo referenciar rutinas y días del catálogo cuando su `uid` se regenera.
-- **Dato duro** (`src/data/repositories/dexie/syncHooks.ts:12`): `obj.uid ??= newUid()`, y el reseed hace `clear()`+`bulkAdd` sin uid; `CUSTOM_ID_BASE = 10000` (`routineRepo.ts:10`) se repite en cada dispositivo.
+- **Dato duro** (`src/data/repositories/dexie/syncHooks.ts:12`): `obj.uid ??= newUid()`, y el reseed limpia el catálogo (`src/data/seed/reseeder.ts:65-67`) y lo vuelve a sembrar sin uid; `CUSTOM_ID_BASE = 10000` (`routineRepo.ts:10`) se repite en cada dispositivo.
 - **A**: todo por `uid`. Inviable para el seed (uid inestable). Costo S, riesgo: refs colgadas tras cada reseed.
 - **B**: híbrido — `uid` para filas de usuario, `slug`+`dayIndex` para el seed y remapeo de FK al aplicar pull/merge. Costo L. Riesgo: remapeo incompleto = huérfanos silenciosos.
 - **Recomendación**: **B** — el reseed hace imposible un `uid` estable para el seed.
@@ -40,7 +40,7 @@
 
 ## C3 — Singletons (`profile`, `activeProgram`, `meta`, `exerciseNotes`)
 - **En juego**: con qué clave se mergea una fila única.
-- **Dato duro** (`src/data/repositories/dexie/activeProgramRepo.ts:14-15`): `clear()`+`add({ id: 1 })` genera un `uid` nuevo en cada activación, y el `clear` no deja tombstone.
+- **Dato duro** (`src/data/repositories/dexie/activeProgramRepo.ts:12-16`): `clear()`+`add({ id: 1 })` genera un `uid` nuevo en cada activación, y el `clear` no deja tombstone.
 - **A**: `uid` determinístico por singleton/clave. Costo S. Riesgo: mismo uid con contenido distinto; el conflicto igual necesita regla por clave.
 - **B**: aplicar por clave natural (`profile.id=1`, `activeProgram.id=1`, `meta.key`, `exerciseNotes.exerciseId`) e ignorar el uid en el wire. Costo S. Riesgo: el servidor necesita modo «singleton».
 - **Recomendación**: **B** — el uid de `activeProgram` no es estable por diseño y las otras tres ya se identifican por clave.
@@ -48,7 +48,7 @@
 
 ## C4 — Tablas por día
 - **En juego**: qué pasa cuando dos dispositivos registran el mismo día.
-- **Dato duro** (`src/data/repositories/dexie/migrations.ts:348`): `dailySteps: 'id, &localDate'` es único → la segunda fila del día aborta el `bulkPut`; `stepRepo.ts:42-49` resuelve por lectura previa, fuera de transacción.
+- **Dato duro** (`src/data/repositories/dexie/migrations.ts:381`, repetido en `:415`): `dailySteps: 'id, &localDate'` es único → la segunda fila del día aborta el `bulkPut`; `stepRepo.ts:42-49` resuelve por lectura previa, fuera de transacción.
 - **A**: LWW por día (normalizar `&localDate` en pasos, peso, medidas y pliegues). Costo M. Riesgo: se pierde el valor del otro dispositivo para ese día (es un escalar diario).
 - **B**: unión por `uid` quitando el índice único. Costo L. Riesgo: N filas por día rompen `getByDate`, `getRange` y `orderBy('localDate')`.
 - **Recomendación**: **A** para las cuatro diarias; `mealEntries` queda fuera (varias comidas al día son hechos).
