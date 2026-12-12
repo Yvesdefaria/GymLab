@@ -59,4 +59,27 @@ describe('importBackup y una fila por día', () => {
     )
     expect((await db.table('skinfolds').toArray()).map((r) => r.tricepsMm)).toEqual([11])
   })
+
+  it('merge: una fila sin localDate no aborta la importación ni pierde el resto', async () => {
+    await importBackup(
+      file({
+        bodyWeight: [{ id: 9, kg: 70 }],
+        workouts: [{ id: 1, startedAt: '2026-12-01T10:00:00.000Z', localDate: '2026-12-01' }],
+      }),
+      { mode: 'merge' },
+    )
+    expect((await db.table('bodyWeight').get(9))?.kg).toBe(70)
+    expect(await db.table('workouts').count()).toBe(1)
+  })
+
+  it('merge: un uid que ya pertenece a otro día no aborta la importación', async () => {
+    await db.table('bodyWeight').add({ id: 1, localDate: '2026-12-01', kg: 80, uid: 'shared' })
+    await importBackup(file({ bodyWeight: [{ id: 5, localDate: '2026-12-02', kg: 79, uid: 'shared' }] }), {
+      mode: 'merge',
+    })
+    const rows = await db.table('bodyWeight').toArray()
+    expect(rows.map((r) => r.localDate).sort()).toEqual(['2026-12-01', '2026-12-02'])
+    expect(new Set(rows.map((r) => r.uid)).size).toBe(2)
+    expect(rows.find((r) => r.localDate === '2026-12-01')?.uid).toBe('shared')
+  })
 })

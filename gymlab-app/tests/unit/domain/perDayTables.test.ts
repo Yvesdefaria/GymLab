@@ -40,4 +40,9 @@ describe('dedupeByLocalDate', () => {
     expect([...PER_DAY_TABLES].sort()).toEqual(['bodyMeasurements', 'bodyWeight', 'dailySteps', 'skinfolds'])
     expect([...PER_DAY_DEDUPE_ON_MIGRATION].sort()).toEqual(['bodyMeasurements', 'bodyWeight', 'skinfolds'])
   })
+
+  it('las filas sin localDate nunca se agrupan ni se descartan', () => {
+    const rows = [{ id: 1 }, { id: 2 }, { id: 3, localDate: 'd' }]
+    expect(dedupeByLocalDate(rows)).toEqual({ kept: rows, dropped: [] })
+  })
 })

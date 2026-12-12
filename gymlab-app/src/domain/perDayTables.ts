@@ -22,17 +22,19 @@ const isNewer = (a: PerDayRow, b: PerDayRow): boolean => {
 }
 
 // Deja una fila por `localDate` (la más reciente) y devuelve las descartadas.
-// Conserva el orden original de las que quedan.
+// Conserva el orden original de las que quedan. Una fila sin `localDate` (solo posible
+// en un archivo editado a mano) no tiene día: se conserva siempre, nunca se agrupa.
 export const dedupeByLocalDate = <T extends PerDayRow>(rows: readonly T[]): { kept: T[]; dropped: T[] } => {
   const winner = new Map<string, T>()
   for (const row of rows) {
-    const key = row.localDate ?? ''
+    if (typeof row.localDate !== 'string') continue
+    const key = row.localDate
     const current = winner.get(key)
     if (!current || isNewer(row, current)) winner.set(key, row)
   }
   const winners = new Set(winner.values())
   return {
-    kept: rows.filter((r) => winners.has(r)),
-    dropped: rows.filter((r) => !winners.has(r)),
+    kept: rows.filter((r) => typeof r.localDate !== 'string' || winners.has(r)),
+    dropped: rows.filter((r) => typeof r.localDate === 'string' && !winners.has(r)),
   }
 }

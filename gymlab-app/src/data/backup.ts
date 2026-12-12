@@ -201,27 +201,37 @@ const hasTable = (backup: BackupFile, name: string): boolean =>
 //   si viene vacía. Una tabla ausente (backup viejo) no se toca.
 // - `merge`: agrega/actualiza filas sin borrar las actuales.
 // Los PRs no se importan: son derivados y se reconstruyen desde `workoutSets`.
-type PerDayImportRow = { id: number; localDate: string } & Record<string, unknown>
+type PerDayImportRow = { id: number; localDate?: unknown; uid?: unknown } & Record<string, unknown>
 
 // Merge de una tabla de una fila por día: el día existente se actualiza conservando
 // su id; un día nuevo cuyo id ya usa otro día recibe un id libre (nunca pisa otro día).
+// Una fila sin `localDate` (archivo editado a mano) se guarda por id como antes de v24.
+// Un `uid` que ya pertenece a otra fila se descarta y el hook de sync asigna uno nuevo.
 const mergePerDayRows = async (name: string, rows: PerDayImportRow[]): Promise<void> => {
   const table = db.table(name)
+  const withoutForeignUid = async (row: PerDayImportRow, targetId: number) => {
+    if (typeof row.uid !== 'string') return row
+    const owner = (await table.where('uid').equals(row.uid).first()) as { id: number } | undefined
+    if (!owner || owner.id === targetId) return row
+    const { uid: _foreign, ...rest } = row
+    return rest as PerDayImportRow
+  }
   for (const row of rows) {
+    if (typeof row.localDate !== 'string') {
+      await table.put(await withoutForeignUid(row, row.id))
+      continue
+    }
     const sameDay = (await table.where('localDate').equals(row.localDate).first()) as
       | { id: number }
       | undefined
     if (sameDay) {
-      await table.put({ ...row, id: sameDay.id })
+      await table.put({ ...(await withoutForeignUid(row, sameDay.id)), id: sameDay.id })
       continue
     }
     const idTaken = (await table.get(row.id)) !== undefined
-    if (!idTaken) {
-      await table.put(row)
-      continue
-    }
     const last = (await table.orderBy('id').last()) as { id: number } | undefined
-    await table.put({ ...row, id: (last?.id ?? 0) + 1 })
+    const id = idTaken ? (last?.id ?? 0) + 1 : row.id
+    await table.put({ ...(await withoutForeignUid(row, id)), id })
   }
 }
 

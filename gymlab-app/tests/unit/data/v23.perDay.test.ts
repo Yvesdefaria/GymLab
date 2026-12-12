@@ -79,4 +79,10 @@ describe('v24: índice único por día', () => {
     await expect(db.table(table).add({ id: 2, localDate: '2026-12-10' })).rejects.toThrow()
     expect(await db.table(table).count()).toBe(1)
   })
+
+  it('la migración no borra filas sin localDate', async () => {
+    await seed({ bodyWeight: [{ id: 1, kg: 80, uid: 'a' }, { id: 2, kg: 81, uid: 'b' }] })
+    await db.open()
+    expect(await db.table('bodyWeight').count()).toBe(2)
+  })
 })
