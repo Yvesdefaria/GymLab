@@ -33,6 +33,7 @@ import type {
   MetaRow,
 } from '@/domain/types'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
+import type { AuthSession } from '@/domain/auth'
 import type { RoutineDraft, RoutineDayDraft, RoutineItemDraft } from '@/domain/routineDraftPayload'
 
 // El payload de rutinas vive en domain (F144.4); se re-exporta para no romper a
@@ -284,4 +285,16 @@ export interface AchievementClaimRepository {
   getAll(): Promise<AchievementClaimRow[]>
   claimIfAbsent(candidates: AchievementClaimCandidate[]): Promise<ClaimInsertResult>
   clear(): Promise<void>
+}
+
+// F148.4: autenticación. La implementación real (Supabase EU) se agrega cuando exista el
+// proyecto; la UI y el cambio de cuenta (data/accountSession) dependen solo de esta interfaz.
+// Los tokens nunca salen de la implementación: hacia afuera solo viaja AuthSession.
+export interface AuthRepository {
+  getSession(): Promise<AuthSession | null>
+  signInWithGoogle(): Promise<AuthSession>
+  // Envía el enlace de inicio de sesión; la sesión llega después por onSessionChange.
+  sendMagicLink(email: string): Promise<void>
+  signOut(): Promise<void>
+  onSessionChange(listener: (session: AuthSession | null) => void): () => void
 }
