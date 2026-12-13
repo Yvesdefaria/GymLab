@@ -145,3 +145,27 @@ describe('escrituras nuevas', () => {
   })
 })
 
+
+describe('restaurar una copia anterior a v23', () => {
+  it('completa routineSlug/dayIndex de los entrenos y el programa sin pisar su updatedAt', async () => {
+    const { importBackup } = await import('@/data/backup')
+    await db.open()
+    const OLD = '2025-01-01T08:00:00.000Z'
+    await importBackup({
+      app: 'GymLab',
+      version: 1,
+      schemaVersion: 22,
+      exportedAt: OLD,
+      tables: {
+        routines: ROUTINES,
+        routineDays: DAYS,
+        workouts: [{ ...W(1, 1, 5), updatedAt: OLD }, W(2, CUSTOM_ID_BASE, CUSTOM_ID_BASE + 1)],
+        activeProgram: [{ id: 1, routineId: 1, startDate: '2025-01-01' }],
+      },
+    })
+    const w1 = await db.table('workouts').get(1)
+    expect(w1).toMatchObject({ routineSlug: 'ppl-volumen', dayIndex: 2, updatedAt: OLD })
+    expect(await db.table('workouts').get(2)).not.toHaveProperty('routineSlug')
+    expect((await db.table('activeProgram').get(1))?.routineSlug).toBe('ppl-volumen')
+  })
+})

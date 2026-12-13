@@ -91,6 +91,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 - **Plan Fase 133 — Cuentas + sync multi-dispositivo (`docs`)**: spec de diseño en `docs/superpowers/specs/2026-10-31-cuentas-sync-design.md`, subtareas 133.0–133.5 en `PLAN.md`, mapeo de impacto sobre las fases 100/126/129/130 y 14 conflictos abiertos (C1–C14) para cerrar antes de implementar. Sin cambios de código.
 
 ### Fixed
+- **Restaurar una copia anterior a v23 completa las referencias al catálogo**: los entrenos y el programa activo recuperan su `routineSlug`/`dayIndex` con la misma lógica que la migración, sin cambiar su fecha de edición.
 - **Resetear a estado de fábrica borra también las copias previas a migraciones**: antes quedaba una copia completa de los datos en la base `GymLabBackup` aunque la pantalla promete «Borra todos tus datos».
 - **Restauración de fotos de la cámara y copia previa**: el hook que guarda la foto cuando Android mató la app con la cámara abierta ya no corre mientras falta la copia previa a una migración (podía abrir la base y migrar sin copia).
 - **Importar backup en modo combinar**: ya no duplica un día de peso/medidas/pliegues/pasos, no pisa el registro de otro día que tenga el mismo id y no aborta la importación con pasos del mismo día; restaurar un backup viejo con dos registros el mismo día conserva el más reciente.

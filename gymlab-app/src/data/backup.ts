@@ -19,6 +19,7 @@ import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY } from '@/domain/achievementKeys'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { WorkoutSet } from '@/domain/types'
 import { dedupeByLocalDate, isPerDayTable } from '@/domain/perDayTables'
+import { backfillCatalogRefs } from './migrations/backfillCatalogRefs'
 
 export interface BackupFile {
   app: string
@@ -303,6 +304,15 @@ export const importBackup = async (
       })
       imported += inserted
     }
+
+    // F148.5 (d): una copia anterior a v23 trae entrenos sin `routineSlug`: se completan
+    // con la misma lógica que la migración (dentro de la restauración, sin re-estampar).
+    await backfillCatalogRefs({
+      routines: db.table('routines'),
+      routineDays: db.table('routineDays'),
+      workouts: db.table('workouts'),
+      activeProgram: db.table('activeProgram'),
+    })
 
     // PRs derivados: mejor peso por ejercicio+reps de las series que quedaron.
     const sets = (await db.table('workoutSets').toArray()) as WorkoutSet[]
