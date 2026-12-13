@@ -32,7 +32,7 @@
 
 ---
 
-### Task 1: Ajustes del dispositivo en la base de una cuenta nueva
+### Task 1: Ajustes del dispositivo en la base de una cuenta nueva — HECHA (9df838f2, corregida 66fe14e6: una sola vez por cuenta)
 
 Los ajustes viven en `meta` (`settings`: idioma, consentimiento; `theme`, `palette`…). Al abrir por primera vez `GymLabDB__<id>` (vacía), la app arrancaría con los valores por defecto.
 
@@ -42,7 +42,9 @@ Los ajustes viven en `meta` (`settings`: idioma, consentimiento; `theme`, `palet
 - [ ] RED: si la base de la cuenta ya tiene `settings`, no se pisan.
 - [ ] Implementar, suite, build, commit.
 
-### Task 2: Planificador puro
+### Task 2: Planificador puro — HECHA
+
+**Decisiones tomadas al implementar (con el mapa de tablas):** el catálogo sembrado nunca se copia (rutina sembrada = `!isCustom` e `id < CUSTOM_ID_BASE`; sus días e ítems por ascendencia); no existen ejercicios propios (nada los crea), así que `exerciseId` pasa igual; los alimentos del catálogo son virtuales (`id = i+1`) y se pisan con los propios, por eso los ítems de comida se distinguen por `foodKey`; un entreno que ya apuntaba a una rutina propia borrada queda sin rutina (`null`, como hoy) y se cuenta en `detached` en vez de abortar; meta sin fecha: solo claves sincronizadas que el destino no tiene; perfil conserva `id`, `uid` y `userId` del destino; programa activo por `createdAt`; un solo plan de periodización activo (el más reciente); plantillas incluidas (`isBuiltIn`) no se copian; fotos de progreso (sin uid) por `localDate` + `createdAt`.
 
 **Files:** Create `src/domain/identityMerge.ts`; Test `tests/unit/domain/identityMerge.test.ts`.
 
@@ -52,7 +54,7 @@ Los ajustes viven en `meta` (`settings`: idioma, consentimiento; `theme`, `palet
 - [ ] RED: aplicar el plan dos veces seguidas no cambia nada (idempotencia).
 - [ ] Implementar, commit.
 
-### Task 3: Aplicador transaccional
+### Task 3: Aplicador transaccional — HECHA (`applyIdentityMerge`, `readMergeSource`)
 
 **Files:** Create `src/data/identityMergeApply.ts`; Test `tests/unit/data/identityMergeApply.test.ts`.
 
