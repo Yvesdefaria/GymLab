@@ -21,7 +21,14 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
 - [ ] **Titular de la política** (nombre/razón social y NIF) en app y web (F126) — más urgente con cuentas (C13).
 - [ ] **Reviews nativos de F148.5 (a)–(f) + instalación en el teléfono** — **por unidad** (decisión del owner, Q3 A: seis reviews chicos (a)…(f), cada uno con su consentimiento) — decisión del owner (2026-12-12): «Todavía no: primero los reviews»; el teléfono se actualiza recién con los reviews resueltos. Candidato sugerido: rango `ac483871..33d2871c` (o por unidad si el tamaño del prompt vuelve a superar el relay).
 - [ ] **Review nativo pendiente de 553bd647 (F148.5 a1)** — linaje `review-8617a1496ab9fdad` (tier alto) trabado por timeout del relay (937 s). Diferido por el owner el 2026-12-12 («mejor dejalo, ahora mismo no puedo, anotalo para otro momento»). Para retomarlo: definir `GENTLE_PI_REVIEW_RELAY_PI_TIMEOUT_MS=3600000` (variable de usuario de Windows), reiniciar Gentle Shell y pedir «seguí con el review»; el agente hace STATUS del linaje y relanza el grupo de 3 reviewers reofrecido. **Ojo**: ese linaje congela solo `553bd647`; el arreglo del bloqueante va en el commit siguiente. Al retomar, conviene revisar el rango completo de a1 (`ac483871..` el commit del arreglo) como candidato nuevo, previa decisión sobre el linaje viejo. **Con RDD activo, el guard de entrega bloquea push/PR de la rama hasta resolverlo.**
-- [ ] **Proyecto de Supabase en la región EU (Frankfurt)** (F148.4) — crear el proyecto y pasar URL + anon key como variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin esto no arranca el login.
+- [ ] **Proyecto de Supabase (F148.4)** — pasos concretos (decisiones del grilling 2026-12-12):
+  1. Crear la cuenta de Supabase con **un correo del proyecto** (no personal) y activar la **verificación en dos pasos**.
+  2. Crear la organización **«GymLab»** en el plan **Free**.
+  3. Crear el proyecto en la región **EU Central (Frankfurt)**; guardar la contraseña de la base en un gestor de contraseñas.
+  4. Dejar en las variables de entorno locales (nunca en el chat ni en el repo) `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. La clave `service_role` **nunca** va en la app.
+  5. **Google**: crear las credenciales OAuth en Google Cloud Console (cliente web + Android) y cargarlas en Supabase › Auth › Providers.
+  6. **Correo**: elegir un servicio transaccional (el agente verifica opciones y precios antes), verificar `gymlab.app` con registros DNS en Cloudflare y cargar el SMTP en Supabase.
+  7. Cuando lleguemos a los workflows: secretos de GitHub para el keepalive y el volcado cifrado (el agente indica cuáles).
 - [ ] **MFA en la cuenta de Cloudflare** (F131).
 - [ ] **DNSSEC** (F131): activar en Cloudflare **y** cargar el DS en DonDominio. Comprobado 2026-12-11: `gymlab.dev` no publica DS ni DNSKEY.
 - [ ] **Decidir** Bot Fight Mode y AI Labyrinth (F131).
@@ -316,6 +323,8 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
     - **Q12 → A (ronda 2)**: tarea automática gratuita que hace una consulta liviana **una vez por día** para evitar la pausa (GitHub Actions programado o cron de Cloudflare) + el aviso de pausa de Supabase llega a un correo revisado. Se elimina al pasar a Pro.
     - **Q13 → A**: **volcado automático diario** de la base a un almacenamiento privado, conservando 7 días (equivalente a los backups de Pro).
     - **Q14/Q15 → aviso, no cambio automático** (ronda 3): «q15a pero no con un disparador, sino más bien con un aviso (mensaje)». La tarea diaria le **avisa al owner** cuando se llega a **1.000 usuarios activos al mes**, cuando la base se acerca a 500 MB o con el primer ingreso; el paso a Pro lo decide él.
+    - **Q16 → A**: los volcados diarios se guardan como artifacts privados de **GitHub Actions** (sin tarjeta; 500 MB en el plan gratis, retención 7 días), **cifrados** con una clave en los secretos del repositorio; aviso cuando los 7 volcados se acerquen a 400 MB → pasar a R2 (gratis 10 GB, pide medio de pago al activar) o a Pro.
+    - **Implementación (agente, cuando exista el proyecto)**: workflows de GitHub Actions para keepalive diario, volcado cifrado diario y avisos (1.000 usuarios activos/mes, base cerca de 500 MB, volcados cerca de 400 MB).
   - **Bloqueo del owner**: crear el proyecto de Supabase en la región **EU (Frankfurt)** y pasar URL + anon key por variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin eso la tarea no arranca.
   - **Subtareas**:
     1. Cliente Supabase detrás de una interfaz de repositorio (`src/data/repositories/authRepo.ts`), siguiendo la regla de capas de `AGENTS.md`: la UI no importa Supabase directo.
