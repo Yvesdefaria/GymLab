@@ -2,7 +2,10 @@
 // schema, claves exactas de storage y comportamiento ante fallos. Deps dobles;
 // del `db` real solo se lee `db.tables` (no requiere IndexedDB).
 // El reset de los stores en memoria vive en app/resetStores (F144.4) y se prueba ahí.
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BACKUP_DB_NAME } from '@/data/migrationSnapshot'
 
 // Los stores persisten al cargar el módulo: en node hace falta un localStorage
 // en memoria ANTES de importar factoryReset.ts (patrón activeWorkoutStore.test.ts).
@@ -106,6 +109,9 @@ const makeHarness = () => {
       events.push('transaction:end')
     },
     getTables: () => tables,
+    deleteBackups: async () => {
+      events.push('backups')
+    },
     clearStorage: () => events.push('storage'),
     reload: () => events.push('reload'),
   }
@@ -125,10 +131,31 @@ describe('performFactoryReset', () => {
       'notifications:9601,9602,9603,9604',
       'transaction:begin',
       'transaction:end',
+      'backups',
       'stores',
       'storage',
       'reload',
     ])
+  })
+
+  it('si borrar las copias previas falla, el reset sigue igual', async () => {
+    const h = makeHarness()
+    h.deps.deleteBackups = async () => {
+      throw new Error('blocked')
+    }
+    await performFactoryReset(h.deps)
+    expect(h.events.slice(-3)).toEqual(['stores', 'storage', 'reload'])
+  })
+
+  it('deleteBackups por defecto elimina la base de copias previas (Q10)', async () => {
+    const backup = new Dexie(BACKUP_DB_NAME)
+    backup.version(1).stores({ snapshots: '++id' })
+    await backup.open()
+    await backup.table('snapshots').add({ tables: { workouts: [{ id: 1 }] } })
+    backup.close()
+    expect(await Dexie.exists(BACKUP_DB_NAME)).toBe(true)
+    await defaultDeps.deleteBackups()
+    expect(await Dexie.exists(BACKUP_DB_NAME)).toBe(false)
   })
 
   it('limpia dentro de una única transacción las 30 tablas reales de Dexie', async () => {

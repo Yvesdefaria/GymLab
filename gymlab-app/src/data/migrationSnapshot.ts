@@ -98,6 +98,9 @@ export const exportInstalledDatabase = async (): Promise<BackupFile> => {
   }
 }
 
+// F148.7 (Q10): el reset de fábrica promete «borra todos tus datos»: también las copias.
+export const deleteAllSnapshots = (): Promise<void> => Dexie.delete(BACKUP_DB_NAME)
+
 // Copias guardadas, de la más vieja a la más reciente.
 export const listSnapshots = async (): Promise<MigrationSnapshot[]> => {
   if (!(await Dexie.exists(BACKUP_DB_NAME))) return []

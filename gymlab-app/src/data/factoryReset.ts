@@ -1,11 +1,12 @@
 // Reset de fábrica (F112, 112.1): devuelve la app a estado de instalación limpia.
-// El orden importa (D4): notificaciones → Dexie → stores en memoria → storage → reload.
+// El orden importa (D4): notificaciones → Dexie → copias previas → stores en memoria → storage → reload.
 // Dependencias inyectables (patrón workoutDeletion): los tests las sustituyen por dobles.
 import { db } from '@/data/repositories/dexie/db'
 import { NOTIFICATION_IDS } from '@/domain/notifications'
 import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
 import { PLANNER_STORAGE_KEY, ROUTINE_DRAFT_STORAGE_KEY } from '@/domain/storageKeys'
 import { getLocalNotificationsBackend } from './localNotificationsBackend'
+import { deleteAllSnapshots } from './migrationSnapshot'
 
 // Notificaciones del OS que el reset cancela: descanso (9601) + recordatorios (9602–9604).
 export const RESET_NOTIFICATION_IDS: readonly number[] = [
@@ -40,6 +41,8 @@ export interface FactoryResetDeps {
   resetStores: () => void
   transaction: (scope: () => Promise<void>) => Promise<void>
   getTables: () => readonly ResetTable[]
+  // Copias previas a migraciones (GymLabBackup): base aparte que la transacción no cubre.
+  deleteBackups: () => Promise<void>
   clearStorage: () => void
   reload: () => void
 }
@@ -72,6 +75,7 @@ export const defaultDeps: FactoryResetDataDeps = {
   // Una única transacción rw sobre TODAS las tablas reales de Dexie.
   transaction: (scope) => db.transaction('rw', db.tables, scope),
   getTables: () => db.tables.map((table) => ({ name: table.name, clear: () => table.clear() })),
+  deleteBackups: () => deleteAllSnapshots(),
   clearStorage: () => {
     // Best-effort (R3-CLEAR-STORAGE-RELOAD): con la DB ya wipeada, un storage que lanza
     // no puede bloquear el reload del paso 5 — quedar a mitad de camino es peor que
@@ -99,6 +103,14 @@ export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void>
       await table.clear()
     }
   })
+  // 2b) Copias previas a migraciones (F148.7 Q10): otra base de IndexedDB. Best-effort y
+  //     con tope de tiempo: si otra pestaña la tiene abierta, el borrado quedaría esperando
+  //     y el reset no puede colgarse con la DB principal ya wipeada.
+  try {
+    await Promise.race([deps.deleteBackups(), new Promise((resolve) => setTimeout(resolve, 3000))])
+  } catch {
+    // el wipe continúa.
+  }
   // 3) Stores en memoria: recién con la DB wipeada — un fallo de la transacción no
   //    los toca a medias, y ningún writer diferido repuebla storage o Dexie. Cada
   //    store va best-effort (112.followups-3): un fallo no bloquea los pasos 4–5.
