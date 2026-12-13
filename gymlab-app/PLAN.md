@@ -308,6 +308,11 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
   - **Sin cablear a propósito**: `decideOnce` se llama recién desde el gate de arranque (149.1). Cablearlo antes clasificaría a usuarios en un release sin cuentas y les quitaría la ventana de C15.
 
 - [ ] **148.4 — Auth con Supabase EU** · *Riesgo alto (item 2: credenciales/sesión)* · *requiere acción del owner*
+  - **Decisiones del owner (grilling 148.4, 2026-12-12; datos verificados en supabase.com/pricing y docs oficiales)**:
+    - **Q8 → plan gratis** «cuando vea su rentabilidad pasaré al pro, dependerá de la adopción de los usuarios». Riesgos del gratis verificados: **pausa tras 1 semana de poca actividad** (nadie podría iniciar sesión) y **sin backups automáticos** (Pro: 7 días). Mitigaciones en la ronda 2.
+    - **Q9 → A**: en Android, **Google + enlace por correo**; «Iniciar sesión con Apple» se suma con iOS (regla 4.8 de Apple).
+    - **Q10 → A**: correo transaccional con dominio propio (`noreply@gymlab.app`, DNS en Cloudflare); el correo por defecto de Supabase solo envía a miembros del equipo. Servicio y precios se verifican al configurar.
+    - **Q11 → A**: organización «GymLab» en Supabase (no requiere pago: cada organización tiene su plan, puede ser el gratis), correo del proyecto y verificación en dos pasos.
   - **Bloqueo del owner**: crear el proyecto de Supabase en la región **EU (Frankfurt)** y pasar URL + anon key por variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin eso la tarea no arranca.
   - **Subtareas**:
     1. Cliente Supabase detrás de una interfaz de repositorio (`src/data/repositories/authRepo.ts`), siguiendo la regla de capas de `AGENTS.md`: la UI no importa Supabase directo.
