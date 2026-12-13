@@ -27,7 +27,7 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
   3. Crear el proyecto en la región **EU Central (Frankfurt)**; guardar la contraseña de la base en un gestor de contraseñas.
   4. Dejar en las variables de entorno locales (nunca en el chat ni en el repo) `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. La clave `service_role` **nunca** va en la app.
   5. **Google**: crear las credenciales OAuth en Google Cloud Console (cliente web + Android) y cargarlas en Supabase › Auth › Providers.
-  6. **Correo**: elegir un servicio transaccional (el agente verifica opciones y precios antes), verificar `gymlab.app` con registros DNS en Cloudflare y cargar el SMTP en Supabase.
+  6. **Correo**: elegir un servicio transaccional (el agente verifica opciones y precios antes), verificar `gymlab.dev` con registros DNS en Cloudflare y cargar el SMTP en Supabase.
   7. Cuando lleguemos a los workflows: secretos de GitHub para el keepalive y el volcado cifrado (el agente indica cuáles).
 - [ ] **MFA en la cuenta de Cloudflare** (F131).
 - [ ] **DNSSEC** (F131): activar en Cloudflare **y** cargar el DS en DonDominio. Comprobado 2026-12-11: `gymlab.dev` no publica DS ni DNSKEY.
@@ -318,7 +318,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
   - **Decisiones del owner (grilling 148.4, 2026-12-12; datos verificados en supabase.com/pricing y docs oficiales)**:
     - **Q8 → plan gratis** «cuando vea su rentabilidad pasaré al pro, dependerá de la adopción de los usuarios». Riesgos del gratis verificados: **pausa tras 1 semana de poca actividad** (nadie podría iniciar sesión) y **sin backups automáticos** (Pro: 7 días). Mitigaciones en la ronda 2.
     - **Q9 → A**: en Android, **Google + enlace por correo**; «Iniciar sesión con Apple» se suma con iOS (regla 4.8 de Apple).
-    - **Q10 → A**: correo transaccional con dominio propio (`noreply@gymlab.app`, DNS en Cloudflare); el correo por defecto de Supabase solo envía a miembros del equipo. Servicio y precios se verifican al configurar.
+    - **Q10 → A**: correo transaccional con dominio propio (`noreply@gymlab.dev`, DNS en Cloudflare); el correo por defecto de Supabase solo envía a miembros del equipo. Servicio y precios se verifican al configurar.
     - **Q11 → A**: organización «GymLab» en Supabase (no requiere pago: cada organización tiene su plan, puede ser el gratis), correo del proyecto y verificación en dos pasos.
     - **Q12 → A (ronda 2)**: tarea automática gratuita que hace una consulta liviana **una vez por día** para evitar la pausa (GitHub Actions programado o cron de Cloudflare) + el aviso de pausa de Supabase llega a un correo revisado. Se elimina al pasar a Pro.
     - **Q13 → A**: **volcado automático diario** de la base a un almacenamiento privado, conservando 7 días (equivalente a los backups de Pro).
