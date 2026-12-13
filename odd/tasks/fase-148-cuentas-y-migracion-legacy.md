@@ -87,3 +87,4 @@
 - **L49 (2026-12-12) — corrección de dominio.** El dominio del proyecto es **`gymlab.dev`**; `gymlab.app` salió de confundir el paquete Android `com.gymlab.app` con un dominio. Corregido en los pasos de 148.4 (correo `noreply@gymlab.dev`).
 - **L50 (2026-12-12) — grilling de acciones del owner, ronda 1.** «q17 estoy intentando hacerlo mediante empresa para poder saltarme los 12 testers, pero de momento esta en espera · q18a · q19a · q20b».
 - **L51 (2026-12-12) — grilling de acciones del owner, ronda 2.** «q21b q22a»: cuenta personal posterior a 13/11/2023; se espera a la empresa y se usa testing interno mientras tanto.
+- **L52 (2026-12-13) — follow-ups menores, 1: `isRestore` a cualquier profundidad.** Usuario confirmó el resumen de acciones del owner («si correcto») → follow-ups uno por uno. RED: una escritura anidada dos niveles perdía el `updatedAt` restaurado.

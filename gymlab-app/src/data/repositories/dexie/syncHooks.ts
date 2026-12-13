@@ -19,10 +19,15 @@ export const markRestoreTransaction = (tx: object): void => {
   restoreTransactions.add(tx)
 }
 
+// Recorre toda la cadena de transacciones padre: una escritura anidada a cualquier
+// profundidad dentro de la restauración conserva el permiso.
 const isRestore = (tx: unknown): boolean => {
-  if (!tx || typeof tx !== 'object') return false
-  const parent = (tx as { parent?: object }).parent
-  return restoreTransactions.has(tx) || (parent !== undefined && restoreTransactions.has(parent))
+  let current: unknown = tx
+  while (current && typeof current === 'object') {
+    if (restoreTransactions.has(current)) return true
+    current = (current as { parent?: object }).parent
+  }
+  return false
 }
 
 export const installSyncHooks = (db: GymLabDB): void => {

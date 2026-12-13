@@ -4,6 +4,7 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/data/repositories/dexie/db'
 import { importBackup, type BackupFile } from '@/data/backup'
+import { markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 
 const OLD = '2025-01-01T08:00:00.000Z'
 const isRecent = (iso: unknown) => Date.parse(iso as string) > Date.parse('2026-12-01T00:00:00.000Z')
@@ -57,4 +58,17 @@ describe('restore (e): bordes', () => {
     await p
     expect(isRecent((await db.table('mealEntries').get(9))?.updatedAt)).toBe(true)
   })
+
+  it('una escritura anidada dos niveles dentro de la restauración también conserva updatedAt', async () => {
+    await db.transaction('rw', [db.mealEntries, db.workouts], async (tx) => {
+      markRestoreTransaction(tx)
+      await db.transaction('rw', [db.mealEntries, db.workouts], async () => {
+        await db.transaction('rw', [db.mealEntries], async () => {
+          await db.table('mealEntries').add({ id: 1, localDate: '2025-01-01', mealType: 'lunch', updatedAt: OLD })
+        })
+      })
+    })
+    expect((await db.table('mealEntries').get(1))?.updatedAt).toBe(OLD)
+  })
 })
+
