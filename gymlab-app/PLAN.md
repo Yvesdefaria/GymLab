@@ -364,6 +364,12 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
   - **Subtareas**: cálculo puro de la ventana en `domain/` a partir de `cohortDecidedAt` y la fecha de corte; recordatorios espaciados; modo solo lectura que bloquee escrituras sin ocultar datos; export siempre disponible.
   - **Restricciones**: nunca durante un entrenamiento (S7); el texto explica que Android no respalda los datos de la app (C12).
   - **Tests**: bordes del día 90/91, cambio de zona horaria y cohorte `new` que nunca ve la ventana.
+  - **Decisiones del usuario (grilling, ronda 1, 2026-12-12)**:
+    - **Q1 → B**: los 90 días se cuentan **por teléfono**, desde que abre por primera vez la versión con cuentas (`cohortDecidedAt`), no desde la fecha del release.
+    - **Q2 → A**: en solo lectura se bloquea **todo lo que crea o modifica datos del usuario**; se permite ver todo, exportar, iniciar sesión, ajustes del dispositivo (idioma, tema) y resetear a fábrica.
+    - **Q3 → A + home**: aviso fijo y discreto en «Más» con los días que quedan, ventana emergente los días 1, 60, 80, 87 y 90, **y un mensaje pequeño en la home** (pedido del usuario).
+    - **Q4 → A**: avisos solo dentro de la app (sin notificaciones del sistema).
+    - **Q5 → B**: si el día 91 el servidor de cuentas no responde (caída o sin red), **días de gracia** antes del solo lectura.
   - **Lógica pura hecha (2026-12-12)**: `src/domain/legacyWindow.ts` (`LEGACY_WINDOW_DAYS = 90`, `legacyWindowState({ cohort, cutoverLocalDate, todayLocalDate })` → `none | open | readOnly`, `day`, `daysLeft`, `readOnlyFrom`; reloj atrasado = día 1). Tests `tests/unit/domain/legacyWindow.test.ts` (9; días 1/90/91, cambio de horario, bisiesto, cohorte nueva) verdes en la TZ del sistema, `Europe/Madrid` y `America/Argentina/Buenos_Aires`. **Pendiente (requiere al usuario)**: cadencia de los recordatorios, qué bloquea exactamente el solo lectura, textos y mockups (`brainstorming`), y la fecha de corte real (versión del release F148).
 
 - [ ] **148.8 — Borrado de cuenta end-to-end (incluye ex 100.4)** · *Riesgo alto (item 1)*
