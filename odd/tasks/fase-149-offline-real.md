@@ -32,3 +32,4 @@
 - **L4 (2026-11-13) — Escritura append-only.** Registrar entrenamientos es el caso de uso real (los sótanos no tienen señal). Editar rutinas offline se descarta: el costo en conflictos supera el valor.
 - **L5 (2026-11-13) — Precisión sobre el modelo de tokens.** Una recomendación externa proponía "Refresh Token de larga duración"; se acota a 30 días con aviso a los 7, y se exige almacenamiento seguro — `@capacitor/preferences` guarda en claro y no sirve para esto.
 - **L5 (2026-12-11) — S3 reemplazada.** El usuario eligió **escritura offline completa** («Todo, como hoy»): con la base por cuenta (C1) y «gana lo más reciente» (C7), el recorte a entrenos terminados ya no evita conflictos y sería una regresión. T3 pasa a cubrir toda escritura local, con outbox y hora del dispositivo.
+- **L6 (2026-12-13) — 149.2 lógica pura.** `sessionValidity` con TDD (RED: módulo inexistente). Cableado pendiente de 148.4.
