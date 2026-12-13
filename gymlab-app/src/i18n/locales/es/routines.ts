@@ -25,9 +25,9 @@ export const routines = {
     resultados_one: '{{count}} resultado',
     nuevaSheet: {
       titulo: 'Nueva rutina',
-      subtitulo: '¿Cómo querés armarla?',
+      subtitulo: '¿Cómo quieres armarla?',
       manual: 'Crear manualmente',
-      manualDesc: 'Elegís los días y los ejercicios vos',
+      manualDesc: 'Eliges tú los días y los ejercicios',
       auto: 'Con ayuda',
       autoDesc: 'Objetivo, nivel y equipamiento: te la armamos',
     },

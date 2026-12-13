@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Changed
+- **Toda la app en «tú»**: 9 textos que mezclaban voseo («podés», «querés», «activá», «Elegís…») pasan a «tú»; la rutina `definicion-6-dias` se corrige con una nueva versión del seed (34). Un test falla si vuelve a aparecer voseo en los textos en español o en el catálogo.
 - **Textos de la copia previa en «tú»**: la pantalla de copia fallida y su mensaje usan el mismo registro que el resto de la app («puedes continuar», «Vuelve a intentarlo», «Libera espacio y vuelve a intentarlo»).
 - **F148.7 diseñada (`docs`)**: spec con las reglas de la ventana de 90 días y los textos aprobados en mockups.
 - **F148.5 diseñada y planificada (`docs`)**: spec `docs/superpowers/specs/2026-12-12-migracion-v23-design.md` y plan `docs/superpowers/plans/2026-12-12-migracion-v23.md` con seis unidades (backup previo automático, identidad v23, un registro por día con índice en v24, catálogo por slug, restauración fiel y `meta` partida). Las fotos de progreso no sincronizan por ahora (decisión del usuario).
