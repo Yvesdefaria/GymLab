@@ -51,16 +51,23 @@ export const applyIdentityMerge = async (
       outcome = { status: 'blocked', blockers: plan.blockers }
       return
     }
+    // Primero los borrados (días e ítems de una rutina reemplazada), después las escrituras.
+    for (const [name, keys] of Object.entries(plan.deletes)) {
+      if (!tables.includes(name)) throw new Error(`La base destino no tiene la tabla ${name}`)
+      await target.table(name).bulkDelete(keys)
+    }
     for (const [name, rows] of Object.entries(plan.writes)) {
       if (!tables.includes(name)) throw new Error(`La base destino no tiene la tabla ${name}`)
       await target.table(name).bulkPut(rows)
       options.afterTableWritten?.(name)
     }
-    // Conteos: cada tabla debe tener exactamente las filas previas más las insertadas.
-    for (const [name, counts] of Object.entries(plan.counts)) {
+    // Conteos: cada tabla debe tener exactamente las previas + insertadas − borradas.
+    for (const name of new Set([...Object.keys(plan.counts), ...Object.keys(plan.deletes)])) {
+      const inserted = plan.counts[name]?.inserted ?? 0
+      const deleted = plan.deletes[name]?.length ?? 0
       const after = await target.table(name).count()
-      if (after !== before[name] + counts.inserted) {
-        throw new Error(`Conteo inesperado en ${name}: ${after} ≠ ${before[name]} + ${counts.inserted}`)
+      if (after !== before[name] + inserted - deleted) {
+        throw new Error(`Conteo inesperado en ${name}: ${after} ≠ ${before[name]} + ${inserted} − ${deleted}`)
       }
     }
     const sets = (await target.table('workoutSets').toArray()) as WorkoutSet[]

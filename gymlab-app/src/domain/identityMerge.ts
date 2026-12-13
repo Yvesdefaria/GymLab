@@ -15,6 +15,9 @@
 // - Una relación que no se puede remapear agrega un bloqueante: el aplicador no escribe nada.
 //   Excepción: un entreno que ya apuntaba a una rutina propia borrada en la fuente queda sin
 //   rutina (`null`), igual que en la app hoy; no se pierde nada que existiera.
+// - Una rutina propia y sus días e ítems son una unidad (editarla los regenera): si gana la
+//   del destino, los días viejos de la fuente no entran; si gana la de la fuente, sus días
+//   reemplazan a los del destino (`deletes` + inserciones).
 import { CUSTOM_ID_BASE } from './catalogRefs'
 import { SYNCED_META_KEYS } from './metaKeys'
 import { PER_DAY_TABLES } from './perDayTables'
@@ -31,6 +34,9 @@ export interface MergeCounts {
 export interface MergePlan {
   // Filas a escribir (bulkPut) en el destino, ya con su clave primaria del destino.
   writes: Record<string, Row[]>
+  // Claves primarias a borrar en el destino ANTES de escribir (días e ítems de una rutina
+  // cuya versión de la fuente ganó).
+  deletes: Record<string, number[]>
   counts: Record<string, MergeCounts>
   // Entrenos que apuntaban a una rutina propia que ya no existía en la fuente.
   detached: number
@@ -105,12 +111,15 @@ const newestBy = (rows: Row[], keyOf: (r: Row) => string | undefined, at: (r: Ro
 }
 
 type IdMaps = Record<string, Map<number, number>>
+type Outcome = keyof MergeCounts
 
 interface Ctx {
   source: TableRows
   target: TableRows
   plan: MergePlan
   ids: IdMaps
+  // Resultado por fila de la fuente (id de la fuente → inserted/replaced/kept).
+  outcome: Record<string, Map<number, Outcome>>
   nextId: Record<string, number>
   seedRoutineIds: Set<number>
   seedDayIds: Set<number>
@@ -138,6 +147,12 @@ const count = (ctx: Ctx, table: string, kind: keyof MergeCounts) => {
 
 const write = (ctx: Ctx, table: string, row: Row) => {
   ;(ctx.plan.writes[table] ??= []).push(row)
+}
+
+const record = (ctx: Ctx, table: string, from: unknown, kind: Outcome) => {
+  count(ctx, table, kind)
+  const n = num(from)
+  if (n !== undefined) (ctx.outcome[table] ??= new Map()).set(n, kind)
 }
 
 const mapId = (ctx: Ctx, table: string, from: unknown, to: number) => {
@@ -240,7 +255,13 @@ const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (
       ctx.plan.blockers.push(`${table} ${label(src)}: sin uid`)
       continue
     }
-    const match = byUid.get(src.uid as string) ?? byDay?.get(str(src.localDate) ?? '')
+    const uidMatch = byUid.get(src.uid as string)
+    const dayMatch = byDay?.get(str(src.localDate) ?? '')
+    if (uidMatch && dayMatch && uidMatch !== dayMatch) {
+      ctx.plan.blockers.push(`${table} ${label(src)}: el uid y la fecha ${String(src.localDate)} corresponden a registros distintos`)
+      continue
+    }
+    const match = uidMatch ?? dayMatch
     const remapped = remap(src)
     if (typeof remapped === 'string') {
       ctx.plan.blockers.push(`${table} ${label(src)}: ${remapped}`)
@@ -251,15 +272,69 @@ const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (
       if (sourceWins(src, match)) {
         // Conserva id y uid del destino (por día el uid puede ser otro).
         write(ctx, table, { ...remapped, id: match.id, uid: match.uid })
-        count(ctx, table, 'replaced')
-      } else count(ctx, table, 'kept')
+        record(ctx, table, src.id, 'replaced')
+      } else record(ctx, table, src.id, 'kept')
       continue
     }
-    const id = allocId(ctx, table)
-    mapId(ctx, table, src.id, id)
-    write(ctx, table, { ...remapped, id })
-    count(ctx, table, 'inserted')
+    insertFresh(ctx, table, src, remapped)
   }
+}
+
+const insertFresh = (ctx: Ctx, table: string, src: Row, remapped: Row) => {
+  const id = allocId(ctx, table)
+  mapId(ctx, table, src.id, id)
+  write(ctx, table, { ...remapped, id })
+  record(ctx, table, src.id, 'inserted')
+}
+
+// Días e ítems siguen a la versión ganadora de su rutina (ver cabecera).
+const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Remap, itemRemap: Remap) => {
+  const targetDays = rowsOf(ctx.target, 'routineDays')
+  const targetItems = rowsOf(ctx.target, 'routineItems')
+  const routineOutcome = (day: Row) => ctx.outcome.routines?.get(day.routineId as number)
+  for (const [sourceRoutine, kind] of ctx.outcome.routines ?? []) {
+    if (kind !== 'replaced') continue
+    const targetRoutine = parentId(ctx, 'routines', sourceRoutine)
+    const dayIds = targetDays.filter((d) => d.routineId === targetRoutine).map((d) => d.id as number)
+    if (dayIds.length === 0) continue
+    const daySet = new Set(dayIds)
+    ;(ctx.plan.deletes.routineDays ??= []).push(...dayIds)
+    const itemIds = targetItems.filter((i) => daySet.has(i.routineDayId as number)).map((i) => i.id as number)
+    if (itemIds.length > 0) (ctx.plan.deletes.routineItems ??= []).push(...itemIds)
+  }
+  const keptDays = new Set<number>()
+  const freshDays = new Set<number>()
+  const regularDays: Row[] = []
+  for (const day of days) {
+    const kind = routineOutcome(day)
+    if (kind === 'kept') {
+      // Los entrenos de la fuente apuntan al día equivalente (mismo dayIndex) del destino.
+      const targetRoutine = parentId(ctx, 'routines', day.routineId)
+      const equivalent = targetDays.find((d) => d.routineId === targetRoutine && d.dayIndex === day.dayIndex)
+      if (equivalent) mapId(ctx, 'routineDays', day.id, equivalent.id as number)
+      keptDays.add(day.id as number)
+      record(ctx, 'routineDays', day.id, 'kept')
+    } else if (kind === 'replaced') {
+      const remapped = dayRemap(day)
+      if (typeof remapped === 'string') ctx.plan.blockers.push(`routineDays ${label(day)}: ${remapped}`)
+      else {
+        insertFresh(ctx, 'routineDays', day, remapped)
+        freshDays.add(day.id as number)
+      }
+    } else regularDays.push(day)
+  }
+  mergeByUid(ctx, 'routineDays', regularDays, dayRemap)
+  const regularItems: Row[] = []
+  for (const item of items) {
+    const dayId = item.routineDayId as number
+    if (keptDays.has(dayId)) record(ctx, 'routineItems', item.id, 'kept')
+    else if (freshDays.has(dayId)) {
+      const remapped = itemRemap(item)
+      if (typeof remapped === 'string') ctx.plan.blockers.push(`routineItems ${label(item)}: ${remapped}`)
+      else insertFresh(ctx, 'routineItems', item, remapped)
+    } else regularItems.push(item)
+  }
+  mergeByUid(ctx, 'routineItems', regularItems, itemRemap)
 }
 
 const mergeClaims = (ctx: Ctx) => {
@@ -355,7 +430,7 @@ const keepSingleActivePlan = (ctx: Ctx) => {
 }
 
 export const planIdentityMerge = (source: TableRows, target: TableRows): MergePlan => {
-  const plan: MergePlan = { writes: {}, counts: {}, detached: 0, blockers: [] }
+  const plan: MergePlan = { writes: {}, deletes: {}, counts: {}, detached: 0, blockers: [] }
   const sourceRoutines = rowsOf(source, 'routines')
   const seedRoutineIds = new Set(
     sourceRoutines.filter((r) => !r.isCustom && (num(r.id) ?? 0) < CUSTOM_ID_BASE).map((r) => r.id as number),
@@ -365,7 +440,7 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
       .filter((d) => seedRoutineIds.has(d.routineId as number))
       .map((d) => d.id as number),
   )
-  const ctx: Ctx = { source, target, plan, ids: {}, nextId: {}, seedRoutineIds, seedDayIds }
+  const ctx: Ctx = { source, target, plan, ids: {}, outcome: {}, nextId: {}, seedRoutineIds, seedDayIds }
 
   mergeByUid(
     ctx,
@@ -373,16 +448,11 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
     sourceRoutines.filter((r) => !seedRoutineIds.has(r.id as number)),
     optionalRef(ctx, 'basedOnId', 'routines'),
   )
-  mergeByUid(
+  mergeRoutineChildren(
     ctx,
-    'routineDays',
     rowsOf(source, 'routineDays').filter((d) => !seedDayIds.has(d.id as number)),
-    chain(requireParent(ctx, 'routineId', 'routines'), optionalRef(ctx, 'basedOnDayId', 'routineDays')),
-  )
-  mergeByUid(
-    ctx,
-    'routineItems',
     rowsOf(source, 'routineItems').filter((i) => !seedDayIds.has(i.routineDayId as number)),
+    chain(requireParent(ctx, 'routineId', 'routines'), optionalRef(ctx, 'basedOnDayId', 'routineDays')),
     requireParent(ctx, 'routineDayId', 'routineDays'),
   )
 
@@ -427,5 +497,10 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
   mergeExerciseNotes(ctx)
   mergePhotos(ctx)
   mergeMeta(ctx)
+  // Con bloqueantes no se escribe nada: el plan no lleva escrituras ni borrados.
+  if (plan.blockers.length > 0) {
+    plan.writes = {}
+    plan.deletes = {}
+  }
   return plan
 }

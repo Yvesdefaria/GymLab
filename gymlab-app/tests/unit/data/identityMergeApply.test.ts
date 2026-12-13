@@ -6,9 +6,10 @@ import Dexie from 'dexie'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { applyMigrations } from '@/data/repositories/dexie/migrations'
-import { installSyncHooks } from '@/data/repositories/dexie/syncHooks'
+import { installSyncHooks, markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 import { applyIdentityMerge, readMergeSource } from '@/data/identityMergeApply'
-import type { TableRows } from '@/domain/identityMerge'
+import { EXCLUDED_TABLES, MERGED_TABLES, type TableRows } from '@/domain/identityMerge'
+import { ALL_TABLES } from '@/data/backup'
 
 const OLD = '2026-01-01T00:00:00.000Z'
 const opened: GymLabDB[] = []
@@ -133,4 +134,38 @@ describe('applyIdentityMerge', () => {
     expect(await target.table('workoutSets').count()).toBe(1)
     expect(await anon.table('workouts').count()).toBe(1)
   })
+
+  it('aplica los borrados de una rutina reemplazada antes de escribir su nueva versión', async () => {
+    const target = await openDb('merge-target')
+    const NEW = '2026-06-01T00:00:00.000Z'
+    // Sembrado como restauración: los hooks no re-estampan `updatedAt` con la fecha actual.
+    await target.transaction('rw', ['routines', 'routineDays', 'routineItems'], async (tx) => {
+      markRestoreTransaction(tx)
+      await target.table('routines').add({ id: 10003, slug: 'mia', title: 'Mía', isCustom: true, uid: 'r-mia', updatedAt: OLD })
+      await target.table('routineDays').add({ id: 10010, routineId: 10003, dayIndex: 0, name: 'Vieja', uid: 'd-gen1', updatedAt: OLD })
+      await target.table('routineItems').add({ id: 10020, routineDayId: 10010, exerciseId: 5, uid: 'i-gen1', updatedAt: OLD })
+    })
+    const result = await applyIdentityMerge(target, {
+      routines: [{ id: 10000, slug: 'mia', title: 'Mía', isCustom: true, uid: 'r-mia', updatedAt: NEW }],
+      routineDays: [{ id: 10000, routineId: 10000, dayIndex: 0, name: 'Nueva', uid: 'd-gen2', updatedAt: NEW }],
+      routineItems: [{ id: 10000, routineDayId: 10000, exerciseId: 6, uid: 'i-gen2', updatedAt: NEW }],
+    })
+    expect(result).toMatchObject({ status: 'merged' })
+    const days = await target.table('routineDays').where('routineId').equals(10003).toArray()
+    expect(days.map(({ name }) => name)).toEqual(['Nueva'])
+    const items = await target.table('routineItems').toArray()
+    expect(items.map(({ uid, routineDayId }) => [uid, routineDayId])).toEqual([['i-gen2', days[0].id]])
+  })
 })
+
+describe('cobertura del motor', () => {
+  it('cada tabla del backup (y de la base real) se fusiona o se excluye a propósito, nunca las dos', async () => {
+    const merged = new Set<string>(MERGED_TABLES)
+    const excluded = new Set<string>(EXCLUDED_TABLES)
+    for (const t of ALL_TABLES) expect(merged.has(t) !== excluded.has(t), t).toBe(true)
+    expect(merged.size + excluded.size).toBe(ALL_TABLES.length)
+    const real = await openDb('merge-coverage')
+    expect(real.tables.map(({ name }) => name).sort()).toEqual([...ALL_TABLES].sort())
+  })
+})
+

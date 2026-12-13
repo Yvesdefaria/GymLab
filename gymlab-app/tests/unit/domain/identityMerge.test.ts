@@ -315,3 +315,72 @@ describe('idempotencia', () => {
     expect(second.writes).toEqual({})
   })
 })
+
+describe('seguimiento del doble check (verificador)', () => {
+  const weight = (over: Row): Row => ({ id: 1, uid: 'bw', localDate: '2026-01-01', weightKg: 80, updatedAt: NEW, ...over })
+
+  it('un registro por día cuyo uid y fecha apuntan a filas distintas del destino bloquea con un motivo claro', () => {
+    const plan = planIdentityMerge(
+      { bodyWeight: [weight({ uid: 'A', localDate: '2026-01-02' })] },
+      {
+        bodyWeight: [
+          weight({ id: 1, uid: 'A', localDate: '2026-01-01', updatedAt: OLD }),
+          weight({ id: 2, uid: 'B', localDate: '2026-01-02', updatedAt: OLD }),
+        ],
+      },
+    )
+    expect(plan.blockers).toEqual(['bodyWeight A: el uid y la fecha 2026-01-02 corresponden a registros distintos'])
+  })
+
+  it('con bloqueantes el plan no trae escrituras ni borrados', () => {
+    const plan = planIdentityMerge({ workouts: [workout()], workoutSets: [set({ workoutId: 99 })] }, {})
+    expect(plan.blockers).toHaveLength(1)
+    expect(plan.writes).toEqual({})
+    expect(plan.deletes).toEqual({})
+  })
+
+  // Editar una rutina regenera sus días e ítems (routineRepo.updateRoutine): la rutina y
+  // sus días son una unidad; la versión que gana trae todos sus días.
+  const custom = (over: Row = {}): Row => ({ id: 10000, slug: 'mia', title: 'Mía', isCustom: true, uid: 'r-mia', ...over })
+
+  it('rutina más reciente en el destino: los días de la versión vieja no entran y los entrenos usan el día equivalente', () => {
+    const src: TableRows = {
+      routines: [custom({ updatedAt: OLD })],
+      routineDays: [{ id: 10000, routineId: 10000, dayIndex: 0, name: 'Vieja', uid: 'd-gen1' }],
+      routineItems: [{ id: 10000, routineDayId: 10000, exerciseId: 5, uid: 'i-gen1' }],
+      workouts: [workout({ routineId: 10000, routineDayId: 10000 })],
+    }
+    const tgt: TableRows = {
+      routines: [custom({ id: 10003, updatedAt: NEW })],
+      routineDays: [{ id: 10010, routineId: 10003, dayIndex: 0, name: 'Nueva', uid: 'd-gen2' }],
+      routineItems: [{ id: 10020, routineDayId: 10010, exerciseId: 6, uid: 'i-gen2' }],
+    }
+    const plan = planIdentityMerge(src, tgt)
+    expect(plan.blockers).toEqual([])
+    expect(writes(plan, 'routines')).toEqual([])
+    expect(writes(plan, 'routineDays')).toEqual([])
+    expect(writes(plan, 'routineItems')).toEqual([])
+    expect(plan.deletes).toEqual({})
+    expect(writes(plan, 'workouts')[0]).toMatchObject({ routineId: 10003, routineDayId: 10010 })
+  })
+
+  it('rutina más reciente en la fuente: reemplaza la versión del destino con todos sus días e ítems', () => {
+    const src: TableRows = {
+      routines: [custom({ updatedAt: NEW })],
+      routineDays: [{ id: 10000, routineId: 10000, dayIndex: 0, name: 'Nueva', uid: 'd-gen2' }],
+      routineItems: [{ id: 10000, routineDayId: 10000, exerciseId: 6, uid: 'i-gen2' }],
+    }
+    const tgt: TableRows = {
+      routines: [custom({ id: 10003, updatedAt: OLD })],
+      routineDays: [{ id: 10010, routineId: 10003, dayIndex: 0, name: 'Vieja', uid: 'd-gen1' }],
+      routineItems: [{ id: 10020, routineDayId: 10010, exerciseId: 5, uid: 'i-gen1' }],
+    }
+    const plan = planIdentityMerge(src, tgt)
+    expect(plan.blockers).toEqual([])
+    expect(plan.deletes).toEqual({ routineDays: [10010], routineItems: [10020] })
+    expect(writes(plan, 'routines')).toEqual([custom({ id: 10003, updatedAt: NEW })])
+    expect(writes(plan, 'routineDays')).toEqual([{ id: 10011, routineId: 10003, dayIndex: 0, name: 'Nueva', uid: 'd-gen2' }])
+    expect(writes(plan, 'routineItems')).toEqual([{ id: 10021, routineDayId: 10011, exerciseId: 6, uid: 'i-gen2' }])
+  })
+})
+
