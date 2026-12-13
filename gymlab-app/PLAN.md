@@ -315,7 +315,7 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
     - **Q11 → A**: organización «GymLab» en Supabase (no requiere pago: cada organización tiene su plan, puede ser el gratis), correo del proyecto y verificación en dos pasos.
     - **Q12 → A (ronda 2)**: tarea automática gratuita que hace una consulta liviana **una vez por día** para evitar la pausa (GitHub Actions programado o cron de Cloudflare) + el aviso de pausa de Supabase llega a un correo revisado. Se elimina al pasar a Pro.
     - **Q13 → A**: **volcado automático diario** de la base a un almacenamiento privado, conservando 7 días (equivalente a los backups de Pro).
-    - **Q14 → A**: pasar a Pro con un **disparador concreto**, lo que ocurra primero: N usuarios activos al mes (N a definir), el volcado diario acercándose al límite de 500 MB, o el primer ingreso.
+    - **Q14/Q15 → aviso, no cambio automático** (ronda 3): «q15a pero no con un disparador, sino más bien con un aviso (mensaje)». La tarea diaria le **avisa al owner** cuando se llega a **1.000 usuarios activos al mes**, cuando la base se acerca a 500 MB o con el primer ingreso; el paso a Pro lo decide él.
   - **Bloqueo del owner**: crear el proyecto de Supabase en la región **EU (Frankfurt)** y pasar URL + anon key por variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin eso la tarea no arranca.
   - **Subtareas**:
     1. Cliente Supabase detrás de una interfaz de repositorio (`src/data/repositories/authRepo.ts`), siguiendo la regla de capas de `AGENTS.md`: la UI no importa Supabase directo.
