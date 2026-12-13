@@ -313,6 +313,9 @@ Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el 
     - **Q9 → A**: en Android, **Google + enlace por correo**; «Iniciar sesión con Apple» se suma con iOS (regla 4.8 de Apple).
     - **Q10 → A**: correo transaccional con dominio propio (`noreply@gymlab.app`, DNS en Cloudflare); el correo por defecto de Supabase solo envía a miembros del equipo. Servicio y precios se verifican al configurar.
     - **Q11 → A**: organización «GymLab» en Supabase (no requiere pago: cada organización tiene su plan, puede ser el gratis), correo del proyecto y verificación en dos pasos.
+    - **Q12 → A (ronda 2)**: tarea automática gratuita que hace una consulta liviana **una vez por día** para evitar la pausa (GitHub Actions programado o cron de Cloudflare) + el aviso de pausa de Supabase llega a un correo revisado. Se elimina al pasar a Pro.
+    - **Q13 → A**: **volcado automático diario** de la base a un almacenamiento privado, conservando 7 días (equivalente a los backups de Pro).
+    - **Q14 → A**: pasar a Pro con un **disparador concreto**, lo que ocurra primero: N usuarios activos al mes (N a definir), el volcado diario acercándose al límite de 500 MB, o el primer ingreso.
   - **Bloqueo del owner**: crear el proyecto de Supabase en la región **EU (Frankfurt)** y pasar URL + anon key por variables de entorno (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), nunca en el repo. Sin eso la tarea no arranca.
   - **Subtareas**:
     1. Cliente Supabase detrás de una interfaz de repositorio (`src/data/repositories/authRepo.ts`), siguiendo la regla de capas de `AGENTS.md`: la UI no importa Supabase directo.
