@@ -5,7 +5,7 @@
 // No importa el singleton `db` para no abrirlo (ni migrarlo) por accidente.
 import Dexie from 'dexie'
 import type { BackupFile } from './backup'
-import { readActiveAccountId } from './activeAccount'
+import { bootAccountId } from './activeAccount'
 import { ANON_BACKUP_DB_NAME, ANON_DB_NAME, backupDbNameFor, dbNameFor } from '@/domain/accountDb'
 
 // Nombres sin cuenta (los de siempre). Con cuenta activa se usan los de esa cuenta.
@@ -13,8 +13,8 @@ export const APP_DB_NAME = ANON_DB_NAME
 export const BACKUP_DB_NAME = ANON_BACKUP_DB_NAME
 
 // F148.4: base y copia de la cuenta activa (la misma que abre db.ts al arrancar).
-export const currentAppDbName = (): string => dbNameFor(readActiveAccountId())
-export const currentBackupDbName = (): string => backupDbNameFor(readActiveAccountId())
+export const currentAppDbName = (): string => dbNameFor(bootAccountId())
+export const currentBackupDbName = (): string => backupDbNameFor(bootAccountId())
 export const MAX_SNAPSHOTS = 2
 
 export interface MigrationSnapshot {

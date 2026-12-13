@@ -32,3 +32,11 @@ export const writeActiveAccountId = (
   if (accountId === null) storage.removeItem(ACTIVE_ACCOUNT_STORAGE_KEY)
   else storage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, accountId.toLowerCase())
 }
+
+// Cuenta del arranque actual, resuelta una sola vez: la base que abre db.ts y la que copia
+// la copia previa son siempre la misma. Cambiar de cuenta exige recargar la app.
+let bootAccount: { id: string | null } | null = null
+export const bootAccountId = (): string | null => {
+  bootAccount ??= { id: readActiveAccountId() }
+  return bootAccount.id
+}

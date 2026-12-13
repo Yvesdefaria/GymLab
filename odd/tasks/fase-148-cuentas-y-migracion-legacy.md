@@ -92,3 +92,4 @@
 - **L54 (2026-12-13) — follow-ups menores, 3: exportar sin base.** Devuelve un backup vacío en vez de lanzar `NoSuchDatabaseError`.
 - **L55 (2026-12-13) — follow-ups menores, 4 y 5.** (4) merge de logros con `updatedAt: now`: documentado sin cambio (identidad por `claimKey`, sin ediciones). (5) El guardián de registro encontró 9 voseos (no solo el de la rutina); se consultó al usuario → «Todo en «tú» (recomendada)». Textos corregidos, `SEED_VERSION` 34.
 - **L56 (2026-12-13) — 148.4 sin Supabase, parte 1: base por cuenta.** Usuario: «continua lo que puedes continuar sin mi». Diseño técnico del agente: base decidida al arrancar desde `gymlab.activeAccountId` (solo id UUID), cambio de cuenta = recarga; sin cuenta nada cambia. RED de comportamiento observado (la app abría siempre `GymLabDB`).
+- **L57 (2026-12-13) — verificador de la base por cuenta: sin bloqueantes.** Follow-up aplicado: cuenta resuelta una vez por arranque (`bootAccountId`).
