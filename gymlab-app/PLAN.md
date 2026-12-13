@@ -13,12 +13,12 @@ Fuente de contenido offline: `../content/training-library/`.
 
 Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de las cuentas. Cada ítem se marca en su fase.
 
-- [ ] **Cuenta de organización de Play + D-U-N-S** (F130) — exime del closed testing con 12 testers.
+- [ ] **Cuenta de organización de Play + D-U-N-S** (F130) — exime del closed testing con 12 testers. **En espera (2026-12-12)**: el owner está constituyendo una empresa para publicar como organización («estoy intentando hacerlo mediante empresa para poder saltarme los 12 testers, pero de momento está en espera»). Verificado en Play Console Help (answer/14151465): la prueba de 12 testers × 14 días aplica a **cuentas personales creadas después del 13/11/2023**.
 - [ ] **Declaraciones de Play Console** (F130; el contenido lo prepara F126): Health apps, Data safety, content rating y público objetivo. *Crash logs* espera la verificación de Sentry (F124).
 - [ ] **Verificar el transporte de Sentry** en su dashboard (F124) — excepción sintética con el gate ON; OFF sin eventos.
 - [ ] **Play App Signing, subida del AAB a testing interno y de la ficha** (`release/play-store/`) (F130).
-- [ ] **Segunda copia del keystore** fuera de KeePass (F130).
-- [ ] **Titular de la política** (nombre/razón social y NIF) en app y web (F126) — más urgente con cuentas (C13).
+- [ ] **Segunda copia del keystore** fuera de KeePass (F130) — decisión Q18 A: **archivo cifrado en un pendrive** guardado en otro lugar físico **y** otra copia cifrada en una nube distinta de la de KeePass (dos lugares independientes; es la única pérdida irreversible).
+- [ ] **Titular de la política** (nombre/razón social y NIF) en app y web (F126) — más urgente con cuentas (C13). Será **la empresa** cuando esté constituida (Q17).
 - [ ] **Reviews nativos de F148.5 (a)–(f) + instalación en el teléfono** — **por unidad** (decisión del owner, Q3 A: seis reviews chicos (a)…(f), cada uno con su consentimiento) — decisión del owner (2026-12-12): «Todavía no: primero los reviews»; el teléfono se actualiza recién con los reviews resueltos. Candidato sugerido: rango `ac483871..33d2871c` (o por unidad si el tamaño del prompt vuelve a superar el relay).
 - [ ] **Review nativo pendiente de 553bd647 (F148.5 a1)** — linaje `review-8617a1496ab9fdad` (tier alto) trabado por timeout del relay (937 s). Diferido por el owner el 2026-12-12 («mejor dejalo, ahora mismo no puedo, anotalo para otro momento»). Para retomarlo: definir `GENTLE_PI_REVIEW_RELAY_PI_TIMEOUT_MS=3600000` (variable de usuario de Windows), reiniciar Gentle Shell y pedir «seguí con el review»; el agente hace STATUS del linaje y relanza el grupo de 3 reviewers reofrecido. **Ojo**: ese linaje congela solo `553bd647`; el arreglo del bloqueante va en el commit siguiente. Al retomar, conviene revisar el rango completo de a1 (`ac483871..` el commit del arreglo) como candidato nuevo, previa decisión sobre el linaje viejo. **Con RDD activo, el guard de entrega bloquea push/PR de la rama hasta resolverlo.**
 - [ ] **Proyecto de Supabase (F148.4)** — pasos concretos (decisiones del grilling 2026-12-12):
@@ -31,7 +31,7 @@ Lo que bloquea la publicación o la seguridad y solo puede hacer el dueño de la
   7. Cuando lleguemos a los workflows: secretos de GitHub para el keepalive y el volcado cifrado (el agente indica cuáles).
 - [ ] **MFA en la cuenta de Cloudflare** (F131).
 - [ ] **DNSSEC** (F131): activar en Cloudflare **y** cargar el DS en DonDominio. Comprobado 2026-12-11: `gymlab.dev` no publica DS ni DNSKEY.
-- [ ] **Decidir** Bot Fight Mode y AI Labyrinth (F131).
+- [ ] **Bot Fight Mode: activar** en `gymlab.dev` (Q19 A) · **AI Labyrinth: no activar** (Q20 B, para que los asistentes de IA puedan leer y recomendar la web) (F131).
 
 ---
 
