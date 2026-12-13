@@ -89,3 +89,4 @@
 - **L51 (2026-12-12) — grilling de acciones del owner, ronda 2.** «q21b q22a»: cuenta personal posterior a 13/11/2023; se espera a la empresa y se usa testing interno mientras tanto.
 - **L52 (2026-12-13) — follow-ups menores, 1: `isRestore` a cualquier profundidad.** Usuario confirmó el resumen de acciones del owner («si correcto») → follow-ups uno por uno. RED: una escritura anidada dos niveles perdía el `updatedAt` restaurado.
 - **L53 (2026-12-13) — follow-ups menores, 2: slug al restaurar copias pre-v23.** Relevante para el backup real del usuario (`gymlab.json`, v22). Lógica de la migración extraída a `backfillCatalogRefs` (toArray + update solo de lo que cambia, compatible con el doble de `backup.test.ts`).
+- **L54 (2026-12-13) — follow-ups menores, 3: exportar sin base.** Devuelve un backup vacío en vez de lanzar `NoSuchDatabaseError`.

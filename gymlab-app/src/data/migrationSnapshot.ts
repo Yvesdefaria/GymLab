@@ -85,6 +85,10 @@ export const snapshotToBackupFile = (s: MigrationSnapshot): BackupFile => ({
 // Exporta la base tal como está instalada, sin migrarla (modo dinámico). Lo usa la
 // pantalla de copia fallida para que el usuario descargue sus datos antes de seguir.
 export const exportInstalledDatabase = async (): Promise<BackupFile> => {
+  // Sin base instalada no hay datos que perder: un backup vacío deja seguir al usuario.
+  if (!(await Dexie.exists(APP_DB_NAME))) {
+    return { app: 'GymLab', version: 1, schemaVersion: 0, exportedAt: new Date().toISOString(), tables: {} }
+  }
   const source = new Dexie(APP_DB_NAME)
   try {
     await source.open()

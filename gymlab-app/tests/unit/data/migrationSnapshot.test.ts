@@ -130,4 +130,11 @@ describe('exportInstalledDatabase', () => {
     expect(file.tables.workouts).toHaveLength(2)
     expect((await readOld()).version).toBe(22)
   })
+
+  it('sin base instalada devuelve un backup vacío y no crea la base', async () => {
+    const file = await exportInstalledDatabase()
+    expect(file).toMatchObject({ app: 'GymLab', version: 1, schemaVersion: 0, tables: {} })
+    expect(await Dexie.exists(APP_DB_NAME)).toBe(false)
+  })
 })
+
