@@ -10,6 +10,8 @@ import { logger } from '@/lib/logger'
 import { SnapshotFailedGate } from '@/components/layout/SnapshotFailedGate'
 import { downloadBackup } from '@/data/backup'
 import { ensurePreMigrationSnapshot, exportInstalledDatabase } from '@/data/migrationSnapshot'
+import { carryDeviceMeta } from '@/data/deviceMetaCarry'
+import { bootAccountId } from '@/data/activeAccount'
 import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedingStore'
 
 // Deps reales: el fast path no importa el chunk del reseeder (mismo criterio
@@ -17,6 +19,10 @@ import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedi
 const defaultDeps: SeedingDeps = {
   // `db.verno` es la versión declarada por el código y no abre la base.
   ensureSnapshot: () => ensurePreMigrationSnapshot(db.verno),
+  // Con cuenta activa, la primera apertura de su base hereda idioma, consentimiento y tema.
+  carryDeviceMeta: async () => {
+    await carryDeviceMeta(bootAccountId(), db)
+  },
   loadSettings: () => metaRepo.getJson<Partial<AppSettings>>(SETTINGS_META_KEY, {}),
   applyLanguage: (lang) => applyLanguage(lang),
   isSeedCurrent: async () => (await metaRepo.get('seedVersion'))?.value === SEED_VERSION,

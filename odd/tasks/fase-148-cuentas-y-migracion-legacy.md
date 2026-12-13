@@ -95,3 +95,4 @@
 - **L57 (2026-12-13) — verificador de la base por cuenta: sin bloqueantes.** Follow-up aplicado: cuenta resuelta una vez por arranque (`bootAccountId`).
 - **L58 (2026-12-13) — 148.4 sin Supabase, parte 2: interfaz y cambio de cuenta.** `AuthRepository`, `domain/auth.ts`, `applySession` (sin bucle de recarga). Pantalla de login pospuesta hasta el proveedor real (no activar antes del login, 148.7).
 - **L59 (2026-12-13) — plan del motor de identidad.** 148.6 + «añadir» al restaurar comparten un motor (5 tareas). Hallazgo: ajustes del dispositivo dentro de la base → copiarlos al abrir la base de una cuenta nueva.
+- **L60 (2026-12-13) — motor de identidad, Task 1.** Traslado de preferencias del dispositivo con lista explícita; hallazgo: `healthLastSyncAt` no se puede trasladar (la cuenta no importaría esos pasos).

@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEVICE_META_KEYS, isSyncedMetaKey, SYNCED_META_KEYS } from '@/domain/metaKeys'
+import { CARRIED_DEVICE_META_KEYS, DEVICE_META_KEYS, isSyncedMetaKey, SYNCED_META_KEYS } from '@/domain/metaKeys'
 
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
@@ -55,4 +55,13 @@ describe('claves de meta', () => {
       expect(isSyncedMetaKey(k), k).toBe(true)
     }
   })
+
+  it('las preferencias que pasan a la base de una cuenta nueva son del dispositivo y no describen datos', () => {
+    const device = new Set<string>(DEVICE_META_KEYS)
+    for (const k of CARRIED_DEVICE_META_KEYS) expect(device.has(k), k).toBe(true)
+    const dataCoupled = ['seedVersion', 'accountCohort', 'healthLastSyncAt', 'migrationV23Dropped', 'migrationV23Unresolved', 'unlockedAchievements', 'achievementClaimsActivatedAt', 'avatarUri']
+    for (const k of dataCoupled) expect(CARRIED_DEVICE_META_KEYS as readonly string[], k).not.toContain(k)
+    expect(CARRIED_DEVICE_META_KEYS as readonly string[]).toContain('settings')
+  })
 })
+

@@ -48,6 +48,21 @@ export const DEVICE_META_KEYS = [
   'achievementPrBase',
 ] as const
 
+// Preferencias del dispositivo que pasan a la base de una cuenta la primera vez que se abre
+// (plan del motor de identidad, Task 1). No incluye claves que describen los datos de la
+// base anónima: el seed, la cohorte, el cursor de salud (`healthLastSyncAt` haría que la
+// cuenta no importe esos pasos), los contadores de migración ni los logros legacy.
+export const CARRIED_DEVICE_META_KEYS = [
+  'settings',
+  'theme',
+  'palette',
+  'tourDone',
+  'tourPending',
+  'sectionTipsSeen',
+  'healthBackgroundPrompt',
+  'healthPermissionAskedAt',
+] as const
+
 const SYNCED = new Set<string>(SYNCED_META_KEYS)
 
 export const isSyncedMetaKey = (key: string): boolean => SYNCED.has(key)

@@ -20,6 +20,9 @@ export interface SeedingState {
 export interface SeedingDeps {
   // F148.5 (a): copia de la base antes de migrar; corre antes del primer acceso a Dexie.
   ensureSnapshot: () => Promise<SnapshotOutcome>
+  // Plan del motor de identidad, Task 1: preferencias del dispositivo a la base de una
+  // cuenta nueva. Best-effort: nunca bloquea el arranque.
+  carryDeviceMeta: () => Promise<void>
   loadSettings: () => Promise<{ language?: AppLanguage }>
   applyLanguage: (lang: AppLanguage) => Promise<void>
   // Fast path: si el seed ya está al día no se descarga el chunk del reseeder.
@@ -62,6 +65,11 @@ export const createSeedingStore = (deps: SeedingDeps) => {
       }
       snapshotChecked = true
       if (state.blocked) publish({ blocked: false })
+    }
+    try {
+      await deps.carryDeviceMeta()
+    } catch (error) {
+      deps.logError('no se pudieron trasladar las preferencias del dispositivo', error)
     }
     const stored = await deps.loadSettings()
     await deps.applyLanguage(stored.language ?? 'en')

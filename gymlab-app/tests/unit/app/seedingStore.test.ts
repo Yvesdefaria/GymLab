@@ -18,6 +18,7 @@ const makeDeps = (overrides: Partial<SeedingDeps> = {}) => {
   const calls: string[] = []
   const deps: SeedingDeps = {
     ensureSnapshot: async () => 'none',
+    carryDeviceMeta: async () => {},
     loadSettings: async () => {
       calls.push('settings')
       return { language: 'es' }
@@ -242,6 +243,34 @@ describe('seedingStore', () => {
     expect(SNAPSHOT_FAILED_MESSAGE).toBe(
       'No se pudo guardar la copia de seguridad previa a la actualización. Libera espacio y vuelve a intentarlo.',
     )
+  })
+
+  it('traslada las preferencias del dispositivo después de la copia y antes de leer Ajustes', async () => {
+    const { deps, calls } = makeDeps({})
+    deps.ensureSnapshot = async () => {
+      calls.push('snapshot')
+      return 'none'
+    }
+    deps.carryDeviceMeta = async () => {
+      calls.push('carry')
+    }
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(calls.slice(0, 3)).toEqual(['snapshot', 'carry', 'settings'])
+  })
+
+  it('si el traslado de preferencias falla, el arranque sigue', async () => {
+    const errors: string[] = []
+    const { deps } = makeDeps({
+      carryDeviceMeta: async () => {
+        throw new Error('blocked')
+      },
+      logError: (message) => errors.push(message),
+    })
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(store.getState().status).toBe('ready')
+    expect(errors).toEqual(['no se pudieron trasladar las preferencias del dispositivo'])
   })
 })
 
