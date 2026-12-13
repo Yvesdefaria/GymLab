@@ -44,7 +44,7 @@ describe('SnapshotFailedGate', () => {
     expect(onContinue).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Descargar mis datos' }))
-    await screen.findByText('Ya descargaste tus datos: podés continuar.')
+    await screen.findByText('Ya descargaste tus datos: puedes continuar.')
     expect(exportInstalled).toHaveBeenCalledTimes(1)
     expect(download).toHaveBeenCalledWith(file)
     expect(cont.disabled).toBe(false)
@@ -57,7 +57,7 @@ describe('SnapshotFailedGate', () => {
       throw new Error('sin espacio')
     }))
     fireEvent.click(screen.getByRole('button', { name: 'Descargar mis datos' }))
-    await screen.findByText('No se pudieron descargar los datos. Reintentá.')
+    await screen.findByText('No se pudieron descargar los datos. Vuelve a intentarlo.')
     const cont = screen.getByRole('button', { name: 'Continuar sin copia' }) as HTMLButtonElement
     expect(cont.disabled).toBe(true)
   })

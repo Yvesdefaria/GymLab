@@ -31,7 +31,7 @@ export interface SeedingDeps {
 
 // Sin copia previa no se migra (spec 148.5 a). El gate muestra este mensaje con reintento.
 export const SNAPSHOT_FAILED_MESSAGE =
-  'No se pudo guardar la copia de seguridad previa a la actualización. Liberá espacio y reintentá.'
+  'No se pudo guardar la copia de seguridad previa a la actualización. Libera espacio y vuelve a intentarlo.'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Error al cargar'

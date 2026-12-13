@@ -79,3 +79,4 @@
 - **L41 (2026-12-12) — corrección de L40.** El usuario aclaró que el texto pegado después de su respuesta (cabecera de `PLAN.md` y «ok con la sugerencia») fue sin querer: **no** hay decisión sobre el candidato de los reviews; se quitó de PLAN.
 - **L42 (2026-12-12) — Q10 implementada.** RED: el orden del reset no incluía las copias y `deleteBackups` no existía. Best-effort con tope de 3 s.
 - **L43 (2026-12-12) — grilling 148.7, ronda 3.** Usuario: «q11A q12A q13A» y preguntó si las «copias previas» son el archivo exportado → se aclaró: son internas (`GymLabBackup`), el archivo exportado (Drive) es del usuario y el reset no lo toca. Siguiente: mockups en el navegador.
+- **L44 (2026-12-12) — mockups de 148.7 aprobados.** Usuario: «ok dale» (9 piezas + pasar los textos de a2 de «vos» a «tú»). Spec `gymlab-app/docs/superpowers/specs/2026-12-12-ventana-legacy-design.md`. Frontera del grilling de 148.7 vacía.

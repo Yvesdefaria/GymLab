@@ -237,5 +237,11 @@ describe('seedingStore', () => {
     await store.prepare()
     expect(store.getState()).toMatchObject({ status: 'ready', blocked: false })
   })
+
+  it('el mensaje de copia fallida usa el registro de la app («tú»)', () => {
+    expect(SNAPSHOT_FAILED_MESSAGE).toBe(
+      'No se pudo guardar la copia de seguridad previa a la actualización. Libera espacio y vuelve a intentarlo.',
+    )
+  })
 })
 
