@@ -5,9 +5,16 @@
 // No importa el singleton `db` para no abrirlo (ni migrarlo) por accidente.
 import Dexie from 'dexie'
 import type { BackupFile } from './backup'
+import { readActiveAccountId } from './activeAccount'
+import { ANON_BACKUP_DB_NAME, ANON_DB_NAME, backupDbNameFor, dbNameFor } from '@/domain/accountDb'
 
-export const APP_DB_NAME = 'GymLabDB'
-export const BACKUP_DB_NAME = 'GymLabBackup'
+// Nombres sin cuenta (los de siempre). Con cuenta activa se usan los de esa cuenta.
+export const APP_DB_NAME = ANON_DB_NAME
+export const BACKUP_DB_NAME = ANON_BACKUP_DB_NAME
+
+// F148.4: base y copia de la cuenta activa (la misma que abre db.ts al arrancar).
+export const currentAppDbName = (): string => dbNameFor(readActiveAccountId())
+export const currentBackupDbName = (): string => backupDbNameFor(readActiveAccountId())
 export const MAX_SNAPSHOTS = 2
 
 export interface MigrationSnapshot {
@@ -21,7 +28,7 @@ export interface MigrationSnapshot {
 export type SnapshotOutcome = 'none' | 'created' | 'exists' | 'failed'
 
 const openBackupDb = () => {
-  const backup = new Dexie(BACKUP_DB_NAME)
+  const backup = new Dexie(currentBackupDbName())
   // La clave única por salto evita copias duplicadas entre pestañas y permite comprobar
   // si ya existe con `count()`, sin deserializar las copias guardadas.
   backup.version(1).stores({ snapshots: '++id, createdAt, &[fromVersion+toVersion]' })
@@ -34,8 +41,8 @@ export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise
   let source: Dexie | null = null
   let backup: Dexie | null = null
   try {
-    if (!(await Dexie.exists(APP_DB_NAME))) return 'none'
-    source = new Dexie(APP_DB_NAME)
+    if (!(await Dexie.exists(currentAppDbName()))) return 'none'
+    source = new Dexie(currentAppDbName())
     await source.open()
     const fromVersion = source.verno
     if (fromVersion >= targetVersion) return 'none'
@@ -86,10 +93,10 @@ export const snapshotToBackupFile = (s: MigrationSnapshot): BackupFile => ({
 // pantalla de copia fallida para que el usuario descargue sus datos antes de seguir.
 export const exportInstalledDatabase = async (): Promise<BackupFile> => {
   // Sin base instalada no hay datos que perder: un backup vacío deja seguir al usuario.
-  if (!(await Dexie.exists(APP_DB_NAME))) {
+  if (!(await Dexie.exists(currentAppDbName()))) {
     return { app: 'GymLab', version: 1, schemaVersion: 0, exportedAt: new Date().toISOString(), tables: {} }
   }
-  const source = new Dexie(APP_DB_NAME)
+  const source = new Dexie(currentAppDbName())
   try {
     await source.open()
     const tables: Record<string, unknown[]> = {}
@@ -103,11 +110,11 @@ export const exportInstalledDatabase = async (): Promise<BackupFile> => {
 }
 
 // F148.7 (Q10): el reset de fábrica promete «borra todos tus datos»: también las copias.
-export const deleteAllSnapshots = (): Promise<void> => Dexie.delete(BACKUP_DB_NAME)
+export const deleteAllSnapshots = (): Promise<void> => Dexie.delete(currentBackupDbName())
 
 // Copias guardadas, de la más vieja a la más reciente.
 export const listSnapshots = async (): Promise<MigrationSnapshot[]> => {
-  if (!(await Dexie.exists(BACKUP_DB_NAME))) return []
+  if (!(await Dexie.exists(currentBackupDbName()))) return []
   const backup = openBackupDb()
   try {
     return await snapshotsOf(backup).orderBy(':id').toArray()

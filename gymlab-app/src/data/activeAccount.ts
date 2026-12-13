@@ -1,0 +1,34 @@
+// F148.4: cuenta activa del dispositivo. Decide qué base local abre la app al arrancar.
+// Solo guarda el id de usuario (nunca tokens ni credenciales). Cambiar de cuenta escribe
+// el nuevo id y recarga la app: la base nunca se cambia en caliente.
+import { isValidAccountId } from '@/domain/accountDb'
+
+export const ACTIVE_ACCOUNT_STORAGE_KEY = 'gymlab.activeAccountId'
+
+type ReadableStorage = Pick<Storage, 'getItem'>
+type WritableStorage = Pick<Storage, 'setItem' | 'removeItem'>
+
+const defaultStorage = (): (ReadableStorage & WritableStorage) | undefined =>
+  typeof globalThis.localStorage === 'undefined' ? undefined : globalThis.localStorage
+
+// Cualquier fallo (storage ausente, bloqueado o valor inválido) cuenta como «sin cuenta».
+export const readActiveAccountId = (storage: ReadableStorage | undefined = defaultStorage()): string | null => {
+  try {
+    const value = storage?.getItem(ACTIVE_ACCOUNT_STORAGE_KEY) ?? null
+    return isValidAccountId(value) ? value.toLowerCase() : null
+  } catch {
+    return null
+  }
+}
+
+export const writeActiveAccountId = (
+  accountId: string | null,
+  storage: WritableStorage | undefined = defaultStorage(),
+): void => {
+  if (accountId !== null && !isValidAccountId(accountId)) {
+    throw new Error('Id de cuenta inválido: no se cambia la base activa')
+  }
+  if (!storage) return
+  if (accountId === null) storage.removeItem(ACTIVE_ACCOUNT_STORAGE_KEY)
+  else storage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, accountId.toLowerCase())
+}

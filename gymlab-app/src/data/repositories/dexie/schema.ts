@@ -2,6 +2,7 @@
 // Solo los repositorios importan la base; la UI nunca la toca.
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import { ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
+import { ANON_DB_NAME } from '@/domain/accountDb'
 import type {
   Exercise,
   Routine,
@@ -72,7 +73,8 @@ export type GymLabDB = Dexie & {
 // Fuente única en el dominio (F148.5 b); la usan las migraciones históricas v18/v21.
 export const SYNC_TABLES = ORIGINAL_SYNC_TABLES
 
-export const createDb = (): GymLabDB => new Dexie('GymLabDB') as GymLabDB
+// F148.4: el nombre depende de la cuenta activa (dbNameFor); sin cuenta, 'GymLabDB'.
+export const createDb = (name: string = ANON_DB_NAME): GymLabDB => new Dexie(name) as GymLabDB
 
 // Versión del seed: al cambiarla, reseeder vuelve a sembrar catálogo y rutinas.
 export const SEED_VERSION = '34'
