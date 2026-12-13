@@ -94,3 +94,4 @@
 - **L56 (2026-12-13) — 148.4 sin Supabase, parte 1: base por cuenta.** Usuario: «continua lo que puedes continuar sin mi». Diseño técnico del agente: base decidida al arrancar desde `gymlab.activeAccountId` (solo id UUID), cambio de cuenta = recarga; sin cuenta nada cambia. RED de comportamiento observado (la app abría siempre `GymLabDB`).
 - **L57 (2026-12-13) — verificador de la base por cuenta: sin bloqueantes.** Follow-up aplicado: cuenta resuelta una vez por arranque (`bootAccountId`).
 - **L58 (2026-12-13) — 148.4 sin Supabase, parte 2: interfaz y cambio de cuenta.** `AuthRepository`, `domain/auth.ts`, `applySession` (sin bucle de recarga). Pantalla de login pospuesta hasta el proveedor real (no activar antes del login, 148.7).
+- **L59 (2026-12-13) — plan del motor de identidad.** 148.6 + «añadir» al restaurar comparten un motor (5 tareas). Hallazgo: ajustes del dispositivo dentro de la base → copiarlos al abrir la base de una cuenta nueva.
