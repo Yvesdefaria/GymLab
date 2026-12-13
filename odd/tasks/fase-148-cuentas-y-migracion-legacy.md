@@ -73,3 +73,4 @@
 - **L35 (2026-12-12) — teléfono en espera.** Usuario: «Todavía no: primero los reviews». No se instala v24 en el teléfono hasta resolver los reviews nativos diferidos.
 - **L36 (2026-12-12) — 148.9 cerrada.** Usuario: «ahora no puedo, asi que haz otra cosa mientras». Guarda de C10 con test que recorre `src/` (mutación verificada).
 - **L37 (2026-12-12) — 148.7 lógica pura.** Cálculo de la ventana con TDD (RED: módulo inexistente; función nueva sin versión previa). UI, recordatorios y fecha de corte quedan para decidir con el usuario.
+- **L38 (2026-12-12) — follow-up de (d) resuelto.** RED: crear un entreno del catálogo dentro de una transacción sin `routines` abortaba (`NotFoundError`). `ignoreTransaction` descartado (`PrematureCommitError`); se guarda sin slug. Usuario: «vamos una a una, usa grill me y asi concretamos lo que necesites» → arranca el grilling de 148.7.

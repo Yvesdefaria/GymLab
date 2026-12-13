@@ -125,4 +125,23 @@ describe('escrituras nuevas', () => {
     await activeProgramRepo.set({ routineId: 1, startDate: '2026-12-10', weekdays: [1, 3, 5], createdAt: 'x' } as never)
     expect((await activeProgramRepo.get())?.routineSlug).toBe('ppl-volumen')
   })
+
+  it('crear un entreno del catálogo dentro de una transacción sin routines no aborta (queda sin slug)', async () => {
+    let id = 0
+    await db.transaction('rw', [db.workouts], async () => {
+      id = await workoutRepo.create({ ...base, routineId: 1, routineDayId: 5 })
+    })
+    const row = await db.table('workouts').get(id)
+    expect(row).toMatchObject({ routineId: 1, routineDayId: 5 })
+    expect(row).not.toHaveProperty('routineSlug')
+  })
+
+  it('dentro de una transacción que incluye el catálogo sí guarda el slug', async () => {
+    let id = 0
+    await db.transaction('rw', [db.workouts, db.routines, db.routineDays], async () => {
+      id = await workoutRepo.create({ ...base, routineId: 1, routineDayId: 5 })
+    })
+    expect(await db.table('workouts').get(id)).toMatchObject({ routineSlug: 'ppl-volumen', dayIndex: 2 })
+  })
 })
+
