@@ -20,6 +20,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -103,12 +104,10 @@ class LiveStepsService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Un reinicio del sistema (intent null) o un arranque tardío no deben correr si
-        // el usuario lo apagó o quitó el permiso.
-        if (!LiveSteps.isEnabled(this) || !LiveSteps.hasPermission(this)) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
+        // F135.7 (S4): startForeground() va primero, siempre: Android 12+ mata el
+        // proceso con ForegroundServiceDidNotStartInTimeException si un servicio
+        // arrancado con startForegroundService() no llama a startForeground() a
+        // tiempo (por ejemplo si llega stopService() antes de este callback).
         try {
             val notification = buildNotification(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -121,6 +120,13 @@ class LiveStepsService : Service(), SensorEventListener {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Un reinicio del sistema (intent null), un arranque tardío o un permiso
+        // revocado no deben dejar el servicio corriendo una vez que ya está en
+        // primer plano.
+        if (!LiveSteps.isEnabled(this) || !LiveSteps.hasPermission(this)) {
+            stopForegroundAndSelf()
+            return START_NOT_STICKY
+        }
         val wasRunning = running
         val wasScreenOn = screenOn
         running = true
@@ -128,7 +134,7 @@ class LiveStepsService : Service(), SensorEventListener {
         if (!startSensors()) {
             // Sin TYPE_STEP_COUNTER no hay podómetro (el plugin ya impide activarlo
             // sin sensor): el servicio se apaga y queda el refresco best-effort.
-            stopSelf()
+            stopForegroundAndSelf()
             return START_NOT_STICKY
         }
         if (wasRunning) {
@@ -144,6 +150,11 @@ class LiveStepsService : Service(), SensorEventListener {
             if (screenOn) startRenderLoop()
         }
         return START_STICKY
+    }
+
+    private fun stopForegroundAndSelf() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     // F135.2: contador y detector con SENSOR_DELAY_NORMAL; el detector es opcional
@@ -407,6 +418,16 @@ class LiveStepsService : Service(), SensorEventListener {
         fun currentSamples(): List<LiveStepsSample> = sensorState?.samples ?: emptyList()
 
         fun start(context: Context) {
+            // F135.7 (S4): no se arranca si el usuario lo apagó, no hay permiso o el
+            // teléfono no tiene sensor de pasos; así nunca queda un
+            // startForegroundService() sin su startForeground().
+            if (!LiveSteps.isEnabled(context) ||
+                !LiveSteps.hasPermission(context) ||
+                !LiveSteps.hasStepSensor(context)
+            ) {
+                Log.i(TAG, "Arranque omitido: apagado, sin permiso o sin sensor de pasos")
+                return
+            }
             try {
                 ContextCompat.startForegroundService(context, Intent(context, LiveStepsService::class.java))
             } catch (error: Exception) {

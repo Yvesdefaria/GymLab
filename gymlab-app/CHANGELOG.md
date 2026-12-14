@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **F135 — Sin cierre inesperado al arrancar el widget en vivo**: el servicio pasa a primer plano antes de decidir si sigue, y solo se lanza con el widget activado, permiso y sensor. Antes, apagarlo justo al empezar a caminar (o quitar el permiso) cerraba la app (`ForegroundServiceDidNotStartInTimeException`, reproducido en emulador). Test instrumentado consciente del sensor.
 - **F135 — «Borrar todos los datos» apaga el widget en vivo**: el reset de fábrica detiene el servicio, quita la suscripción a las transiciones y deja el widget en vivo apagado (paso de mejor esfuerzo: si falla, el resto del borrado sigue).
 - **F135.4 — Widget y notificación en vivo**: con la pantalla encendida, el widget y la notificación «Pasos de hoy» se actualizan al instante y luego cada 1,5 s solo si el total cambió; con la pantalla apagada no se dibuja nada y los sensores juntan pasos en lote. Base de Health Connect al arrancar, al encender la pantalla y cada 5 min (si no hay lectura en segundo plano, usa el snapshot del widget). Mientras el servicio corre, el push de la web no baja el total en vivo del día. La notificación sigue el idioma elegido en la app.
 - **F135.3 — Total del día del widget en vivo**: total = lo que anotó Health Connect + solo los pasos del sensor posteriores a su último registro del teléfono; nunca baja dentro del día ni cuenta dos veces. Lectura `readTodayLiveBase` con el origen de pasos del propio teléfono (Android 14+ con extensión ≥ 20).

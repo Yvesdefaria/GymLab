@@ -1,10 +1,12 @@
 package com.gymlab.app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Process
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,12 +16,14 @@ import com.google.android.gms.location.ActivityTransitionResult
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 // F135.1 (S4, S5): transiciones de actividad → arranque/parada del servicio en vivo
-// y su notificación. Se ejecuta solo en emulador.
+// y su notificación. Los casos que necesitan el servicio corriendo requieren sensor
+// de pasos; en un dispositivo sin sensor se verifica que el servicio no queda activo.
 @RunWith(AndroidJUnit4::class)
 class LiveStepsTransitionTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -56,6 +60,7 @@ class LiveStepsTransitionTest {
 
     @Test
     fun walkingEnterStartsServiceWithNotification() {
+        Assume.assumeTrue("requiere sensor de pasos", LiveSteps.hasStepSensor(context))
         LiveSteps.setEnabled(context, true)
 
         sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
@@ -72,6 +77,7 @@ class LiveStepsTransitionTest {
 
     @Test
     fun stillEnterStopsService() {
+        Assume.assumeTrue("requiere sensor de pasos", LiveSteps.hasStepSensor(context))
         LiveSteps.setEnabled(context, true)
         sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
         assertTrue(
@@ -85,6 +91,53 @@ class LiveStepsTransitionTest {
             "el servicio en vivo debe detenerse al entrar en STILL",
             waitUntil(5_000) { !LiveStepsService.running },
         )
+    }
+
+    @Test
+    fun withoutStepSensorWalkingEnterLeavesServiceStopped() {
+        Assume.assumeFalse("requiere un dispositivo sin sensor de pasos", LiveSteps.hasStepSensor(context))
+        LiveSteps.setEnabled(context, true)
+        assertTrue(
+            "el permiso de actividad física debe estar concedido",
+            LiveSteps.hasPermission(context),
+        )
+
+        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
+        // El arranque es asíncrono: se espera a que el sistema cree el servicio y a
+        // que onStartCommand lo apague por falta de sensor antes de comprobar.
+        SystemClock.sleep(1_000)
+
+        assertTrue(
+            "sin sensor de pasos el servicio en vivo debe quedar detenido y sin notificación",
+            waitUntil(4_000) { !LiveStepsService.running && !hasLiveStepsNotification() },
+        )
+    }
+
+    @Test
+    fun disableAndStopRightAfterWalkingEnterKeepsProcessAlive() {
+        // F135.7 (S4): corre con o sin sensor de pasos. startForegroundService()
+        // obliga a llamar startForeground() aunque el servicio se pare enseguida;
+        // si no, Android 12+ mata el proceso con
+        // ForegroundServiceDidNotStartInTimeException.
+        LiveSteps.setEnabled(context, true)
+        assertTrue(
+            "el permiso de actividad física debe estar concedido",
+            LiveSteps.hasPermission(context),
+        )
+
+        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
+        LiveSteps.setEnabled(context, false)
+        LiveStepsService.stop(context)
+
+        // El timeout de startForeground() en el emulador es de 10 s (FGS_START_TIMEOUT);
+        // se espera 12 s para dejar que el sistema dispare el crash si ocurre.
+        SystemClock.sleep(12_000)
+
+        assertTrue(
+            "el proceso de instrumentación debe seguir vivo tras la ventana de timeout",
+            isOwnProcessAlive(),
+        )
+        assertFalse("el servicio en vivo no debe quedar corriendo", LiveStepsService.running)
     }
 
     @Test
@@ -112,6 +165,14 @@ class LiveStepsTransitionTest {
             "com.google.android.location.internal.EXTRA_ACTIVITY_TRANSITION_RESULT",
         )
         LiveStepsTransitionReceiver().onReceive(context, intent)
+    }
+
+    private fun isOwnProcessAlive(): Boolean {
+        val pid = Process.myPid()
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val processes = manager?.runningAppProcesses
+        if (processes != null) return processes.any { it.pid == pid }
+        return java.io.File("/proc/$pid").exists()
     }
 
     private fun notificationManager(): NotificationManager =
