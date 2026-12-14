@@ -40,4 +40,17 @@ describe('PreMigrationSnapshotRow', () => {
       }),
     )
   })
+
+  it('sirve también para la copia previa a restaurar, con su propio título', async () => {
+    render(
+      <PreMigrationSnapshotRow
+        load={async () => snap}
+        download={vi.fn()}
+        titleKey="ajustes.restoreCopy"
+        descKey="ajustes.restoreCopyDesc"
+      />,
+    )
+    expect(await screen.findByText('Copia previa a restaurar')).toBeTruthy()
+    expect(screen.getByText(/antes de sobrescribir/)).toBeTruthy()
+  })
 })

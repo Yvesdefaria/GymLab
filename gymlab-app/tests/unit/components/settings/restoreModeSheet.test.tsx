@@ -70,6 +70,9 @@ describe('textos aprobados', () => {
       backupAdded: 'Copia añadida: {{inserted}} registros nuevos y {{updated}} actualizados. La app se recargará.',
       backupAddBlocked:
         'No se pudo añadir la copia: tiene datos que no encajan con los tuyos. No se cambió nada. Puedes sobrescribir en su lugar.',
+      backupAddNothing: 'Esta copia no tenía nada nuevo para añadir. Tus datos ya estaban al día.',
+      restoreCopy: 'Copia previa a restaurar',
+      restoreCopyDesc: 'Guardada el {{date}}, antes de sobrescribir.',
     })
   })
 
@@ -83,6 +86,9 @@ describe('textos aprobados', () => {
       'backupAdded',
       'backupAddBlocked',
       'backupSafetyCopyError',
+      'backupAddNothing',
+      'restoreCopy',
+      'restoreCopyDesc',
     ]) {
       expect((en.ajustes as Record<string, string>)[key], key).toBeTruthy()
     }

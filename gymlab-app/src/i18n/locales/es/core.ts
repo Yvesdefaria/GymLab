@@ -201,6 +201,7 @@ racha4: { title: 'En racha', desc: 'Cada bloque de 4 semanas con 3+ entrenos por
     backupAdded: 'Copia añadida: {{inserted}} registros nuevos y {{updated}} actualizados. La app se recargará.',
     backupAddBlocked:
       'No se pudo añadir la copia: tiene datos que no encajan con los tuyos. No se cambió nada. Puedes sobrescribir en su lugar.',
+    backupAddNothing: 'Esta copia no tenía nada nuevo para añadir. Tus datos ya estaban al día.',
     backupSafetyCopyError: 'No se pudo guardar la copia de tus datos actuales, así que no se sobrescribió nada.',
     restaurar: 'Restaurar',
     cancelar: 'Cancelar',
@@ -208,6 +209,8 @@ racha4: { title: 'En racha', desc: 'Cada bloque de 4 semanas con 3+ entrenos por
     preMigrationSnapshot: 'Copia previa a la actualización',
     preMigrationSnapshotDesc: 'Guardada el {{date}}, antes de actualizar.',
     preMigrationSnapshotDownload: 'Descargar',
+    restoreCopy: 'Copia previa a restaurar',
+    restoreCopyDesc: 'Guardada el {{date}}, antes de sobrescribir.',
     backupExportError: 'No se pudo exportar el backup.',
     backupInvalid: 'Archivo no válido. Usa un backup de GymLab.',
     backupReadError: 'No se pudo leer el archivo.',

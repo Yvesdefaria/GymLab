@@ -32,7 +32,41 @@ const openBackupDb = () => {
   // La clave única por salto evita copias duplicadas entre pestañas y permite comprobar
   // si ya existe con `count()`, sin deserializar las copias guardadas.
   backup.version(1).stores({ snapshots: '++id, createdAt, &[fromVersion+toVersion]' })
+  // Copia previa a «Sobrescribir» al restaurar (C5): se guarda dentro de la app, solo la
+  // última. Vive en esta base para que el reset de fábrica la borre junto con las demás.
+  backup.version(2).stores({ restoreCopies: '++id, createdAt' })
   return backup
+}
+
+const restoreCopiesOf = (backup: Dexie) => backup.table<MigrationSnapshot, number>('restoreCopies')
+
+// Guarda (reemplaza) la copia previa a restaurar. Si falla, lanza: no se sobrescribe nada.
+export const saveRestoreCopy = async (file: BackupFile): Promise<void> => {
+  const backup = openBackupDb()
+  try {
+    const version = file.schemaVersion ?? 0
+    await backup.transaction('rw', 'restoreCopies', async () => {
+      await restoreCopiesOf(backup).clear()
+      await restoreCopiesOf(backup).add({
+        fromVersion: version,
+        toVersion: version,
+        createdAt: new Date().toISOString(),
+        tables: file.tables,
+      })
+    })
+  } finally {
+    backup.close()
+  }
+}
+
+export const latestRestoreCopy = async (): Promise<MigrationSnapshot | null> => {
+  if (!(await Dexie.exists(currentBackupDbName()))) return null
+  const backup = openBackupDb()
+  try {
+    return (await restoreCopiesOf(backup).orderBy(':id').last()) ?? null
+  } finally {
+    backup.close()
+  }
 }
 
 const snapshotsOf = (backup: Dexie) => backup.table<MigrationSnapshot, number>('snapshots')

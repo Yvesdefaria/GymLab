@@ -1,18 +1,21 @@
 // Motor de identidad, Task 4: restaurar una copia eligiendo el modo (F150.2 Q6/Q7, C5).
-// - «Sobrescribir»: antes guarda (descarga) una copia de los datos actuales; si esa copia
-//   falla, no se sobrescribe nada.
+// - «Sobrescribir»: antes guarda dentro de la app una copia de los datos actuales (Ajustes ›
+//   Datos › «Copia previa a restaurar»); si esa copia falla, no se sobrescribe nada.
 // - «Añadir»: suma lo que falte con el motor de identidad (sin duplicar, sin pisar
 //   registros ajenos, gana lo más reciente). Una copia sin uid solo puede sobrescribir.
 import { MERGED_TABLES, type Row, type TableRows } from '@/domain/identityMerge'
 import { SYNCABLE_TABLES } from '@/domain/syncableTables'
 import { db } from './repositories/dexie/db'
-import { downloadBackup, exportBackup, importBackup, type BackupFile } from './backup'
+import { exportBackup, importBackup, type BackupFile } from './backup'
+import { saveRestoreCopy } from './migrationSnapshot'
 import { applyIdentityMerge } from './identityMergeApply'
 
 export type RestoreMode = 'overwrite' | 'add'
 
 export type AddResult =
   | { status: 'added'; inserted: number; updated: number }
+  // La copia no traía nada que los datos no tuvieran: no hace falta recargar.
+  | { status: 'nothing-new' }
   | { status: 'needs-overwrite' }
   | { status: 'blocked' }
 
@@ -42,19 +45,19 @@ export const addBackup = async (backup: BackupFile): Promise<AddResult> => {
     inserted += counts.inserted
     updated += counts.replaced
   }
-  return { status: 'added', inserted, updated }
+  return inserted + updated === 0 ? { status: 'nothing-new' } : { status: 'added', inserted, updated }
 }
 
 export interface RestoreDeps {
   exportCurrent: () => Promise<BackupFile>
-  download: (backup: BackupFile) => Promise<void>
+  saveCopy: (backup: BackupFile) => Promise<void>
   overwrite: (backup: BackupFile) => Promise<number>
   add: (backup: BackupFile) => Promise<AddResult>
 }
 
 export const defaultRestoreDeps: RestoreDeps = {
   exportCurrent: exportBackup,
-  download: downloadBackup,
+  saveCopy: saveRestoreCopy,
   overwrite: (backup) => importBackup(backup, { mode: 'replace' }),
   add: addBackup,
 }
@@ -67,7 +70,7 @@ export const restoreBackup = async (
   if (mode === 'add') return deps.add(backup)
   // C5: antes de reemplazar, una copia de lo que se va a perder.
   try {
-    await deps.download(await deps.exportCurrent())
+    await deps.saveCopy(await deps.exportCurrent())
   } catch {
     return { status: 'safety-copy-failed' }
   }

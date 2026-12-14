@@ -61,7 +61,7 @@ describe('addBackup', () => {
     await seedLocal()
     const copy = file({ workouts: [workout(1, 'w-copia')] })
     expect(await addBackup(copy)).toEqual({ status: 'added', inserted: 1, updated: 0 })
-    expect(await addBackup(copy)).toEqual({ status: 'added', inserted: 0, updated: 0 })
+    expect(await addBackup(copy)).toEqual({ status: 'nothing-new' })
     expect((await db.workouts.toArray()).map(({ uid }) => uid).sort()).toEqual(['w-copia', 'w-local'])
   })
 
@@ -92,26 +92,26 @@ describe('addBackup', () => {
 describe('restoreBackup', () => {
   const deps = () => ({
     exportCurrent: vi.fn(async () => file({})),
-    download: vi.fn(async () => {}),
+    saveCopy: vi.fn(async () => {}),
     overwrite: vi.fn(async () => 7),
     add: vi.fn(async () => ({ status: 'added' as const, inserted: 2, updated: 1 })),
   })
 
-  it('sobrescribir guarda primero una copia de los datos actuales', async () => {
+  it('sobrescribir guarda primero dentro de la app una copia de los datos actuales', async () => {
     const d = deps()
     const order: string[] = []
-    d.download.mockImplementation(async () => void order.push('download'))
+    d.saveCopy.mockImplementation(async () => void order.push('save'))
     d.overwrite.mockImplementation(async () => {
       order.push('overwrite')
       return 7
     })
     expect(await restoreBackup('overwrite', file({}), d)).toEqual({ status: 'overwritten', count: 7 })
-    expect(order).toEqual(['download', 'overwrite'])
+    expect(order).toEqual(['save', 'overwrite'])
   })
 
   it('si la copia de seguridad previa falla, no sobrescribe nada', async () => {
     const d = deps()
-    d.download.mockRejectedValue(new Error('sin espacio'))
+    d.saveCopy.mockRejectedValue(new Error('sin espacio'))
     expect(await restoreBackup('overwrite', file({}), d)).toEqual({ status: 'safety-copy-failed' })
     expect(d.overwrite).not.toHaveBeenCalled()
   })
@@ -119,7 +119,7 @@ describe('restoreBackup', () => {
   it('añadir no descarga nada y usa el motor', async () => {
     const d = deps()
     expect(await restoreBackup('add', file({}), d)).toEqual({ status: 'added', inserted: 2, updated: 1 })
-    expect(d.download).not.toHaveBeenCalled()
+    expect(d.saveCopy).not.toHaveBeenCalled()
     expect(d.overwrite).not.toHaveBeenCalled()
   })
 })

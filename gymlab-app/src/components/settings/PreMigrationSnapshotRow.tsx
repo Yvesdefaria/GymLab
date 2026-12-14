@@ -10,9 +10,17 @@ import { snapshotToBackupFile, type MigrationSnapshot } from '@/data/migrationSn
 type PreMigrationSnapshotRowProps = {
   load: () => Promise<MigrationSnapshot | null>
   download: (file: BackupFile) => Promise<void>
+  // La misma fila sirve para la copia previa a restaurar (Task 4 del motor de identidad).
+  titleKey?: 'ajustes.preMigrationSnapshot' | 'ajustes.restoreCopy'
+  descKey?: 'ajustes.preMigrationSnapshotDesc' | 'ajustes.restoreCopyDesc'
 }
 
-export const PreMigrationSnapshotRow = ({ load, download }: PreMigrationSnapshotRowProps) => {
+export const PreMigrationSnapshotRow = ({
+  load,
+  download,
+  titleKey = 'ajustes.preMigrationSnapshot',
+  descKey = 'ajustes.preMigrationSnapshotDesc',
+}: PreMigrationSnapshotRowProps) => {
   const { t, i18n } = useTranslation()
   const [snapshot, setSnapshot] = useState<MigrationSnapshot | null>(null)
 
@@ -34,8 +42,8 @@ export const PreMigrationSnapshotRow = ({ load, download }: PreMigrationSnapshot
   return (
     <div className="flex items-center justify-between gap-3 border-t border-border/30 pt-2">
       <div className="min-w-0">
-        <p className="text-xs font-medium text-fg">{t('ajustes.preMigrationSnapshot')}</p>
-        <p className="text-[11px] text-muted">{t('ajustes.preMigrationSnapshotDesc', { date })}</p>
+        <p className="text-xs font-medium text-fg">{t(titleKey)}</p>
+        <p className="text-[11px] text-muted">{t(descKey, { date })}</p>
       </div>
       <Button size="sm" variant="outline" onClick={() => void download(snapshotToBackupFile(snapshot))}>
         <Download className="size-4" aria-hidden />

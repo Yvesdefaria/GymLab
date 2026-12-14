@@ -201,6 +201,7 @@ racha4: { title: 'On a roll', desc: 'Every 4-week block with 3+ sessions per wee
     backupAdded: 'Backup added: {{inserted}} new records and {{updated}} updated. The app will reload.',
     backupAddBlocked:
       "Couldn't add the backup: it has data that doesn't fit with yours. Nothing was changed. You can overwrite instead.",
+    backupAddNothing: 'This backup had nothing new to add. Your data was already up to date.',
     backupSafetyCopyError: "Couldn't save a copy of your current data, so nothing was overwritten.",
     restaurar: 'Restore',
     cancelar: 'Cancel',
@@ -208,6 +209,8 @@ racha4: { title: 'On a roll', desc: 'Every 4-week block with 3+ sessions per wee
     preMigrationSnapshot: 'Backup from before the update',
     preMigrationSnapshotDesc: 'Saved on {{date}}, before updating.',
     preMigrationSnapshotDownload: 'Download',
+    restoreCopy: 'Copy before restoring',
+    restoreCopyDesc: 'Saved on {{date}}, before overwriting.',
     backupExportError: 'Could not export the backup.',
     backupInvalid: 'Invalid file. Use a GymLab backup.',
     backupReadError: 'Could not read the file.',
