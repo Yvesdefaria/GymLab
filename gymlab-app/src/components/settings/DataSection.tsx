@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Download, Upload, Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
+import { RestoreModeSheet } from './RestoreModeSheet'
+import { canAddBackup, restoreBackup, type RestoreMode } from '@/data/restoreBackup'
 import {
   exportBackup,
   downloadBackup,
   parseBackup,
-  importBackup,
   type BackupFile,
 } from '@/data/backup'
 import { importParsedWorkouts } from '@/data/importWorkouts'
@@ -72,15 +72,28 @@ export const DataSection = () => {
     reader.readAsText(file)
   }
 
-  const applyImport = async () => {
+  // Task 4 del motor de identidad: «Sobrescribir» (con copia previa, C5) o «Añadir».
+  const applyImport = async (mode: RestoreMode) => {
     if (!pendingImport) return
     setBackupBusy(true)
     try {
-      const count = await importBackup(pendingImport)
-      track('data_imported', { kind: 'backup' })
+      const result = await restoreBackup(mode, pendingImport)
       setPendingImport(null)
-      setBackupMessage(t('ajustes.backupRestored', { count }))
-      window.setTimeout(() => window.location.reload(), 1200)
+      if (result.status === 'overwritten' || result.status === 'added') {
+        track('data_imported', { kind: 'backup' })
+        setBackupMessage(
+          result.status === 'overwritten'
+            ? t('ajustes.backupRestored', { count: result.count })
+            : t('ajustes.backupAdded', { inserted: result.inserted, updated: result.updated }),
+        )
+        window.setTimeout(() => window.location.reload(), 1200)
+      } else if (result.status === 'safety-copy-failed') {
+        setBackupMessage(t('ajustes.backupSafetyCopyError'))
+      } else if (result.status === 'blocked') {
+        setBackupMessage(t('ajustes.backupAddBlocked'))
+      } else {
+        setBackupMessage(t('ajustes.restaurarSoloSobrescribir'))
+      }
     } catch {
       setPendingImport(null)
       setBackupMessage(t('ajustes.backupRestoreError'))
@@ -239,13 +252,11 @@ export const DataSection = () => {
       )}
 
       {pendingImport && (
-        <ConfirmSheet
-          title={t('ajustes.restaurarBackupTitulo')}
-          message={t('ajustes.restaurarBackupMsg')}
-          confirmLabel={t('ajustes.restaurar')}
-          cancelLabel={t('ajustes.cancelar')}
+        <RestoreModeSheet
+          canAdd={canAddBackup(pendingImport)}
           busy={backupBusy}
-          onConfirm={() => void applyImport()}
+          onOverwrite={() => void applyImport('overwrite')}
+          onAdd={() => void applyImport('add')}
           onCancel={() => setPendingImport(null)}
         />
       )}

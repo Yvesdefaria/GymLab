@@ -190,7 +190,18 @@ racha4: { title: 'En racha', desc: 'Cada bloque de 4 semanas con 3+ entrenos por
     exportarBackup: 'Exportar backup',
     restaurarArchivo: 'Restaurar desde archivo',
     restaurarBackupTitulo: 'Restaurar backup',
-    restaurarBackupMsg: 'Esto reemplazará tus datos actuales con el contenido del archivo. ¿Continuar?',
+    restaurarBackupMsg: '¿Cómo quieres usar esta copia?',
+    restaurarSobrescribir: 'Sobrescribir',
+    restaurarSobrescribirDesc:
+      'Borra todos los datos que tienes ahora en este teléfono y los cambia por los de la copia. Lo que no esté en la copia se pierde. Antes de hacerlo, guardamos automáticamente una copia de tus datos actuales para que puedas volver atrás.',
+    restaurarAnadir: 'Añadir',
+    restaurarAnadirDesc:
+      'Suma a tus datos lo que falte de la copia. No duplica ni borra nada: si un registro está en los dos, queda la versión más reciente.',
+    restaurarSoloSobrescribir: 'Esta copia es de una versión anterior de GymLab: solo se puede usar para sobrescribir.',
+    backupAdded: 'Copia añadida: {{inserted}} registros nuevos y {{updated}} actualizados. La app se recargará.',
+    backupAddBlocked:
+      'No se pudo añadir la copia: tiene datos que no encajan con los tuyos. No se cambió nada. Puedes sobrescribir en su lugar.',
+    backupSafetyCopyError: 'No se pudo guardar la copia de tus datos actuales, así que no se sobrescribió nada.',
     restaurar: 'Restaurar',
     cancelar: 'Cancelar',
     backupExported: 'Backup exportado correctamente.',

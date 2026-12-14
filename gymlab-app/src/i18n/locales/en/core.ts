@@ -190,7 +190,18 @@ racha4: { title: 'On a roll', desc: 'Every 4-week block with 3+ sessions per wee
     exportarBackup: 'Export backup',
     restaurarArchivo: 'Restore from file',
     restaurarBackupTitulo: 'Restore backup',
-    restaurarBackupMsg: 'This will replace your current data with the contents of the file. Continue?',
+    restaurarBackupMsg: 'How do you want to use this backup?',
+    restaurarSobrescribir: 'Overwrite',
+    restaurarSobrescribirDesc:
+      'Deletes all the data you have on this phone now and replaces it with the backup. Anything not in the backup is lost. Before doing it, we automatically save a copy of your current data so you can go back.',
+    restaurarAnadir: 'Add',
+    restaurarAnadirDesc:
+      'Adds whatever your data is missing from the backup. Nothing is duplicated or deleted: if a record is in both, the most recent version stays.',
+    restaurarSoloSobrescribir: 'This backup is from an older version of GymLab: it can only be used to overwrite.',
+    backupAdded: 'Backup added: {{inserted}} new records and {{updated}} updated. The app will reload.',
+    backupAddBlocked:
+      "Couldn't add the backup: it has data that doesn't fit with yours. Nothing was changed. You can overwrite instead.",
+    backupSafetyCopyError: "Couldn't save a copy of your current data, so nothing was overwritten.",
     restaurar: 'Restore',
     cancelar: 'Cancel',
     backupExported: 'Backup exported successfully.',

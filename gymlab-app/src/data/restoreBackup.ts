@@ -1,0 +1,75 @@
+// Motor de identidad, Task 4: restaurar una copia eligiendo el modo (F150.2 Q6/Q7, C5).
+// - «Sobrescribir»: antes guarda (descarga) una copia de los datos actuales; si esa copia
+//   falla, no se sobrescribe nada.
+// - «Añadir»: suma lo que falte con el motor de identidad (sin duplicar, sin pisar
+//   registros ajenos, gana lo más reciente). Una copia sin uid solo puede sobrescribir.
+import { MERGED_TABLES, type Row, type TableRows } from '@/domain/identityMerge'
+import { SYNCABLE_TABLES } from '@/domain/syncableTables'
+import { db } from './repositories/dexie/db'
+import { downloadBackup, exportBackup, importBackup, type BackupFile } from './backup'
+import { applyIdentityMerge } from './identityMergeApply'
+
+export type RestoreMode = 'overwrite' | 'add'
+
+export type AddResult =
+  | { status: 'added'; inserted: number; updated: number }
+  | { status: 'needs-overwrite' }
+  | { status: 'blocked' }
+
+export type RestoreResult = { status: 'overwritten'; count: number } | { status: 'safety-copy-failed' } | AddResult
+
+// Las copias anteriores a v23 traen filas sin uid: no hay identidad para añadir sin duplicar.
+export const canAddBackup = (backup: BackupFile): boolean =>
+  SYNCABLE_TABLES.every((table) =>
+    (backup.tables[table] ?? []).every((row) => {
+      const uid = (row as Row | null)?.uid
+      return typeof uid === 'string' && uid.length > 0
+    }),
+  )
+
+export const addBackup = async (backup: BackupFile): Promise<AddResult> => {
+  if (!canAddBackup(backup)) return { status: 'needs-overwrite' }
+  const source: TableRows = {}
+  for (const table of MERGED_TABLES) {
+    const rows = backup.tables[table]
+    if (Array.isArray(rows)) source[table] = rows as Row[]
+  }
+  const outcome = await applyIdentityMerge(db, source)
+  if (outcome.status === 'blocked') return { status: 'blocked' }
+  let inserted = 0
+  let updated = 0
+  for (const counts of Object.values(outcome.counts)) {
+    inserted += counts.inserted
+    updated += counts.replaced
+  }
+  return { status: 'added', inserted, updated }
+}
+
+export interface RestoreDeps {
+  exportCurrent: () => Promise<BackupFile>
+  download: (backup: BackupFile) => Promise<void>
+  overwrite: (backup: BackupFile) => Promise<number>
+  add: (backup: BackupFile) => Promise<AddResult>
+}
+
+export const defaultRestoreDeps: RestoreDeps = {
+  exportCurrent: exportBackup,
+  download: downloadBackup,
+  overwrite: (backup) => importBackup(backup, { mode: 'replace' }),
+  add: addBackup,
+}
+
+export const restoreBackup = async (
+  mode: RestoreMode,
+  backup: BackupFile,
+  deps: RestoreDeps = defaultRestoreDeps,
+): Promise<RestoreResult> => {
+  if (mode === 'add') return deps.add(backup)
+  // C5: antes de reemplazar, una copia de lo que se va a perder.
+  try {
+    await deps.download(await deps.exportCurrent())
+  } catch {
+    return { status: 'safety-copy-failed' }
+  }
+  return { status: 'overwritten', count: await deps.overwrite(backup) }
+}

@@ -65,7 +65,7 @@ Los ajustes viven en `meta` (`settings`: idioma, consentimiento; `theme`, `palet
 - [ ] RED: conteos verificados al final; `prs` reconstruidos; `updatedAt` conservado.
 - [ ] Implementar, suite, build, commit; assess + verificador.
 
-### Task 4: «Añadir» al restaurar (F150.2 Q6)
+### Task 4: «Añadir» al restaurar (F150.2 Q6) — HECHA
 
 **Textos aprobados por el usuario (2026-12-13)** — «el resto esta ok»; «Sobrescribir» reescrito tras «hay que darle una vuelta de que hace y como»:
 - Título: «Restaurar backup». Mensaje: «¿Cómo quieres usar esta copia?»
