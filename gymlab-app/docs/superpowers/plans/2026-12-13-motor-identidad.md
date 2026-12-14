@@ -67,6 +67,14 @@ Los ajustes viven en `meta` (`settings`: idioma, consentimiento; `theme`, `palet
 
 ### Task 4: «Añadir» al restaurar (F150.2 Q6)
 
+**Textos aprobados por el usuario (2026-12-13)** — «el resto esta ok»; «Sobrescribir» reescrito tras «hay que darle una vuelta de que hace y como»:
+- Título: «Restaurar backup». Mensaje: «¿Cómo quieres usar esta copia?»
+- **Sobrescribir**: «Borra todos los datos que tienes ahora en este teléfono y los cambia por los de la copia. Lo que no esté en la copia se pierde. Antes de hacerlo, guardamos automáticamente una copia de tus datos actuales para que puedas volver atrás.» → **antes de sobrescribir se descarga una copia de los datos actuales (C5); si esa copia falla, no se sobrescribe.**
+- **Añadir**: «Suma a tus datos lo que falte de la copia. No duplica ni borra nada: si un registro está en los dos, queda la versión más reciente.»
+- Copia sin identificadores: «Esta copia es de una versión anterior de GymLab: solo se puede usar para sobrescribir.»
+- Al terminar: «Copia añadida: {{inserted}} registros nuevos y {{updated}} actualizados. La app se recargará.»
+- Si no encaja: «No se pudo añadir la copia: tiene datos que no encajan con los tuyos. No se cambió nada. Puedes sobrescribir en su lugar.»
+
 **Files:** Modify `src/data/backup.ts` (`mode: 'add'`; copias sin `uid` → error claro, solo sobrescribir), `src/components/settings/DataSection.tsx` (elegir Sobrescribir / Añadir; textos a aprobar con el usuario).
 - [ ] RED: misma copia importada dos veces → sin duplicados; copia de otro teléfono con ids que chocan → no pisa registros ajenos.
 
