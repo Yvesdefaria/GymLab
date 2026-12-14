@@ -39,10 +39,13 @@ object LiveStepsTotal {
     private fun pendingAfter(referenceMs: Long, samples: List<Pair<Long, Long>>, liveCounter: Long?): Long {
         if (samples.isEmpty()) return 0L
         val ordered = samples.sortedBy { it.first }
-        // Base: la última muestra en o antes de la referencia; si el servicio arrancó
-        // después, la primera muestra posterior es la base (sus pasos previos no se inventan).
-        var anchor = ordered.indexOfLast { it.first <= referenceMs }
-        if (anchor < 0) anchor = 0
+        // Base: la primera muestra en o después de la referencia. Health Connect ya
+        // incluye hasta referenceMs; usar una muestra anterior sumaría dos veces esos
+        // pasos, así que ante la duda se subcuenta (Health Connect los completa después
+        // y el guardián monótono evita cualquier bajada visible). Si no hay muestra en o
+        // después de la referencia, se ancla en el contador vivo y no hay pendientes.
+        val anchor = ordered.indexOfFirst { it.first >= referenceMs }
+        if (anchor < 0) return 0L
         var last = ordered[anchor].second
         var pending = 0L
         for (i in anchor + 1 until ordered.size) {

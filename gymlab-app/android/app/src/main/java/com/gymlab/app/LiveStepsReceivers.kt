@@ -28,7 +28,14 @@ class LiveStepsBootReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!LiveSteps.isEnabled(context) || !LiveSteps.hasPermission(context)) return
         val pending = goAsync()
-        LiveSteps.subscribe(context)
+        val task = try {
+            LiveSteps.subscribe(context)
+        } catch (error: Exception) {
+            Log.w("LiveSteps", "No se pudo renovar la suscripción", error)
+            pending.finish()
+            return
+        }
+        task
             .addOnFailureListener { Log.w("LiveSteps", "No se pudo renovar la suscripción", it) }
             .addOnCompleteListener { pending.finish() }
     }

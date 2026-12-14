@@ -44,6 +44,24 @@ class LiveStepsTotalTest {
     }
 
     @Test
+    fun referencia_entre_dos_muestras_no_suma_pasos_anteriores_a_la_referencia() {
+        // La referencia 1500 cae entre (1000,100) y (2000,130): la base es la primera
+        // muestra en o después de la referencia (2000,130); no se suman pasos previos.
+        val samples = listOf(1000L to 100L, 2000L to 130L, 3000L to 150L)
+        val result = LiveStepsTotal.dayTotal(0L, 1500L, samples, 160L, null)
+        assertEquals(30L, result.total)
+    }
+
+    @Test
+    fun sin_muestra_en_o_despues_de_la_referencia_el_pendiente_es_cero() {
+        // Todas las muestras quedaron antes de la referencia: se ancla en el contador
+        // vivo y no se adelanta nada (Health Connect ya cubre hasta la referencia).
+        val samples = listOf(1000L to 100L, 2000L to 150L)
+        assertEquals(0L, pendingOf(3000L, samples, 180L))
+        assertEquals(0L, pendingOf(3000L, samples, null))
+    }
+
+    @Test
     fun reinicio_a_mitad_de_dia_suma_los_pasos_desde_el_reinicio() {
         // Contador 1200 → 50: reinicio del teléfono; se suma 50 (pasos desde el reinicio).
         val samples = listOf(1000L to 1000L, 2000L to 1200L, 3000L to 50L, 4000L to 80L)
@@ -93,7 +111,8 @@ class LiveStepsTotalTest {
 
     @Test
     fun las_muestras_de_ayer_antes_de_la_referencia_se_ignoran() {
-        // La referencia es el inicio de hoy; la mediana de ayer solo sirve de base.
+        // La referencia es el inicio de hoy; la primera muestra en o después es la base,
+        // así que no se suman los pasos de ayer ni los previos a esa muestra.
         val inicioHoy = 86_400_000L
         val samples = listOf(
             1000L to 100L,
@@ -101,7 +120,7 @@ class LiveStepsTotalTest {
             inicioHoy + 500L to 400L,
         )
         val result = LiveStepsTotal.dayTotal(2000L, inicioHoy, samples, 430L, null)
-        assertEquals(2130L, result.total)
+        assertEquals(2030L, result.total)
     }
 
     @Test
