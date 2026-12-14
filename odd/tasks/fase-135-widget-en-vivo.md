@@ -17,13 +17,13 @@ Widget y notificación de pasos que se actualizan mientras el usuario camina, de
 
 | ID | Specs | Qué | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | S2, S4, S5 | 135.1 servicio en primer plano (health) + transiciones de actividad + arranque tras reinicio/actualización + plugin enable/disable/status | inline | — |
-| T2 | S3, S8 | 135.2 sensores (detector + contador), lecturas `(hora, contador)` | inline | — |
-| T3 | S3 | 135.3 total del día (Health Connect + pendientes del sensor), monótono | inline | — |
-| T4 | S5, S6, S8 | 135.4 render del widget y de la notificación cada 1–2 s con pantalla encendida | inline | — |
-| T5 | S7 | 135.5 fila «Widget en vivo» en Ajustes › Permisos + aviso de batería | inline | — |
-| T6 | — | 135.6 Play Console, Data safety y política | owner + docs | — |
-| T7 | S1–S8 | 135.7 cierre: tests, emulador, teléfono real (tras los reviews), batería | inline | — |
+| T1 | S2, S4, S5 | 135.1 servicio en primer plano (health) + transiciones de actividad + arranque tras reinicio/actualización + plugin enable/disable/status | worker | `8e3096ef`, `ecdb6508`, `132b9007` |
+| T2 | S3, S8 | 135.2 sensores (detector + contador), lecturas `(hora, contador)` | worker | `04e9bc3e` |
+| T3 | S3 | 135.3 total del día (Health Connect + pendientes del sensor), monótono | worker | `25eaab7a`, `ecdb6508` |
+| T4 | S5, S6, S8 | 135.4 render del widget y de la notificación cada 1–2 s con pantalla encendida | worker | `792f52c6` |
+| T5 | S7 | 135.5 fila «Widget en vivo» en Ajustes › Permisos + aviso de batería | worker | `29777288`, `ae0905f7` |
+| T6 | — | 135.6 Play Console, Data safety y política | worker + owner | `27094a5a` (falta Play Console + textos de política) |
+| T7 | S1–S8 | 135.7 cierre: tests, emulador, teléfono real (tras los reviews), batería | worker | `655d5918`; parcial (falta teléfono real) |
 
 ## Log
 
@@ -31,3 +31,5 @@ Widget y notificación de pasos que se actualizan mientras el usuario camina, de
 - **L2** (2026-12-14) — «revisa la fase 135, audita la tarea, si se puede mejorar antes de empezarla, enfocados principalmente en el plan a, busca en internet como lo hacen otras app , busca varias formas, dime si no es posible y tendriamos que adoptar el plan B(intentaremos evitarlo, ya que no es lo que busco)». Auditoría: Plan A viable, Plan B descartado (PLAN `3567f915`).
 - **L3** (2026-12-14) — «no es una app aparte, esta dentro de la misma» (`224fe99c`); «revisa el proyecto, ya que veo que no tienes contexto» (`5d7f96e2`); «no quiero un podometro diferente…» (`983790e3`); textos y decisiones de 135.0 aprobados (`475fb2ed`); «dejalo 1*2 seg» (`5878ada1`).
 - **L4** (2026-12-14) — «ya puedes empezar, ya esta conectado». Realme RMX5085: Android 17 (SDK 37), SDK Extension 22 (U/V/B), `android.hardware.sensor.stepcounter` y `stepdetector` presentes; GymLab instalado `1.0.0` (code 1). Rama de la fórmula: Health Connect cuenta pasos del teléfono. Instalar esta rama en el teléfono sigue bloqueado hasta los reviews nativos (migración v24 sobre datos reales).
+- **L5** (2026-12-14) — «todo el trabajo que puedas delegar a worker mejor…», «asi tambien puedes hacer varias subtareas a la vez»: workers con `repository_root` (la sesión está abierta en el Escritorio, fuera del repo), en paralelo con superficies disjuntas. «cuando termines f135 (continua lo maximo posible hasta terminarla, al terminar veo el resultado final y decido) , haz un verificacion completa de la fase in line con evidencia».
+- **L6** (2026-12-14) — Verificación final inline: JVM 71/71, web 334 archivos / 2956 + 1 skipped, build 0, lint 0, `cap sync` + `assembleDebug` 0, instrumentado en emulador API 37 3 pasan / 2 omitidos (sin sensor de pasos), fila «Widget en vivo» vista en Ajustes del emulador. Pendiente: teléfono real (tras reviews), Play Console y aprobación de los textos de la política.
