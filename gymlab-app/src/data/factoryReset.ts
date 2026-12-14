@@ -1,10 +1,11 @@
 // Reset de fábrica (F112, 112.1): devuelve la app a estado de instalación limpia.
-// El orden importa (D4): notificaciones → Dexie → copias previas → stores en memoria → storage → reload.
+// El orden importa (D4): notificaciones → widget en vivo → Dexie → copias previas → stores en memoria → storage → reload.
 // Dependencias inyectables (patrón workoutDeletion): los tests las sustituyen por dobles.
 import { db } from '@/data/repositories/dexie/db'
 import { NOTIFICATION_IDS } from '@/domain/notifications'
 import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
 import { PLANNER_STORAGE_KEY, ROUTINE_DRAFT_STORAGE_KEY } from '@/domain/storageKeys'
+import { disableLiveSteps } from './liveStepsBridge'
 import { getLocalNotificationsBackend } from './localNotificationsBackend'
 import { deleteAllSnapshots } from './migrationSnapshot'
 
@@ -96,6 +97,13 @@ export const defaultDeps: FactoryResetDataDeps = {
 export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void> => {
   // 1) Notificaciones del OS: una alerta pendiente no debe sonar tras el reset.
   await deps.cancelNotifications(RESET_NOTIFICATION_IDS)
+  // 1b) Widget en vivo (F135.5, S7): apagado nativo (servicio, suscripción y enabled=false).
+  //     Best-effort: un fallo del puente no puede abortar el wipe.
+  try {
+    await disableLiveSteps()
+  } catch {
+    // sin plugin o fallo nativo: el reset continúa.
+  }
   // 2) Dexie: una sola transacción sobre db.tables (las 28 del schema). Si falla,
   //    nada quedó a medias todavía (los stores se resetean después).
   await deps.transaction(async () => {
