@@ -88,6 +88,8 @@ dependencies {
     // inicializa a mano en GymLabApplication; el auto-init queda desactivado en
     // el manifest para que el consentimiento mande.
     implementation "io.sentry:sentry-android:8.62.0"
+    // F135.1: transiciones de actividad de Play services para el widget en vivo.
+    implementation "com.google.android.gms:play-services-location:21.4.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

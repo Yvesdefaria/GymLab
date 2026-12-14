@@ -15,6 +15,8 @@ public class MainActivity extends BridgeActivity {
         // Mejoras: abre los ajustes del sistema cuando el permiso de notificaciones
         // quedó bloqueado y la app ya no puede volver a pedirlo.
         registerPlugin(GymLabSettingsPlugin.class);
+        // F135.1: plugin local del widget en vivo (servicio, notificación y transiciones).
+        registerPlugin(GymLabLiveStepsPlugin.class);
         super.onCreate(savedInstanceState);
 
         // F84d-followup: el refresco del widget sobrevive a la app cerrada. Se agenda

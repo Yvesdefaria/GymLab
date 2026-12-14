@@ -4,6 +4,12 @@
     <!-- F84d-followup: el worker de WorkManager lee pasos con la app en background.
          Sin este permiso (y sin el grant de Health Connect) `aggregate` falla. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- F135.1 (S4): el servicio en vivo arranca con las transiciones de actividad de
+         Play services y corre solo mientras el usuario camina. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- La app solo lee pasos. El plugin capacitor-health declara 13 permisos de
          lectura en su manifest; se eliminan los 12 que no usamos para que el
          manifest fusionado coincida con la declaracion de Health Connect y con
@@ -74,6 +80,26 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_steps_mini_info" />
+        </receiver>
+
+        <!-- F135.1 (S2, S4, S5): servicio en primer plano de tipo health con su
+             notificación; corre solo mientras el usuario camina. -->
+        <service
+            android:name=".LiveStepsService"
+            android:exported="false"
+            android:foregroundServiceType="health" />
+        <!-- F135.1 (S4): Play services avisa las transiciones de actividad. -->
+        <receiver
+            android:name=".LiveStepsTransitionReceiver"
+            android:exported="false" />
+        <!-- F135.1: renueva la suscripción a las transiciones tras reinicio o actualización. -->
+        <receiver
+            android:name=".LiveStepsBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
         <!-- Health Connect (F84c): el plugin capacitor-health exige que sea LA APP la que

@@ -156,6 +156,12 @@ final class WidgetRender {
         return views;
     }
 
+    // F135.1: valores actuales del widget (mismas reglas de día/clamp) para la
+    // notificación del servicio en vivo.
+    static Resolved currentValues(Context context) {
+        return resolve(context);
+    }
+
     // Lee el snapshot y delega las reglas puras (lote 32: resolveValues, JVM-testeable).
     private static Resolved resolve(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -201,7 +207,7 @@ final class WidgetRender {
     }
 
     // Tap → abrir la app en /pasos (el scheme ya está declarado en strings.xml y el manifest).
-    private static PendingIntent openAppIntent(Context context) {
+    static PendingIntent openAppIntent(Context context) {
         Intent intent = new Intent(context, MainActivity.class);
         intent.setAction(Intent.ACTION_VIEW);
         intent.setData(Uri.parse(PASSOS_URL));
