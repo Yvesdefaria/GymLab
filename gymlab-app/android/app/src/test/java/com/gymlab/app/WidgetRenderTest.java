@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
 import java.util.Calendar;
 
 import org.junit.Test;
@@ -150,5 +151,15 @@ public class WidgetRenderTest {
     @Test
     public void snapshot_de_otro_dia_no_aplica_el_piso_en_vivo() {
         assertEquals(3_000, WidgetRender.stepsForSnapshotSave(true, false, 3_000, 5_000));
+    }
+
+    // F135.5 (S7): el reset de fábrica borra solo el total en vivo (liveSteps/liveDate)
+    // y nunca toca el snapshot steps/goal/date/strideCm/updatedAt.
+    @Test
+    public void clear_live_total_solo_borra_las_claves_del_total_en_vivo() {
+        assertEquals(Arrays.asList("liveSteps", "liveDate"), Arrays.asList(WidgetRender.liveTotalKeys()));
+        for (String snapshotKey : Arrays.asList("steps", "goal", "date", "strideCm", "updatedAt")) {
+            assertFalse(Arrays.asList(WidgetRender.liveTotalKeys()).contains(snapshotKey));
+        }
     }
 }

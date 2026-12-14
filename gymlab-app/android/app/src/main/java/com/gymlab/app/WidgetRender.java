@@ -180,6 +180,24 @@ final class WidgetRender {
             .apply();
     }
 
+    // F135.5 (S7): claves de gymlab_widget que borra el reset de fábrica; solo el
+    // total en vivo, nunca el snapshot (steps/goal/date/strideCm/updatedAt). Puro y
+    // testeado en JVM (WidgetRenderTest).
+    static String[] liveTotalKeys() {
+        return new String[] { KEY_LIVE_STEPS, KEY_LIVE_DATE };
+    }
+
+    // F135.5 (S7): reset de fábrica; limpia el total en vivo del widget sin tocar el
+    // snapshot de pasos guardado.
+    static void clearLiveTotal(Context context) {
+        SharedPreferences.Editor editor =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        for (String key : liveTotalKeys()) {
+            editor.remove(key);
+        }
+        editor.apply();
+    }
+
     // Redibuja ambos widgets desde el snapshot guardado (push del plugin y refresco manual).
     static void refreshAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);

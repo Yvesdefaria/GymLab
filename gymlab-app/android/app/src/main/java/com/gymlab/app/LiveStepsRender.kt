@@ -26,6 +26,23 @@ object LiveStepsRender {
     fun shouldRefreshBase(lastRefreshMs: Long?, nowMs: Long): Boolean =
         lastRefreshMs == null || nowMs - lastRefreshMs >= BASE_REFRESH_INTERVAL_MS
 
+    // S3: una lectura de base iniciada antes de medianoche no se aplica al día nuevo;
+    // el servicio la descarta y relanza la lectura.
+    fun shouldApplyBase(requestedDay: String, currentDay: String): Boolean =
+        requestedDay == currentDay
+
+    // S3: el total escrito nunca baja los pasos manuales del snapshot de hoy; sin
+    // snapshot de hoy (o de otro día) se escribe el total en vivo.
+    fun stepsToWrite(liveTotal: Long, snapshotSteps: Int?, snapshotIsToday: Boolean): Long {
+        val live = liveTotal.coerceAtLeast(0L)
+        val snapshot = if (snapshotIsToday && snapshotSteps != null) {
+            snapshotSteps.coerceAtLeast(0).toLong()
+        } else {
+            0L
+        }
+        return maxOf(live, snapshot)
+    }
+
     // S5: el idioma de la notificación es el elegido en la app; cualquier otro valor
     // (incluido null) queda en español.
     fun normalizeLanguage(raw: String?): String = if (raw == "en") "en" else "es"

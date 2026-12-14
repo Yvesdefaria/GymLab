@@ -47,6 +47,12 @@ object LiveSteps {
             .apply()
     }
 
+    // F135.5 (S7): reset de fábrica; borra enabled y lang para que el widget en vivo
+    // quede como recién instalado.
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
     // Antes de Android 10 el reconocimiento de actividad no es un permiso de ejecución.
     fun hasPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||

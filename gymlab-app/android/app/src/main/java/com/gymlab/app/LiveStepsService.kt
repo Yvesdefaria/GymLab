@@ -22,6 +22,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -165,11 +166,11 @@ class LiveStepsService : Service(), SensorEventListener {
         return registerSensors()
     }
 
-    private fun registerSensors(): Boolean {
+    private fun registerSensors(latencyUsOverride: Int? = null): Boolean {
         val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
         val counter = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return false
         stopSensors()
-        val latencyUs = LiveStepsRender.sensorBatchLatencyUs(screenOn).toInt()
+        val latencyUs = latencyUsOverride ?: LiveStepsRender.sensorBatchLatencyUs(screenOn).toInt()
         if (!manager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL, latencyUs)) return false
         sensorManager = manager
         counterRegistered = true
@@ -180,11 +181,15 @@ class LiveStepsService : Service(), SensorEventListener {
         return true
     }
 
+    // F135.4 (S8): si el re-registro por cambio de pantalla falla, se reintenta una vez
+    // sin lote; si tampoco se puede, el servicio se apaga (queda el best-effort).
     private fun reregisterSensors() {
         if (!counterRegistered && !detectorRegistered) return
-        if (!registerSensors()) {
-            Log.w(TAG, "No se pudieron re-registrar los sensores")
-        }
+        if (registerSensors()) return
+        Log.w(TAG, "No se pudieron re-registrar los sensores; reintento sin lote")
+        if (registerSensors(latencyUsOverride = 0)) return
+        Log.w(TAG, "No se pudieron re-registrar los sensores; se detiene el servicio")
+        stopForegroundAndSelf()
     }
 
     private fun isInteractive(): Boolean {
@@ -232,12 +237,13 @@ class LiveStepsService : Service(), SensorEventListener {
     // F135.4 (S3): la base se lee siempre en IO (nunca en el hilo principal); si
     // Health Connect no responde, se usa el snapshot de hoy y su updatedAt.
     private fun refreshBase() {
-        lastBaseRefreshAtMs = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        lastBaseRefreshAtMs = now
         if (baseRefreshing) return
         baseRefreshing = true
+        val requestedDay = WidgetRender.localDateOf(Date(now))
         baseScope.launch {
             val app = applicationContext
-            val now = System.currentTimeMillis()
             val persisted: List<LiveStepsSample> = try {
                 LiveStepsSamples.load(app)
             } catch (error: Exception) {
@@ -257,7 +263,17 @@ class LiveStepsService : Service(), SensorEventListener {
             }
             val resolved = LiveStepsRender.resolveBase(healthBase, snapshot?.steps, snapshot?.updatedAt)
             mainHandler.post {
-                if (!running) return@post
+                if (!running) {
+                    baseRefreshing = false
+                    return@post
+                }
+                if (!LiveStepsRender.shouldApplyBase(requestedDay, WidgetRender.todayLocalDate())) {
+                    // La lectura arrancó antes de medianoche: se descarta y se relanza
+                    // para el día nuevo en vez de instalar la base de ayer.
+                    baseRefreshing = false
+                    refreshBase()
+                    return@post
+                }
                 persistedSamples = persisted
                 base = resolved
                 baseRefreshing = false
@@ -290,9 +306,13 @@ class LiveStepsService : Service(), SensorEventListener {
         if (!LiveStepsRender.shouldRender(screenOn, result.total, result.provisional, lastRendered)) return
         val steps = result.total.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
         WidgetRender.recordLiveTotal(this, steps, today)
-        WidgetRender.saveSteps(this, steps, today)
+        val snapshot = WidgetRender.snapshotForToday(this)
+        val writtenSteps = LiveStepsRender.stepsToWrite(steps.toLong(), snapshot?.steps, snapshot != null)
+            .coerceIn(0L, Int.MAX_VALUE.toLong())
+            .toInt()
+        WidgetRender.saveSteps(this, writtenSteps, today)
         WidgetRender.refreshAll(this)
-        val written = steps.toLong()
+        val written = writtenSteps.toLong()
         previousShown = written
         lastRendered = written
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -369,27 +389,44 @@ class LiveStepsService : Service(), SensorEventListener {
             screenReceiverRegistered = false
         }
         stopSensors()
+        val discardSamples = discardSamplesOnDestroy
+        discardSamplesOnDestroy = false
         val samples = sensorState?.samples.orEmpty()
         sensorState = null
-        if (samples.isNotEmpty()) {
+        if (discardSamples) {
             try {
-                val app = applicationContext
-                val future = sampleExecutor.submit {
-                    try {
-                        LiveStepsSamples.record(app, samples, System.currentTimeMillis())
-                    } catch (error: Exception) {
-                        Log.w(TAG, "No se pudieron volcar las muestras", error)
-                    }
-                }
-                future.get(1, TimeUnit.SECONDS)
+                sampleExecutor.shutdownNow()
+                sampleExecutor.awaitTermination(1, TimeUnit.SECONDS)
             } catch (error: InterruptedException) {
                 Thread.currentThread().interrupt()
-                Log.w(TAG, "Volcado de muestras interrumpido", error)
-            } catch (error: Exception) {
-                Log.w(TAG, "No se pudo esperar el volcado de muestras", error)
+                Log.w(TAG, "Limpieza de muestras interrumpida", error)
             }
+            try {
+                LiveStepsSamples.clear(applicationContext)
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudieron limpiar las muestras", error)
+            }
+        } else {
+            if (samples.isNotEmpty()) {
+                try {
+                    val app = applicationContext
+                    val future = sampleExecutor.submit {
+                        try {
+                            LiveStepsSamples.record(app, samples, System.currentTimeMillis())
+                        } catch (error: Exception) {
+                            Log.w(TAG, "No se pudieron volcar las muestras", error)
+                        }
+                    }
+                    future.get(1, TimeUnit.SECONDS)
+                } catch (error: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    Log.w(TAG, "Volcado de muestras interrumpido", error)
+                } catch (error: Exception) {
+                    Log.w(TAG, "No se pudo esperar el volcado de muestras", error)
+                }
+            }
+            sampleExecutor.shutdown()
         }
-        sampleExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -404,6 +441,9 @@ class LiveStepsService : Service(), SensorEventListener {
 
         @Volatile
         private var sensorState: LiveStepsSensorState? = null
+
+        @Volatile
+        private var discardSamplesOnDestroy = false
 
         // F135.4 (S3): el plugin/web consulta si el servicio sigue corriendo para la
         // convivencia con el push del snapshot.
@@ -439,6 +479,14 @@ class LiveStepsService : Service(), SensorEventListener {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, LiveStepsService::class.java))
+        }
+
+        // F135.5 (S7): el reset de fábrica detiene el servicio y descarta las muestras
+        // que onDestroy volcaría después de limpiar las preferencias.
+        fun stopForClear(context: Context) {
+            discardSamplesOnDestroy = running
+            running = false
+            stop(context)
         }
 
         private fun ensureChannel(context: Context, lang: String) {

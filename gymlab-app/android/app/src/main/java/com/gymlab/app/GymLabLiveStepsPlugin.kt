@@ -1,6 +1,7 @@
 package com.gymlab.app
 
 import android.Manifest
+import android.util.Log
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -67,9 +68,31 @@ class GymLabLiveStepsPlugin : Plugin() {
         call.resolve()
     }
 
+    // F135.5 (S7): reset de fábrica; deja el widget en vivo como recién instalado
+    // (servicio detenido, sin suscripción, prefs y total en vivo borrados).
+    @PluginMethod
+    fun clearData(call: PluginCall) {
+        LiveSteps.setEnabled(context, false)
+        LiveStepsService.stopForClear(context)
+        LiveSteps.clear(context)
+        LiveStepsSamples.clear(context)
+        WidgetRender.clearLiveTotal(context)
+        val finish = { call.resolve(status().put("running", false)) }
+        try {
+            LiveSteps.unsubscribe(context).addOnCompleteListener { finish() }
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo quitar la suscripción de transiciones", error)
+            finish()
+        }
+    }
+
     private fun status(): JSObject = JSObject()
         .put("enabled", LiveSteps.isEnabled(context))
         .put("permission", LiveSteps.hasPermission(context))
         .put("sensor", LiveSteps.hasStepSensor(context))
         .put("running", LiveStepsService.running)
+
+    private companion object {
+        private const val TAG = "GymLabLiveSteps"
+    }
 }

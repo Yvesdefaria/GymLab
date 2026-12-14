@@ -60,6 +60,26 @@ class LiveStepsRenderTest {
         assertTrue(LiveStepsRender.shouldRender(true, 500L, false, null))
     }
 
+    // F135.5 (S3): una lectura de base que arrancó antes de medianoche no se aplica
+    // al día nuevo; se descarta y se relanza la lectura.
+    @Test
+    fun base_solo_se_aplica_si_la_lectura_es_del_dia_actual() {
+        assertTrue(LiveStepsRender.shouldApplyBase("2026-12-14", "2026-12-14"))
+        assertFalse(LiveStepsRender.shouldApplyBase("2026-12-13", "2026-12-14"))
+        assertFalse(LiveStepsRender.shouldApplyBase("2026-12-14", "2026-12-15"))
+    }
+
+    // F135.5 (S3): el total escrito nunca baja los pasos manuales del snapshot de hoy.
+    @Test
+    fun total_escrito_es_el_mayor_entre_lo_en_vivo_y_el_snapshot_de_hoy() {
+        assertEquals(700L, LiveStepsRender.stepsToWrite(700L, null, false))
+        assertEquals(700L, LiveStepsRender.stepsToWrite(700L, null, true))
+        assertEquals(900L, LiveStepsRender.stepsToWrite(700L, 900, true))
+        assertEquals(700L, LiveStepsRender.stepsToWrite(700L, 400, true))
+        assertEquals(300L, LiveStepsRender.stepsToWrite(300L, 900, false))
+        assertEquals(0L, LiveStepsRender.stepsToWrite(-5L, -9, true))
+    }
+
     @Test
     fun base_prefiere_health_connect_y_si_falta_usa_el_snapshot_de_hoy() {
         val health = LiveBase(1_200L, 5_000L)

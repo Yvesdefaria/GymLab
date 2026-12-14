@@ -29,6 +29,11 @@ object LiveStepsSamples {
             .apply()
     }
 
+    // F135.5 (S7): reset de fábrica; borra el contenido de las muestras persistidas.
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
     // Agrega una lectura del contador y persiste lo que necesita la fórmula de 135.3.
     fun record(
         context: Context,
