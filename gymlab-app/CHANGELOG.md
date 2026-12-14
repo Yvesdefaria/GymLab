@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **F135.5 — Fila «Widget en vivo» en Ajustes › Permisos**: cuarta fila (solo Android) con los estados y textos aprobados (requiere Health Connect, sin sensor, sin permiso, activo, apagado) y botones «Activar» / «Desactivar»; en Realme, OPPO y Xiaomi muestra el aviso de batería con «Abrir ajustes de batería». Puente `liveStepsBridge`, hook `useLiveSteps` y métodos nativos `getManufacturer` y `openBatterySettings`.
 - **F135.1 — Servicio del widget en vivo (Android)**: servicio en primer plano de tipo `health` que arranca al empezar a caminar y se detiene al quedarse quieto (transiciones de actividad de Play services), con la notificación aprobada «Pasos de hoy · 6.240 pasos · 62 % de tu meta · 250 kcal» que abre `/pasos`; renueva la suscripción tras reiniciar el teléfono o actualizar la app. Plugin `GymLabLiveSteps` (estado, permiso, activar, desactivar). Nueva dependencia `play-services-location` 21.4.0 y permisos `ACTIVITY_RECOGNITION` y `FOREGROUND_SERVICE_HEALTH`. Todavía no cuenta pasos en vivo (135.2–135.4).
 
 ### Changed

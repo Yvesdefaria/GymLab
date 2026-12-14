@@ -1,0 +1,183 @@
+// F135.5 (S7): puente del widget en vivo. El plugin nativo solo existe en Android; en
+// web/iOS el puente responde "no disponible" sin tocar el plugin. El contrato nativo
+// resuelve siempre { enabled, permission, sensor, running } y agrega error:'transitions'
+// cuando Play services rechaza la suscripción (en ese caso enabled queda false).
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { getStatusSpy, requestSpy, enableSpy, disableSpy, getPlatformSpy, registerPluginSpy } =
+  vi.hoisted(() => {
+    const plugin = {
+      getStatus: vi.fn(),
+      requestPermission: vi.fn(),
+      enable: vi.fn(),
+      disable: vi.fn(),
+    }
+    return {
+      getStatusSpy: plugin.getStatus,
+      requestSpy: plugin.requestPermission,
+      enableSpy: plugin.enable,
+      disableSpy: plugin.disable,
+      getPlatformSpy: vi.fn(() => 'android'),
+      registerPluginSpy: vi.fn(() => plugin),
+    }
+  })
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { getPlatform: getPlatformSpy },
+  registerPlugin: registerPluginSpy,
+}))
+
+import {
+  enableLiveSteps,
+  disableLiveSteps,
+  getLiveStepsStatus,
+  requestLiveStepsPermission,
+  LIVE_STEPS_UNAVAILABLE,
+} from '@/data/liveStepsBridge'
+
+const OFF = { enabled: false, permission: true, sensor: true, running: false }
+const ON = { enabled: true, permission: true, sensor: true, running: true }
+
+describe('registro del plugin nativo', () => {
+  it("registra el plugin con el nombre exacto 'GymLabLiveSteps'", async () => {
+    getPlatformSpy.mockReturnValue('android')
+    registerPluginSpy.mockClear()
+    vi.resetModules()
+
+    const fresh = await import('@/data/liveStepsBridge')
+    getStatusSpy.mockResolvedValue(OFF)
+    await fresh.getLiveStepsStatus()
+
+    expect(registerPluginSpy).toHaveBeenCalledWith('GymLabLiveSteps')
+  })
+})
+
+describe('fuera de Android no hay widget en vivo', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('en web responde no disponible sin llamar al plugin', async () => {
+    getPlatformSpy.mockReturnValue('web')
+
+    await expect(getLiveStepsStatus()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(requestLiveStepsPermission()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(enableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(disableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+
+    expect(getStatusSpy).not.toHaveBeenCalled()
+    expect(requestSpy).not.toHaveBeenCalled()
+    expect(enableSpy).not.toHaveBeenCalled()
+    expect(disableSpy).not.toHaveBeenCalled()
+  })
+
+  it('en iOS tampoco llama al plugin', async () => {
+    getPlatformSpy.mockReturnValue('ios')
+
+    await expect(getLiveStepsStatus()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(enableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+
+    expect(getStatusSpy).not.toHaveBeenCalled()
+    expect(enableSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('estado normalizado', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getPlatformSpy.mockReturnValue('android')
+  })
+
+  it('agrega available:true y error:null al estado nativo', async () => {
+    getStatusSpy.mockResolvedValue(ON)
+
+    await expect(getLiveStepsStatus()).resolves.toEqual({
+      available: true,
+      enabled: true,
+      permission: true,
+      sensor: true,
+      running: true,
+      error: null,
+    })
+  })
+
+  it('conserva error:transitions cuando Play services rechaza la suscripción', async () => {
+    getStatusSpy.mockResolvedValue({ ...OFF, error: 'transitions' })
+
+    await expect(getLiveStepsStatus()).resolves.toEqual({
+      available: true,
+      enabled: false,
+      permission: true,
+      sensor: true,
+      running: false,
+      error: 'transitions',
+    })
+  })
+
+  it('descarta un error desconocido (no inventa estados)', async () => {
+    getStatusSpy.mockResolvedValue({ ...OFF, error: 'boom' })
+
+    await expect(getLiveStepsStatus()).resolves.toMatchObject({ error: null })
+  })
+
+  it('campos ausentes o no booleanos quedan en false, nunca undefined', async () => {
+    getStatusSpy.mockResolvedValue({})
+
+    await expect(getLiveStepsStatus()).resolves.toEqual({
+      available: true,
+      enabled: false,
+      permission: false,
+      sensor: false,
+      running: false,
+      error: null,
+    })
+  })
+
+  it('un fallo del plugin devuelve no disponible sin propagar', async () => {
+    getStatusSpy.mockRejectedValue(new Error('plugin missing'))
+    enableSpy.mockRejectedValue(new Error('plugin missing'))
+
+    await expect(getLiveStepsStatus()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(enableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+  })
+})
+
+describe('acciones', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getPlatformSpy.mockReturnValue('android')
+  })
+
+  it('requestPermission delega en el plugin y devuelve el estado normalizado', async () => {
+    requestSpy.mockResolvedValue(ON)
+
+    await expect(requestLiveStepsPermission()).resolves.toMatchObject({
+      available: true,
+      permission: true,
+    })
+    expect(requestSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('enable delega y devuelve el estado encendido', async () => {
+    enableSpy.mockResolvedValue(ON)
+
+    await expect(enableLiveSteps()).resolves.toMatchObject({ enabled: true, running: true })
+    expect(enableSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('enable con error de transiciones queda apagado', async () => {
+    enableSpy.mockResolvedValue({ ...OFF, error: 'transitions' })
+
+    await expect(enableLiveSteps()).resolves.toMatchObject({
+      enabled: false,
+      error: 'transitions',
+    })
+  })
+
+  it('disable delega y devuelve el estado apagado', async () => {
+    disableSpy.mockResolvedValue(OFF)
+
+    await expect(disableLiveSteps()).resolves.toMatchObject({ enabled: false })
+    expect(disableSpy).toHaveBeenCalledTimes(1)
+  })
+})

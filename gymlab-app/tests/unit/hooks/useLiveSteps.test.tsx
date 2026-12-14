@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+// F135.5 (S7): estado del widget en vivo para Ajustes › Permisos. Carga el estado del
+// puente nativo, lo re-consulta al volver a la app y expone activar (pide el permiso de
+// actividad física solo si falta) y desactivar.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, renderHook } from '@testing-library/react'
+import type { LiveStepsStatus } from '@/data/liveStepsBridge'
+
+const { getPlatformSpy, bridge } = vi.hoisted(() => ({
+  getPlatformSpy: vi.fn(() => 'android'),
+  bridge: {
+    LIVE_STEPS_UNAVAILABLE: {
+      available: false,
+      enabled: false,
+      permission: false,
+      sensor: false,
+      running: false,
+      error: null,
+    },
+    getLiveStepsStatus: vi.fn(),
+    requestLiveStepsPermission: vi.fn(),
+    enableLiveSteps: vi.fn(),
+    disableLiveSteps: vi.fn(),
+  },
+}))
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { getPlatform: getPlatformSpy },
+}))
+
+vi.mock('@/data/liveStepsBridge', () => bridge)
+
+import { useLiveSteps } from '@/hooks/useLiveSteps'
+
+const OFF: LiveStepsStatus = {
+  available: true,
+  enabled: false,
+  permission: true,
+  sensor: true,
+  running: false,
+  error: null,
+}
+
+const ON: LiveStepsStatus = { ...OFF, enabled: true, running: true }
+
+const NO_PERMISSION: LiveStepsStatus = { ...OFF, permission: false }
+
+const flush = () =>
+  act(async () => {
+    await Promise.resolve()
+  })
+
+const renderLive = async () => {
+  const view = renderHook(() => useLiveSteps())
+  await flush()
+  return view
+}
+
+const setVisibility = (state: 'visible' | 'hidden') => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  getPlatformSpy.mockReturnValue('android')
+  setVisibility('visible')
+  bridge.getLiveStepsStatus.mockReset()
+  bridge.getLiveStepsStatus.mockResolvedValue(OFF)
+  bridge.requestLiveStepsPermission.mockReset()
+  bridge.requestLiveStepsPermission.mockResolvedValue({ ...NO_PERMISSION, permission: true })
+  bridge.enableLiveSteps.mockReset()
+  bridge.enableLiveSteps.mockResolvedValue(ON)
+  bridge.disableLiveSteps.mockReset()
+  bridge.disableLiveSteps.mockResolvedValue(OFF)
+})
+
+afterEach(cleanup)
+
+describe('useLiveSteps — carga y refresco', () => {
+  it('carga el estado al montar', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(ON)
+
+    const { result } = await renderLive()
+
+    expect(bridge.getLiveStepsStatus).toHaveBeenCalledTimes(1)
+    expect(result.current.available).toBe(true)
+    expect(result.current.enabled).toBe(true)
+    expect(result.current.sensor).toBe(true)
+    expect(result.current.permission).toBe(true)
+  })
+
+  it('al volver a la app re-consulta el estado', async () => {
+    await renderLive()
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect(bridge.getLiveStepsStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('con la app en segundo plano no consulta', async () => {
+    await renderLive()
+
+    setVisibility('hidden')
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect(bridge.getLiveStepsStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('en web no escucha la vuelta a la app', async () => {
+    getPlatformSpy.mockReturnValue('web')
+    await renderLive()
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect(bridge.getLiveStepsStatus).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useLiveSteps — activar', () => {
+  it('sin permiso lo pide primero y después enciende', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(NO_PERMISSION)
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(bridge.requestLiveStepsPermission).toHaveBeenCalledTimes(1)
+    expect(bridge.enableLiveSteps).toHaveBeenCalledTimes(1)
+    expect(
+      bridge.requestLiveStepsPermission.mock.invocationCallOrder[0],
+    ).toBeLessThan(bridge.enableLiveSteps.mock.invocationCallOrder[0])
+    expect(result.current.enabled).toBe(true)
+    expect(result.current.working).toBe(false)
+  })
+
+  it('con el permiso ya concedido no vuelve a preguntar', async () => {
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
+    expect(bridge.enableLiveSteps).toHaveBeenCalledTimes(1)
+    expect(result.current.enabled).toBe(true)
+  })
+
+  it('si el permiso sigue denegado no enciende nada', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(NO_PERMISSION)
+    bridge.requestLiveStepsPermission.mockResolvedValue(NO_PERMISSION)
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.permission).toBe(false)
+    expect(result.current.working).toBe(false)
+  })
+
+  it('si Play services rechaza las transiciones queda apagado', async () => {
+    bridge.enableLiveSteps.mockResolvedValue({ ...OFF, error: 'transitions' })
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.error).toBe('transitions')
+  })
+})
+
+describe('useLiveSteps — desactivar', () => {
+  it('apaga el widget en vivo y refleja el estado apagado', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(ON)
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.deactivate()
+    })
+
+    expect(bridge.disableLiveSteps).toHaveBeenCalledTimes(1)
+    expect(result.current.enabled).toBe(false)
+    expect(result.current.working).toBe(false)
+  })
+})

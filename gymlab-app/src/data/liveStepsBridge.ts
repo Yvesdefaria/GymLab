@@ -1,0 +1,82 @@
+// Puente del widget en vivo (F135.5): estado y acciones del plugin Android
+// GymLabLiveSteps (getStatus/requestPermission/enable/disable). En web/iOS la feature
+// no existe: el puente responde «no disponible» sin tocar el plugin.
+import { Capacitor, registerPlugin } from '@capacitor/core'
+
+export interface LiveStepsStatus {
+  /** Android con el plugin nativo presente; fuera de Android siempre false. */
+  available: boolean
+  enabled: boolean
+  permission: boolean
+  sensor: boolean
+  running: boolean
+  /** `transitions`: Play services rechazó la suscripción; `enable` deja enabled=false. */
+  error: 'transitions' | null
+}
+
+// Respuesta nativa: los cuatro booleanos siempre; `error` solo puede llegar de enable().
+interface LiveStepsNativeResult {
+  enabled?: boolean
+  permission?: boolean
+  sensor?: boolean
+  running?: boolean
+  error?: string
+}
+
+export interface GymLabLiveStepsPlugin {
+  getStatus(): Promise<LiveStepsNativeResult>
+  requestPermission(): Promise<LiveStepsNativeResult>
+  enable(): Promise<LiveStepsNativeResult>
+  disable(): Promise<LiveStepsNativeResult>
+}
+
+export const LIVE_STEPS_UNAVAILABLE: LiveStepsStatus = {
+  available: false,
+  enabled: false,
+  permission: false,
+  sensor: false,
+  running: false,
+  error: null,
+}
+
+// Lazy (patrón healthBackgroundBridge): el registro del plugin no debe romper el import
+// en tests que mockean `@capacitor/core` sin `registerPlugin`.
+let plugin: GymLabLiveStepsPlugin | undefined
+const getPlugin = (): GymLabLiveStepsPlugin => {
+  plugin ??= registerPlugin<GymLabLiveStepsPlugin>('GymLabLiveSteps')
+  return plugin
+}
+
+// Cualquier valor raro del nativo se normaliza a booleano; solo 'transitions' es un
+// error conocido (los demás no tienen estado de UI: no se inventa copia).
+const toStatus = (raw: LiveStepsNativeResult | undefined | null): LiveStepsStatus => ({
+  available: true,
+  enabled: Boolean(raw?.enabled),
+  permission: Boolean(raw?.permission),
+  sensor: Boolean(raw?.sensor),
+  running: Boolean(raw?.running),
+  error: raw?.error === 'transitions' ? 'transitions' : null,
+})
+
+const call = async (
+  method: 'getStatus' | 'requestPermission' | 'enable' | 'disable',
+): Promise<LiveStepsStatus> => {
+  if (Capacitor.getPlatform() !== 'android') return LIVE_STEPS_UNAVAILABLE
+  try {
+    return toStatus(await getPlugin()[method]())
+  } catch {
+    // Sin plugin no hay estado que mostrar: la fila de Ajustes se oculta.
+    return LIVE_STEPS_UNAVAILABLE
+  }
+}
+
+// Estado sin diálogo: la UI lo consulta al abrir Ajustes y al volver de la app.
+export const getLiveStepsStatus = (): Promise<LiveStepsStatus> => call('getStatus')
+
+// Pedido explícito del permiso de actividad física (solo si falta; ver useLiveSteps).
+export const requestLiveStepsPermission = (): Promise<LiveStepsStatus> => call('requestPermission')
+
+// Encender/apagar: el nativo no hace nada sin permiso ni sensor y devuelve la verdad.
+export const enableLiveSteps = (): Promise<LiveStepsStatus> => call('enable')
+
+export const disableLiveSteps = (): Promise<LiveStepsStatus> => call('disable')

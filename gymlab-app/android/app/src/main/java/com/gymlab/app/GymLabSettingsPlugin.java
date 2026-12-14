@@ -2,8 +2,10 @@ package com.gymlab.app;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -36,6 +38,41 @@ public class GymLabSettingsPlugin extends Plugin {
                 call.reject("Could not open system settings");
             }
         }
+    }
+
+    // F135.5: fabricante del teléfono, para mostrar el aviso de batería solo donde el
+    // OEM mata servicios en segundo plano (Realme/OPPO/Xiaomi). Nunca lanza.
+    @PluginMethod
+    public void getManufacturer(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
+        call.resolve(result);
+    }
+
+    // F135.5: las opciones de batería de los OEM viven en la página de detalles de la
+    // app; si el intent no existe, cae a los ajustes del sistema. Siempre resuelve { opened }.
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        JSObject result = new JSObject();
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            result.put("opened", true);
+        } catch (Exception first) {
+            Log.w(TAG, "app details unavailable, falling back to system settings", first);
+            try {
+                Intent fallback = new Intent(Settings.ACTION_SETTINGS);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(fallback);
+                result.put("opened", true);
+            } catch (Exception second) {
+                Log.e(TAG, "could not open battery settings", second);
+                result.put("opened", false);
+            }
+        }
+        call.resolve(result);
     }
 
     // F128: el JS deja acá el gate de telemetría ya resuelto (producción + claves +
