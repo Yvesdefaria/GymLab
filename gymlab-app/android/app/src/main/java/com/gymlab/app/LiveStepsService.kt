@@ -7,6 +7,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -14,9 +18,20 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
 // F135.1: servicio en primer plano de tipo health. Corre solo mientras el usuario
-// camina (S4); su notificación es la de S5. Los sensores (135.2) y el render en vivo
-// (135.4) se suman en las tareas siguientes.
-class LiveStepsService : Service() {
+// camina (S4); su notificación es la de S5.
+// F135.2: registra el contador y el detector de pasos (S3/S8), guarda las lecturas
+// (hora, contador) para 135.3 y expone el valor en vivo para 135.4; el render en vivo
+// se suma en 135.4.
+class LiveStepsService : Service(), SensorEventListener {
+    private var sensorManager: SensorManager? = null
+    private var counterRegistered = false
+    private var detectorRegistered = false
+
+    override fun onCreate() {
+        super.onCreate()
+        sensorState = LiveStepsSensorState()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -39,11 +54,67 @@ class LiveStepsService : Service() {
             return START_NOT_STICKY
         }
         running = true
+        if (!startSensors()) {
+            // Sin TYPE_STEP_COUNTER no hay podómetro (el plugin ya impide activarlo
+            // sin sensor): el servicio se apaga y queda el refresco best-effort.
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
+    }
+
+    // F135.2: contador y detector con SENSOR_DELAY_NORMAL; el detector es opcional
+    // (sin él se sigue solo con el contador). No se registra dos veces si el servicio
+    // recibe otro onStartCommand.
+    private fun startSensors(): Boolean {
+        if (counterRegistered) return true
+        val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
+        val counter = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return false
+        if (!manager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL)) return false
+        sensorManager = manager
+        counterRegistered = true
+        val detector = manager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+        if (detector != null) {
+            detectorRegistered = manager.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+        return true
+    }
+
+    // F135.2: el detector adelanta un paso (S8) y el contador lo confirma; cada
+    // lectura aceptada del contador se persiste para la fórmula de 135.3.
+    override fun onSensorChanged(event: SensorEvent?) {
+        val sensor = event?.sensor ?: return
+        val now = System.currentTimeMillis()
+        when (sensor.type) {
+            Sensor.TYPE_STEP_COUNTER -> {
+                val value = event.values[0].toLong()
+                val state = sensorState ?: return
+                if (state.onCounter(now, value)) {
+                    LiveStepsSamples.record(this, LiveStepsSample(now, value))
+                }
+            }
+            Sensor.TYPE_STEP_DETECTOR -> {
+                sensorState?.onDetector(now)
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    private fun stopSensors() {
+        val manager = sensorManager
+        if (manager != null && (counterRegistered || detectorRegistered)) {
+            manager.unregisterListener(this)
+        }
+        sensorManager = null
+        counterRegistered = false
+        detectorRegistered = false
     }
 
     override fun onDestroy() {
         running = false
+        stopSensors()
+        sensorState = null
         super.onDestroy()
     }
 
@@ -55,6 +126,16 @@ class LiveStepsService : Service() {
         @Volatile
         var running = false
             private set
+
+        @Volatile
+        private var sensorState: LiveStepsSensorState? = null
+
+        // F135.2 (para 135.4): último contador confirmado más los pasos detectados aún
+        // no confirmados; null si el servicio todavía no recibió el contador.
+        fun currentLiveCounter(): Long? = sensorState?.liveCounter()
+
+        // F135.2 (para 135.4): lecturas (hora, contador) de esta sesión del servicio.
+        fun currentSamples(): List<LiveStepsSample> = sensorState?.samples ?: emptyList()
 
         fun start(context: Context) {
             try {
