@@ -198,6 +198,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ### Decisiones
 
+- **2026-12-14 (usuario)**: todo vive **dentro de GymLab** (servicio, sensor, widget y notificación); no es una app aparte.
 - **2026-11-02 (usuario)**: Plan A (podómetro con el sensor del teléfono) como principal.
 - **2026-12-14 (usuario, tras la auditoría)**: **Plan B descartado** (servicio que consulta Health Connect cada 30–60 s). Motivo: Health Connect no tiene push y anota los pasos del teléfono como mucho una vez por minuto; los pasos del reloj entran cuando sincroniza su app (minutos u horas), así que consultar más seguido no los adelanta. En un teléfono sin sensor tampoco Health Connect tiene pasos del teléfono. No reabrir sin evidencia nueva.
 - **2026-12-14 (usuario)**: el servicio corre **solo mientras el usuario camina** (recomendación aceptada). Arranca con la API de transiciones de actividad (Activity Recognition Transition, Google Play services: entrar en WALKING/RUNNING) y se apaga al quedarse quieto (STILL). Android permite arrancar un servicio en primer plano desde segundo plano por ese evento. Los pasos dados con el servicio apagado no se pierden: se leen como delta del contador al volver a arrancar.
