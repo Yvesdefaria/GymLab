@@ -25,6 +25,10 @@ final class WidgetRender {
     private static final String KEY_DATE = "date";
     private static final String KEY_UPDATED_AT = "updatedAt";
     private static final String KEY_STRIDE_CM = "strideCm";
+    // F135.4 (S3): último total escrito por el servicio en vivo, por día local, para
+    // que el push de la web no lo baje mientras el servicio sigue corriendo.
+    private static final String KEY_LIVE_STEPS = "liveSteps";
+    private static final String KEY_LIVE_DATE = "liveDate";
     private static final int DEFAULT_GOAL = 10_000;
     // Zancada por defecto, espejo de defaultStrideFromHeight(null) del dominio.
     private static final float DEFAULT_STRIDE_CM = 70f;
@@ -109,14 +113,70 @@ final class WidgetRender {
         saveSnapshot(context, clampSteps(steps), goal > 0 ? goal : DEFAULT_GOAL, date, stride);
     }
 
+    // F135.4 (S3): mientras el servicio en vivo corre y el snapshot es de hoy, el push
+    // de la web no puede bajar los pasos del último total en vivo del día; meta y
+    // zancada se guardan aparte. Sin servicio corriendo (u otro día) la conducta es la
+    // de siempre. Puro y testeado en JVM (WidgetRenderTest).
+    static int stepsForSnapshotSave(
+        boolean serviceRunning,
+        boolean snapshotIsToday,
+        int requestedSteps,
+        int liveStepsToday
+    ) {
+        if (!serviceRunning || !snapshotIsToday) return requestedSteps;
+        return Math.max(clampSteps(requestedSteps), clampSteps(liveStepsToday));
+    }
+
     // Único punto de escritura del snapshot (lo llama el plugin; los providers solo leen).
     static void saveSnapshot(Context context, int steps, int goal, String date, float strideCm) {
+        String today = todayLocalDate();
+        Integer liveToday = liveStepsToday(context);
+        int effectiveSteps = stepsForSnapshotSave(
+            LiveStepsService.isRunning(),
+            today.equals(date),
+            steps,
+            liveToday == null ? 0 : liveToday
+        );
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_STEPS, steps)
+            .putInt(KEY_STEPS, effectiveSteps)
             .putInt(KEY_GOAL, goal)
             .putString(KEY_DATE, date)
             .putFloat(KEY_STRIDE_CM, strideCm > 0 ? strideCm : DEFAULT_STRIDE_CM)
             .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
+            .apply();
+    }
+
+    // F135.4 (S3): snapshot crudo de hoy para la base de respaldo del servicio en vivo
+    // (pasos + updatedAt como referencia). Null si no hay snapshot de la fecha local.
+    static Snapshot snapshotForToday(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String today = todayLocalDate();
+        String date = prefs.getString(KEY_DATE, null);
+        if (!today.equals(date)) return null;
+        return new Snapshot(
+            prefs.getInt(KEY_STEPS, 0),
+            prefs.getInt(KEY_GOAL, DEFAULT_GOAL),
+            prefs.getFloat(KEY_STRIDE_CM, DEFAULT_STRIDE_CM),
+            date,
+            prefs.getLong(KEY_UPDATED_AT, 0L)
+        );
+    }
+
+    // F135.4 (S3): último total en vivo que escribió el servicio hoy; null si el día
+    // persistido no es el local de hoy (la medianoche lo reinicia solo).
+    static Integer liveStepsToday(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String today = todayLocalDate();
+        if (!today.equals(prefs.getString(KEY_LIVE_DATE, null))) return null;
+        return clampSteps(prefs.getInt(KEY_LIVE_STEPS, 0));
+    }
+
+    // F135.4 (S3): persiste el último total que escribió el servicio hoy; la fecha
+    // local como clave hace que la medianoche lo reinicie.
+    static void recordLiveTotal(Context context, int steps, String date) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_LIVE_STEPS, clampSteps(steps))
+            .putString(KEY_LIVE_DATE, date)
             .apply();
     }
 
@@ -216,6 +276,23 @@ final class WidgetRender {
             context, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+    }
+
+    // F135.4 (S3): snapshot crudo de hoy; lo consume la base de respaldo del servicio.
+    static final class Snapshot {
+        final int steps;
+        final int goal;
+        final float strideCm;
+        final String date;
+        final long updatedAt;
+
+        Snapshot(int steps, int goal, float strideCm, String date, long updatedAt) {
+            this.steps = steps;
+            this.goal = goal;
+            this.strideCm = strideCm;
+            this.date = date;
+            this.updatedAt = updatedAt;
+        }
     }
 
     // Valores ya resueltos para pintar: tope 100% en la barra, % real, verde si steps >= goal,

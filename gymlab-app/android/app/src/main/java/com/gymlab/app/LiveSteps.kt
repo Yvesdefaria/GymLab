@@ -32,9 +32,20 @@ object LiveSteps {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    // Idioma elegido en la app (la web lo empuja en 135.4); por defecto español.
+    // F135.4 (S5): idioma elegido en la app (la web lo empuja); por defecto español.
     fun language(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, "es") ?: "es"
+        LiveStepsRender.normalizeLanguage(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, "es"),
+        )
+
+    // F135.4 (S5): guarda el idioma de la notificación; cualquier valor que no sea en
+    // queda en español.
+    fun setLanguage(context: Context, raw: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LANG, LiveStepsRender.normalizeLanguage(raw))
+            .apply()
+    }
 
     // Antes de Android 10 el reconocimiento de actividad no es un permiso de ejecución.
     fun hasPermission(context: Context): Boolean =

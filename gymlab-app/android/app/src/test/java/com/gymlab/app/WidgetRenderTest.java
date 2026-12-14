@@ -126,4 +126,29 @@ public class WidgetRenderTest {
         WidgetRender.Resolved r = WidgetRender.resolveValues(true, 10_000, 10_000);
         assertEquals(7.0f, r.distanceKm, 0.001f);
     }
+
+    // F135.4 (S3): con el servicio en vivo corriendo y el snapshot de hoy, el push de
+    // la web no puede bajar los pasos del último total en vivo del día.
+    @Test
+    public void snapshot_con_servicio_en_vivo_no_baja_del_total_en_vivo_de_hoy() {
+        assertEquals(5_000, WidgetRender.stepsForSnapshotSave(true, true, 3_000, 5_000));
+        assertEquals(6_200, WidgetRender.stepsForSnapshotSave(true, true, 6_200, 5_000));
+        assertEquals(5_000, WidgetRender.stepsForSnapshotSave(true, true, 5_000, 5_000));
+        assertEquals(0, WidgetRender.stepsForSnapshotSave(true, true, -10, 0));
+    }
+
+    // F135.4 (S3) PRESERVE: sin el servicio corriendo, el push de la web guarda los
+    // pasos que manda exactamente igual que antes (meta y zancada se guardan aparte).
+    @Test
+    public void snapshot_sin_servicio_en_vivo_se_comporta_igual_que_antes() {
+        assertEquals(3_000, WidgetRender.stepsForSnapshotSave(false, true, 3_000, 5_000));
+        assertEquals(6_200, WidgetRender.stepsForSnapshotSave(false, true, 6_200, 5_000));
+        assertEquals(-10, WidgetRender.stepsForSnapshotSave(false, true, -10, 5_000));
+    }
+
+    // El piso en vivo solo aplica al snapshot de la fecha local de hoy.
+    @Test
+    public void snapshot_de_otro_dia_no_aplica_el_piso_en_vivo() {
+        assertEquals(3_000, WidgetRender.stepsForSnapshotSave(true, false, 3_000, 5_000));
+    }
 }

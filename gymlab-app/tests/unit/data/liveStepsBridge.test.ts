@@ -4,23 +4,32 @@
 // cuando Play services rechaza la suscripción (en ese caso enabled queda false).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getStatusSpy, requestSpy, enableSpy, disableSpy, getPlatformSpy, registerPluginSpy } =
-  vi.hoisted(() => {
-    const plugin = {
-      getStatus: vi.fn(),
-      requestPermission: vi.fn(),
-      enable: vi.fn(),
-      disable: vi.fn(),
-    }
-    return {
-      getStatusSpy: plugin.getStatus,
-      requestSpy: plugin.requestPermission,
-      enableSpy: plugin.enable,
-      disableSpy: plugin.disable,
-      getPlatformSpy: vi.fn(() => 'android'),
-      registerPluginSpy: vi.fn(() => plugin),
-    }
-  })
+const {
+  getStatusSpy,
+  requestSpy,
+  enableSpy,
+  disableSpy,
+  setLanguageSpy,
+  getPlatformSpy,
+  registerPluginSpy,
+} = vi.hoisted(() => {
+  const plugin = {
+    getStatus: vi.fn(),
+    requestPermission: vi.fn(),
+    enable: vi.fn(),
+    disable: vi.fn(),
+    setLanguage: vi.fn(),
+  }
+  return {
+    getStatusSpy: plugin.getStatus,
+    requestSpy: plugin.requestPermission,
+    enableSpy: plugin.enable,
+    disableSpy: plugin.disable,
+    setLanguageSpy: plugin.setLanguage,
+    getPlatformSpy: vi.fn(() => 'android'),
+    registerPluginSpy: vi.fn(() => plugin),
+  }
+})
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: getPlatformSpy },
@@ -32,6 +41,7 @@ import {
   disableLiveSteps,
   getLiveStepsStatus,
   requestLiveStepsPermission,
+  setLiveStepsLanguage,
   LIVE_STEPS_UNAVAILABLE,
 } from '@/data/liveStepsBridge'
 
@@ -179,5 +189,36 @@ describe('acciones', () => {
 
     await expect(disableLiveSteps()).resolves.toMatchObject({ enabled: false })
     expect(disableSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('idioma de la notificación (F135.4, S5)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getPlatformSpy.mockReturnValue('android')
+  })
+
+  it('en Android manda el idioma al plugin', async () => {
+    setLanguageSpy.mockResolvedValue(undefined)
+
+    await setLiveStepsLanguage('en')
+
+    expect(setLanguageSpy).toHaveBeenCalledTimes(1)
+    expect(setLanguageSpy).toHaveBeenCalledWith({ lang: 'en' })
+  })
+
+  it('en web e iOS no llama al plugin', async () => {
+    getPlatformSpy.mockReturnValue('web')
+    await setLiveStepsLanguage('es')
+    getPlatformSpy.mockReturnValue('ios')
+    await setLiveStepsLanguage('en')
+
+    expect(setLanguageSpy).not.toHaveBeenCalled()
+  })
+
+  it('un fallo del plugin no propaga (fire-and-forget)', async () => {
+    setLanguageSpy.mockRejectedValue(new Error('plugin missing'))
+
+    await expect(setLiveStepsLanguage('es')).resolves.toBeUndefined()
   })
 })

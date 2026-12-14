@@ -4,32 +4,100 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 // F135.1: servicio en primer plano de tipo health. Corre solo mientras el usuario
 // camina (S4); su notificación es la de S5.
 // F135.2: registra el contador y el detector de pasos (S3/S8), guarda las lecturas
-// (hora, contador) para 135.3 y expone el valor en vivo para 135.4; el render en vivo
-// se suma en 135.4.
+// (hora, contador) para 135.3 y expone el valor en vivo.
+// F135.4 (S3, S5, S6, S8): render del widget y de la notificación solo con la pantalla
+// encendida (instantáneo al encenderla y cada 1500 ms), base de Health Connect con
+// respaldo en el snapshot de hoy, y muestras volcadas cada 30 s / al destruir.
 class LiveStepsService : Service(), SensorEventListener {
     private var sensorManager: SensorManager? = null
     private var counterRegistered = false
     private var detectorRegistered = false
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val baseScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sampleExecutor = Executors.newSingleThreadExecutor()
+
+    private var screenOn = true
+    private var screenReceiverRegistered = false
+    // F135.4 (S3): base efectiva (Health Connect o snapshot de hoy), muestras
+    // persistidas cargadas fuera del hilo principal y estado de render por día local.
+    private var base: LiveBase? = null
+    private var persistedSamples: List<LiveStepsSample> = emptyList()
+    private var previousShown: Long? = null
+    private var lastRendered: Long? = null
+    private var lastDate: String? = null
+    private var lastSamplePersistMs: Long? = null
+    private var lastBaseRefreshAtMs: Long? = null
+    private var baseRefreshing = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_ON -> onScreenChanged(true)
+                Intent.ACTION_SCREEN_OFF -> onScreenChanged(false)
+            }
+        }
+    }
+
+    private val renderRunnable = object : Runnable {
+        override fun run() {
+            if (!running || !screenOn) return
+            renderTick()
+            if (running && screenOn) {
+                mainHandler.postDelayed(this, LiveStepsRender.renderIntervalMs(true))
+            }
+        }
+    }
+
+    private val baseRefreshRunnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            val now = System.currentTimeMillis()
+            if (LiveStepsRender.shouldRefreshBase(lastBaseRefreshAtMs, now)) {
+                refreshBase()
+            }
+            scheduleNextBaseRefresh()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         sensorState = LiveStepsSensorState()
+        screenOn = isInteractive()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenReceiverRegistered = true
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -53,35 +121,175 @@ class LiveStepsService : Service(), SensorEventListener {
             stopSelf()
             return START_NOT_STICKY
         }
+        val wasRunning = running
+        val wasScreenOn = screenOn
         running = true
+        screenOn = isInteractive()
         if (!startSensors()) {
             // Sin TYPE_STEP_COUNTER no hay podómetro (el plugin ya impide activarlo
             // sin sensor): el servicio se apaga y queda el refresco best-effort.
             stopSelf()
             return START_NOT_STICKY
         }
+        if (wasRunning) {
+            if (wasScreenOn != screenOn) reregisterSensors()
+        } else {
+            lastDate = WidgetRender.todayLocalDate()
+            previousShown = WidgetRender.liveStepsToday(this)?.toLong()
+            lastRendered = null
+            base = null
+            lastSamplePersistMs = null
+            refreshBase()
+            scheduleNextBaseRefresh()
+            if (screenOn) startRenderLoop()
+        }
         return START_STICKY
     }
 
     // F135.2: contador y detector con SENSOR_DELAY_NORMAL; el detector es opcional
-    // (sin él se sigue solo con el contador). No se registra dos veces si el servicio
-    // recibe otro onStartCommand.
+    // (sin él se sigue solo con el contador). F135.4 (S8): con pantalla apagada se
+    // re-registra con lote de hardware (~10 s) y con 0 cuando está encendida.
     private fun startSensors(): Boolean {
         if (counterRegistered) return true
+        return registerSensors()
+    }
+
+    private fun registerSensors(): Boolean {
         val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
         val counter = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return false
-        if (!manager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL)) return false
+        stopSensors()
+        val latencyUs = LiveStepsRender.sensorBatchLatencyUs(screenOn).toInt()
+        if (!manager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL, latencyUs)) return false
         sensorManager = manager
         counterRegistered = true
         val detector = manager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
         if (detector != null) {
-            detectorRegistered = manager.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL)
+            detectorRegistered = manager.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL, latencyUs)
         }
         return true
     }
 
-    // F135.2: el detector adelanta un paso (S8) y el contador lo confirma; cada
-    // lectura aceptada del contador se persiste para la fórmula de 135.3.
+    private fun reregisterSensors() {
+        if (!counterRegistered && !detectorRegistered) return
+        if (!registerSensors()) {
+            Log.w(TAG, "No se pudieron re-registrar los sensores")
+        }
+    }
+
+    private fun isInteractive(): Boolean {
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return power?.isInteractive ?: true
+    }
+
+    // F135.4 (S8): la pantalla manda sobre el render y el lote del sensor.
+    private fun onScreenChanged(on: Boolean) {
+        screenOn = on
+        if (!running) return
+        if (on) {
+            reregisterSensors()
+            refreshBase()
+            scheduleNextBaseRefresh()
+            startRenderLoop()
+        } else {
+            stopRenderLoop()
+            reregisterSensors()
+        }
+    }
+
+    private fun startRenderLoop() {
+        mainHandler.removeCallbacks(renderRunnable)
+        if (!running || !screenOn) return
+        mainHandler.post(renderRunnable)
+    }
+
+    private fun stopRenderLoop() {
+        mainHandler.removeCallbacks(renderRunnable)
+    }
+
+    private fun scheduleNextBaseRefresh() {
+        mainHandler.removeCallbacks(baseRefreshRunnable)
+        val now = System.currentTimeMillis()
+        val last = lastBaseRefreshAtMs
+        val delay = if (last == null) {
+            0L
+        } else {
+            (last + LiveStepsRender.BASE_REFRESH_INTERVAL_MS - now).coerceAtLeast(0L)
+        }
+        mainHandler.postDelayed(baseRefreshRunnable, delay)
+    }
+
+    // F135.4 (S3): la base se lee siempre en IO (nunca en el hilo principal); si
+    // Health Connect no responde, se usa el snapshot de hoy y su updatedAt.
+    private fun refreshBase() {
+        lastBaseRefreshAtMs = System.currentTimeMillis()
+        if (baseRefreshing) return
+        baseRefreshing = true
+        baseScope.launch {
+            val app = applicationContext
+            val now = System.currentTimeMillis()
+            val persisted: List<LiveStepsSample> = try {
+                LiveStepsSamples.load(app)
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudieron leer las muestras", error)
+                emptyList()
+            }
+            val healthBase = try {
+                HealthStepsReader.readTodayLiveBase(app, now)
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudo leer Health Connect", error)
+                null
+            }
+            val snapshot = try {
+                WidgetRender.snapshotForToday(app)
+            } catch (error: Exception) {
+                null
+            }
+            val resolved = LiveStepsRender.resolveBase(healthBase, snapshot?.steps, snapshot?.updatedAt)
+            mainHandler.post {
+                if (!running) return@post
+                persistedSamples = persisted
+                base = resolved
+                baseRefreshing = false
+            }
+        }
+    }
+
+    // F135.4 (S3, S8): un tick como máximo escribe el widget y actualiza la
+    // notificación; nada con pantalla apagada, nada provisional ni en 0.
+    private fun renderTick() {
+        if (!running) return
+        if (!isInteractive()) {
+            if (screenOn) onScreenChanged(false)
+            return
+        }
+        val today = WidgetRender.todayLocalDate()
+        if (lastDate != today) {
+            // Cruce de medianoche local: previousShown y base se reinician; el total de
+            // ayer no se arrastra al día nuevo.
+            lastDate = today
+            previousShown = null
+            lastRendered = null
+            base = null
+            refreshBase()
+            scheduleNextBaseRefresh()
+        }
+        val state = sensorState ?: return
+        val samples = persistedSamples + state.samples
+        val result = LiveStepsRender.computeTotal(base, samples, state.liveCounter(), previousShown)
+        if (!LiveStepsRender.shouldRender(screenOn, result.total, result.provisional, lastRendered)) return
+        val steps = result.total.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        WidgetRender.recordLiveTotal(this, steps, today)
+        WidgetRender.saveSteps(this, steps, today)
+        WidgetRender.refreshAll(this)
+        val written = steps.toLong()
+        previousShown = written
+        lastRendered = written
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        manager?.notify(NOTIFICATION_ID, buildNotification(this))
+    }
+
+    // F135.2: el detector adelanta un paso (S8) y el contador lo confirma; las
+    // muestras viven en memoria y se vuelcan a disco como mucho cada 30 s (F135.4).
     override fun onSensorChanged(event: SensorEvent?) {
         val sensor = event?.sensor ?: return
         val now = System.currentTimeMillis()
@@ -90,12 +298,37 @@ class LiveStepsService : Service(), SensorEventListener {
                 val value = event.values[0].toLong()
                 val state = sensorState ?: return
                 if (state.onCounter(now, value)) {
-                    LiveStepsSamples.record(this, LiveStepsSample(now, value))
+                    maybePersistSamples(now)
                 }
             }
             Sensor.TYPE_STEP_DETECTOR -> {
                 sensorState?.onDetector(now)
             }
+        }
+    }
+
+    private fun maybePersistSamples(nowMs: Long) {
+        if (!LiveStepsRender.shouldPersistSamples(lastSamplePersistMs, nowMs)) return
+        lastSamplePersistMs = nowMs
+        persistSamplesAsync()
+    }
+
+    // F135.4 (S3): parsear y guardar SharedPreferences fuera del hilo principal.
+    private fun persistSamplesAsync() {
+        val samples = sensorState?.samples.orEmpty()
+        if (samples.isEmpty()) return
+        val app = applicationContext
+        val now = System.currentTimeMillis()
+        try {
+            sampleExecutor.execute {
+                try {
+                    LiveStepsSamples.record(app, samples, now)
+                } catch (error: Exception) {
+                    Log.w(TAG, "No se pudieron guardar las muestras", error)
+                }
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo encolar el guardado de muestras", error)
         }
     }
 
@@ -113,8 +346,39 @@ class LiveStepsService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         running = false
+        mainHandler.removeCallbacks(renderRunnable)
+        mainHandler.removeCallbacks(baseRefreshRunnable)
+        baseScope.cancel()
+        if (screenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenReceiver)
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudo quitar el receptor de pantalla", error)
+            }
+            screenReceiverRegistered = false
+        }
         stopSensors()
+        val samples = sensorState?.samples.orEmpty()
         sensorState = null
+        if (samples.isNotEmpty()) {
+            try {
+                val app = applicationContext
+                val future = sampleExecutor.submit {
+                    try {
+                        LiveStepsSamples.record(app, samples, System.currentTimeMillis())
+                    } catch (error: Exception) {
+                        Log.w(TAG, "No se pudieron volcar las muestras", error)
+                    }
+                }
+                future.get(1, TimeUnit.SECONDS)
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+                Log.w(TAG, "Volcado de muestras interrumpido", error)
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudo esperar el volcado de muestras", error)
+            }
+        }
+        sampleExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -129,6 +393,11 @@ class LiveStepsService : Service(), SensorEventListener {
 
         @Volatile
         private var sensorState: LiveStepsSensorState? = null
+
+        // F135.4 (S3): el plugin/web consulta si el servicio sigue corriendo para la
+        // convivencia con el push del snapshot.
+        @JvmStatic
+        fun isRunning(): Boolean = running
 
         // F135.2 (para 135.4): último contador confirmado más los pasos detectados aún
         // no confirmados; null si el servicio todavía no recibió el contador.
@@ -162,6 +431,17 @@ class LiveStepsService : Service(), SensorEventListener {
                 setShowBadge(false)
             }
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
+
+        // F135.4 (S5): el idioma cambió en la app; se actualiza el canal y, si el
+        // servicio está corriendo, su notificación (mismo id/canal, onlyAlertOnce).
+        fun refreshLanguage(context: Context) {
+            val app = context.applicationContext
+            val lang = LiveSteps.language(app)
+            ensureChannel(app, lang)
+            if (!running) return
+            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            manager.notify(NOTIFICATION_ID, buildNotification(app))
         }
 
         fun buildNotification(context: Context): Notification {

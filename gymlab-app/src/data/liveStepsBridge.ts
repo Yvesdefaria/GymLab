@@ -28,6 +28,7 @@ export interface GymLabLiveStepsPlugin {
   requestPermission(): Promise<LiveStepsNativeResult>
   enable(): Promise<LiveStepsNativeResult>
   disable(): Promise<LiveStepsNativeResult>
+  setLanguage(options: { lang: string }): Promise<void>
 }
 
 export const LIVE_STEPS_UNAVAILABLE: LiveStepsStatus = {
@@ -80,3 +81,15 @@ export const requestLiveStepsPermission = (): Promise<LiveStepsStatus> => call('
 export const enableLiveSteps = (): Promise<LiveStepsStatus> => call('enable')
 
 export const disableLiveSteps = (): Promise<LiveStepsStatus> => call('disable')
+
+// F135.4 (S5): la notificación y el canal siguen el idioma elegido en la app. El
+// nativo guarda es|en (cualquier otro valor queda en español) y refresca la
+// notificación en curso; fire-and-forget, si no hay plugin la app sigue igual.
+export const setLiveStepsLanguage = async (lang: string): Promise<void> => {
+  if (Capacitor.getPlatform() !== 'android') return
+  try {
+    await getPlugin().setLanguage({ lang })
+  } catch {
+    // Sin plugin o fallo nativo: la notificación conserva el idioma que tenía.
+  }
+}

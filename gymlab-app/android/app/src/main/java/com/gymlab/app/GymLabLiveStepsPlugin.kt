@@ -59,6 +59,14 @@ class GymLabLiveStepsPlugin : Plugin() {
         LiveSteps.unsubscribe(context).addOnCompleteListener { call.resolve(status()) }
     }
 
+    // F135.4 (S5): la notificación y su canal siguen el idioma elegido en la app.
+    @PluginMethod
+    fun setLanguage(call: PluginCall) {
+        LiveSteps.setLanguage(context, call.getString("lang"))
+        LiveStepsService.refreshLanguage(context)
+        call.resolve()
+    }
+
     private fun status(): JSObject = JSObject()
         .put("enabled", LiveSteps.isEnabled(context))
         .put("permission", LiveSteps.hasPermission(context))

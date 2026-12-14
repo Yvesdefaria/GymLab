@@ -8,6 +8,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useNotificationScheduling } from '@/hooks/useNotifications'
 import { useHealthSyncHost } from '@/hooks/useHealthSyncHost'
 import { useWidgetSyncHost } from '@/hooks/useWidgetSyncHost'
+import { useLiveStepsLanguage } from '@/hooks/useLiveStepsLanguage'
 import { useWidgetDeepLinks } from '@/hooks/useWidgetDeepLinks'
 import { useHardwareBack } from '@/hooks/useHardwareBack'
 import { AchievementsDataProvider } from '@/hooks/useAchievementsData'
@@ -37,6 +38,8 @@ const DataHosts = () => {
   useNotificationScheduling()
   useHealthSyncHost()
   useWidgetSyncHost()
+  // F135.4 (S5): el idioma de la app viaja a la notificación del widget en vivo.
+  useLiveStepsLanguage()
   return null
 }
 

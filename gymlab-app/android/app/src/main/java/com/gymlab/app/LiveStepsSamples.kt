@@ -35,8 +35,17 @@ object LiveStepsSamples {
         sample: LiveStepsSample,
         nowMs: Long = sample.timeMs,
         zone: ZoneId = ZoneId.systemDefault(),
+    ): List<LiveStepsSample> = record(context, listOf(sample), nowMs, zone)
+
+    // F135.4 (S3): volcado en lote de las muestras que viven en memoria (cada 30 s y al
+    // destruir el servicio); mantiene el mismo prune/thin que una lectura suelta.
+    fun record(
+        context: Context,
+        samples: List<LiveStepsSample>,
+        nowMs: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
     ): List<LiveStepsSample> {
-        val prepared = prepare(load(context) + sample, nowMs, zone)
+        val prepared = prepare(load(context) + samples, nowMs, zone)
         save(context, prepared)
         return prepared
     }
