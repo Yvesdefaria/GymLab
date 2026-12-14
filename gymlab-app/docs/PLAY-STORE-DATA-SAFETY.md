@@ -79,7 +79,7 @@ del usuario), `android/app/src/main/java/com/gymlab/app/LiveSteps.kt` y
 
 ### 3.2 Health Connect: solo pasos
 
-La app **solo pide `READ_STEPS`** y el permiso de lectura en segundo plano:
+En Health Connect la app **solo pide `READ_STEPS`** y el permiso de lectura en segundo plano:
 
 - `src/data/healthBridge.ts:82-91` — `checkHealthPermissions` y
   `requestHealthPermissions` con `permissions: ['READ_STEPS']`.
@@ -92,8 +92,12 @@ La app **solo pide `READ_STEPS`** y el permiso de lectura en segundo plano:
 **Resuelto:** el manifest del plugin `capacitor-health` declara 13 permisos de lectura
 (`node_modules/capacitor-health/android/src/main/AndroidManifest.xml`), pero
 `android/app/src/main/AndroidManifest.xml` elimina los 12 que no se usan con
-`tools:node="remove"`. El manifest fusionado solo tiene `READ_STEPS` +
-`READ_HEALTH_DATA_IN_BACKGROUND` (verificado el 2026-10-29). Ver 5.2 y 7.1.
+`tools:node="remove"`. El manifest fusionado solo tiene, en permisos de Health
+Connect, `READ_STEPS` + `READ_HEALTH_DATA_IN_BACKGROUND` (verificado el 2026-10-29);
+F135 suma `ACTIVITY_RECOGNITION`,
+`com.google.android.gms.permission.ACTIVITY_RECOGNITION` y
+`FOREGROUND_SERVICE_HEALTH` (más el servicio `LiveStepsService` tipo `health`).
+Ver 3.2.1, 5.2 y 7.1.
 
 ### 3.2.1 Podómetro en vivo (F135): actividad física solo en el dispositivo
 
@@ -215,7 +219,10 @@ teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) y las transiciones de act
 3. **Do you provide a way for users to request that their data is deleted?**
    → **Yes**:
    - Ajustes → Zona de peligro → Reset de fábrica: borra las 28 tablas de Dexie,
-     localStorage/sessionStorage y notificaciones (`src/data/factoryReset.ts:101-118`).
+     localStorage/sessionStorage, notificaciones y también, en el dispositivo, las
+     lecturas del sensor de pasos en vivo (`gymlab_live_steps_samples`), las
+     preferencias `gymlab_live_steps` y el total en vivo del widget
+     (`src/data/factoryReset.ts:101-118`).
    - Desinstalar la app o limpiar sus datos desde Android.
    - Correo `gymlab@gymlab.dev` para datos de telemetría ya enviados.
 
@@ -280,7 +287,7 @@ PostHog y Sentry descartan la IP; no se declara **Approximate location**.
 | ¿Se usan para perfilar? | **No** |
 | Finalidad | Mostrar pasos, rachas, logros y widget (en vivo con el sensor del teléfono si se activa) |
 | Revocación | Health Connect → Permisos (pasos); Ajustes del sistema → Actividad física (widget en vivo); la app sigue funcionando sin pasos |
-| Borrado | Reset de fábrica, desinstalación o limpiar datos |
+| Borrado | Reset de fábrica (también borra las lecturas del sensor en vivo y el total en vivo del widget en el dispositivo), desinstalación o limpiar datos |
 | Política de privacidad | URL pública (ver 7.4) |
 
 ### 5.2 Permisos eliminados (verificado)
@@ -304,8 +311,10 @@ health.READ_NUTRITION
 ```
 
 Implementación: en `android/app/src/main/AndroidManifest.xml`, cada uno tiene
-`tools:node="remove"`, dejando solo `READ_STEPS` y
-`READ_HEALTH_DATA_IN_BACKGROUND`:
+`tools:node="remove"`, dejando solo, en permisos de Health Connect, `READ_STEPS` y
+`READ_HEALTH_DATA_IN_BACKGROUND` (F135 agrega aparte `ACTIVITY_RECOGNITION`,
+`com.google.android.gms.permission.ACTIVITY_RECOGNITION` y
+`FOREGROUND_SERVICE_HEALTH`):
 
 ```xml
 <uses-permission android:name="android.permission.health.READ_EXERCISE" tools:node="remove" />
@@ -360,7 +369,7 @@ y el Data Safety **antes** de publicar.
 | **Foreground service (`health`)** | **Sí**: `LiveStepsService`, uso «step counter», solo mientras caminas y con opt-in en Ajustes › Permisos; borrador listo en `docs/play-fgs-health-declaration.md` — **lo envía el owner en Play Console** |
 | **Photo/video permissions** | Photo Picker / intent de cámara; no hay permiso `CAMERA`; acceso solo cuando el usuario elige una foto |
 | **Exact alarms** | `SCHEDULE_EXACT_ALARM` para timers/recordatorios; completar la declaración si Play la pide |
-| **Data deletion** | Reset de fábrica + desinstalación + correo |
+| **Data deletion** | Reset de fábrica (incluye las lecturas del sensor de pasos en vivo y el total en vivo del widget) + desinstalación + correo |
 | **Privacy policy URL** | Ver 7.4; debe ser pública y coincidir con la app |
 
 ---
@@ -371,7 +380,10 @@ y el Data Safety **antes** de publicar.
 
 **Corregido:** el manifest declara 13 tipos de lectura, pero la app los elimina con
 `tools:node="remove"` y solo pide pasos. Verificado en el manifest fusionado y en
-`dumpsys package`: solo `READ_STEPS` + `READ_HEALTH_DATA_IN_BACKGROUND`. Build
+`dumpsys package`: en permisos de Health Connect, solo `READ_STEPS` +
+`READ_HEALTH_DATA_IN_BACKGROUND`; F135 suma `ACTIVITY_RECOGNITION`,
+`com.google.android.gms.permission.ACTIVITY_RECOGNITION` y
+`FOREGROUND_SERVICE_HEALTH`. Build
 `assembleDebug` y smoke nativo de 7 rutas OK.
 
 ### 7.2 Auto Backup — resuelto

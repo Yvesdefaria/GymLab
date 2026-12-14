@@ -9,6 +9,7 @@ const {
   requestSpy,
   enableSpy,
   disableSpy,
+  clearDataSpy,
   setLanguageSpy,
   getPlatformSpy,
   registerPluginSpy,
@@ -18,6 +19,7 @@ const {
     requestPermission: vi.fn(),
     enable: vi.fn(),
     disable: vi.fn(),
+    clearData: vi.fn(),
     setLanguage: vi.fn(),
   }
   return {
@@ -25,6 +27,7 @@ const {
     requestSpy: plugin.requestPermission,
     enableSpy: plugin.enable,
     disableSpy: plugin.disable,
+    clearDataSpy: plugin.clearData,
     setLanguageSpy: plugin.setLanguage,
     getPlatformSpy: vi.fn(() => 'android'),
     registerPluginSpy: vi.fn(() => plugin),
@@ -39,6 +42,7 @@ vi.mock('@capacitor/core', () => ({
 import {
   enableLiveSteps,
   disableLiveSteps,
+  clearLiveStepsData,
   getLiveStepsStatus,
   requestLiveStepsPermission,
   setLiveStepsLanguage,
@@ -74,11 +78,13 @@ describe('fuera de Android no hay widget en vivo', () => {
     await expect(requestLiveStepsPermission()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
     await expect(enableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
     await expect(disableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(clearLiveStepsData()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
 
     expect(getStatusSpy).not.toHaveBeenCalled()
     expect(requestSpy).not.toHaveBeenCalled()
     expect(enableSpy).not.toHaveBeenCalled()
     expect(disableSpy).not.toHaveBeenCalled()
+    expect(clearDataSpy).not.toHaveBeenCalled()
   })
 
   it('en iOS tampoco llama al plugin', async () => {
@@ -86,9 +92,11 @@ describe('fuera de Android no hay widget en vivo', () => {
 
     await expect(getLiveStepsStatus()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
     await expect(enableLiveSteps()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+    await expect(clearLiveStepsData()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
 
     expect(getStatusSpy).not.toHaveBeenCalled()
     expect(enableSpy).not.toHaveBeenCalled()
+    expect(clearDataSpy).not.toHaveBeenCalled()
   })
 })
 
@@ -189,6 +197,26 @@ describe('acciones', () => {
 
     await expect(disableLiveSteps()).resolves.toMatchObject({ enabled: false })
     expect(disableSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('clearData delega y devuelve el estado apagado normalizado', async () => {
+    clearDataSpy.mockResolvedValue(OFF)
+
+    await expect(clearLiveStepsData()).resolves.toEqual({
+      available: true,
+      enabled: false,
+      permission: true,
+      sensor: true,
+      running: false,
+      error: null,
+    })
+    expect(clearDataSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('clearData con fallo del plugin no propaga', async () => {
+    clearDataSpy.mockRejectedValue(new Error('plugin missing'))
+
+    await expect(clearLiveStepsData()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
   })
 })
 

@@ -1,5 +1,5 @@
 // Puente del widget en vivo (F135.5): estado y acciones del plugin Android
-// GymLabLiveSteps (getStatus/requestPermission/enable/disable). En web/iOS la feature
+// GymLabLiveSteps (getStatus/requestPermission/enable/disable/clearData). En web/iOS la feature
 // no existe: el puente responde «no disponible» sin tocar el plugin.
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
@@ -28,6 +28,7 @@ export interface GymLabLiveStepsPlugin {
   requestPermission(): Promise<LiveStepsNativeResult>
   enable(): Promise<LiveStepsNativeResult>
   disable(): Promise<LiveStepsNativeResult>
+  clearData(): Promise<LiveStepsNativeResult>
   setLanguage(options: { lang: string }): Promise<void>
 }
 
@@ -60,7 +61,7 @@ const toStatus = (raw: LiveStepsNativeResult | undefined | null): LiveStepsStatu
 })
 
 const call = async (
-  method: 'getStatus' | 'requestPermission' | 'enable' | 'disable',
+  method: 'getStatus' | 'requestPermission' | 'enable' | 'disable' | 'clearData',
 ): Promise<LiveStepsStatus> => {
   if (Capacitor.getPlatform() !== 'android') return LIVE_STEPS_UNAVAILABLE
   try {
@@ -81,6 +82,10 @@ export const requestLiveStepsPermission = (): Promise<LiveStepsStatus> => call('
 export const enableLiveSteps = (): Promise<LiveStepsStatus> => call('enable')
 
 export const disableLiveSteps = (): Promise<LiveStepsStatus> => call('disable')
+
+// Reset de fábrica (S7): apaga el servicio, borra las lecturas del sensor y el total
+// en vivo del widget; el nativo devuelve el estado apagado como getStatus.
+export const clearLiveStepsData = (): Promise<LiveStepsStatus> => call('clearData')
 
 // F135.4 (S5): la notificación y el canal siguen el idioma elegido en la app. El
 // nativo guarda es|en (cualquier otro valor queda en español) y refresca la

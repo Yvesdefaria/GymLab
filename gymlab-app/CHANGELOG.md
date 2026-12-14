@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **F135 — «Borrar todos los datos» borra también los datos del widget en vivo**: el reset de fábrica llama a `clearLiveStepsData()` (lecturas del sensor, preferencias y total en vivo), no solo lo apaga. Data safety aclara qué permisos son de Health Connect y cuáles de F135.
 - **F135 — Correcciones de la auditoría completa (nativo)**: a medianoche una lectura de Health Connect del día anterior ya no se aplica al día nuevo (se descarta y se relee); el widget nunca baja de lo que ya muestra hoy (pasos manuales); si los sensores no se pueden re-registrar, el servicio se apaga en vez de quedar sin sensor; nuevo `clearData()` que borra lecturas, preferencias y total en vivo.
 - **F135 — Sin cierre inesperado al arrancar el widget en vivo**: el servicio pasa a primer plano antes de decidir si sigue, y solo se lanza con el widget activado, permiso y sensor. Antes, apagarlo justo al empezar a caminar (o quitar el permiso) cerraba la app (`ForegroundServiceDidNotStartInTimeException`, reproducido en emulador). Test instrumentado consciente del sensor.
 - **F135 — «Borrar todos los datos» apaga el widget en vivo**: el reset de fábrica detiene el servicio, quita la suscripción a las transiciones y deja el widget en vivo apagado (paso de mejor esfuerzo: si falla, el resto del borrado sigue).

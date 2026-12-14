@@ -1,5 +1,6 @@
-// Reset de fábrica (F135.5, S7): el widget en vivo queda apagado. El reset llama una
-// vez al puente nativo y el paso es best-effort: un rechazo no aborta el resto del wipe.
+// Reset de fábrica (F135.5, S7): el widget en vivo borra sus datos y queda apagado.
+// El reset llama una vez al puente nativo y el paso es best-effort: un rechazo no
+// aborta el resto del wipe.
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,9 +21,9 @@ vi.stubGlobal('localStorage', {
 })
 
 // Puente nativo controlable (mismo patrón que factoryReset.test.ts con el backend
-// de notificaciones): el reset debe llamar a disableLiveSteps una sola vez.
+// de notificaciones): el reset debe llamar a clearLiveStepsData una sola vez.
 const bridge = vi.hoisted(() => ({
-  disableLiveSteps: vi.fn(),
+  clearLiveStepsData: vi.fn(),
 }))
 vi.mock('@/data/liveStepsBridge', () => bridge)
 
@@ -80,8 +81,8 @@ const RESET_EVENTS = [
 describe('performFactoryReset — widget en vivo (F135.5, S7)', () => {
   beforeEach(() => {
     memory.clear()
-    bridge.disableLiveSteps.mockReset()
-    bridge.disableLiveSteps.mockResolvedValue({
+    bridge.clearLiveStepsData.mockReset()
+    bridge.clearLiveStepsData.mockResolvedValue({
       available: true,
       enabled: false,
       permission: true,
@@ -91,9 +92,9 @@ describe('performFactoryReset — widget en vivo (F135.5, S7)', () => {
     })
   })
 
-  it('apaga el widget en vivo una sola vez durante el reset', async () => {
+  it('borra los datos del widget en vivo una sola vez durante el reset', async () => {
     const h = makeHarness()
-    bridge.disableLiveSteps.mockImplementationOnce(async () => {
+    bridge.clearLiveStepsData.mockImplementationOnce(async () => {
       h.events.push('widget')
       return {
         available: true,
@@ -107,18 +108,18 @@ describe('performFactoryReset — widget en vivo (F135.5, S7)', () => {
 
     await performFactoryReset(h.deps)
 
-    expect(bridge.disableLiveSteps).toHaveBeenCalledTimes(1)
+    expect(bridge.clearLiveStepsData).toHaveBeenCalledTimes(1)
     expect(h.events).toEqual(RESET_EVENTS)
     expect(h.cleared).toEqual(['workouts', 'dailySteps'])
   })
 
-  it('si apagar el widget falla, el resto del reset sigue igual', async () => {
-    bridge.disableLiveSteps.mockRejectedValueOnce(new Error('sin plugin'))
+  it('si borrar los datos del widget falla, el resto del reset sigue igual', async () => {
+    bridge.clearLiveStepsData.mockRejectedValueOnce(new Error('sin plugin'))
     const h = makeHarness()
 
     await expect(performFactoryReset(h.deps)).resolves.toBeUndefined()
 
-    expect(bridge.disableLiveSteps).toHaveBeenCalledTimes(1)
+    expect(bridge.clearLiveStepsData).toHaveBeenCalledTimes(1)
     expect(h.events).toEqual([
       'notifications:9601,9602,9603,9604',
       'transaction:begin',

@@ -5,7 +5,7 @@ import { db } from '@/data/repositories/dexie/db'
 import { NOTIFICATION_IDS } from '@/domain/notifications'
 import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
 import { PLANNER_STORAGE_KEY, ROUTINE_DRAFT_STORAGE_KEY } from '@/domain/storageKeys'
-import { disableLiveSteps } from './liveStepsBridge'
+import { clearLiveStepsData } from './liveStepsBridge'
 import { getLocalNotificationsBackend } from './localNotificationsBackend'
 import { deleteAllSnapshots } from './migrationSnapshot'
 
@@ -97,10 +97,11 @@ export const defaultDeps: FactoryResetDataDeps = {
 export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void> => {
   // 1) Notificaciones del OS: una alerta pendiente no debe sonar tras el reset.
   await deps.cancelNotifications(RESET_NOTIFICATION_IDS)
-  // 1b) Widget en vivo (F135.5, S7): apagado nativo (servicio, suscripción y enabled=false).
+  // 1b) Widget en vivo (F135.5, S7): apagado nativo y borrado de sus datos (servicio,
+  //     suscripción, enabled=false, lecturas del sensor y total en vivo del widget).
   //     Best-effort: un fallo del puente no puede abortar el wipe.
   try {
-    await disableLiveSteps()
+    await clearLiveStepsData()
   } catch {
     // sin plugin o fallo nativo: el reset continúa.
   }
