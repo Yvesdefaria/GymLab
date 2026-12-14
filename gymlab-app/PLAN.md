@@ -186,60 +186,54 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ---
 
-## Fase 135 — Widget en tiempo real (podómetro + notificación) — PLANIFICADA (2026-11-02)
+## Fase 135 — Widget en tiempo real (podómetro + notificación) — PLANIFICADA (2026-11-02, auditada 2026-12-14)
 
-**Objetivo**: que el widget de pasos (y, más adelante, una notificación) se actualice casi al instante, como una app de podómetro, sin abrir la app.
+**Objetivo**: que el widget de pasos (y la notificación del podómetro) se actualice casi al instante, como una app de podómetro, sin abrir la app.
 
 **Origen (verbatim)**: «no se puede actualizar mas seguido? tengo una app que se llama podometro y se actualiza con cada paso detectado del healt connect, cada que se refresca el dato se refresca la app, por lo que me gustaria que fuera asi, dime que limitaciones tenemos y cuales son las posibles soluciones para que se refresque el wifget/notificacion(en un futuro) cada vez que healt connect actualiza el dato».
 
-**Estado**: planificada para otra sesión. No se escribe código hasta cerrar 135.0.
+**Estado**: planificada. Auditoría hecha (2026-12-14); no se escribe código hasta cerrar 135.0.
 
 **Punto de partida (ya resuelto, 2026-11-02)**: el refresco best-effort con la app cerrada funciona y está verificado en teléfono real (worker de WorkManager cada ~15 min + tick del widget cada 30 min; commit `d63b3620`). Esta fase baja la latencia de 15–60 min a segundos.
 
-**Orden decidido por el usuario (2026-11-02)**: **Plan A como principal, Plan B como alternativa.**
+### Decisiones
 
-### Plan A — Podómetro (principal)
+- **2026-11-02 (usuario)**: Plan A (podómetro con el sensor del teléfono) como principal.
+- **2026-12-14 (usuario, tras la auditoría)**: **Plan B descartado** (servicio que consulta Health Connect cada 30–60 s). Motivo: Health Connect no tiene push y anota los pasos del teléfono como mucho una vez por minuto; los pasos del reloj entran cuando sincroniza su app (minutos u horas), así que consultar más seguido no los adelanta. En un teléfono sin sensor tampoco Health Connect tiene pasos del teléfono. No reabrir sin evidencia nueva.
+- **2026-12-14 (usuario)**: el servicio corre **solo mientras el usuario camina** (recomendación aceptada). Arranca con la API de transiciones de actividad (Activity Recognition Transition, Google Play services: entrar en WALKING/RUNNING) y se apaga al quedarse quieto (STILL). Android permite arrancar un servicio en primer plano desde segundo plano por ese evento. Los pasos dados con el servicio apagado no se pierden: se leen como delta del contador al volver a arrancar.
 
-Servicio en primer plano con `Sensor.TYPE_STEP_COUNTER`: un evento por paso, la misma vía que usa una app de podómetro. La notificación permanente del servicio **es** el vehículo de la notificación futura.
+### Evidencia de la auditoría (2026-12-14)
 
-- **Latencia**: por paso (con throttle de render).
-- **Costo**: notificación permanente, permiso `ACTIVITY_RECOGNITION`, declaración de foreground service de salud en Play Console.
-- **Limitación**: cuenta solo el sensor del teléfono; Health Connect agrega reloj y otras apps → reconciliar cada 15 min.
-- **Throttle**: actualizar widget/notificación cada 30–60 s o cada N pasos; nunca un `RemoteViews` por paso.
+- Play lista «step counter» como uso válido del servicio en primer plano de tipo **health**; la declaración pide descripción, impacto si se difiere o interrumpe y **video** del flujo ([política de Play](https://support.google.com/googleplay/android-developer/answer/13392821)).
+- El tipo `health` exige `FOREGROUND_SERVICE_HEALTH` + un permiso como `ACTIVITY_RECOGNITION`; con `ACTIVITY_RECOGNITION` **no** aplica la restricción de «mientras se usa», así que puede arrancar en segundo plano. Android 15 prohíbe arrancar desde `BOOT_COMPLETED` solo dataSync, cámara, multimedia, proyección, llamadas y micrófono, no health ([tipos de servicio](https://developer.android.com/develop/background-work/services/fgs/service-types), [excepciones](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)).
+- Guía oficial de Android para contar pasos: `TYPE_STEP_COUNTER` dentro de un servicio en primer plano ([guía](https://developer.android.com/health-and-fitness/fitness/basic-app/read-step-count-data)). Pacer y Accupedo hacen lo mismo (notificación fija; Accupedo «se despierta al caminar»).
+- **Health Connect cuenta él mismo los pasos del teléfono** en Android 14+ con SDK Extension ≥ 20, con el mismo `TYPE_STEP_COUNTER`, en cuanto una app tiene `READ_STEPS` (GymLab lo tiene). Los escribe en lotes, **no más de una vez por minuto**, con origen `android` o un nombre de paquete sintético por dispositivo ([pasos en Health Connect](https://developer.android.com/health-and-fitness/health-connect/features/steps)).
+- Android 13+: el usuario puede detener el servicio desde el Administrador de tareas y, si negó `POST_NOTIFICATIONS`, la notificación no se ve. Android 14+: el usuario puede descartar la notificación del servicio.
+- Realme/ColorOS: «Permitir actividad en segundo plano», «Inicio automático» y «Congelación rápida» pueden matar el servicio; no hay solución desde el código ([dontkillmyapp](https://dontkillmyapp.com/realme)).
 
-### Plan B — Servicio en primer plano + polling a Health Connect (alternativa)
+### Diseño (Plan A, ajustado)
 
-Servicio en primer plano que consulta `aggregate` cada 30–60 s y actualiza el widget.
-
-- **Latencia**: ~1 min.
-- **Costo**: notificación permanente + batería (IPC a Health Connect cada minuto) + declaración de FGS.
-- **Ventaja**: refleja todas las fuentes (reloj + teléfono), no solo el sensor del teléfono.
-- **Cuándo usarlo**: si el Plan A no cubre pasos de reloj/otras apps, o si el dispositivo no expone el sensor.
-
-### Límites de plataforma (no negociables)
-
-- Health Connect **no tiene push**: `aggregate`/`getChanges` son consultas; nada despierta la app cuando entra un paso.
-- WorkManager periódico: mínimo **15 min**, best-effort (Doze / App Standby / gestores OEM).
-- `updatePeriodMillis` de widget: mínimo **30 min**.
-- Alarmas exactas (<15 min): restringidas por Play desde Android 14; no fiables para esto.
-- **Solo Android**. En iOS, WidgetKit no permite refresco continuo (15–60 min); Live Activities no es equivalente.
+- **Fórmula del total del día** (evita el doble conteo): total = `aggregate` de Health Connect del día (todas las fuentes) + pasos del sensor **posteriores** al fin del último registro que Health Connect anotó desde el teléfono. El servicio guarda lecturas `(hora, contador)` para conocer el contador en ese instante. En teléfonos sin el conteo propio de Health Connect (Android < 14 o extensión < 20) se usa el último `aggregate` como base y el delta del sensor desde esa lectura. En ambos casos el total mostrado **nunca baja dentro del día**.
+- **Render**: con la pantalla apagada solo se cuenta. Al encender la pantalla (receptor dinámico de `ACTION_SCREEN_ON` dentro del servicio) se redibuja al instante, y luego cada 30–60 s mientras siga encendida. El sensor se registra con lote de hardware (`maxReportLatencyUs`) acorde al render. Nunca un `RemoteViews` por paso.
+- **El widget es lo principal**; la notificación del servicio es un extra que puede no verse o ser descartada.
 
 ### Subtareas
 
-- [ ] **135.0 — Cerrar decisiones restantes** (próxima sesión): Plan A ya es el principal y Plan B el fallback según las condiciones de arriba; no reabrir esa decisión sin evidencia nueva. Definir throttle de render, lectura inicial/reconciliación con Health Connect, copy de la notificación permanente y comportamiento si el usuario apaga el servicio.
-- [ ] **135.1 — Servicio en primer plano** (`FOREGROUND_SERVICE_HEALTH`): ciclo de vida, `START_STICKY`, arranque desde Ajustes, parada explícita, sobrevivir a reinicio si quedó activo.
-- [ ] **135.2 — Sensor** (`TYPE_STEP_COUNTER` + `ACTIVITY_RECOGNITION`): obtener primero el total de Health Connect del día como baseline, luego sumar el delta desde el arranque del servicio. Si todavía no hay baseline, marcar el conteo como provisional y no mostrar el delta como total diario. Probar arranque a mitad del día y reinicio/reset del contador.
-- [ ] **135.3 — Reconciliación**: `aggregate` de Health Connect cada 15 min para incluir reloj/apps; usarlo como fuente de verdad y reconciliar idempotentemente, sin sumar dos veces datos ya contados por el sensor. Probar llegada tardía de datos y el cruce de medianoche.
-- [ ] **135.4 — Widget + notificación**: render throttled, estados (activo / inactivo / sin permiso), deep link a `/pasos`, copy es/en.
-- [ ] **135.5 — Ajustes → Permisos**: sumar `ACTIVITY_RECOGNITION` y el estado del servicio al lugar único ya existente.
-- [ ] **135.6 — Play Console**: declaración de FGS de salud y de `ACTIVITY_RECOGNITION`; actualizar Data safety.
-- [ ] **135.7 — Cierre**: verificación en teléfono real (app cerrada, pantalla apagada, Doze), CHANGELOG, PLAN, commit.
+- [ ] **135.0 — Cerrar decisiones restantes**: copy de la notificación y de los estados del widget (activo / en pausa / sin permiso / sin sensor), lote del sensor y cadencia exacta del render, demora tolerada al empezar a caminar, comportamiento si el usuario apaga el podómetro en Ajustes. **Antes**: con OK del usuario, leer por adb (solo consulta) la versión de Android y la SDK Extension del Realme `49IRZTYHUSDYLVZT`, para saber qué rama de la fórmula aplica en su teléfono.
+- [ ] **135.1 — Servicio en primer plano** (`FOREGROUND_SERVICE_HEALTH` + `ACTIVITY_RECOGNITION`): arranque y parada por transiciones de actividad (WALKING/RUNNING → arranca; STILL → se detiene), interruptor en Ajustes, re-suscripción a las transiciones tras `BOOT_COMPLETED` y `MY_PACKAGE_REPLACED`, manejo del cierre desde el Administrador de tareas. Medir la demora real entre empezar a caminar y el arranque.
+- [ ] **135.2 — Sensor**: comprobar que existe `TYPE_STEP_COUNTER` (si no, estado «sin sensor» y se queda el refresco best-effort actual). Lecturas `(hora, contador)` persistidas. Contador que baja = reinicio del teléfono → nueva base sin perder lo del día. Sin base de Health Connect todavía → conteo provisional, nunca presentado como total diario.
+- [ ] **135.3 — Total del día y reconciliación**: la fórmula de arriba, idempotente y monótona dentro del día. Releer Health Connect al arrancar el servicio, cada ~5 min mientras corre y al encender la pantalla. Probar: arranque a mitad del día, datos del reloj que llegan tarde, doble conteo con el conteo propio de Health Connect, cruce de medianoche y cambio de zona horaria.
+- [ ] **135.4 — Widget + notificación**: render solo con pantalla encendida (instantáneo al encenderla, luego cada 30–60 s), estados del widget, deep link a `/pasos`, copy es/en en «tú». La app sigue bien si la notificación se descarta o no tiene permiso.
+- [ ] **135.5 — Ajustes → Permisos**: sumar `ACTIVITY_RECOGNITION`, el estado del podómetro y una guía para fabricantes que matan procesos (Realme/OPPO/Xiaomi: actividad en segundo plano, inicio automático), como hace Pacer.
+- [ ] **135.6 — Play Console**: declaración del servicio de salud (uso «step counter», video del flujo), `ACTIVITY_RECOGNITION` y Data safety (actividad física).
+- [ ] **135.7 — Cierre**: verificación en el Realme real (app cerrada, pantalla apagada, Doze, reinicio del teléfono, notificación descartada), medición de batería 24 h, CHANGELOG, PLAN, commit.
 
-### Criterios de aceptación (borrador)
+### Criterios de aceptación
 
-- Con el servicio activo y baseline establecido, el widget refleja un nuevo paso en ≤60 s con la app cerrada y la pantalla apagada; antes del baseline muestra estado provisional, no un total falso.
-- El número del widget converge con `/pasos` (Health Connect) después de la reconciliación.
-- Apagar el servicio devuelve el comportamiento best-effort de 15–30 min sin romper nada.
+- Caminando, con la app cerrada, al encender la pantalla el widget muestra los pasos al instante y luego se actualiza cada ≤60 s; antes de tener base de Health Connect muestra estado provisional, no un total falso.
+- El total del widget coincide con `/pasos` (Health Connect) después de cada lectura de Health Connect, sin pasos contados dos veces y sin bajar dentro del día.
+- Quieto, el servicio y su notificación se apagan solos; al volver a caminar arrancan sin abrir la app.
+- Apagar el podómetro en Ajustes devuelve el comportamiento best-effort de 15–30 min sin romper nada.
 - Consumo: el servicio no aparece en el top de batería en 24 h.
 
 ---
