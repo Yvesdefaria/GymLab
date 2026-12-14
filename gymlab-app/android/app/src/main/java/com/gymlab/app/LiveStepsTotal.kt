@@ -1,0 +1,88 @@
+package com.gymlab.app
+
+// F135.3 (S3): Health Connect es la fuente de verdad; el sensor solo adelanta los
+// pasos que Health Connect todavía no anotó y el total converge a Health Connect.
+// Puro: sin imports de Android, testeado en JVM.
+data class LiveBase(val hcTotal: Long, val referenceMs: Long)
+
+object LiveStepsTotal {
+    private const val SDK_UPSIDE_DOWN_CAKE = 34
+    private const val EXTENSION_ON_DEVICE_STEPS = 20
+    private const val PHONE_PACKAGE_PREFIX = "com.android.healthconnect.phone"
+
+    data class Result(val total: Long, val provisional: Boolean)
+
+    // Total del día = base de Health Connect + pasos del sensor posteriores a la
+    // referencia, nunca por debajo de lo ya mostrado. La medianoche la maneja el
+    // llamador: al cambiar de día reinicia previousShown a null y recalcula referenceMs.
+    fun dayTotal(
+        hcTotal: Long?,
+        referenceMs: Long,
+        samples: List<Pair<Long, Long>>,
+        liveCounter: Long?,
+        previousShown: Long?,
+    ): Result {
+        val shown = previousShown ?: 0L
+        if (hcTotal == null) {
+            // Sin lectura de Health Connect todavía: conteo provisional, nunca se presenta
+            // el delta del sensor como total diario.
+            return Result(total = shown, provisional = true)
+        }
+        val pending = pendingAfter(referenceMs, samples, liveCounter)
+        // Monótono dentro del día: si Health Connect baja en una relectura o se descarta
+        // un exceso del detector, lo mostrado no retrocede.
+        return Result(total = maxOf(shown, hcTotal + pending), provisional = false)
+    }
+
+    // Pasos que el sensor contó después de referenceMs. samples son (hora, contador),
+    // contador = pasos desde el reinicio (un valor menor que el anterior es un reinicio).
+    private fun pendingAfter(referenceMs: Long, samples: List<Pair<Long, Long>>, liveCounter: Long?): Long {
+        if (samples.isEmpty()) return 0L
+        val ordered = samples.sortedBy { it.first }
+        // Base: la última muestra en o antes de la referencia; si el servicio arrancó
+        // después, la primera muestra posterior es la base (sus pasos previos no se inventan).
+        var anchor = ordered.indexOfLast { it.first <= referenceMs }
+        if (anchor < 0) anchor = 0
+        var last = ordered[anchor].second
+        var pending = 0L
+        for (i in anchor + 1 until ordered.size) {
+            val counter = ordered[i].second
+            pending += delta(last, counter)
+            last = counter
+        }
+        if (liveCounter != null) {
+            pending += delta(last, liveCounter)
+        }
+        return pending
+    }
+
+    private fun delta(from: Long, to: Long): Long = when {
+        to > from -> to - from
+        // Reinicio del teléfono: el contador vuelve a cero y suma los pasos desde el reinicio.
+        to < from -> to
+        else -> 0L
+    }
+
+    // En Android 14+ (SDK 34) con SDK Extension >= 20, Health Connect cuenta él mismo
+    // los pasos del teléfono desde TYPE_STEP_COUNTER.
+    fun countsOnDeviceSteps(sdkInt: Int, extensionVersion: Int): Boolean =
+        sdkInt >= SDK_UPSIDE_DOWN_CAKE && extensionVersion >= EXTENSION_ON_DEVICE_STEPS
+
+    // Paquete de los registros que Health Connect escribe con el contador del teléfono:
+    // "android" (hasta junio 2026) o el paquete sintético por dispositivo.
+    fun isStepCounterOrigin(packageName: String?): Boolean =
+        packageName == "android" || packageName?.startsWith(PHONE_PACKAGE_PREFIX) == true
+
+    // Referencia temporal para los pendientes del sensor. Con conteo propio de Health
+    // Connect es el fin del último registro del teléfono de hoy (o el inicio del día si
+    // todavía no hay ninguno); sin ese conteo, la hora de la lectura.
+    fun referenceMs(
+        countsOnDevice: Boolean,
+        startOfDayMs: Long,
+        nowMs: Long,
+        latestDeviceRecordEndMs: Long?,
+    ): Long = when {
+        !countsOnDevice -> nowMs
+        else -> latestDeviceRecordEndMs ?: startOfDayMs
+    }
+}

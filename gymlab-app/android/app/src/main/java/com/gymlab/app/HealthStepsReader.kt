@@ -8,6 +8,8 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import android.os.Build
+import android.os.ext.SdkExtensions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -48,6 +50,81 @@ internal object HealthStepsReader {
         )
         val total = result[StepsRecord.COUNT_TOTAL] ?: return null
         return total.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+    }
+
+    // F135.3 (S3): base del total en vivo. Devuelve el total de pasos de hoy de Health
+    // Connect y la referencia temporal para los pendientes del sensor; null si Health
+    // Connect no está disponible o falta el permiso de lectura en segundo plano.
+    suspend fun readTodayLiveBase(context: Context, nowMs: Long): LiveBase? {
+        if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
+            return null
+        }
+        val client = HealthConnectClient.getOrCreate(context)
+        if (client.features.getFeatureStatus(
+                HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND,
+            ) != HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        ) {
+            return null
+        }
+        val granted = client.permissionController.getGrantedPermissions()
+        if (HealthPermission.getReadPermission(StepsRecord::class) !in granted ||
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND !in granted
+        ) {
+            return null
+        }
+
+        val zone = ZoneId.systemDefault()
+        val now = Instant.ofEpochMilli(nowMs)
+        val start = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
+        val result = client.aggregate(
+            AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, now),
+            )
+        )
+        val hcTotal = result[StepsRecord.COUNT_TOTAL] ?: return null
+
+        val extension = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        } else {
+            0
+        }
+        val countsOnDevice = LiveStepsTotal.countsOnDeviceSteps(Build.VERSION.SDK_INT, extension)
+        val latestDeviceEndMs = if (countsOnDevice) latestDeviceRecordEndMs(client, start, now) else null
+        val referenceMs = LiveStepsTotal.referenceMs(
+            countsOnDevice = countsOnDevice,
+            startOfDayMs = start.toEpochMilli(),
+            nowMs = nowMs,
+            latestDeviceRecordEndMs = latestDeviceEndMs,
+        )
+        return LiveBase(hcTotal = hcTotal, referenceMs = referenceMs)
+    }
+
+    // Fin del último registro de hoy escrito por el conteo propio del teléfono.
+    private suspend fun latestDeviceRecordEndMs(
+        client: HealthConnectClient,
+        start: Instant,
+        end: Instant,
+    ): Long? {
+        var pageToken: String? = null
+        var latest: Long? = null
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = StepsRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                    pageToken = pageToken,
+                )
+            )
+            for (record in response.records) {
+                if (record.count <= 0) continue
+                if (!LiveStepsTotal.isStepCounterOrigin(record.metadata.dataOrigin.packageName)) continue
+                val endMs = record.endTime.toEpochMilli()
+                if (latest == null || endMs > latest) latest = endMs
+            }
+            pageToken = response.pageToken?.takeIf { it.isNotEmpty() }
+        } while (pageToken != null)
+        return latest
     }
 
     // Pasos de hoy por hora para el gráfico de /pasos (Fase 136.3). El plugin de salud
