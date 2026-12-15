@@ -32,26 +32,18 @@ class LiveStepsRenderTest {
         assertTrue(LiveStepsRender.shouldPersistSamples(1_000L, 31_001L))
     }
 
+    // F135 (S4 siempre encendido): la base de Health Connect se relee solo con la
+    // pantalla encendida (al instante y luego cada 60 s); apagada no hay timer.
     @Test
-    fun base_se_refresca_cada_5_minutos() {
-        assertTrue(LiveStepsRender.shouldRefreshBase(null, 1_000L))
-        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 300_999L))
-        assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 301_000L))
-    }
-
-    // F135.7 (S3): con la pantalla encendida la base de Health Connect se relee cada
-    // 60 s (Health Connect suma pasos de otros orígenes y escribe como mucho una vez
-    // por minuto); con la pantalla apagada sigue cada 5 min.
-    @Test
-    fun base_se_refresca_cada_60_s_encendida_y_cada_5_min_apagada() {
+    fun base_se_refresca_solo_con_pantalla_encendida_cada_60_s() {
         assertEquals(60_000L, LiveStepsRender.baseRefreshIntervalMs(true))
-        assertEquals(300_000L, LiveStepsRender.baseRefreshIntervalMs(false))
+        assertEquals(0L, LiveStepsRender.baseRefreshIntervalMs(false))
         assertTrue(LiveStepsRender.shouldRefreshBase(null, 1_000L, true))
         assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 60_999L, true))
         assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 61_000L, true))
+        assertFalse(LiveStepsRender.shouldRefreshBase(null, 1_000L, false))
         assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 61_000L, false))
-        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 300_999L, false))
-        assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 301_000L, false))
+        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 1_000_000L, false))
     }
 
     @Test

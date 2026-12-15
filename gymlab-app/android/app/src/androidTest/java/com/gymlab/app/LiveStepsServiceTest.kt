@@ -4,15 +4,11 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.android.gms.common.internal.safeparcel.SafeParcelableSerializer
-import com.google.android.gms.location.ActivityTransitionEvent
-import com.google.android.gms.location.ActivityTransitionResult
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,11 +17,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// F135.1 (S4, S5): transiciones de actividad → arranque/parada del servicio en vivo
-// y su notificación. Los casos que necesitan el servicio corriendo requieren sensor
-// de pasos; en un dispositivo sin sensor se verifica que el servicio no queda activo.
+// F135.1 (S4 actualizada 2026-12-15): servicio en vivo siempre encendido mientras el
+// widget está activado. El camino enable/disable es el mismo del plugin; los casos
+// que necesitan el servicio corriendo requieren sensor de pasos.
 @RunWith(AndroidJUnit4::class)
-class LiveStepsTransitionTest {
+class LiveStepsServiceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
 
@@ -59,14 +55,13 @@ class LiveStepsTransitionTest {
     }
 
     @Test
-    fun walkingEnterStartsServiceWithNotification() {
+    fun enableStartsServiceWithNotification() {
         Assume.assumeTrue("requiere sensor de pasos", LiveSteps.hasStepSensor(context))
-        LiveSteps.setEnabled(context, true)
 
-        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
+        enableLiveSteps()
 
         assertTrue(
-            "el servicio en vivo debe arrancar al entrar en WALKING",
+            "el servicio en vivo debe arrancar al activar el widget",
             waitUntil(5_000) { LiveStepsService.running },
         )
         assertTrue(
@@ -76,25 +71,28 @@ class LiveStepsTransitionTest {
     }
 
     @Test
-    fun stillEnterStopsService() {
+    fun disableStopsService() {
         Assume.assumeTrue("requiere sensor de pasos", LiveSteps.hasStepSensor(context))
-        LiveSteps.setEnabled(context, true)
-        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
+        enableLiveSteps()
         assertTrue(
-            "el servicio en vivo debe arrancar al entrar en WALKING",
+            "el servicio en vivo debe arrancar al activar el widget",
             waitUntil(5_000) { LiveStepsService.running },
         )
 
-        sendTransition(LiveStepsPolicy.STILL, LiveStepsPolicy.ENTER)
+        disableLiveSteps()
 
         assertTrue(
-            "el servicio en vivo debe detenerse al entrar en STILL",
+            "el servicio en vivo debe detenerse al desactivar el widget",
             waitUntil(5_000) { !LiveStepsService.running },
+        )
+        assertTrue(
+            "la notificación del widget en vivo debe desaparecer al desactivarlo",
+            waitUntil(5_000) { !hasLiveStepsNotification() },
         )
     }
 
     @Test
-    fun withoutStepSensorWalkingEnterLeavesServiceStopped() {
+    fun withoutStepSensorStartIsRefused() {
         Assume.assumeFalse("requiere un dispositivo sin sensor de pasos", LiveSteps.hasStepSensor(context))
         LiveSteps.setEnabled(context, true)
         assertTrue(
@@ -102,9 +100,7 @@ class LiveStepsTransitionTest {
             LiveSteps.hasPermission(context),
         )
 
-        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
-        // El arranque es asíncrono: se espera a que el sistema cree el servicio y a
-        // que onStartCommand lo apague por falta de sensor antes de comprobar.
+        LiveStepsService.start(context)
         SystemClock.sleep(1_000)
 
         assertTrue(
@@ -114,7 +110,7 @@ class LiveStepsTransitionTest {
     }
 
     @Test
-    fun disableAndStopRightAfterWalkingEnterKeepsProcessAlive() {
+    fun startThenImmediateStopKeepsProcessAlive() {
         // F135.7 (S4): corre con o sin sensor de pasos. startForegroundService()
         // obliga a llamar startForeground() aunque el servicio se pare enseguida;
         // si no, Android 12+ mata el proceso con
@@ -125,7 +121,7 @@ class LiveStepsTransitionTest {
             LiveSteps.hasPermission(context),
         )
 
-        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
+        LiveStepsService.start(context)
         LiveSteps.setEnabled(context, false)
         LiveStepsService.stop(context)
 
@@ -140,31 +136,14 @@ class LiveStepsTransitionTest {
         assertFalse("el servicio en vivo no debe quedar corriendo", LiveStepsService.running)
     }
 
-    @Test
-    fun disabledWalkingEnterNeverStartsService() {
-        LiveSteps.setEnabled(context, false)
-
-        sendTransition(LiveStepsPolicy.WALKING, LiveStepsPolicy.ENTER)
-        SystemClock.sleep(2_000)
-
-        assertFalse("apagado, WALKING ENTER no debe arrancar el servicio", LiveStepsService.running)
-        assertFalse("apagado, no debe quedar notificación activa", hasLiveStepsNotification())
+    private fun enableLiveSteps() {
+        LiveSteps.setEnabled(context, true)
+        LiveStepsService.start(context)
     }
 
-    private fun sendTransition(activityType: Int, transitionType: Int) {
-        val event = ActivityTransitionEvent(
-            activityType,
-            transitionType,
-            SystemClock.elapsedRealtimeNanos(),
-        )
-        val result = ActivityTransitionResult(listOf(event))
-        val intent = Intent("com.gymlab.app.LIVE_STEPS_TRANSITIONS")
-        SafeParcelableSerializer.serializeToIntentExtra(
-            result,
-            intent,
-            "com.google.android.location.internal.EXTRA_ACTIVITY_TRANSITION_RESULT",
-        )
-        LiveStepsTransitionReceiver().onReceive(context, intent)
+    private fun disableLiveSteps() {
+        LiveSteps.setEnabled(context, false)
+        LiveStepsService.stop(context)
     }
 
     private fun isOwnProcessAlive(): Boolean {

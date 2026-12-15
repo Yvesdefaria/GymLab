@@ -31,8 +31,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-// F135.1: servicio en primer plano de tipo health. Corre solo mientras el usuario
-// camina (S4); su notificación es la de S5.
+// F135.1 (S4 actualizada 2026-12-15): servicio en primer plano de tipo health. Corre
+// siempre mientras el widget en vivo está activado (como el podómetro del usuario);
+// su notificación es la de S5.
 // F135.2: registra el contador y el detector de pasos (S3/S8), guarda las lecturas
 // (hora, contador) para 135.3 y expone el valor en vivo.
 // F135.4 (S3, S5, S6, S8): render del widget y de la notificación solo con la pantalla
@@ -146,9 +147,13 @@ class LiveStepsService : Service(), SensorEventListener {
             lastRendered = null
             base = null
             lastSamplePersistMs = null
-            refreshBase()
-            scheduleNextBaseRefresh()
-            if (screenOn) startRenderLoop()
+            // F135 (S4): la base de Health Connect solo se refresca con pantalla
+            // encendida; apagada no hay timer ni lectura.
+            if (screenOn) {
+                refreshBase()
+                scheduleNextBaseRefresh()
+                startRenderLoop()
+            }
         }
         return START_STICKY
     }
@@ -197,7 +202,8 @@ class LiveStepsService : Service(), SensorEventListener {
         return power?.isInteractive ?: true
     }
 
-    // F135.4 (S8): la pantalla manda sobre el render y el lote del sensor.
+    // F135.4 (S8): la pantalla manda sobre el render, el lote del sensor y la base
+    // de Health Connect (solo se refresca encendida).
     private fun onScreenChanged(on: Boolean) {
         screenOn = on
         if (!running) return
@@ -223,11 +229,14 @@ class LiveStepsService : Service(), SensorEventListener {
         mainHandler.removeCallbacks(renderRunnable)
     }
 
+    // F135 (S4): sin pantalla encendida no se agenda ningún timer de base; al
+    // encenderla se refresca al instante y luego cada 60 s.
     private fun scheduleNextBaseRefresh() {
         mainHandler.removeCallbacks(baseRefreshRunnable)
+        val interval = LiveStepsRender.baseRefreshIntervalMs(screenOn)
+        if (interval <= 0L) return
         val now = System.currentTimeMillis()
         val last = lastBaseRefreshAtMs
-        val interval = LiveStepsRender.baseRefreshIntervalMs(screenOn)
         val delay = if (last == null) {
             0L
         } else {

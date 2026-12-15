@@ -162,9 +162,7 @@ describe('PermissionsSection — fila «Widget en vivo»', () => {
 
     render(<PermissionsSection />)
 
-    expect(
-      screen.getByText('Activo: mientras caminas, el widget se actualiza al momento.'),
-    ).toBeTruthy()
+    expect(screen.getByText('Activo: el widget se actualiza al momento.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Desactivar' }))
     expect(live.deactivate).toHaveBeenCalledTimes(1)
   })
@@ -179,7 +177,7 @@ describe('PermissionsSection — fila «Widget en vivo»', () => {
     expect(live.activate).toHaveBeenCalledTimes(1)
   })
 
-  it('si Play services rechaza las transiciones queda apagado, sin texto nuevo', async () => {
+  it("tolera el error legado 'transitions' y queda apagado, sin texto nuevo", async () => {
     live.status = status({ enabled: false, error: 'transitions' })
 
     render(<PermissionsSection />)
@@ -250,7 +248,7 @@ describe('PermissionsSection — aviso de batería', () => {
 describe('textos aprobados en inglés', () => {
   it('el bundle EN usa la copia aprobada del widget en vivo', () => {
     expect(en.ajustes.widgetEnVivo).toBe('Live widget')
-    expect(en.ajustes.widgetEnVivoActivo).toBe('On: while you walk, the widget updates right away.')
+    expect(en.ajustes.widgetEnVivoActivo).toBe('On: the widget updates right away.')
     expect(en.ajustes.widgetEnVivoApagado).toBe('Off: the widget updates every 15–30 min.')
     expect(en.ajustes.widgetEnVivoSinPermiso).toBe('Needs the physical activity permission.')
     expect(en.ajustes.widgetEnVivoRequiereSalud).toBe('Requires connecting Health Connect.')

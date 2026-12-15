@@ -4,10 +4,10 @@
     <!-- F84d-followup: el worker de WorkManager lee pasos con la app en background.
          Sin este permiso (y sin el grant de Health Connect) `aggregate` falla. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
-    <!-- F135.1 (S4): el servicio en vivo arranca con las transiciones de actividad de
-         Play services y corre solo mientras el usuario camina. -->
+    <!-- F135.1 (S4 actualizada 2026-12-15): mientras el widget en vivo está activo, el
+         servicio en primer plano de tipo health corre siempre y se actualiza desde el
+         primer paso (sin transiciones de actividad de Play services). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- La app solo lee pasos. El plugin capacitor-health declara 13 permisos de
@@ -83,16 +83,13 @@
         </receiver>
 
         <!-- F135.1 (S2, S4, S5): servicio en primer plano de tipo health con su
-             notificación; corre solo mientras el usuario camina. -->
+             notificación; corre siempre mientras el widget en vivo está activo. -->
         <service
             android:name=".LiveStepsService"
             android:exported="false"
             android:foregroundServiceType="health" />
-        <!-- F135.1 (S4): Play services avisa las transiciones de actividad. -->
-        <receiver
-            android:name=".LiveStepsTransitionReceiver"
-            android:exported="false" />
-        <!-- F135.1: renueva la suscripción a las transiciones tras reinicio o actualización. -->
+        <!-- F135.1 (S4): tras reinicio o actualización vuelve a arrancar el servicio si
+             el usuario dejó el widget en vivo activado. -->
         <receiver
             android:name=".LiveStepsBootReceiver"
             android:exported="false">

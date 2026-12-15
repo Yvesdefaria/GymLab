@@ -38,12 +38,4 @@ class F135Probe2Test {
   @Test fun s5_idioma_locale_no_es_ingles() {
     assertEquals("es", LiveStepsRender.normalizeLanguage("en-US")); assertEquals("en", LiveStepsRender.normalizeLanguage("en"))
   }
-  @Test fun s4_politica_solo_mira_enter_y_la_ultima_decisiva() {
-    val en = LiveStepsPolicy.ENTER; val ex = LiveStepsPolicy.EXIT
-    assertEquals(LiveStepsPolicy.Action.STOP, LiveStepsPolicy.decide(true, listOf(
-      LiveStepsPolicy.Transition(LiveStepsPolicy.WALKING, en), LiveStepsPolicy.Transition(LiveStepsPolicy.ON_BICYCLE, en))))
-    assertEquals(LiveStepsPolicy.Action.START, LiveStepsPolicy.decide(true, listOf(
-      LiveStepsPolicy.Transition(LiveStepsPolicy.STILL, en), LiveStepsPolicy.Transition(LiveStepsPolicy.WALKING, en),
-      LiveStepsPolicy.Transition(LiveStepsPolicy.WALKING, ex))))
-  }
 }

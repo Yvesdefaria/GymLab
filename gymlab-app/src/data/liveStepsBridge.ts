@@ -10,7 +10,7 @@ export interface LiveStepsStatus {
   permission: boolean
   sensor: boolean
   running: boolean
-  /** `transitions`: Play services rechazó la suscripción; `enable` deja enabled=false. */
+  /** `transitions`: error legado tolerado; el nativo ya no lo produce. */
   error: 'transitions' | null
 }
 
@@ -49,8 +49,9 @@ const getPlugin = (): GymLabLiveStepsPlugin => {
   return plugin
 }
 
-// Cualquier valor raro del nativo se normaliza a booleano; solo 'transitions' es un
-// error conocido (los demás no tienen estado de UI: no se inventa copia).
+// Cualquier valor raro del nativo se normaliza a booleano; 'transitions' se sigue
+// aceptando como error legado (el nativo ya no lo produce) y los demás se descartan
+// porque no tienen estado de UI: no se inventa copia.
 const toStatus = (raw: LiveStepsNativeResult | undefined | null): LiveStepsStatus => ({
   available: true,
   enabled: Boolean(raw?.enabled),

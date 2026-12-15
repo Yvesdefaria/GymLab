@@ -9,10 +9,9 @@ object LiveStepsRender {
     const val SCREEN_OFF_BATCH_LATENCY_US = 10_000_000L
     // Las muestras (hora, contador) se vuelcan a disco como mucho cada 30 s.
     const val SAMPLE_PERSIST_INTERVAL_MS = 30_000L
-    // La base de Health Connect se relee cada 5 min con la pantalla apagada; con la
+    // F135 (S4 siempre encendido): la base de Health Connect se relee solo con la
     // pantalla encendida, cada 60 s (Health Connect suma pasos de otros orígenes y
-    // escribe como mucho una vez por minuto).
-    const val BASE_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
+    // escribe como mucho una vez por minuto); apagada no hay timer de refresco.
     const val BASE_REFRESH_SCREEN_ON_INTERVAL_MS = 60 * 1000L
 
     data class RenderTotal(val total: Long, val provisional: Boolean)
@@ -30,13 +29,10 @@ object LiveStepsRender {
         lastPersistMs == null || nowMs - lastPersistMs >= SAMPLE_PERSIST_INTERVAL_MS
 
     fun baseRefreshIntervalMs(screenOn: Boolean): Long =
-        if (screenOn) BASE_REFRESH_SCREEN_ON_INTERVAL_MS else BASE_REFRESH_INTERVAL_MS
-
-    fun shouldRefreshBase(lastRefreshMs: Long?, nowMs: Long): Boolean =
-        shouldRefreshBase(lastRefreshMs, nowMs, screenOn = false)
+        if (screenOn) BASE_REFRESH_SCREEN_ON_INTERVAL_MS else 0L
 
     fun shouldRefreshBase(lastRefreshMs: Long?, nowMs: Long, screenOn: Boolean): Boolean =
-        lastRefreshMs == null || nowMs - lastRefreshMs >= baseRefreshIntervalMs(screenOn)
+        screenOn && (lastRefreshMs == null || nowMs - lastRefreshMs >= BASE_REFRESH_SCREEN_ON_INTERVAL_MS)
 
     // S3: una lectura de base iniciada antes de medianoche no se aplica al día nuevo;
     // el servicio la descarta y relanza la lectura.

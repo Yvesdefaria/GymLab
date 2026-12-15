@@ -1,7 +1,7 @@
 // F135.5 (S7): puente del widget en vivo. El plugin nativo solo existe en Android; en
 // web/iOS el puente responde "no disponible" sin tocar el plugin. El contrato nativo
-// resuelve siempre { enabled, permission, sensor, running } y agrega error:'transitions'
-// cuando Play services rechaza la suscripción (en ese caso enabled queda false).
+// resuelve siempre { enabled, permission, sensor, running }; error:'transitions' es un
+// error legado que el puente sigue aceptando por tolerancia (el nativo ya no lo produce).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -119,7 +119,7 @@ describe('estado normalizado', () => {
     })
   })
 
-  it('conserva error:transitions cuando Play services rechaza la suscripción', async () => {
+  it("tolera y conserva el error legado 'transitions' (el nativo ya no lo produce)", async () => {
     getStatusSpy.mockResolvedValue({ ...OFF, error: 'transitions' })
 
     await expect(getLiveStepsStatus()).resolves.toEqual({
@@ -183,7 +183,7 @@ describe('acciones', () => {
     expect(enableSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('enable con error de transiciones queda apagado', async () => {
+  it("enable tolera el error legado 'transitions' y queda apagado", async () => {
     enableSpy.mockResolvedValue({ ...OFF, error: 'transitions' })
 
     await expect(enableLiveSteps()).resolves.toMatchObject({

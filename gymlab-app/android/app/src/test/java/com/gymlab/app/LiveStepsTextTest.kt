@@ -35,12 +35,12 @@ class LiveStepsTextTest {
     fun canal_con_el_texto_aprobado() {
         assertEquals("Widget en vivo", LiveStepsText.channelName("es"))
         assertEquals(
-            "Aparece mientras caminas para actualizar el widget de pasos.",
+            "Mantiene el widget de pasos actualizado al momento.",
             LiveStepsText.channelDescription("es"),
         )
         assertEquals("Live widget", LiveStepsText.channelName("en"))
         assertEquals(
-            "Shows while you walk to keep the steps widget up to date.",
+            "Keeps the steps widget up to date in real time.",
             LiveStepsText.channelDescription("en"),
         )
     }

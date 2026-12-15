@@ -25,8 +25,8 @@ object LiveStepsText {
 
     fun channelDescription(lang: String): String =
         if (isEnglish(lang)) {
-            "Shows while you walk to keep the steps widget up to date."
+            "Keeps the steps widget up to date in real time."
         } else {
-            "Aparece mientras caminas para actualizar el widget de pasos."
+            "Mantiene el widget de pasos actualizado al momento."
         }
 }

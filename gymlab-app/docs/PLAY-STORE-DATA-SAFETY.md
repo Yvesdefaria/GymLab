@@ -5,7 +5,7 @@
 > no una versión futura.
 >
 > Build de referencia: **1.0.0 (versionCode 1)** + F135 (widget en vivo), Android, AAB y APK release firmados.
-> Última revisión: **2026-12-14** (F135.6: widget en vivo, podómetro y notificación).
+> Última revisión: **2026-12-15** (F135.6: widget en vivo siempre encendido mientras está activado).
 
 ---
 
@@ -27,7 +27,7 @@ Para el formulario de Data Safety, la consecuencia práctica es:
 | ¿Hay anuncios? | **No** en este build |
 | ¿Hay compras integradas? | **No** en este build |
 | ¿Se accede a salud? | **Sí**, solo pasos: Health Connect y, si se activa el «Widget en vivo», sensor de pasos del teléfono (todo local) |
-| ¿Se accede a actividad física? | **Sí**, permiso `ACTIVITY_RECOGNITION` opcional (apagado por defecto) para el podómetro en vivo (local) |
+| ¿Se accede a actividad física? | **Sí**, permiso `android.permission.ACTIVITY_RECOGNITION` opcional (apagado por defecto) para el podómetro en vivo (local) |
 | ¿Se accede a ubicación? | **No** (ver bloqueante de GPS más abajo) |
 
 **No seleccionar** en Data Safety: Health and fitness, Personal info, Photos, Files
@@ -94,26 +94,28 @@ En Health Connect la app **solo pide `READ_STEPS`** y el permiso de lectura en s
 `android/app/src/main/AndroidManifest.xml` elimina los 12 que no se usan con
 `tools:node="remove"`. El manifest fusionado solo tiene, en permisos de Health
 Connect, `READ_STEPS` + `READ_HEALTH_DATA_IN_BACKGROUND` (verificado el 2026-10-29);
-F135 suma `ACTIVITY_RECOGNITION`,
-`com.google.android.gms.permission.ACTIVITY_RECOGNITION` y
+F135 suma `android.permission.ACTIVITY_RECOGNITION` y
 `FOREGROUND_SERVICE_HEALTH` (más el servicio `LiveStepsService` tipo `health`).
 Ver 3.2.1, 5.2 y 7.1.
 
 ### 3.2.1 Podómetro en vivo (F135): actividad física solo en el dispositivo
 
 Además de Health Connect, el «Widget en vivo» (F135) lee el sensor de pasos del
-teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) y las transiciones de actividad
-(caminar/correr/quieto) con el permiso `ACTIVITY_RECOGNITION`:
+teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) con el permiso
+`android.permission.ACTIVITY_RECOGNITION`:
 
 - **Opt-in, apagado por defecto**: solo se activa desde **Ajustes › Permisos ›
   «Widget en vivo»**; al activarlo la app pide el permiso de actividad física del
-  sistema. Desactivarlo detiene el servicio y vuelve al refresco best-effort de
-  15–30 min.
-- **Servicio en primer plano**: `LiveStepsService` (tipo `health`) arranca y se
-  detiene con las transiciones de actividad (Play services) y corre **solo mientras
-  el usuario camina**; su notificación es «Pasos de hoy» (`6.240 pasos · 62 % de tu
-  meta · 250 kcal`) y tocarla abre `/pasos`. Con la pantalla encendida actualiza el
-  widget cada 1–2 s; con la pantalla apagada no dibuja.
+  sistema. Mientras está activado el servicio corre de forma continua; desactivarlo
+  lo detiene y vuelve al refresco best-effort de 15–30 min.
+- **Servicio en primer plano siempre encendido**: `LiveStepsService` (tipo `health`)
+  corre continuamente mientras «Widget en vivo» está activado, con su notificación
+  fija «Pasos de hoy» (`6.240 pasos · 62 % de tu meta · 250 kcal`, canal «Widget en
+  vivo»); tocarla abre `/pasos`. No usa transiciones de actividad ni servicios de
+  Play: lee el contador y el detector de pasos del teléfono en el dispositivo, con
+  la pantalla encendida actualiza el widget cada 1–2 s y con la pantalla apagada no
+  dibuja. Sobrevive a reinicios del teléfono y actualizaciones de la app; se detiene
+  al desactivarlo o con el reset de fábrica.
 - **Dónde vive**: `SharedPreferences` locales (`gymlab_live_steps` para el interruptor
   y el idioma; `gymlab_live_steps_samples` para las lecturas `(hora, contador)` del
   día). Los pasos del sensor nunca se guardan en Dexie: el total converge al de
@@ -121,12 +123,11 @@ teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) y las transiciones de act
 - **Sale del dispositivo**: **No**. No se transmite ni se comparte con terceros, no
   se usa para publicidad ni para crear perfiles. Es actividad física procesada solo
   en el dispositivo; Data Safety no lo declara como recolección.
-- **Permisos y dependencias**: `ACTIVITY_RECOGNITION` (Android y Play services),
+- **Permisos y dependencias**: `android.permission.ACTIVITY_RECOGNITION`,
   `FOREGROUND_SERVICE_HEALTH` y el `<service android:foregroundServiceType="health">`
-  en `android/app/src/main/AndroidManifest.xml`. Dependencia
-  `com.google.android.gms:play-services-location:21.4.0`
-  (`android/app/build.gradle:92`) para la API de transiciones; no agrega permisos
-  fusionados extra (verificado en el manifest fusionado). Ver 3.5 y 5.2.
+  en `android/app/src/main/AndroidManifest.xml`. El servicio no depende de Play
+  services ni de `play-services-location`: sin API de transiciones de actividad y
+  sin permiso `com.google.android.gms.permission.ACTIVITY_RECOGNITION`. Ver 3.5 y 5.2.
 - **Evidencia**: `android/app/src/main/java/com/gymlab/app/LiveStepsService.kt`,
   `LiveSteps.kt`, `LiveStepsSamples.kt`, `LiveStepsTotal.kt`.
 - **Play Console**: declaración del servicio en primer plano tipo `health` con uso
@@ -188,20 +189,19 @@ teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) y las transiciones de act
 |---|---|---|
 | `health.READ_STEPS` | Pasos | Salud (local) |
 | `health.READ_HEALTH_DATA_IN_BACKGROUND` | Widget de pasos | Salud (local) |
-| `ACTIVITY_RECOGNITION` (`android.permission` y `com.google.android.gms.permission`) | Podómetro en vivo: transiciones caminar/quieto y sensor de pasos (solo con opt-in) | Actividad física (local) |
-| `FOREGROUND_SERVICE_HEALTH` | Servicio en primer plano tipo `health` (`LiveStepsService`) mientras caminas | No |
+| `ACTIVITY_RECOGNITION` (`android.permission`) | Podómetro en vivo: sensor de pasos (solo con opt-in) | Actividad física (local) |
+| `FOREGROUND_SERVICE_HEALTH` | Servicio en primer plano tipo `health` (`LiveStepsService`) mientras «Widget en vivo» está activado | No |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Assets, telemetría | IP en las salidas |
 | `POST_NOTIFICATIONS` | Descanso, recordatorios y notificación «Pasos de hoy» | No |
 | `SCHEDULE_EXACT_ALARM` | Timers/recordatorios exactos | No |
-| `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE` | Widget/worker, servicio en vivo y re-suscripción a transiciones tras reinicio | No |
+| `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE` | Widget/worker y arranque del servicio en vivo tras reinicio o actualización | No |
 | `VIBRATE` | Feedback | No |
 
 > Verificado: el manifest fusionado tiene los dos permisos de salud de la tabla y los
-> tres nuevos de F135 (`ACTIVITY_RECOGNITION`,
-> `com.google.android.gms.permission.ACTIVITY_RECOGNITION`,
+> dos nuevos de F135 (`android.permission.ACTIVITY_RECOGNITION` y
 > `FOREGROUND_SERVICE_HEALTH`); la app elimina los 12 de Health Connect que no usa con
-> `tools:node="remove"`. `play-services-location:21.4.0` no agrega permisos fusionados
-> extra. El detalle y cómo re-verificar están en 5.2.
+> `tools:node="remove"`. El servicio no usa Play services ni `play-services-location`
+> (sin API de transiciones de actividad). El detalle y cómo re-verificar están en 5.2.
 
 **No hay** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `CAMERA`,
 `RECORD_AUDIO`, contactos, calendario ni SMS.
@@ -312,8 +312,7 @@ health.READ_NUTRITION
 
 Implementación: en `android/app/src/main/AndroidManifest.xml`, cada uno tiene
 `tools:node="remove"`, dejando solo, en permisos de Health Connect, `READ_STEPS` y
-`READ_HEALTH_DATA_IN_BACKGROUND` (F135 agrega aparte `ACTIVITY_RECOGNITION`,
-`com.google.android.gms.permission.ACTIVITY_RECOGNITION` y
+`READ_HEALTH_DATA_IN_BACKGROUND` (F135 agrega aparte `android.permission.ACTIVITY_RECOGNITION` y
 `FOREGROUND_SERVICE_HEALTH`):
 
 ```xml
@@ -337,21 +336,20 @@ F135 suma al manifest propio:
 
 ```xml
 <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-<uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
 <service android:name=".LiveStepsService"
     android:exported="false"
     android:foregroundServiceType="health" />
 ```
 
-y el manifest fusionado de debug del build (2026-12-14) contiene `READ_STEPS`,
-`READ_HEALTH_DATA_IN_BACKGROUND`, `ACTIVITY_RECOGNITION`,
-`com.google.android.gms.permission.ACTIVITY_RECOGNITION`,
+y el manifest fusionado de debug del build contiene `READ_STEPS`,
+`READ_HEALTH_DATA_IN_BACKGROUND`, `android.permission.ACTIVITY_RECOGNITION`,
 `FOREGROUND_SERVICE_HEALTH`, `FOREGROUND_SERVICE`, `POST_NOTIFICATIONS`,
 `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`, `INTERNET`,
 `ACCESS_NETWORK_STATE` y `VIBRATE`; no contiene ninguno de los 12 permisos de Health
-Connect eliminados, ni `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `CAMERA` o
-`RECORD_AUDIO`. `play-services-location:21.4.0` no agrega permisos fusionados extra.
+Connect eliminados, ni `com.google.android.gms.permission.ACTIVITY_RECOGNITION`, ni
+`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `CAMERA` o `RECORD_AUDIO`. El widget
+en vivo no depende de Play services ni de `play-services-location`.
 
 Si en el futuro se leen más tipos, hay que actualizar la declaración de Health Connect
 y el Data Safety **antes** de publicar.
@@ -366,7 +364,7 @@ y el Data Safety **antes** de publicar.
 | **In-app purchases** | **No**; no hay SDK de Billing en `package.json` |
 | **Target audience** | 14+ (la política dice 14+); no está diseñada para niños; no marcar Families |
 | **Health apps** | **Sí** (Health Connect, solo pasos; podómetro en vivo opcional con sensor del teléfono, local) |
-| **Foreground service (`health`)** | **Sí**: `LiveStepsService`, uso «step counter», solo mientras caminas y con opt-in en Ajustes › Permisos; borrador listo en `docs/play-fgs-health-declaration.md` — **lo envía el owner en Play Console** |
+| **Foreground service (`health`)** | **Sí**: `LiveStepsService`, uso «step counter», corre continuamente mientras «Widget en vivo» está activado y con opt-in en Ajustes › Permisos; borrador listo en `docs/play-fgs-health-declaration.md` — **lo envía el owner en Play Console** |
 | **Photo/video permissions** | Photo Picker / intent de cámara; no hay permiso `CAMERA`; acceso solo cuando el usuario elige una foto |
 | **Exact alarms** | `SCHEDULE_EXACT_ALARM` para timers/recordatorios; completar la declaración si Play la pide |
 | **Data deletion** | Reset de fábrica (incluye las lecturas del sensor de pasos en vivo y el total en vivo del widget) + desinstalación + correo |
@@ -381,8 +379,7 @@ y el Data Safety **antes** de publicar.
 **Corregido:** el manifest declara 13 tipos de lectura, pero la app los elimina con
 `tools:node="remove"` y solo pide pasos. Verificado en el manifest fusionado y en
 `dumpsys package`: en permisos de Health Connect, solo `READ_STEPS` +
-`READ_HEALTH_DATA_IN_BACKGROUND`; F135 suma `ACTIVITY_RECOGNITION`,
-`com.google.android.gms.permission.ACTIVITY_RECOGNITION` y
+`READ_HEALTH_DATA_IN_BACKGROUND`; F135 suma `android.permission.ACTIVITY_RECOGNITION` y
 `FOREGROUND_SERVICE_HEALTH`. Build
 `assembleDebug` y smoke nativo de 7 rutas OK.
 
@@ -449,7 +446,7 @@ Test: `cardio.test.ts` (web true; Android/iOS false).
 - [x] Completar Health apps declaration con la sección 5 — **falta cargarlo en Play Console**.
 - [x] Ads: No; IAP: No; Target audience: 14+ — **falta cargarlo en Play Console**.
 - [x] Documentación F135 actualizada (3.2.1, 3.5, 5.2 y `docs/play-fgs-health-declaration.md`).
-- [ ] Cargar la declaración de servicio en primer plano tipo `health` (uso «step counter», video del flujo) y `ACTIVITY_RECOGNITION` en Play Console — **lo envía el owner**.
+- [ ] Cargar la declaración de servicio en primer plano tipo `health` (uso «step counter», video del flujo) y `android.permission.ACTIVITY_RECOGNITION` en Play Console — **lo envía el owner**.
 - [ ] Actualizar la política in-app y la estática con la propuesta de 135.6 (pendiente de aprobación de copy).
 - [x] Firmar el AAB y el APK release; [ ] subir el AAB al track interno.
 - [ ] Revisar la vista previa de la ficha y probar el flujo de borrado.
@@ -467,12 +464,12 @@ Test: `cardio.test.ts` (web true; Android/iOS false).
 | `src/lib/telemetry.ts:88-113` | PostHog EU, sin grabación, Sentry sin trazas/replays |
 | `src/data/healthBridge.ts:82-123` | Solo `READ_STEPS` y `dataType: 'steps'` |
 | `src/data/stepsSync.ts:49-118` | Backfill/merge local de pasos |
-| `android/app/src/main/AndroidManifest.xml` | `tools:node="remove"` para 12 permisos; `allowBackup=false`; `dataExtractionRules`; `ACTIVITY_RECOGNITION` (2), `FOREGROUND_SERVICE_HEALTH` y `LiveStepsService` tipo `health` |
+| `android/app/src/main/AndroidManifest.xml` | `tools:node="remove"` para 12 permisos; `allowBackup=false`; `dataExtractionRules`; `android.permission.ACTIVITY_RECOGNITION`, `FOREGROUND_SERVICE_HEALTH` y `LiveStepsService` tipo `health`; sin permisos de Play services |
 | `android/app/src/main/res/xml/data_extraction_rules.xml` | Exclusión total de cloud-backup y device-transfer |
 | `android/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml` | `READ_STEPS` + background + permisos y servicio de F135; `allowBackup=false`; sin ubicación/cámara/micrófono |
 | `adb shell dumpsys package com.gymlab.app` | Solo 2 permisos de salud de Health Connect, ambos granted (2026-10-29) |
 | `android/app/src/main/java/com/gymlab/app/LiveStepsService.kt`, `LiveSteps.kt`, `LiveStepsSamples.kt` | Servicio tipo `health` y lecturas del sensor en SharedPreferences locales |
-| `android/app/build.gradle:92` | `play-services-location:21.4.0`; sin permisos fusionados extra |
+| `android/app/build.gradle` | Sin `play-services-location` para el widget en vivo (F135.6 retira la API de transiciones) |
 | `docs/play-fgs-health-declaration.md` | Borrador de declaración FGS (`health`, «step counter») y guion del video |
 | `src/i18n/locales/{es,en}/features.ts:517-525,556-561` | Política in-app a actualizar (propuesta 135.6; no editada) |
 | PostHog proyecto 316300 (MCP) | `anonymize_ips: true`, `autocapture_opt_out: true`, `session_recording_opt_in: false`, `capture_performance_opt_in: false`, `capture_console_log_opt_in: false`, `surveys_opt_in: false`, `heatmaps_opt_in: false` |

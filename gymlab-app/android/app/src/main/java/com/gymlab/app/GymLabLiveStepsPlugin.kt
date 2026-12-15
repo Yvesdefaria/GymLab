@@ -1,7 +1,6 @@
 package com.gymlab.app
 
 import android.Manifest
-import android.util.Log
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -10,13 +9,28 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 
-// F135.1: puente del widget en vivo para Ajustes (la fila llega en 135.5). Como
-// GymLabHealth, expone estado y acciones; la política de cuándo preguntar vive en la web.
+// F135.1 (S4 actualizada 2026-12-15): puente del widget en vivo para Ajustes (la fila
+// llega en 135.5). Mientras está activo, el servicio en primer plano corre siempre
+// (sin transiciones de actividad); como GymLabHealth, expone estado y acciones y la
+// política de cuándo preguntar vive en la web.
 @CapacitorPlugin(
     name = "GymLabLiveSteps",
     permissions = [Permission(alias = "activity", strings = [Manifest.permission.ACTIVITY_RECOGNITION])],
 )
 class GymLabLiveStepsPlugin : Plugin() {
+    // F135 (S4): al abrir la app en primer plano, si quedó activado y hay permiso y
+    // sensor, se asegura de que el servicio esté corriendo (tras un reinicio o si el
+    // sistema lo mató).
+    override fun load() {
+        super.load()
+        if (!LiveSteps.isEnabled(context) ||
+            !LiveSteps.hasPermission(context) ||
+            !LiveSteps.hasStepSensor(context) ||
+            LiveStepsService.running
+        ) return
+        LiveStepsService.start(context)
+    }
+
     @PluginMethod
     fun getStatus(call: PluginCall) {
         call.resolve(status())
@@ -36,8 +50,8 @@ class GymLabLiveStepsPlugin : Plugin() {
         call.resolve(status())
     }
 
-    // Activa solo con permiso y sensor; si Play services no acepta la suscripción,
-    // queda apagado y lo informa.
+    // Activar (desde la UI en primer plano) exige permiso y sensor; arranca el
+    // servicio en vivo, que queda siempre encendido hasta desactivarlo.
     @PluginMethod
     fun enable(call: PluginCall) {
         if (!LiveSteps.hasPermission(context) || !LiveSteps.hasStepSensor(context)) {
@@ -45,19 +59,15 @@ class GymLabLiveStepsPlugin : Plugin() {
             return
         }
         LiveSteps.setEnabled(context, true)
-        LiveSteps.subscribe(context)
-            .addOnSuccessListener { call.resolve(status()) }
-            .addOnFailureListener {
-                LiveSteps.setEnabled(context, false)
-                call.resolve(status().put("error", "transitions"))
-            }
+        LiveStepsService.start(context)
+        call.resolve(status())
     }
 
     @PluginMethod
     fun disable(call: PluginCall) {
         LiveSteps.setEnabled(context, false)
         LiveStepsService.stop(context)
-        LiveSteps.unsubscribe(context).addOnCompleteListener { call.resolve(status()) }
+        call.resolve(status().put("running", false))
     }
 
     // F135.4 (S5): la notificación y su canal siguen el idioma elegido en la app.
@@ -69,7 +79,7 @@ class GymLabLiveStepsPlugin : Plugin() {
     }
 
     // F135.5 (S7): reset de fábrica; deja el widget en vivo como recién instalado
-    // (servicio detenido, sin suscripción, prefs y total en vivo borrados).
+    // (servicio detenido, prefs y total en vivo borrados).
     @PluginMethod
     fun clearData(call: PluginCall) {
         LiveSteps.setEnabled(context, false)
@@ -77,13 +87,7 @@ class GymLabLiveStepsPlugin : Plugin() {
         LiveSteps.clear(context)
         LiveStepsSamples.clear(context)
         WidgetRender.clearLiveTotal(context)
-        val finish = { call.resolve(status().put("running", false)) }
-        try {
-            LiveSteps.unsubscribe(context).addOnCompleteListener { finish() }
-        } catch (error: Exception) {
-            Log.w(TAG, "No se pudo quitar la suscripción de transiciones", error)
-            finish()
-        }
+        call.resolve(status().put("running", false))
     }
 
     private fun status(): JSObject = JSObject()
@@ -91,8 +95,4 @@ class GymLabLiveStepsPlugin : Plugin() {
         .put("permission", LiveSteps.hasPermission(context))
         .put("sensor", LiveSteps.hasStepSensor(context))
         .put("running", LiveStepsService.running)
-
-    private companion object {
-        private const val TAG = "GymLabLiveSteps"
-    }
 }
