@@ -26,8 +26,10 @@ import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
@@ -36,9 +38,12 @@ import kotlinx.coroutines.launch
 // su notificación es la de S5.
 // F135.2: registra el contador y el detector de pasos (S3/S8), guarda las lecturas
 // (hora, contador) para 135.3 y expone el valor en vivo.
-// F135.4 (S3, S5, S6, S8): render del widget y de la notificación solo con la pantalla
-// encendida (instantáneo al encenderla y cada 1500 ms), base de Health Connect con
-// respaldo en el snapshot de hoy, y muestras volcadas cada 30 s / al destruir.
+// F135.4/135.8 (S3, S5, S6, S8, S9): render por eventos con throttle de 1–2 s solo con
+// la pantalla encendida; sensores solo encendidos (latencia 0); base de Health Connect
+// sin timer (al encender y con pasos nuevos cada >= 60 s); una escritura por render;
+// canal y builder de notificación cacheados; muestras en memoria (lectura única del
+// disco, volcado cada 30 s y al apagar/destruir); refresco de 15 min pausado mientras
+// corre el servicio.
 class LiveStepsService : Service(), SensorEventListener {
     private var sensorManager: SensorManager? = null
     private var counterRegistered = false
@@ -50,16 +55,28 @@ class LiveStepsService : Service(), SensorEventListener {
 
     private var screenOn = true
     private var screenReceiverRegistered = false
+    private var destroyed = false
     // F135.4 (S3): base efectiva (Health Connect o snapshot de hoy), muestras
-    // persistidas cargadas fuera del hilo principal y estado de render por día local.
+    // persistidas cargadas una sola vez fuera del hilo principal y estado de render.
     private var base: LiveBase? = null
     private var persistedSamples: List<LiveStepsSample> = emptyList()
+    private var samplesLoad: Deferred<List<LiveStepsSample>>? = null
+    private var samplesLoaded = false
     private var previousShown: Long? = null
     private var lastRendered: Long? = null
     private var lastDate: String? = null
     private var lastSamplePersistMs: Long? = null
     private var lastBaseRefreshAtMs: Long? = null
+    private var newSensorStepsSinceBaseRefresh = false
     private var baseRefreshing = false
+    private var baseRefreshPending = false
+    // F135.8 (S9): render por eventos (sin loop de polling) y builder de notificación
+    // cacheado; el canal se crea una vez por arranque y solo se actualiza por idioma.
+    private var lastRenderAtMs: Long? = null
+    private var renderScheduled = false
+    private var channelLang: String? = null
+    private var notificationBuilder: NotificationCompat.Builder? = null
+    private var notificationLang: String? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -72,29 +89,38 @@ class LiveStepsService : Service(), SensorEventListener {
 
     private val renderRunnable = object : Runnable {
         override fun run() {
+            renderScheduled = false
             if (!running || !screenOn) return
             renderTick()
-            if (running && screenOn) {
-                mainHandler.postDelayed(this, LiveStepsRender.renderIntervalMs(true))
-            }
-        }
-    }
-
-    private val baseRefreshRunnable = object : Runnable {
-        override fun run() {
-            if (!running) return
-            val now = System.currentTimeMillis()
-            if (LiveStepsRender.shouldRefreshBase(lastBaseRefreshAtMs, now, screenOn)) {
-                refreshBase()
-            }
-            scheduleNextBaseRefresh()
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         sensorState = LiveStepsSensorState()
         screenOn = isInteractive()
+        ensureChannelOnce(LiveSteps.language(this))
+        // F135.8 (S9): las muestras se leen del disco una única vez al arrancar el
+        // servicio, siempre en IO (nunca en el hilo principal).
+        val load = baseScope.async {
+            try {
+                LiveStepsSamples.load(applicationContext)
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudieron leer las muestras", error)
+                emptyList()
+            }
+        }
+        samplesLoad = load
+        baseScope.launch {
+            val loaded = load.await()
+            mainHandler.post {
+                if (!destroyed && !samplesLoaded) {
+                    persistedSamples = loaded
+                    samplesLoaded = true
+                }
+            }
+        }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -111,7 +137,7 @@ class LiveStepsService : Service(), SensorEventListener {
         // arrancado con startForegroundService() no llama a startForeground() a
         // tiempo (por ejemplo si llega stopService() antes de este callback).
         try {
-            val notification = buildNotification(this)
+            val notification = currentNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
             } else {
@@ -133,27 +159,36 @@ class LiveStepsService : Service(), SensorEventListener {
         val wasScreenOn = screenOn
         running = true
         screenOn = isInteractive()
-        if (!startSensors()) {
+        if (!LiveSteps.hasStepSensor(this)) {
             // Sin TYPE_STEP_COUNTER no hay podómetro (el plugin ya impide activarlo
             // sin sensor): el servicio se apaga y queda el refresco best-effort.
             stopForegroundAndSelf()
             return START_NOT_STICKY
         }
         if (wasRunning) {
-            if (wasScreenOn != screenOn) reregisterSensors()
-        } else {
-            lastDate = WidgetRender.todayLocalDate()
-            previousShown = WidgetRender.liveStepsToday(this)?.toLong()
-            lastRendered = null
-            base = null
-            lastSamplePersistMs = null
-            // F135 (S4): la base de Health Connect solo se refresca con pantalla
-            // encendida; apagada no hay timer ni lectura.
-            if (screenOn) {
-                refreshBase()
-                scheduleNextBaseRefresh()
-                startRenderLoop()
-            }
+            // Arranque repetido con el servicio ya corriendo: solo ajusta si la
+            // pantalla cambió y el receptor no lo vio (el resto sigue igual).
+            if (wasScreenOn != screenOn) onScreenChanged(screenOn)
+            return START_STICKY
+        }
+        lastDate = WidgetRender.todayLocalDate()
+        previousShown = WidgetRender.liveStepsToday(this)?.toLong()
+        lastRendered = null
+        base = null
+        lastSamplePersistMs = null
+        lastRenderAtMs = null
+        lastBaseRefreshAtMs = null
+        newSensorStepsSinceBaseRefresh = false
+        baseRefreshPending = false
+        // F135.8 (S9): mientras corre el servicio en vivo no hace falta el refresco
+        // periódico de 15 min; se re-agenda (KEEP) al destruir el servicio.
+        pausePeriodicSync()
+        if (LiveStepsRender.shouldRegisterSensors(screenOn)) {
+            if (!registerSensorsWithRetryOrStop()) return START_NOT_STICKY
+            // F135.4/135.8 (S8): render inmediato al arrancar/encender y lectura de la
+            // base de Health Connect al instante, sin timer.
+            requestRender(immediate = true)
+            refreshBase()
         }
         return START_STICKY
     }
@@ -164,37 +199,31 @@ class LiveStepsService : Service(), SensorEventListener {
     }
 
     // F135.2: contador y detector con SENSOR_DELAY_NORMAL; el detector es opcional
-    // (sin él se sigue solo con el contador). F135.4 (S8): con pantalla apagada se
-    // re-registra con lote de hardware (~10 s) y con 0 cuando está encendida.
-    private fun startSensors(): Boolean {
-        if (counterRegistered) return true
-        return registerSensors()
-    }
-
-    private fun registerSensors(latencyUsOverride: Int? = null): Boolean {
+    // (sin él se sigue solo con el contador). F135.8 (S9): solo con la pantalla
+    // encendida se registran los sensores, sin lote (latencyUs = 0).
+    private fun registerSensors(): Boolean {
         val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
         val counter = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return false
         stopSensors()
-        val latencyUs = latencyUsOverride ?: LiveStepsRender.sensorBatchLatencyUs(screenOn).toInt()
-        if (!manager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL, latencyUs)) return false
+        if (!manager.registerListener(this, counter, SensorManager.SENSOR_DELAY_NORMAL, 0)) return false
         sensorManager = manager
         counterRegistered = true
         val detector = manager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
         if (detector != null) {
-            detectorRegistered = manager.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL, latencyUs)
+            detectorRegistered = manager.registerListener(this, detector, SensorManager.SENSOR_DELAY_NORMAL, 0)
         }
         return true
     }
 
-    // F135.4 (S8): si el re-registro por cambio de pantalla falla, se reintenta una vez
-    // sin lote; si tampoco se puede, el servicio se apaga (queda el best-effort).
-    private fun reregisterSensors() {
-        if (!counterRegistered && !detectorRegistered) return
-        if (registerSensors()) return
-        Log.w(TAG, "No se pudieron re-registrar los sensores; reintento sin lote")
-        if (registerSensors(latencyUsOverride = 0)) return
-        Log.w(TAG, "No se pudieron re-registrar los sensores; se detiene el servicio")
+    // F135.4 (S8): si el registro por cambio de pantalla falla, se reintenta una vez;
+    // si tampoco se puede, el servicio se apaga (queda el best-effort).
+    private fun registerSensorsWithRetryOrStop(): Boolean {
+        if (registerSensors()) return true
+        Log.w(TAG, "No se pudieron registrar los sensores; reintento")
+        if (registerSensors()) return true
+        Log.w(TAG, "No se pudieron registrar los sensores; se detiene el servicio")
         stopForegroundAndSelf()
+        return false
     }
 
     private fun isInteractive(): Boolean {
@@ -202,65 +231,77 @@ class LiveStepsService : Service(), SensorEventListener {
         return power?.isInteractive ?: true
     }
 
-    // F135.4 (S8): la pantalla manda sobre el render, el lote del sensor y la base
-    // de Health Connect (solo se refresca encendida).
+    // F135.4/135.8 (S8, S9): la pantalla manda sobre los sensores, el render y la base
+    // de Health Connect. Apagada se desregistran ambos sensores y se vuelcan las
+    // muestras una vez, sin timers ni lecturas; encendida se registran con latencia 0,
+    // se refresca la base al instante y se redibuja al instante.
     private fun onScreenChanged(on: Boolean) {
         screenOn = on
         if (!running) return
         if (on) {
-            reregisterSensors()
+            newSensorStepsSinceBaseRefresh = false
+            if (!registerSensorsWithRetryOrStop()) return
+            requestRender(immediate = true)
             refreshBase()
-            scheduleNextBaseRefresh()
-            startRenderLoop()
         } else {
             stopRenderLoop()
-            scheduleNextBaseRefresh()
-            reregisterSensors()
+            stopSensors()
+            lastBaseRefreshAtMs = null
+            newSensorStepsSinceBaseRefresh = false
+            baseRefreshPending = false
+            // F135.8 (S9): un único volcado al apagar la pantalla; después no corre
+            // ningún timer ni sensor hasta encenderla.
+            persistSamplesNow()
         }
     }
 
-    private fun startRenderLoop() {
-        mainHandler.removeCallbacks(renderRunnable)
+    // F135.8 (S9): un evento de sensor agenda como mucho un render cada 1500 ms; el
+    // encendido de pantalla y una base nueva piden render inmediato (una sola vez).
+    private fun requestRender(immediate: Boolean) {
         if (!running || !screenOn) return
-        mainHandler.post(renderRunnable)
+        if (immediate) {
+            mainHandler.removeCallbacks(renderRunnable)
+            renderScheduled = false
+        } else if (renderScheduled) {
+            return
+        }
+        val delay = if (immediate) {
+            0L
+        } else {
+            val computed = LiveStepsRender.sensorRenderDelayMs(screenOn, lastRenderAtMs, System.currentTimeMillis())
+            if (computed < 0L) return
+            computed
+        }
+        renderScheduled = true
+        mainHandler.postDelayed(renderRunnable, delay)
     }
 
     private fun stopRenderLoop() {
         mainHandler.removeCallbacks(renderRunnable)
-    }
-
-    // F135 (S4): sin pantalla encendida no se agenda ningún timer de base; al
-    // encenderla se refresca al instante y luego cada 60 s.
-    private fun scheduleNextBaseRefresh() {
-        mainHandler.removeCallbacks(baseRefreshRunnable)
-        val interval = LiveStepsRender.baseRefreshIntervalMs(screenOn)
-        if (interval <= 0L) return
-        val now = System.currentTimeMillis()
-        val last = lastBaseRefreshAtMs
-        val delay = if (last == null) {
-            0L
-        } else {
-            (last + interval - now).coerceAtLeast(0L)
-        }
-        mainHandler.postDelayed(baseRefreshRunnable, delay)
+        renderScheduled = false
     }
 
     // F135.4 (S3): la base se lee siempre en IO (nunca en el hilo principal); si
     // Health Connect no responde, se usa el snapshot de hoy y su updatedAt.
+    // F135.8 (S9): sin timer; si llega un pedido mientras hay una lectura en curso,
+    // se relanza una nueva al terminar (por ejemplo al encender la pantalla).
     private fun refreshBase() {
+        if (!running) return
+        if (baseRefreshing) {
+            baseRefreshPending = true
+            return
+        }
+        baseRefreshing = true
+        baseRefreshPending = false
         val now = System.currentTimeMillis()
         lastBaseRefreshAtMs = now
-        if (baseRefreshing) return
-        baseRefreshing = true
+        newSensorStepsSinceBaseRefresh = false
         val requestedDay = WidgetRender.localDateOf(Date(now))
         baseScope.launch {
             val app = applicationContext
-            val persisted: List<LiveStepsSample> = try {
-                LiveStepsSamples.load(app)
-            } catch (error: Exception) {
-                Log.w(TAG, "No se pudieron leer las muestras", error)
-                emptyList()
-            }
+            // La lectura única del disco ya está lanzada al arrancar: se espera acá
+            // para aplicar muestras y base juntas cuando el servicio recién arranca.
+            val loadedFromDisk = samplesLoad?.await()
             val healthBase = try {
                 HealthStepsReader.readTodayLiveBase(app, now)
             } catch (error: Exception) {
@@ -285,14 +326,29 @@ class LiveStepsService : Service(), SensorEventListener {
                     refreshBase()
                     return@post
                 }
-                persistedSamples = persisted
+                if (!samplesLoaded && loadedFromDisk != null) {
+                    persistedSamples = loadedFromDisk
+                    samplesLoaded = true
+                }
+                val previousBase = base
                 base = resolved
                 baseRefreshing = false
+                // F135.8 (S9): solo se redibuja si la base nueva cambió el valor; el
+                // gate de decideWrite evita escrituras repetidas.
+                if (LiveStepsRender.shouldRenderOnBaseChange(previousBase, resolved)) {
+                    requestRender(immediate = true)
+                }
+                if (baseRefreshPending && screenOn) {
+                    baseRefreshPending = false
+                    refreshBase()
+                } else {
+                    baseRefreshPending = false
+                }
             }
         }
     }
 
-    // F135.4 (S3, S8): un tick como máximo escribe el widget y actualiza la
+    // F135.4/135.7 (S3, S8): un render como máximo escribe el widget y actualiza la
     // notificación; nada con pantalla apagada, nada provisional ni en 0.
     private fun renderTick() {
         if (!running) return
@@ -300,6 +356,8 @@ class LiveStepsService : Service(), SensorEventListener {
             if (screenOn) onScreenChanged(false)
             return
         }
+        val now = System.currentTimeMillis()
+        lastRenderAtMs = now
         val today = WidgetRender.todayLocalDate()
         if (lastDate != today) {
             // Cruce de medianoche local: previousShown y base se reinician; el total de
@@ -308,8 +366,8 @@ class LiveStepsService : Service(), SensorEventListener {
             previousShown = null
             lastRendered = null
             base = null
+            newSensorStepsSinceBaseRefresh = false
             refreshBase()
-            scheduleNextBaseRefresh()
         }
         val state = sensorState ?: return
         val samples = persistedSamples + state.samples
@@ -325,51 +383,69 @@ class LiveStepsService : Service(), SensorEventListener {
         )
         if (!decision.render) return
         val writtenSteps = decision.written.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        WidgetRender.recordLiveTotal(this, writtenSteps, today)
-        WidgetRender.saveSteps(this, writtenSteps, today)
+        // F135.8 (S9): una sola edición/apply de SharedPreferences por render (total en
+        // vivo + snapshot con guarda de día, meta y zancada intactas).
+        WidgetRender.recordLiveRender(this, writtenSteps, today)
         WidgetRender.refreshAll(this)
         val written = writtenSteps.toLong()
         previousShown = written
         lastRendered = written
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        manager?.notify(NOTIFICATION_ID, buildNotification(this))
+        notifyCurrentNotification()
     }
 
     // F135.2: el detector adelanta un paso (S8) y el contador lo confirma; las
     // muestras viven en memoria y se vuelcan a disco como mucho cada 30 s (F135.4).
+    // F135.8 (S9): además de agendar el render por evento, cada paso nuevo puede
+    // disparar la relectura de la base si pasaron >= 60 s (sin timer).
     override fun onSensorChanged(event: SensorEvent?) {
         val sensor = event?.sensor ?: return
+        if (!running || !LiveStepsRender.shouldRegisterSensors(screenOn)) return
         val now = System.currentTimeMillis()
+        var newStep = false
         when (sensor.type) {
             Sensor.TYPE_STEP_COUNTER -> {
                 val value = event.values[0].toLong()
                 val state = sensorState ?: return
                 if (state.onCounter(now, value)) {
                     maybePersistSamples(now)
+                    newStep = true
                 }
             }
             Sensor.TYPE_STEP_DETECTOR -> {
-                sensorState?.onDetector(now)
+                val state = sensorState ?: return
+                state.onDetector(now)
+                newStep = true
             }
         }
+        if (!newStep) return
+        newSensorStepsSinceBaseRefresh = true
+        if (LiveStepsRender.shouldRefreshBase(screenOn, lastBaseRefreshAtMs, newSensorStepsSinceBaseRefresh, now)) {
+            refreshBase()
+        }
+        requestRender(immediate = false)
     }
 
     private fun maybePersistSamples(nowMs: Long) {
         if (!LiveStepsRender.shouldPersistSamples(lastSamplePersistMs, nowMs)) return
-        lastSamplePersistMs = nowMs
-        persistSamplesAsync()
+        persistSamplesNow(nowMs)
     }
 
-    // F135.4 (S3): parsear y guardar SharedPreferences fuera del hilo principal.
-    private fun persistSamplesAsync() {
-        val samples = sensorState?.samples.orEmpty()
-        if (samples.isEmpty()) return
+    // F135.8 (S3, S9): las muestras se guardan desde memoria (sin releer/parsear el
+    // archivo en cada volcado) y siempre fuera del hilo principal.
+    private fun persistSamplesNow(nowMs: Long = System.currentTimeMillis()) {
+        val session = sensorState?.samples.orEmpty()
+        if (session.isEmpty()) return
         val app = applicationContext
-        val now = System.currentTimeMillis()
+        val loaded = samplesLoaded
+        val all = if (loaded) persistedSamples + session else session
         try {
             sampleExecutor.execute {
                 try {
-                    LiveStepsSamples.record(app, samples, now)
+                    if (loaded) {
+                        LiveStepsSamples.savePrepared(app, all, nowMs)
+                    } else {
+                        LiveStepsSamples.record(app, session, nowMs)
+                    }
                 } catch (error: Exception) {
                     Log.w(TAG, "No se pudieron guardar las muestras", error)
                 }
@@ -377,6 +453,7 @@ class LiveStepsService : Service(), SensorEventListener {
         } catch (error: Exception) {
             Log.w(TAG, "No se pudo encolar el guardado de muestras", error)
         }
+        lastSamplePersistMs = nowMs
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -391,11 +468,77 @@ class LiveStepsService : Service(), SensorEventListener {
         detectorRegistered = false
     }
 
+    // F135.8 (S9): canal creado una vez por arranque del servicio (y actualizado solo
+    // cuando cambia el idioma, vía refreshLanguage/onLanguageChanged).
+    private fun ensureChannelOnce(lang: String) {
+        if (!LiveStepsRender.channelNeedsUpdate(channelLang, lang)) return
+        ensureChannel(this, lang)
+        channelLang = lang
+    }
+
+    // F135.8 (S9): builder cacheado; solo se rearma si cambió el idioma. El texto con
+    // pasos/meta se actualiza en cada render sin recrear el builder ni el canal.
+    private fun currentNotification(): Notification {
+        val lang = LiveSteps.language(this)
+        var builder = notificationBuilder
+        if (builder == null || LiveStepsRender.notificationNeedsRebuild(notificationLang, lang)) {
+            builder = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_steps)
+                .setContentTitle(LiveStepsText.title(lang))
+                .setContentIntent(WidgetRender.openAppIntent(this))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            notificationBuilder = builder
+            notificationLang = lang
+        }
+        val values = WidgetRender.currentValues(this)
+        builder.setContentText(LiveStepsText.body(lang, values.steps, values.goal))
+        return builder.build()
+    }
+
+    private fun notifyCurrentNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.notify(NOTIFICATION_ID, currentNotification())
+    }
+
+    private fun onLanguageChanged(lang: String) {
+        ensureChannelOnce(lang)
+        notificationBuilder = null
+        notificationLang = null
+        if (!running) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.notify(NOTIFICATION_ID, currentNotification())
+    }
+
+    private fun pausePeriodicSync() {
+        try {
+            WidgetSyncScheduler.pausePeriodic(this)
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo pausar el refresco periódico", error)
+        }
+    }
+
+    private fun resumePeriodicSync() {
+        try {
+            WidgetSyncScheduler.schedulePeriodic(applicationContext)
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo re-agendar el refresco periódico", error)
+        }
+    }
+
     override fun onDestroy() {
+        destroyed = true
         running = false
-        mainHandler.removeCallbacks(renderRunnable)
-        mainHandler.removeCallbacks(baseRefreshRunnable)
+        // F135.8 (S9): al parar el servicio (o desactivar el widget en vivo) vuelve el
+        // refresco de 15 min de F84d, con la misma política KEEP que antes.
+        resumePeriodicSync()
+        stopRenderLoop()
         baseScope.cancel()
+        if (instance === this) instance = null
         if (screenReceiverRegistered) {
             try {
                 unregisterReceiver(screenReceiver)
@@ -408,6 +551,8 @@ class LiveStepsService : Service(), SensorEventListener {
         val discardSamples = discardSamplesOnDestroy
         discardSamplesOnDestroy = false
         val samples = sensorState?.samples.orEmpty()
+        val loaded = samplesLoaded
+        val all = if (loaded) persistedSamples + samples else null
         sensorState = null
         if (discardSamples) {
             try {
@@ -428,7 +573,11 @@ class LiveStepsService : Service(), SensorEventListener {
                     val app = applicationContext
                     val future = sampleExecutor.submit {
                         try {
-                            LiveStepsSamples.record(app, samples, System.currentTimeMillis())
+                            if (all != null) {
+                                LiveStepsSamples.savePrepared(app, all, System.currentTimeMillis())
+                            } else {
+                                LiveStepsSamples.record(app, samples, System.currentTimeMillis())
+                            }
                         } catch (error: Exception) {
                             Log.w(TAG, "No se pudieron volcar las muestras", error)
                         }
@@ -454,6 +603,9 @@ class LiveStepsService : Service(), SensorEventListener {
         @Volatile
         var running = false
             private set
+
+        @Volatile
+        private var instance: LiveStepsService? = null
 
         @Volatile
         private var sensorState: LiveStepsSensorState? = null
@@ -518,33 +670,18 @@ class LiveStepsService : Service(), SensorEventListener {
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
 
-        // F135.4 (S5): el idioma cambió en la app; se actualiza el canal y, si el
-        // servicio está corriendo, su notificación (mismo id/canal, onlyAlertOnce).
+        // F135.4/135.8 (S5, S9): el idioma cambió en la app; se actualiza el canal una
+        // vez y, si el servicio está corriendo, su notificación (mismo id/canal,
+        // onlyAlertOnce). Sin servicio, el canal queda listo para el próximo arranque.
         fun refreshLanguage(context: Context) {
             val app = context.applicationContext
             val lang = LiveSteps.language(app)
+            val service = instance
+            if (service != null) {
+                service.onLanguageChanged(lang)
+                return
+            }
             ensureChannel(app, lang)
-            if (!running) return
-            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            manager.notify(NOTIFICATION_ID, buildNotification(app))
-        }
-
-        fun buildNotification(context: Context): Notification {
-            val lang = LiveSteps.language(context)
-            ensureChannel(context, lang)
-            val values = WidgetRender.currentValues(context)
-            return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_steps)
-                .setContentTitle(LiveStepsText.title(lang))
-                .setContentText(LiveStepsText.body(lang, values.steps, values.goal))
-                .setContentIntent(WidgetRender.openAppIntent(context))
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setSilent(true)
-                .setShowWhen(false)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .build()
         }
     }
 }

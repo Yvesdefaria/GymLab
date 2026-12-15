@@ -55,6 +55,20 @@ object LiveStepsSamples {
         return prepared
     }
 
+    // F135.8 (S3, S9): las muestras viven en memoria en el servicio (se leen del disco
+    // una sola vez al arrancar); cada volcado prepara y guarda sin volver a leer ni
+    // parsear el archivo.
+    fun savePrepared(
+        context: Context,
+        samples: List<LiveStepsSample>,
+        nowMs: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<LiveStepsSample> {
+        val prepared = prepare(samples, nowMs, zone)
+        save(context, prepared)
+        return prepared
+    }
+
     fun prepare(
         samples: List<LiveStepsSample>,
         nowMs: Long,

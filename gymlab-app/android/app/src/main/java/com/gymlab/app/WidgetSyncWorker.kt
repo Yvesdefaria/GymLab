@@ -9,6 +9,12 @@ import androidx.work.WorkerParameters
 class WidgetSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
+        // F135.8 (S9): con el servicio en vivo corriendo el widget ya se actualiza al
+        // instante; el worker periódico/inmediato no hace trabajo (cinturón y tiradores
+        // además de la cancelación del planificador). Al detenerlo, vuelve a ejecutar.
+        if (WidgetSyncScheduler.shouldSkipPeriodicSync(LiveStepsService.isRunning())) {
+            return Result.success()
+        }
         return try {
             // Override de E2E (solo debug): el emulador no tiene fuente de pasos.
             val steps = WidgetRender.debugStepsOverride(context)

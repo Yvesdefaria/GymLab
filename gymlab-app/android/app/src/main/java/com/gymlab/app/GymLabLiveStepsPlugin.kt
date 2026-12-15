@@ -10,9 +10,9 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 
 // F135.1 (S4 actualizada 2026-12-15): puente del widget en vivo para Ajustes (la fila
-// llega en 135.5). Mientras está activo, el servicio en primer plano corre siempre
-// (sin transiciones de actividad); como GymLabHealth, expone estado y acciones y la
-// política de cuándo preguntar vive en la web.
+// llega en 135.5). Mientras está activo, el servicio en primer plano corre siempre;
+// como GymLabHealth, expone estado y acciones y la política de cuándo preguntar vive
+// en la web.
 @CapacitorPlugin(
     name = "GymLabLiveSteps",
     permissions = [Permission(alias = "activity", strings = [Manifest.permission.ACTIVITY_RECOGNITION])],
@@ -67,6 +67,8 @@ class GymLabLiveStepsPlugin : Plugin() {
     fun disable(call: PluginCall) {
         LiveSteps.setEnabled(context, false)
         LiveStepsService.stop(context)
+        // F135.8 (S9): al desactivar se re-agenda el refresco de 15 min (KEEP) como en F84d.
+        WidgetSyncScheduler.schedulePeriodic(context)
         call.resolve(status().put("running", false))
     }
 
@@ -87,6 +89,8 @@ class GymLabLiveStepsPlugin : Plugin() {
         LiveSteps.clear(context)
         LiveStepsSamples.clear(context)
         WidgetRender.clearLiveTotal(context)
+        // F135.8 (S9): con el widget en vivo desactivado queda el refresco de F84d (KEEP).
+        WidgetSyncScheduler.schedulePeriodic(context)
         call.resolve(status().put("running", false))
     }
 

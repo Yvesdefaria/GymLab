@@ -35,8 +35,10 @@ class F135VerifierProbeTest {
         assertFalse(LiveStepsRender.shouldRender(true, 0L, false, null))
         assertFalse(LiveStepsRender.shouldRender(true, 777L, true, null))
         assertFalse(LiveStepsRender.shouldRender(false, 950L, false, null))
-        assertEquals(1500L, LiveStepsRender.renderIntervalMs(true))
-        assertEquals(0L, LiveStepsRender.sensorBatchLatencyUs(true))
-        assertTrue(LiveStepsRender.sensorBatchLatencyUs(false) > 0L)
+        assertEquals(1500L, LiveStepsRender.RENDER_INTERVAL_MS)
+        assertEquals(0L, LiveStepsRender.sensorRenderDelayMs(true, null, 1_000L))
+        assertEquals(-1L, LiveStepsRender.sensorRenderDelayMs(false, null, 1_000L))
+        assertTrue(LiveStepsRender.shouldRegisterSensors(true))
+        assertFalse(LiveStepsRender.shouldRegisterSensors(false))
     }
 }

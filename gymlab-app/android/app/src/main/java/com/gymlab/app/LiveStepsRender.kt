@@ -1,17 +1,17 @@
 package com.gymlab.app
 
-// F135.4 (S3, S5, S6, S8): decisiones puras del render en vivo del widget y de la
-// notificación. Sin imports de Android, testeadas en JVM (LiveStepsRenderTest).
+// F135.4/135.8 (S3, S5, S6, S8, S9): decisiones puras del render en vivo del widget y
+// de la notificación. Sin imports de Android, testeadas en JVM (LiveStepsRenderTest,
+// F135OptimizationTest).
 object LiveStepsRender {
-    // S8: con la pantalla encendida se redibuja cada 1–2 s (1500 ms); apagada, nada.
+    // F135.8 (S8): render por eventos con throttle de 1500 ms; la cadencia visible
+    // sigue siendo de 1–2 s mientras se camina (sin polling cuando no llegan pasos).
     const val RENDER_INTERVAL_MS = 1500L
-    // Pantalla apagada: lote de hardware de ~10 s para no despertar al teléfono.
-    const val SCREEN_OFF_BATCH_LATENCY_US = 10_000_000L
     // Las muestras (hora, contador) se vuelcan a disco como mucho cada 30 s.
     const val SAMPLE_PERSIST_INTERVAL_MS = 30_000L
-    // F135 (S4 siempre encendido): la base de Health Connect se relee solo con la
-    // pantalla encendida, cada 60 s (Health Connect suma pasos de otros orígenes y
-    // escribe como mucho una vez por minuto); apagada no hay timer de refresco.
+    // F135 (S4 siempre encendido) + F135.8: la base de Health Connect se relee al
+    // encender la pantalla y luego solo con pasos nuevos y >= 60 s; apagada o en
+    // reposo no hay timer.
     const val BASE_REFRESH_SCREEN_ON_INTERVAL_MS = 60 * 1000L
 
     data class RenderTotal(val total: Long, val provisional: Boolean)
@@ -19,20 +19,51 @@ object LiveStepsRender {
     // S3: valor que se escribe (con el piso del snapshot de hoy) y si toca renderizar.
     data class RenderWrite(val written: Long, val render: Boolean)
 
-    fun renderIntervalMs(screenOn: Boolean): Long =
-        if (screenOn) RENDER_INTERVAL_MS else 0L
+    // F135.8 (S9): con la pantalla apagada no se registra ningún sensor (ni lote);
+    // Health Connect sigue contando y al encender se relee la base.
+    fun shouldRegisterSensors(screenOn: Boolean): Boolean = screenOn
 
-    fun sensorBatchLatencyUs(screenOn: Boolean): Long =
-        if (screenOn) 0L else SCREEN_OFF_BATCH_LATENCY_US
+    // F135.8 (S9): demora hasta el próximo render por evento: -1 = no agendar (pantalla
+    // apagada), 0 = ya toca, >0 = ms restantes para respetar el throttle de 1500 ms.
+    fun sensorRenderDelayMs(screenOn: Boolean, lastRenderAtMs: Long?, nowMs: Long): Long {
+        if (!screenOn) return -1L
+        if (lastRenderAtMs == null) return 0L
+        val elapsed = (nowMs - lastRenderAtMs).coerceAtLeast(0L)
+        return if (elapsed >= RENDER_INTERVAL_MS) 0L else RENDER_INTERVAL_MS - elapsed
+    }
 
     fun shouldPersistSamples(lastPersistMs: Long?, nowMs: Long): Boolean =
         lastPersistMs == null || nowMs - lastPersistMs >= SAMPLE_PERSIST_INTERVAL_MS
 
-    fun baseRefreshIntervalMs(screenOn: Boolean): Long =
-        if (screenOn) BASE_REFRESH_SCREEN_ON_INTERVAL_MS else 0L
+    // F135.8 (S9): sin timer de base; al encender (lastRefreshMs = null) se lee al
+    // instante y después solo si llegaron pasos nuevos desde la última lectura y
+    // pasaron >= 60 s. En reposo no se despierta el teléfono.
+    fun shouldRefreshBase(
+        screenOn: Boolean,
+        lastRefreshMs: Long?,
+        newStepsSinceRefresh: Boolean,
+        nowMs: Long,
+    ): Boolean {
+        if (!screenOn) return false
+        if (lastRefreshMs == null) return true
+        if (!newStepsSinceRefresh) return false
+        return nowMs - lastRefreshMs >= BASE_REFRESH_SCREEN_ON_INTERVAL_MS
+    }
 
-    fun shouldRefreshBase(lastRefreshMs: Long?, nowMs: Long, screenOn: Boolean): Boolean =
-        screenOn && (lastRefreshMs == null || nowMs - lastRefreshMs >= BASE_REFRESH_SCREEN_ON_INTERVAL_MS)
+    // F135.8 (S9): una relectura de base solo pide redibujar si la base cambió; el
+    // gate final de escritura sigue en decideWrite.
+    fun shouldRenderOnBaseChange(previous: LiveBase?, current: LiveBase?): Boolean =
+        previous != current
+
+    // F135.8 (S9): el canal se crea una vez por arranque del servicio y solo se
+    // actualiza si cambió el idioma.
+    fun channelNeedsUpdate(createdForLang: String?, lang: String): Boolean =
+        createdForLang != lang
+
+    // F135.8 (S9): el builder cacheado de la notificación solo se rearma si cambió el
+    // idioma; el texto (pasos/meta) se actualiza en cada render.
+    fun notificationNeedsRebuild(cachedLang: String?, lang: String): Boolean =
+        cachedLang != lang
 
     // S3: una lectura de base iniciada antes de medianoche no se aplica al día nuevo;
     // el servicio la descarta y relanza la lectura.
@@ -55,8 +86,8 @@ object LiveStepsRender {
     // (incluido null) queda en español.
     fun normalizeLanguage(raw: String?): String = if (raw == "en") "en" else "es"
 
-    // S8: un tick solo escribe con pantalla encendida, total no provisional, distinto
-    // de 0 y distinto del último valor renderizado (un solo refresh por tick).
+    // S8: un render solo escribe con pantalla encendida, total no provisional, distinto
+    // de 0 y distinto del último valor renderizado (un solo refresh por render).
     fun shouldRender(
         screenOn: Boolean,
         total: Long,
@@ -93,7 +124,7 @@ object LiveStepsRender {
     }
 
     // S3: delega en LiveStepsTotal.dayTotal con las muestras en memoria/persistidas y
-    // la base efectiva; mantiene el resultado tal cual para que shouldRender decida.
+    // la base efectiva; mantiene el resultado tal cual para que decideWrite decida.
     fun computeTotal(
         base: LiveBase?,
         samples: List<LiveStepsSample>,

@@ -13,14 +13,16 @@ import org.junit.Test
 class LiveStepsRenderTest {
     @Test
     fun cadencia_de_render_es_1500_ms_solo_con_pantalla_encendida() {
-        assertEquals(1500L, LiveStepsRender.renderIntervalMs(true))
-        assertEquals(0L, LiveStepsRender.renderIntervalMs(false))
+        assertEquals(1500L, LiveStepsRender.RENDER_INTERVAL_MS)
+        assertEquals(0L, LiveStepsRender.sensorRenderDelayMs(true, null, 1_000L))
+        assertEquals(1_500L, LiveStepsRender.sensorRenderDelayMs(true, 0L, 0L))
+        assertEquals(-1L, LiveStepsRender.sensorRenderDelayMs(false, null, 1_000L))
     }
 
     @Test
-    fun lote_de_hardware_es_cero_con_pantalla_encendida_y_10_s_apagada() {
-        assertEquals(0L, LiveStepsRender.sensorBatchLatencyUs(true))
-        assertEquals(10_000_000L, LiveStepsRender.sensorBatchLatencyUs(false))
+    fun sensores_solo_se_registran_con_pantalla_encendida() {
+        assertTrue(LiveStepsRender.shouldRegisterSensors(true))
+        assertFalse(LiveStepsRender.shouldRegisterSensors(false))
     }
 
     @Test
@@ -32,18 +34,19 @@ class LiveStepsRenderTest {
         assertTrue(LiveStepsRender.shouldPersistSamples(1_000L, 31_001L))
     }
 
-    // F135 (S4 siempre encendido): la base de Health Connect se relee solo con la
-    // pantalla encendida (al instante y luego cada 60 s); apagada no hay timer.
+    // F135 (S4 siempre encendido) + F135.8 (S9): la base de Health Connect se relee
+    // solo con la pantalla encendida (al instante y luego solo con pasos nuevos y
+    // >= 60 s); apagada o en reposo no hay timer.
     @Test
     fun base_se_refresca_solo_con_pantalla_encendida_cada_60_s() {
-        assertEquals(60_000L, LiveStepsRender.baseRefreshIntervalMs(true))
-        assertEquals(0L, LiveStepsRender.baseRefreshIntervalMs(false))
-        assertTrue(LiveStepsRender.shouldRefreshBase(null, 1_000L, true))
-        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 60_999L, true))
-        assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 61_000L, true))
-        assertFalse(LiveStepsRender.shouldRefreshBase(null, 1_000L, false))
-        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 61_000L, false))
-        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 1_000_000L, false))
+        assertEquals(60_000L, LiveStepsRender.BASE_REFRESH_SCREEN_ON_INTERVAL_MS)
+        assertTrue(LiveStepsRender.shouldRefreshBase(true, null, false, 1_000L))
+        assertFalse(LiveStepsRender.shouldRefreshBase(true, 1_000L, false, 1_000_000L))
+        assertFalse(LiveStepsRender.shouldRefreshBase(true, 1_000L, true, 60_999L))
+        assertTrue(LiveStepsRender.shouldRefreshBase(true, 1_000L, true, 61_000L))
+        assertFalse(LiveStepsRender.shouldRefreshBase(false, null, true, 1_000L))
+        assertFalse(LiveStepsRender.shouldRefreshBase(false, 1_000L, true, 61_000L))
+        assertFalse(LiveStepsRender.shouldRefreshBase(false, 1_000L, false, 1_000_000L))
     }
 
     @Test

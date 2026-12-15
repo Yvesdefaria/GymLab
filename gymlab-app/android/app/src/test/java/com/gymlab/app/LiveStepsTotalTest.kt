@@ -157,6 +157,25 @@ class LiveStepsTotalTest {
         assertEquals(ahora, LiveStepsTotal.referenceMs(false, inicio, ahora, null))
     }
 
+    // F135.8 (S9): con la pantalla apagada no se registran sensores (hay un hueco de
+    // muestras); al encender, la primera muestra posterior al hueco es >= la nueva
+    // referencia, así que el ancla no cuenta dos veces los pasos del hueco.
+    @Test
+    fun hueco_de_muestras_con_pantalla_apagada_no_cuenta_dos_veces() {
+        // Antes de apagar (1000, 100); se camina con la pantalla apagada y al encender
+        // llega (4500, 180). Health Connect ya anotó hasta 3000.
+        val samples = listOf(1000L to 100L, 4500L to 180L)
+        // El ancla es la muestra posterior a la referencia (180): solo suma lo contado
+        // después de encender (5), nunca el salto 100->180 del hueco.
+        assertEquals(1005L, LiveStepsTotal.dayTotal(1000L, 3000L, samples, 185L, null).total)
+        // Referencia entre la muestra vieja y la posterior al hueco: tampoco suma los
+        // pasos previos a la referencia.
+        assertEquals(1010L, LiveStepsTotal.dayTotal(1000L, 2000L, samples, 190L, null).total)
+        // Si la referencia de Health Connect quedó después de la primera muestra post
+        // hueco, no hay ancla todavía: pendiente 0 (se subcuenta, nunca se duplica).
+        assertEquals(1200L, LiveStepsTotal.dayTotal(1200L, 6000L, samples, 190L, null).total)
+    }
+
     @Test
     fun solo_android_14_con_extension_20_o_mas_cuenta_pasos_del_telefono() {
         assertFalse(LiveStepsTotal.countsOnDeviceSteps(33, 30))

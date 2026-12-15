@@ -180,6 +180,33 @@ final class WidgetRender {
             .apply();
     }
 
+    // F135.8 (S3, S9): render en vivo en una sola escritura (antes recordLiveTotal +
+    // saveSteps hacían dos apply): persiste el total en vivo del día y el snapshot con
+    // la guarda de día y el piso del total en vivo, sin tocar meta/zancada válidas.
+    // Los caminos de la web y del worker conservan sus métodos de siempre.
+    static void recordLiveRender(Context context, int steps, String date) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        int clamped = clampSteps(steps);
+        if (clamped <= 0) return;
+        int goal = prefs.getInt(KEY_GOAL, DEFAULT_GOAL);
+        float stride = prefs.getFloat(KEY_STRIDE_CM, DEFAULT_STRIDE_CM);
+        int snapshotSteps = stepsForSnapshotSave(
+            LiveStepsService.isRunning(),
+            todayLocalDate().equals(date),
+            clamped,
+            clamped
+        );
+        prefs.edit()
+            .putInt(KEY_LIVE_STEPS, clamped)
+            .putString(KEY_LIVE_DATE, date)
+            .putInt(KEY_STEPS, snapshotSteps)
+            .putInt(KEY_GOAL, goal > 0 ? goal : DEFAULT_GOAL)
+            .putString(KEY_DATE, date)
+            .putFloat(KEY_STRIDE_CM, stride > 0 ? stride : DEFAULT_STRIDE_CM)
+            .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
+            .apply();
+    }
+
     // F135.5 (S7): claves de gymlab_widget que borra el reset de fábrica; solo el
     // total en vivo, nunca el snapshot (steps/goal/date/strideCm/updatedAt). Puro y
     // testeado en JVM (WidgetRenderTest).
