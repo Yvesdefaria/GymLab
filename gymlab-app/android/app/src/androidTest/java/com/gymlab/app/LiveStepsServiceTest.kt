@@ -4,9 +4,11 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -24,21 +26,20 @@ import org.junit.runner.RunWith
 class LiveStepsServiceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
+    private var initiallyEnabled = false
+    private var initiallyRunning = false
 
     @Before
     fun setUp() {
-        val uiAutomation = instrumentation.uiAutomation
+        // F135.7 (S4): en el teléfono real el widget puede estar activado por el
+        // usuario; se recuerda su estado para restaurarlo en tearDown.
+        initiallyEnabled = LiveSteps.isEnabled(context)
+        initiallyRunning = LiveStepsService.running
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            uiAutomation.grantRuntimePermission(
-                context.packageName,
-                Manifest.permission.ACTIVITY_RECOGNITION,
-            )
+            ensurePermission(Manifest.permission.ACTIVITY_RECOGNITION)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            uiAutomation.grantRuntimePermission(
-                context.packageName,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
+            ensurePermission(Manifest.permission.POST_NOTIFICATIONS)
         }
         LiveSteps.setEnabled(context, false)
         LiveStepsService.stop(context)
@@ -52,6 +53,32 @@ class LiveStepsServiceTest {
         LiveStepsService.stop(context)
         waitUntil(5_000) { !LiveStepsService.running }
         notificationManager().cancel(LiveStepsService.NOTIFICATION_ID)
+        // F135.7 (S4): deja el widget en vivo como estaba antes de la prueba; nunca se
+        // revocan permisos porque el usuario los concedió a mano en el teléfono.
+        if (initiallyEnabled) {
+            LiveSteps.setEnabled(context, true)
+            if (initiallyRunning) {
+                LiveStepsService.start(context)
+            }
+        }
+    }
+
+    private fun ensurePermission(permission: String) {
+        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+            return
+        }
+        val granted = try {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+            true
+        } catch (error: SecurityException) {
+            false
+        }
+        if (!granted || ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+            Assume.assumeTrue(
+                "requiere permiso concedido (el OEM bloquea concederlo desde el test)",
+                false,
+            )
+        }
     }
 
     @Test
