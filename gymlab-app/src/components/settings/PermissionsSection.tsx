@@ -94,6 +94,8 @@ export const PermissionsSection = () => {
           : live.enabled
             ? 'enabled'
             : 'off'
+  // Si Health Connect se desconectó con el servicio aún encendido, hay que poder apagarlo.
+  const canDeactivate = liveState === 'enabled' || (liveState === 'health' && live.enabled)
 
   return (
     <section className={settingsGroupClass}>
@@ -188,7 +190,7 @@ export const PermissionsSection = () => {
                 {t(LIVE_WIDGET_COPY[liveState])}
               </p>
             </div>
-            {liveState === 'enabled' ? (
+            {canDeactivate ? (
               <button
                 type="button"
                 onClick={() => void live.deactivate()}

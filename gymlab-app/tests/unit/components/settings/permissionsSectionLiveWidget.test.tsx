@@ -136,6 +136,19 @@ describe('PermissionsSection — fila «Widget en vivo»', () => {
     expect(screen.getByText('Widget en vivo')).toBeTruthy()
     expect(screen.getByText('Requiere conectar Health Connect.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Activar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull()
+  })
+
+  it('sin Health Connect conectado pero con el widget aún encendido permite desactivarlo', () => {
+    healthState.value = 'denied'
+    live.status = status({ enabled: true, running: true })
+
+    render(<PermissionsSection />)
+
+    expect(screen.getByText('Requiere conectar Health Connect.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Activar' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Desactivar' }))
+    expect(live.deactivate).toHaveBeenCalledTimes(1)
   })
 
   it('sin sensor de pasos lo dice y no ofrece botón', () => {
