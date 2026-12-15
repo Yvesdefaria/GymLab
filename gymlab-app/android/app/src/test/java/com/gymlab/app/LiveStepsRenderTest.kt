@@ -39,6 +39,21 @@ class LiveStepsRenderTest {
         assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 301_000L))
     }
 
+    // F135.7 (S3): con la pantalla encendida la base de Health Connect se relee cada
+    // 60 s (Health Connect suma pasos de otros orígenes y escribe como mucho una vez
+    // por minuto); con la pantalla apagada sigue cada 5 min.
+    @Test
+    fun base_se_refresca_cada_60_s_encendida_y_cada_5_min_apagada() {
+        assertEquals(60_000L, LiveStepsRender.baseRefreshIntervalMs(true))
+        assertEquals(300_000L, LiveStepsRender.baseRefreshIntervalMs(false))
+        assertTrue(LiveStepsRender.shouldRefreshBase(null, 1_000L, true))
+        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 60_999L, true))
+        assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 61_000L, true))
+        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 61_000L, false))
+        assertFalse(LiveStepsRender.shouldRefreshBase(1_000L, 300_999L, false))
+        assertTrue(LiveStepsRender.shouldRefreshBase(1_000L, 301_000L, false))
+    }
+
     @Test
     fun idioma_se_normaliza_a_es_o_en() {
         assertEquals("en", LiveStepsRender.normalizeLanguage("en"))
@@ -67,6 +82,84 @@ class LiveStepsRenderTest {
         assertTrue(LiveStepsRender.shouldApplyBase("2026-12-14", "2026-12-14"))
         assertFalse(LiveStepsRender.shouldApplyBase("2026-12-13", "2026-12-14"))
         assertFalse(LiveStepsRender.shouldApplyBase("2026-12-14", "2026-12-15"))
+    }
+
+    // F135.7 (S3): el render se decide sobre el valor que se escribe, con el piso del
+    // snapshot de hoy ya aplicado: el total crudo en vivo no cambia (650) pero el
+    // snapshot de hoy sube (696) => se redibuja una vez con 696 y no se repite.
+    @Test
+    fun render_decide_sobre_el_valor_escrito_y_redibuja_una_vez_si_el_snapshot_sube() {
+        val first = LiveStepsRender.decideWrite(
+            screenOn = true,
+            liveTotal = 650L,
+            provisional = false,
+            snapshotSteps = 696,
+            snapshotIsToday = true,
+            lastRendered = 650L,
+        )
+        assertEquals(696L, first.written)
+        assertTrue(first.render)
+        val again = LiveStepsRender.decideWrite(
+            screenOn = true,
+            liveTotal = 650L,
+            provisional = false,
+            snapshotSteps = 696,
+            snapshotIsToday = true,
+            lastRendered = 696L,
+        )
+        assertEquals(696L, again.written)
+        assertFalse(again.render)
+        // El total crudo por encima del snapshot sí cambia el valor escrito.
+        val walked = LiveStepsRender.decideWrite(
+            screenOn = true,
+            liveTotal = 700L,
+            provisional = false,
+            snapshotSteps = 696,
+            snapshotIsToday = true,
+            lastRendered = 696L,
+        )
+        assertEquals(700L, walked.written)
+        assertTrue(walked.render)
+    }
+
+    @Test
+    fun render_nunca_es_provisional_aunque_el_snapshot_sea_mayor() {
+        val decision = LiveStepsRender.decideWrite(
+            screenOn = true,
+            liveTotal = 650L,
+            provisional = true,
+            snapshotSteps = 696,
+            snapshotIsToday = true,
+            lastRendered = null,
+        )
+        assertFalse(decision.render)
+    }
+
+    @Test
+    fun render_nunca_con_pantalla_apagada_aunque_el_snapshot_suba() {
+        val decision = LiveStepsRender.decideWrite(
+            screenOn = false,
+            liveTotal = 650L,
+            provisional = false,
+            snapshotSteps = 696,
+            snapshotIsToday = true,
+            lastRendered = 650L,
+        )
+        assertFalse(decision.render)
+    }
+
+    @Test
+    fun render_ignora_el_snapshot_de_otro_dia() {
+        val decision = LiveStepsRender.decideWrite(
+            screenOn = true,
+            liveTotal = 650L,
+            provisional = false,
+            snapshotSteps = 696,
+            snapshotIsToday = false,
+            lastRendered = 650L,
+        )
+        assertEquals(650L, decision.written)
+        assertFalse(decision.render)
     }
 
     // F135.5 (S3): el total escrito nunca baja los pasos manuales del snapshot de hoy.

@@ -83,7 +83,7 @@ class LiveStepsService : Service(), SensorEventListener {
         override fun run() {
             if (!running) return
             val now = System.currentTimeMillis()
-            if (LiveStepsRender.shouldRefreshBase(lastBaseRefreshAtMs, now)) {
+            if (LiveStepsRender.shouldRefreshBase(lastBaseRefreshAtMs, now, screenOn)) {
                 refreshBase()
             }
             scheduleNextBaseRefresh()
@@ -208,6 +208,7 @@ class LiveStepsService : Service(), SensorEventListener {
             startRenderLoop()
         } else {
             stopRenderLoop()
+            scheduleNextBaseRefresh()
             reregisterSensors()
         }
     }
@@ -226,10 +227,11 @@ class LiveStepsService : Service(), SensorEventListener {
         mainHandler.removeCallbacks(baseRefreshRunnable)
         val now = System.currentTimeMillis()
         val last = lastBaseRefreshAtMs
+        val interval = LiveStepsRender.baseRefreshIntervalMs(screenOn)
         val delay = if (last == null) {
             0L
         } else {
-            (last + LiveStepsRender.BASE_REFRESH_INTERVAL_MS - now).coerceAtLeast(0L)
+            (last + interval - now).coerceAtLeast(0L)
         }
         mainHandler.postDelayed(baseRefreshRunnable, delay)
     }
@@ -303,13 +305,18 @@ class LiveStepsService : Service(), SensorEventListener {
         val state = sensorState ?: return
         val samples = persistedSamples + state.samples
         val result = LiveStepsRender.computeTotal(base, samples, state.liveCounter(), previousShown)
-        if (!LiveStepsRender.shouldRender(screenOn, result.total, result.provisional, lastRendered)) return
-        val steps = result.total.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        WidgetRender.recordLiveTotal(this, steps, today)
         val snapshot = WidgetRender.snapshotForToday(this)
-        val writtenSteps = LiveStepsRender.stepsToWrite(steps.toLong(), snapshot?.steps, snapshot != null)
-            .coerceIn(0L, Int.MAX_VALUE.toLong())
-            .toInt()
+        val decision = LiveStepsRender.decideWrite(
+            screenOn,
+            result.total,
+            result.provisional,
+            snapshot?.steps,
+            snapshot != null,
+            lastRendered,
+        )
+        if (!decision.render) return
+        val writtenSteps = decision.written.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        WidgetRender.recordLiveTotal(this, writtenSteps, today)
         WidgetRender.saveSteps(this, writtenSteps, today)
         WidgetRender.refreshAll(this)
         val written = writtenSteps.toLong()

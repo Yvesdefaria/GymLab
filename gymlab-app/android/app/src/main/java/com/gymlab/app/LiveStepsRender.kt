@@ -9,10 +9,16 @@ object LiveStepsRender {
     const val SCREEN_OFF_BATCH_LATENCY_US = 10_000_000L
     // Las muestras (hora, contador) se vuelcan a disco como mucho cada 30 s.
     const val SAMPLE_PERSIST_INTERVAL_MS = 30_000L
-    // La base de Health Connect se relee cada 5 min mientras el servicio corre.
+    // La base de Health Connect se relee cada 5 min con la pantalla apagada; con la
+    // pantalla encendida, cada 60 s (Health Connect suma pasos de otros orígenes y
+    // escribe como mucho una vez por minuto).
     const val BASE_REFRESH_INTERVAL_MS = 5 * 60 * 1000L
+    const val BASE_REFRESH_SCREEN_ON_INTERVAL_MS = 60 * 1000L
 
     data class RenderTotal(val total: Long, val provisional: Boolean)
+
+    // S3: valor que se escribe (con el piso del snapshot de hoy) y si toca renderizar.
+    data class RenderWrite(val written: Long, val render: Boolean)
 
     fun renderIntervalMs(screenOn: Boolean): Long =
         if (screenOn) RENDER_INTERVAL_MS else 0L
@@ -23,8 +29,14 @@ object LiveStepsRender {
     fun shouldPersistSamples(lastPersistMs: Long?, nowMs: Long): Boolean =
         lastPersistMs == null || nowMs - lastPersistMs >= SAMPLE_PERSIST_INTERVAL_MS
 
+    fun baseRefreshIntervalMs(screenOn: Boolean): Long =
+        if (screenOn) BASE_REFRESH_SCREEN_ON_INTERVAL_MS else BASE_REFRESH_INTERVAL_MS
+
     fun shouldRefreshBase(lastRefreshMs: Long?, nowMs: Long): Boolean =
-        lastRefreshMs == null || nowMs - lastRefreshMs >= BASE_REFRESH_INTERVAL_MS
+        shouldRefreshBase(lastRefreshMs, nowMs, screenOn = false)
+
+    fun shouldRefreshBase(lastRefreshMs: Long?, nowMs: Long, screenOn: Boolean): Boolean =
+        lastRefreshMs == null || nowMs - lastRefreshMs >= baseRefreshIntervalMs(screenOn)
 
     // S3: una lectura de base iniciada antes de medianoche no se aplica al día nuevo;
     // el servicio la descarta y relanza la lectura.
@@ -55,6 +67,21 @@ object LiveStepsRender {
         provisional: Boolean,
         lastWritten: Long?,
     ): Boolean = screenOn && !provisional && total > 0 && total != lastWritten
+
+    // S3: la decisión se toma sobre el valor que se escribe: si el total crudo no
+    // cambia pero el snapshot de hoy sube (push de la app), se redibuja con el
+    // snapshot y luego no se repite hasta que el valor escrito cambie otra vez.
+    fun decideWrite(
+        screenOn: Boolean,
+        liveTotal: Long,
+        provisional: Boolean,
+        snapshotSteps: Int?,
+        snapshotIsToday: Boolean,
+        lastRendered: Long?,
+    ): RenderWrite {
+        val written = stepsToWrite(liveTotal, snapshotSteps, snapshotIsToday)
+        return RenderWrite(written, shouldRender(screenOn, written, provisional, lastRendered))
+    }
 
     // S3: base de Health Connect o, si no hay lectura en segundo plano, el snapshot de
     // hoy como total y su updatedAt como referencia; sin snapshot de hoy => null
