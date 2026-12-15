@@ -186,7 +186,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ---
 
-## Fase 135 — Widget en tiempo real (podómetro + notificación) — IMPLEMENTADA Y PROBADA EN TELÉFONO (2026-12-15); quedan las revisiones de abajo
+## Fase 135 — Widget en tiempo real (podómetro + notificación) — EN PAUSA: funciona en teléfono; 2 fallos de prioridad alta y revisiones pendientes (2026-12-15)
 
 **Objetivo**: que el widget de pasos (y la notificación del podómetro) se actualice casi al instante, como una app de podómetro, sin abrir la app.
 
@@ -252,20 +252,27 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 - [ ] **135.6 — Play Console y textos legales**: declaración del servicio de salud (uso «step counter», video del flujo), `ACTIVITY_RECOGNITION` y Data safety. Quedan desactualizados y hay que corregirlos: `docs/PLAY-STORE-DATA-SAFETY.md` (permisos, tabla y verificación del manifest fusionado) y la política dentro de la app (`src/i18n/locales/{es,en}/features.ts`, «datos de salud = solo pasos»). **Parcial** (`27094a5a`): `docs/PLAY-STORE-DATA-SAFETY.md` actualizado y borrador listo para pegar en `docs/play-fgs-health-declaration.md` (incluye guion del video). Falta: que el owner lo cargue en Play Console y aprobar los textos nuevos de la política dentro de la app (propuestos, sin aplicar).
 - [ ] **135.7 — Cierre**: extender los tests existentes (`android/app/src/test/.../WidgetRenderTest.java`, `tests/unit/hooks/useWidgetHosts.test.tsx`, `useHealthSync*.test.ts`, e2e `tests/e2e/test_f84b_pasos.py`); verificación en el Realme real (app cerrada, pantalla apagada, Doze, reinicio del teléfono, notificación descartada), medición de batería 24 h, CHANGELOG, PLAN, commit. **Parcial (2026-12-14)**: 71 tests JVM, suite web 334/2956 + 1 skipped, build y lint 0, test instrumentado en emulador API 37: 3 pasan y 2 omitidos (el emulador no tiene sensor de pasos; un cierre real `ForegroundServiceDidNotStartInTimeException` reproducido y corregido en `132b9007`), fila de Ajustes vista en emulador. **Optimización T8 (`02b05416`, 2026-12-15)**: sin sensores ni temporizadores con la pantalla apagada, dibujo solo con pasos, Health Connect solo al encender la pantalla o con pasos nuevos, una escritura por dibujo, trabajo de 15 min en pausa mientras corre; medido en el teléfono: CPU −83 % con pantalla encendida sin caminar y −64 % con pantalla apagada, y sigue subiendo cada ~1 s al caminar. **Teléfono real 2026-12-15** (app de prueba aparte `com.gymlab.app.f135test`, sin tocar la GymLab del usuario): siempre encendido arranca al activarlo y la notificación subió 798→807 pasos cada 1–5 s caminando, 0 crashes; corregidos en el camino la notificación atrasada frente a Health Connect (`0453f3a6`) y el arranque por detección de caminar, reemplazado por siempre encendido (`48f3f911`). Faltan: reinicio del teléfono y batería 24 h. **Auditoría completa 2026-12-14** (inline): 4 defectos confirmados y corregidos (`e2ab9226` medianoche, piso, re-registro, `clearData`; `834b596d` el reset borra los datos en vivo); JVM 81/81, web 335/2960, instrumentado en emulador OK, reset verificado de punta a punta en emulador. Teléfono del usuario (RMX5085) con contador y detector MTK confirmados por `dumpsys`. **Falta en teléfono real** (bloqueado hasta los reviews nativos: esta rama trae la migración v24): caminar con la app cerrada y la pantalla apagada, Doze, reinicio, notificación descartada, batería 24 h. Seguimientos menores: tras parar el servicio, un push de la web puede bajar el widget hasta que Health Connect anote los pasos (≤ 1 min en el teléfono del usuario); una relectura de Health Connect al encender la pantalla se salta si ya hay otra en curso; con Health Connect desconectado la fila oculta «Desactivar»; si Android deja de preguntar el permiso de actividad, la fila no lleva a los ajustes del sistema.
 
-### Pendiente de revisar (2026-12-15)
+### Pendiente de revisar (actualizado 2026-12-15, fase en pausa por decisión del usuario)
 
-Estado: «siempre encendido» funciona en el Realme del usuario con la app de prueba aparte `com.gymlab.app.f135test` (actualiza cada ~1 s caminando, −83 % / −64 % de CPU tras la optimización). Lo que falta, en orden sugerido:
+Estado: «siempre encendido» funciona en el Realme del usuario con la app de prueba aparte `com.gymlab.app.f135test` (actualiza cada ~1 s caminando; CPU −83 % / −64 % tras la optimización `02b05416`). Hechos al cierre: «Desactivar» visible sin Health Connect (`ff2d73a8`); test instrumentado que se omite cuando el fabricante bloquea conceder permisos (`e1b0c3f7`); `LiveStepsServiceTest` en emulador OK (2 pasan, 2 omitidos sin sensor) y en el teléfono «activar arranca con notificación» y «desactivar detiene» **pasan**.
 
-1. **Decisiones del usuario**
-   - OK final de los dos textos nuevos: «Activo: el widget se actualiza al momento.» y canal «Mantiene el widget de pasos actualizado al momento.» (en uso, sin confirmar).
-   - Reescribir para «siempre encendido» los textos propuestos de la política dentro de la app y los Términos (`src/i18n/locales/{es,en}/features.ts`); luego `legal/privacidad.html` y la web (WebGymLab, diferida).
-   - Arreglos chicos: (a) con Health Connect desconectado la fila oculta «Desactivar»; (b) si Android deja de pedir el permiso de actividad, la fila no lleva a los ajustes del sistema.
-2. **Teléfono real** (app de prueba, sin tocar la GymLab del usuario): reiniciar el teléfono y confirmar que vuelve solo; batería en 24 h de uso normal; luego desinstalar `com.gymlab.app.f135test` (solo esa app, con OK).
-3. **Pruebas automáticas**: correr `LiveStepsServiceTest` (instrumentado) en el emulador con `adb -s emulator-5554 shell am instrument`; nunca tareas `connected` de Gradle con el teléfono conectado.
-4. **Reviews nativos** del rango F135 `8e3096ef..04a773ca` (riesgo alto: permisos, código compartido del widget, servicio): en la cola de «Acciones del owner», requieren subir el timeout del relay. Bloquean push/PR.
-5. **Owner en Play Console**: declaración del servicio de salud con video (`docs/play-fgs-health-declaration.md`) y Data safety (`docs/PLAY-STORE-DATA-SAFETY.md`).
-6. **Menores conocidos, sin pérdida de datos**: a medianoche con la pantalla encendida y sin pasos, el cambio de día se aplica con el siguiente paso o al encender la pantalla; con reloj, si sus registros pasan del último registro del teléfono puede sumar de más hasta ~1 min (queda fijo por el «nunca baja»); una carrera entre `aggregate` y la lectura de registros puede atrasar la referencia (cuenta de menos, se corrige sola).
-7. **Instalar la build real en el teléfono**: sigue bloqueado hasta los reviews (la rama trae la migración v24 de datos).
+**Prioridad alta (encontrado en el teléfono al cierre):**
+1. **Cierre de la app al activar y desactivar muy rápido** (`ForegroundServiceDidNotStartInTimeException`, reproducido por `startThenImmediateStopKeepsProcessAlive` en el Realme, 2 crashes): `stopService` llega antes de que el servicio pase a primer plano. Diseño: `LiveStepsService.stop()` no llama a `stopService` si hay un arranque pendiente; marca «detener» y `onStartCommand` hace `startForeground` y enseguida `stopForeground(REMOVE)` + `stopSelf()`. El emulador no lo detecta (sin sensor no arranca).
+2. **El sistema del Realme mató el proceso y el servicio no volvió solo** (entre 11:05 y 13:56, sin reinicio del teléfono; `START_STICKY` no lo relanzó; la app no está exenta de la optimización de batería). Diseño a decidir: (a) que el aviso de batería de Ajustes pida «Sin restricciones»/permitir segundo plano y verificarlo en el teléfono; (b) con la app exenta, que el trabajo de 15 min relance el servicio si `enabled` y no corre (Android solo permite iniciar un servicio en primer plano desde segundo plano a apps exentas); (c) evaluar `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` frente a la política de Play. Medir cuánto vive el servicio en 24 h.
+
+**Decisiones del usuario:**
+3. OK final de los dos textos nuevos (en uso): «Activo: el widget se actualiza al momento.» y canal «Mantiene el widget de pasos actualizado al momento.».
+4. Aprobar los textos de la política y Términos para «siempre encendido» (borradores en el log L13 de `odd/tasks/fase-135-widget-en-vivo.md`); aplicarlos en `src/i18n/locales/{es,en}/features.ts`, después `legal/privacidad.html` y la web (diferida).
+5. Arreglo chico (b) **revertido** por mala experiencia (abría los ajustes del sistema también en la primera negativa): rehacerlo exponiendo el estado del permiso desde el plugin nativo (`granted` / `prompt` / `prompt-with-rationale` / `denied` de Capacitor) y abrir los ajustes solo si ya estaba `denied` antes de tocar «Activar».
+
+**Teléfono (app de prueba, sin tocar la GymLab del usuario; su `lastUpdateTime` sigue en 2026-12-07):**
+6. Volver a activar el widget en vivo de «GymLab test» (quedó apagado por el crash del test), reiniciar el teléfono y confirmar que vuelve solo; batería 24 h; al final desinstalar `com.gymlab.app.f135test` y `com.gymlab.app.f135test.test` (solo esas, con OK).
+
+**Otros:**
+7. Reviews nativos del rango F135 `8e3096ef..e1b0c3f7` (riesgo alto) en la cola de «Acciones del owner» (relay timeout); bloquean push/PR.
+8. Owner en Play Console: declaración del servicio de salud con video (`docs/play-fgs-health-declaration.md`) y Data safety.
+9. Menores conocidos sin pérdida de datos: cambio de día con pantalla encendida y sin pasos se aplica con el siguiente paso; con reloj puede sumar de más hasta ~1 min; carrera `aggregate`/registros puede atrasar la referencia.
+10. Instalar la build real en el teléfono del usuario sigue bloqueado hasta los reviews (migración v24).
 
 ### Criterios de aceptación
 
