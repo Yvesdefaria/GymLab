@@ -1,7 +1,12 @@
 // F149.2: la sesión offline se revalida online cada 30 días; los últimos 7 días se avisa
 // y, vencida sin red, la app queda en solo lectura (nunca pierde datos).
 import { describe, expect, it } from 'vitest'
-import { REVALIDATION_DAYS, REVALIDATION_WARNING_DAYS, sessionValidity } from '@/domain/sessionValidity'
+import {
+  REVALIDATION_DAYS,
+  REVALIDATION_WARNING_DAYS,
+  monotonicNow,
+  sessionValidity,
+} from '@/domain/sessionValidity'
 
 const at = (lastValidatedAt: string | null, now: string) => sessionValidity({ lastValidatedAt, now: new Date(now) })
 const LAST = '2027-01-01T10:00:00.000Z'
@@ -43,5 +48,35 @@ describe('sessionValidity', () => {
 
   it('una fecha de validación inválida cuenta como vencida', () => {
     expect(at('no-es-fecha', '2027-01-01T10:00:00.000Z')).toMatchObject({ state: 'expired', expiresAt: null })
+  })
+})
+
+describe('monotonicNow', () => {
+  it('un reloj atrasado conserva la hora más alta vista', () => {
+    const highest = new Date('2027-01-31T10:00:00.000Z')
+    const back = new Date('2027-01-01T10:00:00.000Z')
+    expect(monotonicNow(back, highest).getTime()).toBe(highest.getTime())
+  })
+
+  it('un reloj adelantado avanza la hora observada', () => {
+    const highest = new Date('2027-01-01T10:00:00.000Z')
+    const forward = new Date('2027-01-02T10:00:00.000Z')
+    expect(monotonicNow(forward, highest).getTime()).toBe(forward.getTime())
+  })
+
+  it('sin hora más alta o con una inválida usa la hora actual', () => {
+    const now = new Date('2027-01-01T10:00:00.000Z')
+    expect(monotonicNow(now, null).getTime()).toBe(now.getTime())
+    expect(monotonicNow(now, new Date('no-es-fecha')).getTime()).toBe(now.getTime())
+  })
+
+  it('con la hora actual inválida usa la hora más alta si es válida', () => {
+    const highest = new Date('2027-01-31T10:00:00.000Z')
+    expect(monotonicNow(new Date('no-es-fecha'), highest).getTime()).toBe(highest.getTime())
+  })
+
+  it('con ambas horas inválidas devuelve una fecha inválida sin lanzar', () => {
+    expect(monotonicNow(new Date('no-es-fecha'), null).getTime()).toBeNaN()
+    expect(monotonicNow(new Date('no-es-fecha'), new Date('no-es-fecha')).getTime()).toBeNaN()
   })
 })

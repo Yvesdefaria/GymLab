@@ -15,6 +15,18 @@ export interface SessionValidity {
   expiresAt: string | null
 }
 
+// F149.2: reloj monotónico. Si el teléfono atrasa la hora, la validez no debe volver a
+// quedar vigente: se usa siempre la hora más alta ya observada.
+export const monotonicNow = (now: Date, highestSeen: Date | null): Date => {
+  const nowMs = now.getTime()
+  if (Number.isNaN(nowMs)) {
+    return highestSeen !== null && !Number.isNaN(highestSeen.getTime()) ? highestSeen : now
+  }
+  if (highestSeen === null) return now
+  const seenMs = highestSeen.getTime()
+  return !Number.isNaN(seenMs) && seenMs > nowMs ? highestSeen : now
+}
+
 export const sessionValidity = ({
   lastValidatedAt,
   now,

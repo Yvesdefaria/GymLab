@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **149.2 — Reloj que no retrocede**: `monotonicNow` (dominio) y `observeNow` (`src/data/sessionClock.ts`, clave del dispositivo `gymlab.sessionClockHighest`) usan la hora más alta observada, así atrasar la hora del teléfono no vuelve vigente una sesión vencida. Sin cablear hasta el login (148.4).
 - **F145 — Ponytail, ODD y RDD**: `AGENTS.md` fija quién decide qué: ponytail cómo se escribe, ODD qué entra y los tests, RDD la aprobación (`/ponytail-review` es consejo).
 - **Política de privacidad y Términos al día (15/12/2026)**: describen el «Widget en vivo» (sensor de pasos con el permiso de actividad física, servicio en primer plano con la notificación «Pasos de hoy», apagado por defecto y reversible) y las copias automáticas locales antes de actualizar o de restaurar con «Sobrescribir». Textos aprobados por el usuario (es verbatim; en traducido).
 - **Español en «tú» sin excepciones**: el guardián `spanishRegister.test.ts` no detectaba imperativos con tilde final («registrá», «sumá») porque `\b` sin la bandera `u` no reconoce letras acentuadas; ahora usa límites Unicode, suma formas («decidís», «conectá», «agregá», «vos»…) y prueba el propio patrón. Pasados a «tú» los 13 textos que aparecieron (pasos, nutrición, rutinas, estadísticas).
