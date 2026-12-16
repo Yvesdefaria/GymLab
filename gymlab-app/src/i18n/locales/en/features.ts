@@ -446,7 +446,7 @@ share: {
       permisos: {
         titulo: 'Device permissions',
         cuerpo: [
-          'The app requests permissions only for the features that need them: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps, local notifications for rest-timer alerts and reminders, and camera or gallery access when you choose a photo.',
+          'The app requests permissions only for the features that need them: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps, physical activity and health foreground service permission only if you turn on the "Live widget", local notifications for rest-timer alerts, reminders and the live widget notification, and camera or gallery access when you choose a photo.',
           'These permissions are used only for the stated purposes and are never sent off-device. You can revoke them at any time from your system settings.',
         ],
       },
@@ -512,16 +512,17 @@ share: {
           'GymLab is a local-first application: most of your data is stored only on your device using local storage (IndexedDB).',
           'Workout data (sets, reps, weights, routines, PRs, body weight, measurements and calories) is stored on your device and is not sent to GymLab servers.',
           'GymLab requires no user account: we do not build profiles with your personal data or identify you as a person.',
+          'Before every update that changes the structure of your data, and before restoring a backup with "Overwrite", GymLab automatically saves a copy of your data on the phone itself, in a separate database. That copy never leaves the device; you can download it from Settings › Data and it is deleted when you reset the app.',
         ],
       },
       salud: {
         titulo: 'Health and physical activity (Health Connect and HealthKit)',
         cuerpo: [
-          'GymLab reads your daily step count from your device\'s health store: Health Connect on Android and HealthKit on iOS. It is the only health data the app accesses; it does not read heart rate, sleep, weight or any other clinical record.',
-          'Reading happens on your device and the result is stored only in local storage (IndexedDB). It is not sent to GymLab servers, not shared with third parties and not used for advertising or profiling.',
+          'GymLab reads your daily step count from your device\'s health store: Health Connect on Android and HealthKit on iOS. It is the only health data the app accesses; it does not read heart rate, sleep, weight or any other clinical record. On Android, if you turn on "Live widget" in Settings › Permissions, it also reads your phone\'s step counter and step detector (physical activity permission) to update the widget and the notification right away.',
+          'Reading happens on your device and the result is stored only in your local storage (IndexedDB and, for live sensor readings, the app\'s internal storage on the phone). It is not sent to GymLab servers, not shared with third parties and not used for advertising or profiling.',
           'GymLab does not use this data for any purpose other than showing your steps, streaks and achievements. It is not sold or transferred.',
           'The permission is requested through the system dialog and you can revoke it at any time from Health Connect (Android) or system Settings (iOS). If you revoke it, the app stops reading steps and everything else keeps working; steps already stored stay on your device and you can delete them from the app.',
-          'On Android, GymLab also requests background health read access to update the steps widget while the app is closed. That permission is granted and revoked from Health Connect.',
+          'On Android, GymLab also requests background health read access to update the steps widget while the app is closed. That permission is granted and revoked from Health Connect. The "Live widget" is optional and off by default: if you turn it on in Settings › Permissions, the app asks for the physical activity permission and keeps a foreground service with the "Today\'s steps" notification while it is on. You can turn it off whenever you want in Settings › Permissions or revoke the permission from your system settings, and the widget goes back to updating every 15–30 min.',
         ],
       },
       compras: {
@@ -556,7 +557,7 @@ share: {
       permisos: {
         titulo: 'Device permissions',
         cuerpo: [
-          'GymLab requests only the permissions its features need: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps, local notifications for rest-timer alerts and reminders, and camera or gallery access only when you choose a photo.',
+          'GymLab requests only the permissions its features need: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps, physical activity and health foreground service permission only if you turn on the "Live widget", local notifications for rest-timer alerts, reminders and the live widget notification, and camera or gallery access only when you choose a photo.',
           'None of these permissions sends data off-device. You can revoke them at any time from your system settings: the app keeps working, except for the specific feature that depends on each permission.',
         ],
       },

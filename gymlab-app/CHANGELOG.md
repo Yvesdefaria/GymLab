@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **Política de privacidad y Términos al día (15/12/2026)**: describen el «Widget en vivo» (sensor de pasos con el permiso de actividad física, servicio en primer plano con la notificación «Pasos de hoy», apagado por defecto y reversible) y las copias automáticas locales antes de actualizar o de restaurar con «Sobrescribir». Textos aprobados por el usuario (es verbatim; en traducido).
 - **Español en «tú» sin excepciones**: el guardián `spanishRegister.test.ts` no detectaba imperativos con tilde final («registrá», «sumá») porque `\b` sin la bandera `u` no reconoce letras acentuadas; ahora usa límites Unicode, suma formas («decidís», «conectá», «agregá», «vos»…) y prueba el propio patrón. Pasados a «tú» los 13 textos que aparecieron (pasos, nutrición, rutinas, estadísticas).
 - **F135 — Permiso bloqueado**: con el permiso de actividad física ya bloqueado, «Activar» abre los ajustes de la app en el sistema; en la primera negativa no abre nada. El plugin expone el estado del permiso (`granted`, `prompt`, `prompt-with-rationale`, `denied`).
 - **F135 — Activar y desactivar seguido sin cierres**: si «Widget en vivo» se apaga mientras el servicio todavía está arrancando, el servicio pasa a primer plano y se detiene enseguida en lugar de cerrar la app (`ForegroundServiceDidNotStartInTimeException`). Verificado en un Realme real (3 corridas, 0 cierres).

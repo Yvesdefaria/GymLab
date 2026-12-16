@@ -446,7 +446,7 @@ share: {
       permisos: {
         titulo: 'Permisos del dispositivo',
         cuerpo: [
-          'La app solicita permisos solo para las funciones que los necesitan: acceso al almacén de salud (Health Connect en Android, HealthKit en iOS) para leer pasos, notificaciones locales para los avisos de descanso y recordatorios, y cámara o galería cuando eliges una foto.',
+          'La app solicita permisos solo para las funciones que los necesitan: acceso al almacén de salud (Health Connect en Android, HealthKit en iOS) para leer pasos, permiso de actividad física y de servicio en primer plano de salud solo si activas el «Widget en vivo», notificaciones locales para los avisos de descanso, recordatorios y la notificación del widget en vivo, y cámara o galería cuando eliges una foto.',
           'Estos permisos se usan solo para los fines indicados y nunca se envían fuera del dispositivo. Puedes revocarlos en cualquier momento desde los ajustes de tu sistema.',
         ],
       },
@@ -512,16 +512,17 @@ share: {
           'GymLab es una aplicación local-first: la gran mayoría de tus datos se guarda únicamente en tu dispositivo mediante almacenamiento local (IndexedDB).',
           'Los datos de entrenamiento (series, repeticiones, pesos, rutinas, récords, peso corporal, medidas y calorías) se almacenan en tu dispositivo y no se envían a servidores de GymLab.',
           'GymLab no requiere cuenta de usuario: no creamos perfiles con tus datos personales ni te identificamos como persona.',
+          'Antes de cada actualización que cambia la estructura de tus datos, y antes de restaurar una copia con «Sobrescribir», GymLab guarda automáticamente una copia de tus datos en el propio teléfono, en una base aparte. Esa copia nunca sale del dispositivo; puedes descargarla desde Ajustes › Datos y se borra al restablecer la app.',
         ],
       },
       salud: {
         titulo: 'Salud y actividad física (Health Connect y HealthKit)',
         cuerpo: [
-          'GymLab lee tu recuento diario de pasos del almacén de salud de tu dispositivo: Health Connect en Android y HealthKit en iOS. Es el único dato de salud al que accede; no lee frecuencia cardíaca, sueño, peso ni ningún otro registro clínico.',
-          'La lectura ocurre en tu dispositivo y el resultado se guarda solo en tu almacenamiento local (IndexedDB). No se envía a servidores de GymLab, no se comparte con terceros y no se usa para publicidad ni para crear perfiles.',
+          'GymLab lee tu recuento diario de pasos del almacén de salud de tu dispositivo: Health Connect en Android y HealthKit en iOS. Es el único dato de salud al que accede; no lee frecuencia cardíaca, sueño, peso ni ningún otro registro clínico. En Android, si activas «Widget en vivo» en Ajustes › Permisos, también lee el contador y el detector de pasos del teléfono (permiso de actividad física) para actualizar el widget y la notificación al momento.',
+          'La lectura ocurre en tu dispositivo y el resultado se guarda solo en tu almacenamiento local (IndexedDB y, para las lecturas del sensor en vivo, el almacenamiento interno de la app en el teléfono). No se envía a servidores de GymLab, no se comparte con terceros y no se usa para publicidad ni para crear perfiles.',
           'GymLab no usa estos datos para ninguna finalidad distinta de mostrarte tus pasos, rachas y logros. No se venden ni se ceden.',
           'El permiso se solicita con el diálogo del sistema y puedes revocarlo en cualquier momento desde Health Connect (Android) o los Ajustes del sistema (iOS). Si lo revocas, la app deja de leer pasos y el resto sigue funcionando; los pasos ya guardados quedan en tu dispositivo y puedes borrarlos desde la app.',
-          'En Android, GymLab solicita además la lectura de salud en segundo plano para actualizar el widget de pasos cuando la app está cerrada. Ese permiso se concede y revoca desde Health Connect.',
+          'En Android, GymLab solicita además la lectura de salud en segundo plano para actualizar el widget de pasos cuando la app está cerrada. Ese permiso se concede y revoca desde Health Connect. El «Widget en vivo» es opcional y está apagado por defecto: si lo activas en Ajustes › Permisos, la app pide el permiso de actividad física y mantiene un servicio en primer plano con la notificación «Pasos de hoy» mientras esté activado. Puedes desactivarlo cuando quieras en Ajustes › Permisos o revocar el permiso desde los ajustes del sistema, y el widget vuelve a actualizarse cada 15–30 min.',
         ],
       },
       compras: {
@@ -556,7 +557,7 @@ share: {
       permisos: {
         titulo: 'Permisos del dispositivo',
         cuerpo: [
-          'GymLab solicita solo los permisos que necesita para sus funciones: acceso al almacén de salud (Health Connect en Android, HealthKit en iOS) para leer pasos, notificaciones locales para los avisos de descanso y recordatorios, y cámara o galería solo cuando eliges una foto.',
+          'GymLab solicita solo los permisos que necesita para sus funciones: acceso al almacén de salud (Health Connect en Android, HealthKit en iOS) para leer pasos, permiso de actividad física y de servicio en primer plano de salud solo si activas el «Widget en vivo», notificaciones locales para los avisos de descanso, recordatorios y la notificación del widget en vivo, y cámara o galería solo cuando eliges una foto.',
           'Ninguno de estos permisos envía datos fuera del dispositivo. Puedes revocarlos en cualquier momento desde los ajustes del sistema: la app sigue funcionando, salvo la función concreta que dependa del permiso.',
         ],
       },
