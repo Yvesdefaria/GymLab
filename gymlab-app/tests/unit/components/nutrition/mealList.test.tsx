@@ -48,6 +48,6 @@ describe('MealList', () => {
   it('vacío: no inventa filas ni ceros', () => {
     render(<MealList meals={[]} resolveName={(key) => key} onDelete={() => {}} />)
     expect(screen.getByText('Sin comidas registradas')).not.toBeNull()
-    expect(screen.getByText('Agregá los alimentos de esta comida.')).not.toBeNull()
+    expect(screen.getByText('Añade los alimentos de esta comida.')).not.toBeNull()
   })
 })

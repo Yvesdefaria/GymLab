@@ -76,7 +76,7 @@ describe('RoutineCoverageSheet', () => {
         onClose={() => {}}
       />,
     )
-    expect(screen.getByText('Agregá ejercicios para ver la cobertura.')).toBeTruthy()
+    expect(screen.getByText('Añade ejercicios para ver la cobertura.')).toBeTruthy()
   })
 
   it('mientras carga el catálogo no inventa números', () => {
