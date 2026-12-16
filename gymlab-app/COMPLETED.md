@@ -1598,6 +1598,40 @@ Las fases siguen en `PLAN.md`; acá queda el detalle y la evidencia de lo ya cer
 
 ---
 
+## Fase 145 — Convivencia con ponytail — DESCARTADA, NO SE LLEVÓ A CABO (2026-12-15)
+
+> **Nota**: esta fase **no se completó**: se archiva aquí solo como registro. Decisión del usuario (2026-12-15): «olvidate de ponytail, ya no es necesario, todo lo que tenga que ver con ponytail, descartalo, y documentalo que se pretendia hacer y que se ha descartado, para asi tenerlo en los registros».
+
+**Qué se pretendía**: usar la skill/plugin `ponytail` (`@dietrichgebert/ponytail`, opencode) junto al flujo del proyecto, fijando un contrato de precedencia — ponytail gobierna cómo se escribe el cambio (mínimo cambio necesario), ODD el alcance (`S#`) y la política test-first, RDD la aprobación (`/ponytail-review` y `/ponytail-audit` solo como consejo) — y verificarlo en una tarea real.
+
+**Qué llegó a hacerse antes de descartarla**:
+- 145.1 — instalación global verificada (`ponytail 5.3.3` con sus seis skills, 2026-11-13 / 2026-12-05).
+- 145.2 — el contrato se escribió en `AGENTS.md` (`8550ba44`, 2026-12-15) y **se retiró** el mismo día con el descarte.
+
+**Qué no se hizo**: 145.3 (verificación en una tarea real con las dos reglas activas). El análisis de compatibilidad (~90 %, con dos roces: doble autoridad de review y volumen de tests) queda en `../odd/tasks/fase-145-convivencia-ponytail.md`.
+
+**Fuera del repo, sin tocar**: el plugin sigue instalado globalmente en opencode (`~/.config/opencode/opencode.json`); desinstalarlo es una acción del usuario.
+
+<details><summary>Texto de la fase tal como estaba en PLAN.md</summary>
+
+## Fase 145 — Convivencia con ponytail — EN CURSO (145.1 hecha, 2026-12-05)
+
+**Objetivo**: fijar el contrato de precedencia entre ponytail (cómo se escribe), ODD (alcance, specs y tests) y RDD (aprobación), y verificarlo en una tarea real.
+
+**Origen (verbatim)**: «ver la compatibilidad en el flujo de la skill ponytail en el proyecto»
+
+**Trabajo previo ya hecho**: `ponytail 5.3.3` instalado global (`opencode plugin add @dietrichgebert/ponytail`) con sus seis skills. Análisis de compatibilidad: ~90%. El único roce estructural es la doble autoridad de review — `/ponytail-review` nunca reemplaza `gentle-ai review`.
+
+**Doc**: `../odd/tasks/fase-145-convivencia-ponytail.md`
+
+### Tareas
+
+- [x] **145.1 — Verificar la instalación existente** — hecho 2026-12-05; evidencia en `COMPLETED.md`.
+- [x] **145.2 — Escribir el contrato de precedencia** — hecho 2026-12-15: sección «Ponytail, ODD y RDD — quién decide qué» en `AGENTS.md`. en el `AGENTS.md` del proyecto: ponytail gobierna la autoría, ODD el alcance/los `S#`/la política test-first, RDD la aprobación. `/ponytail-review` y `/ponytail-audit` son consejo, nunca reemplazo de `gentle-ai review`.
+- [ ] **145.3 — Verificación en una tarea real** (tiene que correr en **opencode**, donde ponytail está activo; en la sesión de Pi no se carga): ejecutar un cambio chico con las dos reglas activas y registrar si ponytail recortó un `S#`, si salteó el RED de ODD o si generó ruido.
+
+</details>
+
 ## Notas
 
 - **Tests**: 458 (42 archivos) + E2E 48/45 (10 scripts)

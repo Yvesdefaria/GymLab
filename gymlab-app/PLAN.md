@@ -284,24 +284,6 @@ Estado: «siempre encendido» funciona en el Realme del usuario con la app de pr
 
 ---
 
-## Fase 145 — Convivencia con ponytail — EN CURSO (145.1 hecha, 2026-12-05)
-
-**Objetivo**: fijar el contrato de precedencia entre ponytail (cómo se escribe), ODD (alcance, specs y tests) y RDD (aprobación), y verificarlo en una tarea real.
-
-**Origen (verbatim)**: «ver la compatibilidad en el flujo de la skill ponytail en el proyecto»
-
-**Trabajo previo ya hecho**: `ponytail 5.3.3` instalado global (`opencode plugin add @dietrichgebert/ponytail`) con sus seis skills. Análisis de compatibilidad: ~90%. El único roce estructural es la doble autoridad de review — `/ponytail-review` nunca reemplaza `gentle-ai review`.
-
-**Doc**: `../odd/tasks/fase-145-convivencia-ponytail.md`
-
-### Tareas
-
-- [x] **145.1 — Verificar la instalación existente** — hecho 2026-12-05; evidencia en `COMPLETED.md`.
-- [x] **145.2 — Escribir el contrato de precedencia** — hecho 2026-12-15: sección «Ponytail, ODD y RDD — quién decide qué» en `AGENTS.md`. en el `AGENTS.md` del proyecto: ponytail gobierna la autoría, ODD el alcance/los `S#`/la política test-first, RDD la aprobación. `/ponytail-review` y `/ponytail-audit` son consejo, nunca reemplazo de `gentle-ai review`.
-- [ ] **145.3 — Verificación en una tarea real** (tiene que correr en **opencode**, donde ponytail está activo; en la sesión de Pi no se carga): ejecutar un cambio chico con las dos reglas activas y registrar si ponytail recortó un `S#`, si salteó el RED de ODD o si generó ruido.
-
----
-
 ## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO: 148.1 y 148.2 hechas; 148.3 es la siguiente
 
 **Objetivo**: cuentas reales y migración de los usuarios existentes **sin perder un solo dato**. Las instalaciones nuevas entran con cuenta; las existentes conservan sus datos y deciden cuándo guardarlos en una cuenta.

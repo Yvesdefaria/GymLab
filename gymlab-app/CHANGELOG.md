@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **F145 descartada**: el usuario descarta ponytail; se retira de `AGENTS.md` el contrato de precedencia y la fase queda archivada en `COMPLETED.md` como no llevada a cabo.
 - **149.2 — Reloj que no retrocede**: `monotonicNow` (dominio) y `observeNow` (`src/data/sessionClock.ts`, clave del dispositivo `gymlab.sessionClockHighest`) usan la hora más alta observada, así atrasar la hora del teléfono no vuelve vigente una sesión vencida. Sin cablear hasta el login (148.4).
 - **F145 — Ponytail, ODD y RDD**: `AGENTS.md` fija quién decide qué: ponytail cómo se escribe, ODD qué entra y los tests, RDD la aprobación (`/ponytail-review` es consejo).
 - **Política de privacidad y Términos al día (15/12/2026)**: describen el «Widget en vivo» (sensor de pasos con el permiso de actividad física, servicio en primer plano con la notificación «Pasos de hoy», apagado por defecto y reversible) y las copias automáticas locales antes de actualizar o de restaurar con «Sobrescribir». Textos aprobados por el usuario (es verbatim; en traducido).
