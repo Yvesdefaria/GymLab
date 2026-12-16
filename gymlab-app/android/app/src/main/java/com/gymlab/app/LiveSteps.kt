@@ -55,3 +55,72 @@ object LiveSteps {
         return manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
     }
 }
+
+// F135.9 (S10): estado puro de arranque/parada del servicio en vivo. Un
+// startForegroundService() pendiente no puede seguir con stopService(): Android 12+
+// mata el proceso con ForegroundServiceDidNotStartInTimeException si el servicio se
+// destruye antes de startForeground(). En ese caso la parada se marca y
+// onStartCommand hace startForeground() primero y enseguida se detiene.
+class LiveStepsLifecycle {
+    enum class State { STOPPED, STARTING, RUNNING }
+    enum class StopAction { NONE, MARK_STOP, STOP_SERVICE }
+    enum class StartCommandAction { FOREGROUND_RUN, FOREGROUND_STOP }
+
+    var state: State = State.STOPPED
+        private set
+
+    private var haltRequested = false
+    private var stateBeforeStart: State? = null
+
+    // El servicio existe (arrancando o corriendo); stopForClear lo usa para saber si
+    // onDestroy va a volcar muestras que hay que descartar.
+    val isActive: Boolean
+        @Synchronized get() = state != State.STOPPED
+
+    @Synchronized
+    fun onStartRequested() {
+        stateBeforeStart = state
+        state = State.STARTING
+        haltRequested = false
+    }
+
+    @Synchronized
+    fun onStartFailed() {
+        if (state == State.STARTING) {
+            state = stateBeforeStart ?: State.STOPPED
+            haltRequested = false
+        }
+        stateBeforeStart = null
+    }
+
+    @Synchronized
+    fun onStopRequested(): StopAction = when (state) {
+        State.STOPPED -> StopAction.NONE
+        State.STARTING -> {
+            haltRequested = true
+            StopAction.MARK_STOP
+        }
+        State.RUNNING -> {
+            haltRequested = false
+            state = State.STOPPED
+            StopAction.STOP_SERVICE
+        }
+    }
+
+    @Synchronized
+    fun onForegrounded(): StartCommandAction {
+        stateBeforeStart = null
+        if (haltRequested) {
+            state = State.STOPPED
+            return StartCommandAction.FOREGROUND_STOP
+        }
+        state = State.RUNNING
+        return StartCommandAction.FOREGROUND_RUN
+    }
+
+    @Synchronized
+    fun onServiceDestroyed() {
+        state = State.STOPPED
+        stateBeforeStart = null
+    }
+}

@@ -145,13 +145,18 @@ class LiveStepsService : Service(), SensorEventListener {
             }
         } catch (error: Exception) {
             Log.w(TAG, "No se pudo pasar a primer plano", error)
+            lifecycle.onServiceDestroyed()
             stopSelf()
             return START_NOT_STICKY
         }
-        // Un reinicio del sistema (intent null), un arranque tardío o un permiso
-        // revocado no deben dejar el servicio corriendo una vez que ya está en
-        // primer plano.
-        if (!LiveSteps.isEnabled(this) || !LiveSteps.hasPermission(this)) {
+        // F135.9 (S10): startForeground() ya se llamó; si había una parada pendiente
+        // de un arranque anterior, se detiene ahora (nunca stopService antes de esto).
+        val command = lifecycle.onForegrounded()
+        val stopRequested = command == LiveStepsLifecycle.StartCommandAction.FOREGROUND_STOP
+        // Un reinicio del sistema (intent null), un arranque tardío, una parada
+        // pendiente o un permiso revocado no deben dejar el servicio corriendo una vez
+        // que ya está en primer plano.
+        if (stopRequested || !LiveSteps.isEnabled(this) || !LiveSteps.hasPermission(this)) {
             stopForegroundAndSelf()
             return START_NOT_STICKY
         }
@@ -533,6 +538,7 @@ class LiveStepsService : Service(), SensorEventListener {
     override fun onDestroy() {
         destroyed = true
         running = false
+        lifecycle.onServiceDestroyed()
         // F135.8 (S9): al parar el servicio (o desactivar el widget en vivo) vuelve el
         // refresco de 15 min de F84d, con la misma política KEEP que antes.
         resumePeriodicSync()
@@ -613,6 +619,10 @@ class LiveStepsService : Service(), SensorEventListener {
         @Volatile
         private var discardSamplesOnDestroy = false
 
+        // F135.9 (S10): estado de arranque/parada compartido entre start(), stop() y
+        // onStartCommand(); ver LiveStepsLifecycle.
+        private val lifecycle = LiveStepsLifecycle()
+
         // F135.4 (S3): el plugin/web consulta si el servicio sigue corriendo para la
         // convivencia con el push del snapshot.
         @JvmStatic
@@ -636,23 +646,34 @@ class LiveStepsService : Service(), SensorEventListener {
                 Log.i(TAG, "Arranque omitido: apagado, sin permiso o sin sensor de pasos")
                 return
             }
+            lifecycle.onStartRequested()
             try {
                 ContextCompat.startForegroundService(context, Intent(context, LiveStepsService::class.java))
             } catch (error: Exception) {
                 // Android puede negar el arranque desde segundo plano: el widget sigue con
                 // el refresco best-effort de siempre.
+                lifecycle.onStartFailed()
                 Log.w(TAG, "Arranque negado", error)
             }
         }
 
+        // F135.9 (S10): con un startForegroundService() pendiente no se llama
+        // stopService() (destruiría el servicio antes de startForeground() y Android
+        // 12+ mataría el proceso); se marca la parada para que onStartCommand pase a
+        // primer plano y se detenga enseguida.
         fun stop(context: Context) {
-            context.stopService(Intent(context, LiveStepsService::class.java))
+            when (lifecycle.onStopRequested()) {
+                LiveStepsLifecycle.StopAction.NONE -> Unit
+                LiveStepsLifecycle.StopAction.MARK_STOP -> Unit
+                LiveStepsLifecycle.StopAction.STOP_SERVICE ->
+                    context.stopService(Intent(context, LiveStepsService::class.java))
+            }
         }
 
         // F135.5 (S7): el reset de fábrica detiene el servicio y descarta las muestras
         // que onDestroy volcaría después de limpiar las preferencias.
         fun stopForClear(context: Context) {
-            discardSamplesOnDestroy = running
+            discardSamplesOnDestroy = running || lifecycle.isActive
             running = false
             stop(context)
         }
