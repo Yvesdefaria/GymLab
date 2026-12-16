@@ -250,6 +250,19 @@ Engram (MCP) persiste el contexto del proyecto entre sesiones. **Uso obligatorio
 
 Regla práctica: si un dato serviría para la *próxima* sesión (estado, hitos, convenciones), persistirlo en el momento, no al final.
 
+## Ponytail, ODD y RDD — quién decide qué (Fase 145)
+
+Ponytail (`@dietrichgebert/ponytail`, instalado global en opencode) convive con el flujo del proyecto. Cuando sus reglas parezcan chocar, manda esta tabla:
+
+| Qué | Lo gobierna | Regla |
+|---|---|---|
+| **Cómo se escribe** el cambio | ponytail | La escalera del mínimo cambio necesario: leer lo que toca el cambio, arreglar la causa raíz, no agregar lo que nadie pidió. |
+| **Qué entra** en el cambio | ODD | Los `S#` del documento de la tarea se cumplen todos: ponytail nunca recorta un requisito pedido (su propia regla: *«Never cut … anything the user asked for»*). |
+| **Tests** | ODD | Test-first con RED observado y **un test por regla pedida**, más uno por cada comportamiento existente que el cambio toca. El «test chico» de ponytail es un mínimo, no un tope. |
+| **Aprobación** | RDD (`gentle-ai review`) | `/ponytail-review` y `/ponytail-audit` son **consejo**: sus hallazgos se tratan como cualquier comentario y **nunca** reemplazan el review nativo, su linaje ni su consentimiento. |
+
+Si ponytail propone omitir un `S#`, saltear el RED o dar por aprobado un cambio por su propio review, gana ODD/RDD y se anota en el Log de la tarea.
+
 ## Gentle AI (obligatorio)
 
 Esta máquina tiene **Gentle AI** (`gentle-ai`, v4.0.0) y **el switch de review está ENCENDIDO por scope global**. Eso convierte el review en parte del flujo de trabajo, no en un extra opcional.

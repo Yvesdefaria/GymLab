@@ -13,7 +13,7 @@
 ## Tasks
 
 - [ ] T1 (S1) — Verificar la instalación global y las seis skills. `inline`
-- [ ] T2 (S2) — Escribir el contrato de precedencia en `AGENTS.md`. `inline`
+- [x] T2 (S2) — Escribir el contrato de precedencia en `AGENTS.md`. `inline` — hecho 2026-12-15 (sección «Ponytail, ODD y RDD — quién decide qué»).
 - [ ] T3 (S3) — Ejecutar una tarea chica real y registrar cómo se comportaron las dos reglas. `inline`
 
 ## Log
@@ -22,3 +22,4 @@
   > ver la compatibilidad en el flujo de la skill ponytail en el proyecto
 - **L2 (2026-11-13) — Instalado global, no por proyecto.** El usuario decidió global: `opencode plugin add @dietrichgebert/ponytail` quedó en `~/.config/opencode/opencode.json`. Contradice la recomendación de alcance por proyecto, y es su decisión.
 - **L3 (2026-11-13) — Análisis de compatibilidad previo.** Leído el `skills/ponytail/SKILL.md` real: ~90% compatible. Coincide en leer el código que toca el cambio, listar callers/tests/fixtures, arreglar la causa raíz en el código compartido, dejar un test para lógica no trivial, y terminar reportando lo salteado. Dos roces reales: (a) doble autoridad de review — `/ponytail-review` frente al trámite con linaje y consentimiento de RDD; (b) volumen de tests — ODD pide un test por regla pedida, ponytail pide "un test chico". El propio SKILL.md protege el alcance: *"Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, anything the user asked for"*.
+- **L4 (2026-12-15) — T2 hecho.** «continua por donde puedas continuar sin mi». Contrato escrito en `gymlab-app/AGENTS.md` como tabla: ponytail = cómo se escribe; ODD = qué entra (`S#`) y tests (un test por regla pedida; el «test chico» de ponytail es mínimo, no tope); RDD = aprobación (`/ponytail-review` y `/ponytail-audit` son consejo). Cita verificada en `skills/ponytail/SKILL.md:44` («Never cut: … anything the user asked for»). **T3 queda pendiente**: ponytail es un plugin de opencode y no está activo en la sesión de Pi; la tarea real con las dos reglas activas tiene que correr en opencode.
