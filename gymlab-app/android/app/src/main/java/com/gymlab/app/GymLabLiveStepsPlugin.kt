@@ -36,6 +36,17 @@ class GymLabLiveStepsPlugin : Plugin() {
         call.resolve(status())
     }
 
+    // F135.10 (S11): estado del permiso de actividad según Capacitor: `prompt` antes de
+    // pedirlo, `prompt-with-rationale` tras la primera negativa y `denied` cuando
+    // Android ya no deja volver a preguntar. La web solo abre ajustes con `denied`.
+    @PluginMethod
+    fun getPermissionState(call: PluginCall) {
+        call.resolve(JSObject().put("state", activityPermissionState()))
+    }
+
+    private fun activityPermissionState(): String =
+        super.getPermissionState("activity")?.toString() ?: "prompt"
+
     @PluginMethod
     fun requestPermission(call: PluginCall) {
         if (LiveSteps.hasPermission(context)) {

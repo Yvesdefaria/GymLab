@@ -27,8 +27,8 @@ Widget y notificación de pasos que se actualizan mientras el usuario camina, de
 | T5 | S7 | 135.5 fila «Widget en vivo» en Ajustes › Permisos + aviso de batería | worker | `29777288`, `ae0905f7` |
 | T6 | — | 135.6 Play Console, Data safety y política | worker + owner | `27094a5a` (falta Play Console + textos de política) |
 | T8 | S9 | optimización de batería y pulido del servicio | worker | `02b05416` |
-| T9 | S10 | detener con arranque pendiente sin crash | worker | (este commit) |
-| T10 | S11 | estado del permiso desde el plugin + abrir ajustes solo si ya estaba bloqueado | worker | — |
+| T9 | S10 | detener con arranque pendiente sin crash | worker | `e88fef33` |
+| T10 | S11 | estado del permiso desde el plugin + abrir ajustes solo si ya estaba bloqueado | worker | (este commit) |
 | T7 | S1–S8 | 135.7 cierre: tests, emulador, teléfono real (tras los reviews), batería | worker | `655d5918`; parcial (falta teléfono real) |
 
 ## Log

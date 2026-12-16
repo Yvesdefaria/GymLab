@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **F135 — Permiso bloqueado**: con el permiso de actividad física ya bloqueado, «Activar» abre los ajustes de la app en el sistema; en la primera negativa no abre nada. El plugin expone el estado del permiso (`granted`, `prompt`, `prompt-with-rationale`, `denied`).
 - **F135 — Activar y desactivar seguido sin cierres**: si «Widget en vivo» se apaga mientras el servicio todavía está arrancando, el servicio pasa a primer plano y se detiene enseguida en lugar de cerrar la app (`ForegroundServiceDidNotStartInTimeException`). Verificado en un Realme real (3 corridas, 0 cierres).
 - **F135 — «Desactivar» siempre a mano**: con Health Connect desconectado y el widget en vivo activado, la fila de Ajustes › Permisos muestra «Desactivar» para poder apagar el servicio.
 - **F135.8 — Widget en vivo optimizado para batería**: con la pantalla apagada el servicio no registra sensores ni temporizadores; con la pantalla encendida dibuja solo cuando llega un paso (como mucho cada 1,5 s) en vez de cada 1,5 s fijo; relee Health Connect solo al encender la pantalla o con pasos nuevos (≥ 60 s); una sola escritura por dibujo; canal de notificación creado una vez; lecturas del sensor en memoria; pausa el refresco de 15 min del widget mientras el servicio corre.

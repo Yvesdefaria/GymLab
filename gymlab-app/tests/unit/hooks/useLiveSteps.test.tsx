@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { LiveStepsStatus } from '@/data/liveStepsBridge'
 
-const { getPlatformSpy, bridge } = vi.hoisted(() => ({
+const { getPlatformSpy, openBatterySettingsSpy, bridge } = vi.hoisted(() => ({
   getPlatformSpy: vi.fn(() => 'android'),
+  openBatterySettingsSpy: vi.fn(),
   bridge: {
     LIVE_STEPS_UNAVAILABLE: {
       available: false,
@@ -18,6 +19,7 @@ const { getPlatformSpy, bridge } = vi.hoisted(() => ({
       error: null,
     },
     getLiveStepsStatus: vi.fn(),
+    getLiveStepsPermissionState: vi.fn(),
     requestLiveStepsPermission: vi.fn(),
     enableLiveSteps: vi.fn(),
     disableLiveSteps: vi.fn(),
@@ -26,6 +28,10 @@ const { getPlatformSpy, bridge } = vi.hoisted(() => ({
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: getPlatformSpy },
+}))
+
+vi.mock('@/data/appSettings', () => ({
+  openBatterySettings: openBatterySettingsSpy,
 }))
 
 vi.mock('@/data/liveStepsBridge', () => bridge)
@@ -66,6 +72,10 @@ beforeEach(() => {
   setVisibility('visible')
   bridge.getLiveStepsStatus.mockReset()
   bridge.getLiveStepsStatus.mockResolvedValue(OFF)
+  bridge.getLiveStepsPermissionState.mockReset()
+  bridge.getLiveStepsPermissionState.mockResolvedValue('prompt')
+  openBatterySettingsSpy.mockReset()
+  openBatterySettingsSpy.mockResolvedValue(true)
   bridge.requestLiveStepsPermission.mockReset()
   bridge.requestLiveStepsPermission.mockResolvedValue({ ...NO_PERMISSION, permission: true })
   bridge.enableLiveSteps.mockReset()
@@ -176,6 +186,82 @@ describe('useLiveSteps — activar', () => {
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.error).toBe('transitions')
+  })
+
+  it('si el permiso ya estaba bloqueado abre ajustes sin pedir ni encender', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(NO_PERMISSION)
+    bridge.getLiveStepsPermissionState.mockResolvedValue('denied')
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(openBatterySettingsSpy).toHaveBeenCalledTimes(1)
+    expect(bridge.getLiveStepsPermissionState).toHaveBeenCalledTimes(1)
+    expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
+    expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
+    expect(result.current.permission).toBe(false)
+    expect(result.current.working).toBe(false)
+  })
+
+  it('en la primera negativa (prompt) no abre ajustes', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(NO_PERMISSION)
+    bridge.getLiveStepsPermissionState.mockResolvedValue('prompt')
+    bridge.requestLiveStepsPermission.mockResolvedValue(NO_PERMISSION)
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(bridge.requestLiveStepsPermission).toHaveBeenCalledTimes(1)
+    expect(
+      bridge.getLiveStepsPermissionState.mock.invocationCallOrder[0],
+    ).toBeLessThan(bridge.requestLiveStepsPermission.mock.invocationCallOrder[0])
+    expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
+  })
+
+  it('con prompt-with-rationale pide el permiso y no abre ajustes', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(NO_PERMISSION)
+    bridge.getLiveStepsPermissionState.mockResolvedValue('prompt-with-rationale')
+    bridge.requestLiveStepsPermission.mockResolvedValue(NO_PERMISSION)
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(bridge.requestLiveStepsPermission).toHaveBeenCalledTimes(1)
+    expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
+  })
+
+  it('con el permiso concedido enciende y no abre ajustes', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(OFF)
+    bridge.getLiveStepsPermissionState.mockResolvedValue('granted')
+
+    const { result } = await renderLive()
+    await act(async () => {
+      await result.current.activate()
+    })
+
+    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
+    expect(bridge.enableLiveSteps).toHaveBeenCalledTimes(1)
+    expect(result.current.enabled).toBe(true)
+  })
+
+  it('al montar nunca abre ajustes aunque el permiso esté bloqueado', async () => {
+    bridge.getLiveStepsStatus.mockResolvedValue(NO_PERMISSION)
+    bridge.getLiveStepsPermissionState.mockResolvedValue('denied')
+
+    await renderLive()
+
+    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
+    expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
   })
 })
 

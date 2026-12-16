@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   getStatusSpy,
+  getPermissionStateSpy,
   requestSpy,
   enableSpy,
   disableSpy,
@@ -16,6 +17,7 @@ const {
 } = vi.hoisted(() => {
   const plugin = {
     getStatus: vi.fn(),
+    getPermissionState: vi.fn(),
     requestPermission: vi.fn(),
     enable: vi.fn(),
     disable: vi.fn(),
@@ -24,6 +26,7 @@ const {
   }
   return {
     getStatusSpy: plugin.getStatus,
+    getPermissionStateSpy: plugin.getPermissionState,
     requestSpy: plugin.requestPermission,
     enableSpy: plugin.enable,
     disableSpy: plugin.disable,
@@ -44,6 +47,7 @@ import {
   disableLiveSteps,
   clearLiveStepsData,
   getLiveStepsStatus,
+  getLiveStepsPermissionState,
   requestLiveStepsPermission,
   setLiveStepsLanguage,
   LIVE_STEPS_UNAVAILABLE,
@@ -217,6 +221,45 @@ describe('acciones', () => {
     clearDataSpy.mockRejectedValue(new Error('plugin missing'))
 
     await expect(clearLiveStepsData()).resolves.toEqual(LIVE_STEPS_UNAVAILABLE)
+  })
+})
+
+describe('estado del permiso de actividad (F135.10, S11)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getPlatformSpy.mockReturnValue('android')
+  })
+
+  it.each(['granted', 'prompt', 'prompt-with-rationale', 'denied'] as const)(
+    'en Android devuelve el estado %s del plugin',
+    async (state) => {
+      getPermissionStateSpy.mockResolvedValue({ state })
+
+      await expect(getLiveStepsPermissionState()).resolves.toBe(state)
+      expect(getPermissionStateSpy).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('en web e iOS responde unavailable sin llamar al plugin', async () => {
+    getPlatformSpy.mockReturnValue('web')
+    await expect(getLiveStepsPermissionState()).resolves.toBe('unavailable')
+    getPlatformSpy.mockReturnValue('ios')
+    await expect(getLiveStepsPermissionState()).resolves.toBe('unavailable')
+
+    expect(getPermissionStateSpy).not.toHaveBeenCalled()
+  })
+
+  it('un estado ausente o desconocido queda en unavailable', async () => {
+    getPermissionStateSpy.mockResolvedValue({ state: 'raro' })
+    await expect(getLiveStepsPermissionState()).resolves.toBe('unavailable')
+    getPermissionStateSpy.mockResolvedValue({})
+    await expect(getLiveStepsPermissionState()).resolves.toBe('unavailable')
+  })
+
+  it('un fallo del plugin devuelve unavailable sin propagar', async () => {
+    getPermissionStateSpy.mockRejectedValue(new Error('plugin missing'))
+
+    await expect(getLiveStepsPermissionState()).resolves.toBe('unavailable')
   })
 })
 

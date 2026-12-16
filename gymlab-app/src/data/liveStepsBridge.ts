@@ -14,6 +14,15 @@ export interface LiveStepsStatus {
   error: 'transitions' | null
 }
 
+// F135.10 (S11): estado real del permiso de actividad según Capacitor. `unavailable`
+// cubre web/iOS y los fallos del plugin; nunca se usa para decidir abrir ajustes.
+export type LiveStepsPermissionState =
+  | 'granted'
+  | 'prompt'
+  | 'prompt-with-rationale'
+  | 'denied'
+  | 'unavailable'
+
 // Respuesta nativa: los cuatro booleanos siempre; `error` solo puede llegar de enable().
 interface LiveStepsNativeResult {
   enabled?: boolean
@@ -23,8 +32,13 @@ interface LiveStepsNativeResult {
   error?: string
 }
 
+interface LiveStepsPermissionNativeResult {
+  state?: string
+}
+
 export interface GymLabLiveStepsPlugin {
   getStatus(): Promise<LiveStepsNativeResult>
+  getPermissionState(): Promise<LiveStepsPermissionNativeResult>
   requestPermission(): Promise<LiveStepsNativeResult>
   enable(): Promise<LiveStepsNativeResult>
   disable(): Promise<LiveStepsNativeResult>
@@ -75,6 +89,30 @@ const call = async (
 
 // Estado sin diálogo: la UI lo consulta al abrir Ajustes y al volver de la app.
 export const getLiveStepsStatus = (): Promise<LiveStepsStatus> => call('getStatus')
+
+// F135.10 (S11): estado del permiso de actividad sin abrir diálogo. En web/iOS no
+// existe la fila: responde `unavailable` (el hook lo trata como pedir permiso).
+const toPermissionState = (raw: string | undefined): LiveStepsPermissionState => {
+  switch (raw) {
+    case 'granted':
+    case 'prompt':
+    case 'prompt-with-rationale':
+    case 'denied':
+      return raw
+    default:
+      return 'unavailable'
+  }
+}
+
+export const getLiveStepsPermissionState = async (): Promise<LiveStepsPermissionState> => {
+  if (Capacitor.getPlatform() !== 'android') return 'unavailable'
+  try {
+    const raw = await getPlugin().getPermissionState()
+    return toPermissionState(raw?.state)
+  } catch {
+    return 'unavailable'
+  }
+}
 
 // Pedido explícito del permiso de actividad física (solo si falta; ver useLiveSteps).
 export const requestLiveStepsPermission = (): Promise<LiveStepsStatus> => call('requestPermission')
