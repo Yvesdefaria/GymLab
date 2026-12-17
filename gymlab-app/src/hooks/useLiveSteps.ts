@@ -3,7 +3,7 @@
 // permiso de actividad física solo si falta— vive acá, no en el plugin.
 import { useCallback, useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { openBatterySettings } from '@/data/appSettings'
+import { openAppDetailsSettings } from '@/data/appSettings'
 import {
   LIVE_STEPS_UNAVAILABLE,
   disableLiveSteps,
@@ -46,7 +46,7 @@ export const useLiveSteps = () => {
       const current = await getLiveStepsStatus()
       if (!current.permission && (await getLiveStepsPermissionState()) === 'denied') {
         setStatus(current)
-        await openBatterySettings()
+        await openAppDetailsSettings()
         return current
       }
       const allowed = current.permission ? current : await requestLiveStepsPermission()

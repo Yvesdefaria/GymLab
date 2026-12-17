@@ -18,7 +18,7 @@ import {
   canOpenSystemSettings,
   getDeviceManufacturer,
   needsBatteryHelp,
-  openBatterySettings,
+  openAppDetailsSettings,
   openNotificationSettings,
 } from '@/data/appSettings'
 import type { I18nKey } from '@/i18n'
@@ -220,7 +220,7 @@ export const PermissionsSection = () => {
               </p>
               <button
                 type="button"
-                onClick={() => void openBatterySettings()}
+                onClick={() => void openAppDetailsSettings()}
                 className={`${actionClass} mt-1`}
               >
                 {t('ajustes.widgetEnVivoBateriaAbrir')}

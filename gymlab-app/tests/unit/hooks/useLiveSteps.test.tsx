@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { LiveStepsStatus } from '@/data/liveStepsBridge'
 
-const { getPlatformSpy, openBatterySettingsSpy, bridge } = vi.hoisted(() => ({
+const { getPlatformSpy, openAppDetailsSettingsSpy, bridge } = vi.hoisted(() => ({
   getPlatformSpy: vi.fn(() => 'android'),
-  openBatterySettingsSpy: vi.fn(),
+  openAppDetailsSettingsSpy: vi.fn(),
   bridge: {
     LIVE_STEPS_UNAVAILABLE: {
       available: false,
@@ -31,7 +31,7 @@ vi.mock('@capacitor/core', () => ({
 }))
 
 vi.mock('@/data/appSettings', () => ({
-  openBatterySettings: openBatterySettingsSpy,
+  openAppDetailsSettings: openAppDetailsSettingsSpy,
 }))
 
 vi.mock('@/data/liveStepsBridge', () => bridge)
@@ -74,8 +74,8 @@ beforeEach(() => {
   bridge.getLiveStepsStatus.mockResolvedValue(OFF)
   bridge.getLiveStepsPermissionState.mockReset()
   bridge.getLiveStepsPermissionState.mockResolvedValue('prompt')
-  openBatterySettingsSpy.mockReset()
-  openBatterySettingsSpy.mockResolvedValue(true)
+  openAppDetailsSettingsSpy.mockReset()
+  openAppDetailsSettingsSpy.mockResolvedValue(true)
   bridge.requestLiveStepsPermission.mockReset()
   bridge.requestLiveStepsPermission.mockResolvedValue({ ...NO_PERMISSION, permission: true })
   bridge.enableLiveSteps.mockReset()
@@ -197,7 +197,7 @@ describe('useLiveSteps — activar', () => {
       await result.current.activate()
     })
 
-    expect(openBatterySettingsSpy).toHaveBeenCalledTimes(1)
+    expect(openAppDetailsSettingsSpy).toHaveBeenCalledTimes(1)
     expect(bridge.getLiveStepsPermissionState).toHaveBeenCalledTimes(1)
     expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
     expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
@@ -215,7 +215,7 @@ describe('useLiveSteps — activar', () => {
       await result.current.activate()
     })
 
-    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(openAppDetailsSettingsSpy).not.toHaveBeenCalled()
     expect(bridge.requestLiveStepsPermission).toHaveBeenCalledTimes(1)
     expect(
       bridge.getLiveStepsPermissionState.mock.invocationCallOrder[0],
@@ -233,7 +233,7 @@ describe('useLiveSteps — activar', () => {
       await result.current.activate()
     })
 
-    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(openAppDetailsSettingsSpy).not.toHaveBeenCalled()
     expect(bridge.requestLiveStepsPermission).toHaveBeenCalledTimes(1)
     expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
   })
@@ -247,7 +247,7 @@ describe('useLiveSteps — activar', () => {
       await result.current.activate()
     })
 
-    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(openAppDetailsSettingsSpy).not.toHaveBeenCalled()
     expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
     expect(bridge.enableLiveSteps).toHaveBeenCalledTimes(1)
     expect(result.current.enabled).toBe(true)
@@ -259,7 +259,7 @@ describe('useLiveSteps — activar', () => {
 
     await renderLive()
 
-    expect(openBatterySettingsSpy).not.toHaveBeenCalled()
+    expect(openAppDetailsSettingsSpy).not.toHaveBeenCalled()
     expect(bridge.requestLiveStepsPermission).not.toHaveBeenCalled()
     expect(bridge.enableLiveSteps).not.toHaveBeenCalled()
   })

@@ -65,7 +65,9 @@ export const getDeviceManufacturer = async (): Promise<string> => {
 
 // Las opciones de batería de Realme/OPPO/Xiaomi viven en la página de detalles de la
 // app; el nativo cae a los ajustes del sistema si ese intent no existe.
-export const openBatterySettings = async (): Promise<boolean> => {
+// Abre la ficha de la app en los ajustes del sistema (Android: ACTION_APPLICATION_DETAILS_SETTINGS):
+// desde ahí se gestionan sus permisos y el uso de batería. El método nativo conserva su nombre.
+export const openAppDetailsSettings = async (): Promise<boolean> => {
   if (!canOpenSystemSettings()) return false
   try {
     const result = await GymLabSettings.openBatterySettings()
