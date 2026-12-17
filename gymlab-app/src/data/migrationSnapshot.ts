@@ -62,11 +62,6 @@ interface RestoreCopyTablePayload {
   rows: unknown[]
 }
 
-interface SourceTable {
-  name: string
-  table: Table<unknown, unknown>
-}
-
 const isGreater = (candidate: string | number, current: string | number): boolean =>
   typeof candidate === typeof current
     ? candidate > current
@@ -103,31 +98,6 @@ const fingerprintFromTables = (
     const entry: TableFingerprint = { count: rows.length }
     if (maxUpdatedAt !== undefined) entry.maxUpdatedAt = maxUpdatedAt
     if (maxId !== undefined) entry.maxId = maxId
-    fingerprint[name] = entry
-  }
-  return { tableCounts, fingerprint }
-}
-
-const fingerprintFromSource = async (
-  tables: SourceTable[],
-): Promise<{ tableCounts: Record<string, number>; fingerprint: SnapshotFingerprint }> => {
-  const tableCounts: Record<string, number> = {}
-  const fingerprint: SnapshotFingerprint = {}
-  for (const { name, table } of [...tables].sort((a, b) => a.name.localeCompare(b.name))) {
-    const count = await table.count()
-    tableCounts[name] = count
-    const entry: TableFingerprint = { count }
-    const last = (await table.orderBy(':id').last()) as Record<string, unknown> | undefined
-    if (last && (typeof last.id === 'number' || typeof last.id === 'string')) entry.maxId = last.id
-    const hasUpdatedAt = table.schema.indexes.some(
-      (index) => index.name === 'updatedAt' || index.keyPath === 'updatedAt',
-    )
-    if (hasUpdatedAt) {
-      const lastUpdated = (await table.orderBy('updatedAt').last()) as
-        | Record<string, unknown>
-        | undefined
-      if (typeof lastUpdated?.updatedAt === 'string') entry.maxUpdatedAt = lastUpdated.updatedAt
-    }
     fingerprint[name] = entry
   }
   return { tableCounts, fingerprint }
@@ -306,16 +276,15 @@ export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise
     const bak = backup
     let outcome: SnapshotOutcome = 'created'
 
-    const sourceTables: SourceTable[] = src.tables.map((table) => ({
-      name: table.name,
-      table: table as Table<unknown, unknown>,
-    }))
-    const { tableCounts, fingerprint } = await fingerprintFromSource(sourceTables)
-    // El payload se lee y escribe tabla por tabla dentro de una sola transacción rw de
-    // la copia (pico de memoria = una tabla) y con la transacción de la copia viva
-    // mientras se lee cada tabla origen (`Dexie.waitFor`).
-    await Dexie.waitFor(
-      bak.transaction('rw', [snapshots, payload], async () => {
+    // Lectura consistente (review review-f629212e4930da6d): todas las tablas en una sola
+    // transacción de lectura, así otra pestaña no puede escribir entre dos tablas; la huella
+    // sale de esas mismas filas con la misma función que las copias guardadas.
+    const tables: Record<string, unknown[]> = {}
+    await src.transaction('r', src.tables, async () => {
+      for (const table of src.tables) tables[table.name] = await table.toArray()
+    })
+    const { tableCounts, fingerprint } = fingerprintFromTables(tables)
+    await bak.transaction('rw', [snapshots, payload], async () => {
         const jump = snapshots
           .where('[fromVersion+toVersion]')
           .equals([fromVersion, targetVersion])
@@ -346,12 +315,10 @@ export const ensurePreMigrationSnapshot = async (targetVersion: number): Promise
           tableCounts,
           fingerprint,
         })
-        for (const { name, table } of sourceTables) {
-          const rows = await Dexie.waitFor(table.toArray())
+        for (const [name, rows] of Object.entries(tables)) {
           await payload.put({ snapshotId: id, table: name, rows })
         }
-      }),
-    )
+      })
     return outcome
   } catch (error) {
     // Sin datos del usuario en el mensaje: el error original va como objeto aparte.

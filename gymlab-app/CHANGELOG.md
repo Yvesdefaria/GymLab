@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **Copia previa coherente** (review `review-f629212e4930da6d`): la copia previa a migrar vuelve a leer todas las tablas en una sola transacción (otra pestaña no puede escribir entre dos tablas) y la huella sale de esas mismas filas.
 - **F135 — El widget no se queda sin refresco** (review `review-14b37e68d1c0b9f9`): con el servicio en vivo corriendo, el refresco inmediato (widget recién colocado o tick del sistema) vuelve a pintar el snapshot; y el refresco de 15 min queda siempre agendado (el worker no hace nada mientras el servicio vive), así, si Android mata el proceso sin avisar, el widget sigue actualizándose.
 - **Restaurar no se cierra a medias** (review `review-470759c54b0ef46e`, R3-001): mientras sobrescribe o añade, Escape y tocar el fondo ya no cierran el diálogo.
 - **Motor de identidad sin pérdidas** (review `review-49eddfcdb5adb774`, 2 BLOCKER corregidos y validados): al reemplazar una rutina propia, los entrenos del destino siguen al día equivalente de la versión nueva (sin equivalente, la fusión se bloquea); dos filas por día de la fuente que reclaman el mismo registro del destino bloquean la fusión en vez de perder una.
