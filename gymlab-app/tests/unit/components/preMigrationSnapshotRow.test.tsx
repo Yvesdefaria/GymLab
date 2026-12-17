@@ -13,6 +13,8 @@ const snap: MigrationSnapshot = {
   fromVersion: 22,
   toVersion: 23,
   createdAt: '2026-12-12T10:00:00.000Z',
+  tableCounts: { workouts: 1 },
+  fingerprint: { workouts: { count: 1, maxId: 1 } },
   tables: { workouts: [{ id: 1 }] },
 }
 
@@ -52,5 +54,36 @@ describe('PreMigrationSnapshotRow', () => {
     )
     expect(await screen.findByText('Copia previa a restaurar')).toBeTruthy()
     expect(screen.getByText(/antes de sobrescribir/)).toBeTruthy()
+  })
+
+  it('F5: deshabilita la descarga mientras corre y muestra un error si falla', async () => {
+    const meta = {
+      id: 1,
+      fromVersion: 22,
+      toVersion: 23,
+      createdAt: '2026-12-12T10:00:00.000Z',
+      tableCounts: { workouts: 1 },
+      fingerprint: { workouts: { count: 1 } },
+    }
+    let rejectLoad!: (error: unknown) => void
+    const loadFile = vi.fn(
+      () =>
+        new Promise<never>((_, reject) => {
+          rejectLoad = reject
+        }),
+    )
+    render(
+      <PreMigrationSnapshotRow
+        load={async () => meta}
+        loadFile={loadFile}
+        download={vi.fn()}
+      />,
+    )
+    const button = (await screen.findByRole('button', { name: 'Descargar' })) as HTMLButtonElement
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    rejectLoad(new Error('sin red'))
+    expect(await screen.findByText('No se pudo exportar el backup.')).toBeTruthy()
+    await waitFor(() => expect(button.disabled).toBe(false))
   })
 })

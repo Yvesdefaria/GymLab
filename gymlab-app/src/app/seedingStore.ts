@@ -64,7 +64,6 @@ export const createSeedingStore = (deps: SeedingDeps) => {
         throw new Error(SNAPSHOT_FAILED_MESSAGE)
       }
       snapshotChecked = true
-      if (state.blocked) publish({ blocked: false })
     }
     try {
       await deps.carryDeviceMeta()
@@ -74,7 +73,8 @@ export const createSeedingStore = (deps: SeedingDeps) => {
     const stored = await deps.loadSettings()
     await deps.applyLanguage(stored.language ?? 'en')
     minimalBootApplied = true
-    publish({ booted: true })
+    // Recién ahora se desbloquean los hijos: idioma aplicado y error previo limpio.
+    publish({ booted: true, blocked: false, error: null })
   }
 
   // Seed en segundo plano: rama rápida (perfil) o reseed pesado.
@@ -123,7 +123,7 @@ export const createSeedingStore = (deps: SeedingDeps) => {
     if (!state.blocked) return
     snapshotChecked = true
     running = null
-    publish({ blocked: false, status: 'idle', error: null })
+    // Sigue `blocked` hasta que el arranque mínimo termine y limpie el error previo.
     return prepare()
   }
 

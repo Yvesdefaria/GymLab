@@ -272,5 +272,57 @@ describe('seedingStore', () => {
     expect(store.getState().status).toBe('ready')
     expect(errors).toEqual(['no se pudieron trasladar las preferencias del dispositivo'])
   })
+
+  it('F6: tras un fallo de copia, el reintento no desbloquea hasta terminar el arranque mínimo', async () => {
+    let attempts = 0
+    const languageGate = deferred<void>()
+    let languageStarted = false
+    const { deps } = makeDeps({
+      ensureSnapshot: async () => {
+        attempts += 1
+        return attempts === 1 ? 'failed' : 'created'
+      },
+      applyLanguage: async () => {
+        languageStarted = true
+        await languageGate.promise
+      },
+    })
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(store.getState()).toMatchObject({ blocked: true, status: 'error' })
+
+    store.retry()
+    await vi.waitFor(() => expect(languageStarted).toBe(true))
+    expect(store.getState().blocked).toBe(true)
+    expect(store.getState().error).toBe(SNAPSHOT_FAILED_MESSAGE)
+
+    languageGate.resolve()
+    await vi.waitFor(() => expect(store.getState().status).toBe('ready'))
+    expect(store.getState()).toMatchObject({ blocked: false, error: null })
+  })
+
+  it('F6: continuar sin copia tampoco desbloquea hasta terminar el arranque mínimo', async () => {
+    const languageGate = deferred<void>()
+    let languageStarted = false
+    const { deps } = makeDeps({
+      ensureSnapshot: async () => 'failed',
+      applyLanguage: async () => {
+        languageStarted = true
+        await languageGate.promise
+      },
+    })
+    const store = createSeedingStore(deps)
+    await store.prepare()
+    expect(store.getState().blocked).toBe(true)
+
+    const continuing = store.continueWithoutSnapshot()
+    await vi.waitFor(() => expect(languageStarted).toBe(true))
+    expect(store.getState().blocked).toBe(true)
+    expect(store.getState().error).toBe(SNAPSHOT_FAILED_MESSAGE)
+
+    languageGate.resolve()
+    await continuing
+    expect(store.getState()).toMatchObject({ blocked: false, error: null, status: 'ready' })
+  })
 })
 

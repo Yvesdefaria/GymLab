@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **148.5 (a) — Copia previa más liviana y segura** (avisos del review nativo `review-1b3578c5e50814c2`): `GymLabBackup` v3 guarda los metadatos aparte del contenido y el contenido tabla por tabla (las copias v2 se migran sin perder ninguna); Ajustes › Datos lee solo la fecha y carga la copia al descargarla; la rotación borra la copia vieja antes de agregar en la misma transacción; la copia se rehace si la base cambió desde la anterior; el error real se registra; la descarga muestra estado y error; tras recuperarse de una copia fallida la app no se monta hasta terminar el arranque.
 - **F145 descartada**: el usuario descarta ponytail; se retira de `AGENTS.md` el contrato de precedencia y la fase queda archivada en `COMPLETED.md` como no llevada a cabo.
 - **149.2 — Reloj que no retrocede**: `monotonicNow` (dominio) y `observeNow` (`src/data/sessionClock.ts`, clave del dispositivo `gymlab.sessionClockHighest`) usan la hora más alta observada, así atrasar la hora del teléfono no vuelve vigente una sesión vencida. Sin cablear hasta el login (148.4).
 - **F145 — Ponytail, ODD y RDD**: `AGENTS.md` fija quién decide qué: ponytail cómo se escribe, ODD qué entra y los tests, RDD la aprobación (`/ponytail-review` es consejo).

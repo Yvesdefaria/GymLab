@@ -17,7 +17,12 @@ import { prepareCsvImport } from '@/data/importCsv'
 import { useSeedingStatus } from '@/app/seeding'
 import { SectionLabel, settingsGroupClass, settingsRowClass } from './SettingsUI'
 import { PreMigrationSnapshotRow } from './PreMigrationSnapshotRow'
-import { latestRestoreCopy, latestSnapshot } from '@/data/migrationSnapshot'
+import {
+  latestRestoreCopyMeta,
+  latestSnapshotMeta,
+  loadRestoreCopyBackupFile,
+  loadSnapshotBackupFile,
+} from '@/data/migrationSnapshot'
 import { track } from '@/lib/telemetry'
 
 const disclosureRowClass = `${settingsRowClass} w-full text-left`
@@ -189,9 +194,14 @@ export const DataSection = () => {
             }}
           />
           {backupMessage && <p className="text-xs text-accent-soft">{backupMessage}</p>}
-          <PreMigrationSnapshotRow load={latestSnapshot} download={downloadBackup} />
           <PreMigrationSnapshotRow
-            load={latestRestoreCopy}
+            load={latestSnapshotMeta}
+            loadFile={loadSnapshotBackupFile}
+            download={downloadBackup}
+          />
+          <PreMigrationSnapshotRow
+            load={latestRestoreCopyMeta}
+            loadFile={loadRestoreCopyBackupFile}
             download={downloadBackup}
             titleKey="ajustes.restoreCopy"
             descKey="ajustes.restoreCopyDesc"
