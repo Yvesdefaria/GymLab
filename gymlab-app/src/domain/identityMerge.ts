@@ -248,6 +248,7 @@ const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (
   const targetRows = rowsOf(ctx.target, table)
   const byUid = new Map(targetRows.filter((r) => str(r.uid)).map((r) => [r.uid as string, r]))
   const byDay = perDay ? new Map(targetRows.filter((r) => str(r.localDate)).map((r) => [r.localDate as string, r])) : null
+  const claimed = new Set<number>()
   let rows = newestBy(sourceRows, (r) => str(r.uid))
   if (perDay) rows = newestBy(rows, (r) => str(r.localDate))
   for (const src of rows) {
@@ -268,6 +269,12 @@ const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (
       continue
     }
     if (match) {
+      const matchId = match.id as number
+      if (claimed.has(matchId)) {
+        ctx.plan.blockers.push(`${table} ${label(src)}: dos filas de la fuente corresponden al mismo registro ${matchId} del destino`)
+        continue
+      }
+      claimed.add(matchId)
       mapId(ctx, table, src.id, match.id as number)
       if (sourceWins(src, match)) {
         // Conserva id y uid del destino (por día el uid puede ser otro).
@@ -285,11 +292,13 @@ const insertFresh = (ctx: Ctx, table: string, src: Row, remapped: Row) => {
   mapId(ctx, table, src.id, id)
   write(ctx, table, { ...remapped, id })
   record(ctx, table, src.id, 'inserted')
+  return id
 }
 
 // Días e ítems siguen a la versión ganadora de su rutina (ver cabecera).
 const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Remap, itemRemap: Remap) => {
   const targetDays = rowsOf(ctx.target, 'routineDays')
+  const replacedDays = new Map<number, number>()
   const targetItems = rowsOf(ctx.target, 'routineItems')
   const routineOutcome = (day: Row) => ctx.outcome.routines?.get(day.routineId as number)
   for (const [sourceRoutine, kind] of ctx.outcome.routines ?? []) {
@@ -318,7 +327,10 @@ const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Rem
       const remapped = dayRemap(day)
       if (typeof remapped === 'string') ctx.plan.blockers.push(`routineDays ${label(day)}: ${remapped}`)
       else {
-        insertFresh(ctx, 'routineDays', day, remapped)
+        const newDay = insertFresh(ctx, 'routineDays', day, remapped)
+        const targetRoutine = parentId(ctx, 'routines', day.routineId)
+        const oldDay = targetDays.find((d) => d.routineId === targetRoutine && d.dayIndex === day.dayIndex)
+        if (oldDay) replacedDays.set(oldDay.id as number, newDay)
         freshDays.add(day.id as number)
       }
     } else regularDays.push(day)
@@ -335,6 +347,25 @@ const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Rem
     } else regularItems.push(item)
   }
   mergeByUid(ctx, 'routineItems', regularItems, itemRemap)
+  return replacedDays
+}
+
+// Un entreno del destino que apuntaba a un día borrado de una rutina reemplazada sigue al
+// día equivalente de la versión nueva; sin equivalente se bloquea, nunca queda un id roto.
+const remapReplacedDayWorkouts = (ctx: Ctx, dayMap: Map<number, number>) => {
+  const deleted = new Set(ctx.plan.deletes.routineDays ?? [])
+  if (deleted.size === 0) return
+  const written = new Set((ctx.plan.writes.workouts ?? []).map((r) => r.id))
+  for (const dst of rowsOf(ctx.target, 'workouts')) {
+    const oldDay = num(dst.routineDayId)
+    if (oldDay === undefined || !deleted.has(oldDay) || written.has(dst.id)) continue
+    const newDay = dayMap.get(oldDay)
+    if (newDay === undefined) {
+      ctx.plan.blockers.push(`workouts ${label(dst)}: el día ${oldDay} de la rutina reemplazada no tiene equivalente en la fuente`)
+      continue
+    }
+    write(ctx, 'workouts', { ...dst, routineDayId: newDay })
+  }
 }
 
 const mergeClaims = (ctx: Ctx) => {
@@ -448,7 +479,7 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
     sourceRoutines.filter((r) => !seedRoutineIds.has(r.id as number)),
     optionalRef(ctx, 'basedOnId', 'routines'),
   )
-  mergeRoutineChildren(
+  const replacedDays = mergeRoutineChildren(
     ctx,
     rowsOf(source, 'routineDays').filter((d) => !seedDayIds.has(d.id as number)),
     rowsOf(source, 'routineItems').filter((i) => !seedDayIds.has(i.routineDayId as number)),
@@ -477,6 +508,7 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
   }
 
   mergeByUid(ctx, 'workouts', rowsOf(source, 'workouts'), (row) => remapRoutineRef(ctx, row, true))
+  remapReplacedDayWorkouts(ctx, replacedDays)
   mergeByUid(ctx, 'workoutSets', rowsOf(source, 'workoutSets'), requireParent(ctx, 'workoutId', 'workouts'))
   mergeByUid(ctx, 'sessionJournals', rowsOf(source, 'sessionJournals'), requireParent(ctx, 'workoutId', 'workouts'))
   mergeByUid(ctx, 'mealEntries', rowsOf(source, 'mealEntries'), remapMealItems)

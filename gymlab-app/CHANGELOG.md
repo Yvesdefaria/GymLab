@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **Motor de identidad sin pérdidas** (review `review-49eddfcdb5adb774`, 2 BLOCKER corregidos y validados): al reemplazar una rutina propia, los entrenos del destino siguen al día equivalente de la versión nueva (sin equivalente, la fusión se bloquea); dos filas por día de la fuente que reclaman el mismo registro del destino bloquean la fusión en vez de perder una.
 - **Arranque con almacenamiento bloqueado** (review `review-4ffe0304ac3581a0`, R3-001): si el WebView bloquea `localStorage`, la cuenta activa y el reloj de sesión cuentan como «sin storage» en vez de romper el arranque.
 - **148.5 (d) — Sin slug viejo al copiar** (avisos del review `review-351f6132d25e8e50`): crear un entreno o fijar un programa limpia `routineSlug`/`dayIndex` que vengan en el objeto antes de resolver la referencia al catálogo; los tests de fechas de restauración usan un reloj determinista.
 - **148.5 (c) — Añadir una copia no pisa un día más nuevo** (avisos de los reviews `review-0e3a38ffef0820e9` y `review-d36c536e413dcfa4`): en el merge por día gana el registro más reciente (misma regla que la migración) y, si gana la copia, se conservan el `id` y el `uid` locales; una copia v22 sin `uid` nunca borra la identidad de sync de una fila existente.

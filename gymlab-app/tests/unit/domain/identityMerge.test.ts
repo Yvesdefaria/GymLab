@@ -382,5 +382,55 @@ describe('seguimiento del doble check (verificador)', () => {
     expect(writes(plan, 'routineDays')).toEqual([{ id: 10011, routineId: 10003, dayIndex: 0, name: 'Nueva', uid: 'd-gen2' }])
     expect(writes(plan, 'routineItems')).toEqual([{ id: 10021, routineDayId: 10011, exerciseId: 6, uid: 'i-gen2' }])
   })
+
+  it('rutina más reciente en la fuente: remapea los entrenos del destino al día nuevo', () => {
+    const src: TableRows = {
+      routines: [custom({ updatedAt: NEW })],
+      routineDays: [{ id: 10000, routineId: 10000, dayIndex: 0, name: 'Nueva', uid: 'd-gen2' }],
+      routineItems: [{ id: 10000, routineDayId: 10000, exerciseId: 6, uid: 'i-gen2' }],
+    }
+    const tgt: TableRows = {
+      routines: [custom({ id: 10003, updatedAt: OLD })],
+      routineDays: [{ id: 10010, routineId: 10003, dayIndex: 0, name: 'Vieja', uid: 'd-gen1' }],
+      routineItems: [{ id: 10020, routineDayId: 10010, exerciseId: 5, uid: 'i-gen1' }],
+      workouts: [workout({ id: 40, uid: 'w-dest', routineId: 10003, routineDayId: 10010 })],
+    }
+    const plan = planIdentityMerge(src, tgt)
+    expect(plan.blockers).toEqual([])
+    expect(writes(plan, 'workouts')).toEqual([
+      workout({ id: 40, uid: 'w-dest', routineId: 10003, routineDayId: 10011 }),
+    ])
+  })
+
+  it('rutina más reciente en la fuente sin día equivalente: bloquea el entreno del destino', () => {
+    const src: TableRows = {
+      routines: [custom({ updatedAt: NEW })],
+      routineDays: [{ id: 10000, routineId: 10000, dayIndex: 0, name: 'Nueva', uid: 'd-gen2' }],
+    }
+    const tgt: TableRows = {
+      routines: [custom({ id: 10003, updatedAt: OLD })],
+      routineDays: [
+        { id: 10010, routineId: 10003, dayIndex: 0, name: 'Vieja', uid: 'd-gen1' },
+        { id: 10012, routineId: 10003, dayIndex: 1, name: 'Vieja 2', uid: 'd-gen1b' },
+      ],
+      workouts: [workout({ id: 40, uid: 'w-dest', routineId: 10003, routineDayId: 10012 })],
+    }
+    const plan = planIdentityMerge(src, tgt)
+    expect(plan.blockers).toEqual(['workouts w-dest: el día 10012 de la rutina reemplazada no tiene equivalente en la fuente'])
+  })
+
+  it('dos filas por día de la fuente que reclaman la misma fila del destino bloquean sin escribir', () => {
+    const plan = planIdentityMerge(
+      {
+        bodyWeight: [
+          weight({ uid: 'U', localDate: '2026-01-02' }),
+          weight({ id: 2, uid: 'V', localDate: '2026-01-01' }),
+        ],
+      },
+      { bodyWeight: [weight({ id: 5, uid: 'U', localDate: '2026-01-01', updatedAt: OLD })] },
+    )
+    expect(plan.blockers).toEqual(['bodyWeight V: dos filas de la fuente corresponden al mismo registro 5 del destino'])
+    expect(plan.writes).toEqual({})
+  })
 })
 
