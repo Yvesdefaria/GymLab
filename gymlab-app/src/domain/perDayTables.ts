@@ -10,10 +10,10 @@ export const PER_DAY_DEDUPE_ON_MIGRATION = ['bodyWeight', 'bodyMeasurements', 's
 export const isPerDayTable = (name: string): boolean =>
   (PER_DAY_TABLES as readonly string[]).includes(name)
 
-type PerDayRow = { id?: number; localDate?: string; updatedAt?: string; createdAt?: string }
+export type PerDayRow = { id?: number; localDate?: string; updatedAt?: string; createdAt?: string }
 
 // Más reciente: `updatedAt`, después `createdAt`, después el id más alto.
-const isNewer = (a: PerDayRow, b: PerDayRow): boolean => {
+export const isNewerPerDayRow = (a: PerDayRow, b: PerDayRow): boolean => {
   const byUpdated = (a.updatedAt ?? '').localeCompare(b.updatedAt ?? '')
   if (byUpdated !== 0) return byUpdated > 0
   const byCreated = (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
@@ -30,7 +30,7 @@ export const dedupeByLocalDate = <T extends PerDayRow>(rows: readonly T[]): { ke
     if (typeof row.localDate !== 'string') continue
     const key = row.localDate
     const current = winner.get(key)
-    if (!current || isNewer(row, current)) winner.set(key, row)
+    if (!current || isNewerPerDayRow(row, current)) winner.set(key, row)
   }
   const winners = new Set(winner.values())
   return {

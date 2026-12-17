@@ -18,7 +18,7 @@ import { toLocalDateStr } from '@/domain/dates'
 import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY } from '@/domain/achievementKeys'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { WorkoutSet } from '@/domain/types'
-import { dedupeByLocalDate, isPerDayTable } from '@/domain/perDayTables'
+import { dedupeByLocalDate, isNewerPerDayRow, isPerDayTable, type PerDayRow } from '@/domain/perDayTables'
 import { backfillCatalogRefs } from './migrations/backfillCatalogRefs'
 
 export interface BackupFile {
@@ -204,11 +204,25 @@ const hasTable = (backup: BackupFile, name: string): boolean =>
 // - `merge`: agrega/actualiza filas sin borrar las actuales.
 // Los PRs no se importan: son derivados y se reconstruyen desde `workoutSets`.
 type PerDayImportRow = { id: number; localDate?: unknown; uid?: unknown } & Record<string, unknown>
+type MergeIdentityRow = { id?: unknown; uid?: unknown } & Record<string, unknown>
 
-// Merge de una tabla de una fila por día: el día existente se actualiza conservando
-// su id; un día nuevo cuyo id ya usa otro día recibe un id libre (nunca pisa otro día).
-// Una fila sin `localDate` (archivo editado a mano) se guarda por id como antes de v24.
-// Un `uid` que ya pertenece a otra fila se descarta y el hook de sync asigna uno nuevo.
+// Una copia sin `uid` (v22) no debe borrar el `uid` que v23 ya asignó a la fila local.
+const keepExistingUid = async <T extends { id?: unknown; uid?: unknown }>(
+  table: { get: (id: number) => Promise<unknown> },
+  row: T,
+): Promise<T> => {
+  if (typeof row.uid === 'string' || typeof row.id !== 'number') return row
+  const existing = (await table.get(row.id)) as { uid?: unknown } | undefined
+  if (typeof existing?.uid !== 'string') return row
+  return { ...row, uid: existing.uid }
+}
+
+// Merge de una tabla de una fila por día: el día existente solo se actualiza si la
+// copia es más reciente (C4/C7, mismo desempate que `dedupeByLocalDate`) y conserva
+// su id y su uid; un día nuevo cuyo id ya usa otro día recibe un id libre (nunca pisa
+// otro día). Una fila sin `localDate` (archivo editado a mano) se guarda por id como
+// antes de v24. Un `uid` que ya pertenece a otra fila se descarta y el hook de sync
+// asigna uno nuevo.
 const mergePerDayRows = async (name: string, rows: PerDayImportRow[]): Promise<void> => {
   const table = db.table(name)
   const withoutForeignUid = async (row: PerDayImportRow, targetId: number) => {
@@ -220,14 +234,22 @@ const mergePerDayRows = async (name: string, rows: PerDayImportRow[]): Promise<v
   }
   for (const row of rows) {
     if (typeof row.localDate !== 'string') {
-      await table.put(await withoutForeignUid(row, row.id))
+      const safe = await withoutForeignUid(row, row.id)
+      await table.put((await keepExistingUid(table, safe)) as never)
       continue
     }
     const sameDay = (await table.where('localDate').equals(row.localDate).first()) as
-      | { id: number }
+      | (PerDayImportRow & { updatedAt?: string; createdAt?: string })
       | undefined
     if (sameDay) {
-      await table.put({ ...(await withoutForeignUid(row, sameDay.id)), id: sameDay.id })
+      if (!isNewerPerDayRow(row as unknown as PerDayRow, sameDay as unknown as PerDayRow)) {
+        continue
+      }
+      const localUid = typeof sameDay.uid === 'string' ? sameDay.uid : undefined
+      const source = localUid ? row : await withoutForeignUid(row, sameDay.id)
+      const merged: PerDayImportRow = { ...source, id: sameDay.id }
+      if (localUid) merged.uid = localUid
+      await table.put(merged as never)
       continue
     }
     const idTaken = (await table.get(row.id)) !== undefined
@@ -266,7 +288,16 @@ export const importBackup = async (
       } else if (isPerDayTable(name)) {
         await mergePerDayRows(name, rows as PerDayImportRow[])
       } else if (rows.length > 0) {
-        await db.table(name).bulkPut(rows as never[])
+        const table = db.table(name)
+        const merged: unknown[] = []
+        for (const row of rows) {
+          if (!row || typeof row !== 'object' || Array.isArray(row)) {
+            merged.push(row)
+            continue
+          }
+          merged.push(await keepExistingUid(table, row as MergeIdentityRow))
+        }
+        await table.bulkPut(merged as never[])
       }
       imported += rows.length
     }
