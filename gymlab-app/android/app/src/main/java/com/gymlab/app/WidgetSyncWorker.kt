@@ -16,8 +16,14 @@ class WidgetSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
         when (WidgetSyncScheduler.syncAction(LiveStepsService.isRunning(), immediate)) {
             WidgetSyncScheduler.SyncAction.SKIP -> return Result.success()
             WidgetSyncScheduler.SyncAction.RENDER_ONLY -> {
-                WidgetRender.refreshAll(context)
-                return Result.success()
+                // Review review-f3f15c351f386061 (R3-002/R4-002): mismo manejo de errores
+                // que la sincronización completa (reintento con tope).
+                return try {
+                    WidgetRender.refreshAll(context)
+                    Result.success()
+                } catch (error: Exception) {
+                    if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
+                }
             }
             WidgetSyncScheduler.SyncAction.FULL -> Unit
         }

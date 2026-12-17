@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **F135 — Redibujo inmediato con reintento** (review `review-f3f15c351f386061`): si pintar el widget falla mientras corre el servicio en vivo, el worker reintenta con tope como en la sincronización completa.
 - **Copia previa coherente** (review `review-f629212e4930da6d`): la copia previa a migrar vuelve a leer todas las tablas en una sola transacción (otra pestaña no puede escribir entre dos tablas) y la huella sale de esas mismas filas.
 - **F135 — El widget no se queda sin refresco** (review `review-14b37e68d1c0b9f9`): con el servicio en vivo corriendo, el refresco inmediato (widget recién colocado o tick del sistema) vuelve a pintar el snapshot; y el refresco de 15 min queda siempre agendado (el worker no hace nada mientras el servicio vive), así, si Android mata el proceso sin avisar, el widget sigue actualizándose.
 - **Restaurar no se cierra a medias** (review `review-470759c54b0ef46e`, R3-001): mientras sobrescribe o añade, Escape y tocar el fondo ya no cierran el diálogo.
