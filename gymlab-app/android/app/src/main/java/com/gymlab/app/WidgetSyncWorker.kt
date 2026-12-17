@@ -12,8 +12,14 @@ class WidgetSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
         // F135.8 (S9): con el servicio en vivo corriendo el widget ya se actualiza al
         // instante; el worker periódico/inmediato no hace trabajo (cinturón y tiradores
         // además de la cancelación del planificador). Al detenerlo, vuelve a ejecutar.
-        if (WidgetSyncScheduler.shouldSkipPeriodicSync(LiveStepsService.isRunning())) {
-            return Result.success()
+        val immediate = tags.contains(WidgetSyncScheduler.IMMEDIATE_TAG)
+        when (WidgetSyncScheduler.syncAction(LiveStepsService.isRunning(), immediate)) {
+            WidgetSyncScheduler.SyncAction.SKIP -> return Result.success()
+            WidgetSyncScheduler.SyncAction.RENDER_ONLY -> {
+                WidgetRender.refreshAll(context)
+                return Result.success()
+            }
+            WidgetSyncScheduler.SyncAction.FULL -> Unit
         }
         return try {
             // Override de E2E (solo debug): el emulador no tiene fuente de pasos.

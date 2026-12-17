@@ -187,7 +187,10 @@ class LiveStepsService : Service(), SensorEventListener {
         baseRefreshPending = false
         // F135.8 (S9): mientras corre el servicio en vivo no hace falta el refresco
         // periódico de 15 min; se re-agenda (KEEP) al destruir el servicio.
-        pausePeriodicSync()
+        // Review review-14b37e68d1c0b9f9 (R4-001): el refresco de 15 min queda siempre
+        // agendado (el worker no hace nada mientras el servicio vive); si Android mata el
+        // proceso sin onDestroy, el widget sigue teniendo su respaldo.
+        resumePeriodicSync()
         if (LiveStepsRender.shouldRegisterSensors(screenOn)) {
             if (!registerSensorsWithRetryOrStop()) return START_NOT_STICKY
             // F135.4/135.8 (S8): render inmediato al arrancar/encender y lectura de la
@@ -517,14 +520,6 @@ class LiveStepsService : Service(), SensorEventListener {
         if (!running) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.notify(NOTIFICATION_ID, currentNotification())
-    }
-
-    private fun pausePeriodicSync() {
-        try {
-            WidgetSyncScheduler.pausePeriodic(this)
-        } catch (error: Exception) {
-            Log.w(TAG, "No se pudo pausar el refresco periódico", error)
-        }
     }
 
     private fun resumePeriodicSync() {

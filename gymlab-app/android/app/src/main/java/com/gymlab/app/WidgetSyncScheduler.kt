@@ -25,22 +25,27 @@ internal object WidgetSyncScheduler {
     // early-return con el servicio en vivo corriendo; sin servicio, todo igual que F84d).
     fun shouldSkipPeriodicSync(liveServiceRunning: Boolean): Boolean = liveServiceRunning
 
+    const val IMMEDIATE_TAG = "gymlab-widget-steps-immediate-tag"
+
+    enum class SyncAction { FULL, RENDER_ONLY, SKIP }
+
+    // Con el servicio en vivo solo se pausa el periódico; el inmediato (widget recién
+    // colocado o tick del sistema) pinta el snapshot que el servicio mantiene al día.
+    fun syncAction(liveServiceRunning: Boolean, immediate: Boolean): SyncAction = when {
+        !liveServiceRunning -> SyncAction.FULL
+        immediate -> SyncAction.RENDER_ONLY
+        else -> SyncAction.SKIP
+    }
+
     fun schedulePeriodic(context: Context) {
-        if (shouldSkipPeriodicSync(LiveStepsService.isRunning())) return
         val request = PeriodicWorkRequestBuilder<WidgetSyncWorker>(PERIOD_MINUTES, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    // F135.8 (S9): pausa el refresco de 15 min mientras el servicio en vivo escribe el
-    // widget; se re-agenda con schedulePeriodic (KEEP) al detenerlo o desactivarlo.
-    fun pausePeriodic(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
-    }
-
     // Refresco puntual: al colocar el widget y en cada tick del sistema.
     fun enqueueImmediate(context: Context) {
-        val request = OneTimeWorkRequestBuilder<WidgetSyncWorker>().build()
+        val request = OneTimeWorkRequestBuilder<WidgetSyncWorker>().addTag(IMMEDIATE_TAG).build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(IMMEDIATE_WORK, ExistingWorkPolicy.KEEP, request)
     }

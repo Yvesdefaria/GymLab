@@ -83,3 +83,21 @@ class F135OptimizationTest {
         assertFalse(WidgetSyncScheduler.shouldSkipPeriodicSync(false))
     }
 }
+
+// Review nativo review-14b37e68d1c0b9f9 (R3-001/R4-002): con el servicio en vivo
+// corriendo solo se pausa el refresco periódico; el trabajo inmediato (widget recién
+// colocado o tick del sistema) sigue pintando el snapshot actual.
+class WidgetSyncActionTest {
+    @Test fun sin_servicio_todo_igual_que_antes() {
+        assertEquals(WidgetSyncScheduler.SyncAction.FULL, WidgetSyncScheduler.syncAction(false, immediate = false))
+        assertEquals(WidgetSyncScheduler.SyncAction.FULL, WidgetSyncScheduler.syncAction(false, immediate = true))
+    }
+
+    @Test fun con_servicio_el_periodico_no_hace_nada() {
+        assertEquals(WidgetSyncScheduler.SyncAction.SKIP, WidgetSyncScheduler.syncAction(true, immediate = false))
+    }
+
+    @Test fun con_servicio_el_inmediato_pinta_el_snapshot() {
+        assertEquals(WidgetSyncScheduler.SyncAction.RENDER_ONLY, WidgetSyncScheduler.syncAction(true, immediate = true))
+    }
+}
