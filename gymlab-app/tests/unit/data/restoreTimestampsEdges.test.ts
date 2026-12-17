@@ -7,7 +7,12 @@ import { importBackup, type BackupFile } from '@/data/backup'
 import { markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 
 const OLD = '2025-01-01T08:00:00.000Z'
-const isRecent = (iso: unknown) => Date.parse(iso as string) > Date.parse('2026-12-01T00:00:00.000Z')
+// R3-002: sin reloj congelado, el corte se toma al arrancar la suite (y no una fecha fija).
+const STARTED_AT = Date.now()
+const isRecent = (iso: unknown) => {
+  const t = Date.parse(iso as string)
+  return t >= STARTED_AT && t <= Date.now()
+}
 const file = (tables: Record<string, unknown[]>): BackupFile => ({
   app: 'GymLab',
   version: 1,

@@ -13,9 +13,12 @@ export const activeProgramRepo: ActiveProgramRepository = {
   set: async (program) => {
     // Se reemplaza el programa anterior; id fijo para que solo exista uno.
     // F148.5 (d): rutina del catálogo → también por slug (C2).
+    // R3-003: al cambiar a una rutina propia no debe sobrevivir el slug entrante.
+    const draft = { ...program }
+    delete draft.routineSlug
     const { routineSlug } = await resolveCatalogRef(program.routineId)
     await db.activeProgram.clear()
-    return db.activeProgram.add({ ...program, ...(routineSlug ? { routineSlug } : {}), id: 1 } as any)
+    return db.activeProgram.add({ ...draft, ...(routineSlug ? { routineSlug } : {}), id: 1 } as any)
   },
   setDeload: async (deloadActive, deloadUntil = null) => {
     // Solo aplica sobre la fila actual; si no hay programa, no hace nada.

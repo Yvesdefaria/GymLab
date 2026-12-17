@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **148.5 (d) — Sin slug viejo al copiar** (avisos del review `review-351f6132d25e8e50`): crear un entreno o fijar un programa limpia `routineSlug`/`dayIndex` que vengan en el objeto antes de resolver la referencia al catálogo; los tests de fechas de restauración usan un reloj determinista.
 - **148.5 (c) — Añadir una copia no pisa un día más nuevo** (avisos de los reviews `review-0e3a38ffef0820e9` y `review-d36c536e413dcfa4`): en el merge por día gana el registro más reciente (misma regla que la migración) y, si gana la copia, se conservan el `id` y el `uid` locales; una copia v22 sin `uid` nunca borra la identidad de sync de una fila existente.
 - **148.5 (a) — Copia previa más liviana y segura** (avisos del review nativo `review-1b3578c5e50814c2`): `GymLabBackup` v3 guarda los metadatos aparte del contenido y el contenido tabla por tabla (las copias v2 se migran sin perder ninguna); Ajustes › Datos lee solo la fecha y carga la copia al descargarla; la rotación borra la copia vieja antes de agregar en la misma transacción; la copia se rehace si la base cambió desde la anterior; el error real se registra; la descarga muestra estado y error; tras recuperarse de una copia fallida la app no se monta hasta terminar el arranque.
 - **F145 descartada**: el usuario descarta ponytail; se retira de `AGENTS.md` el contrato de precedencia y la fase queda archivada en `COMPLETED.md` como no llevada a cabo.

@@ -19,7 +19,12 @@ export const workoutRepo: WorkoutRepository = {
     const id = await nextId(db.workouts)
     // F148.5 (d): rutina del catálogo → también por slug + dayIndex (C2).
     const ref = await resolveCatalogRef(workout.routineId, workout.routineDayId)
-    await db.workouts.add({ ...workout, ...ref, id })
+    // R3-002: los campos derivados nunca sobreviven al borrador (p. ej. copiar un
+    // entreno del catálogo y pasarlo a libre o a una rutina propia).
+    const draft = { ...workout }
+    delete draft.routineSlug
+    delete draft.dayIndex
+    await db.workouts.add({ ...draft, ...ref, id })
     return id
   },
   update: (id, changes) => db.workouts.where('id').equals(id).modify(changes),
