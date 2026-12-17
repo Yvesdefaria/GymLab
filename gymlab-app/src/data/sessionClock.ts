@@ -7,8 +7,14 @@ export const SESSION_CLOCK_HIGHEST_KEY = 'gymlab.sessionClockHighest'
 
 type ClockStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-const defaultStorage = (): ClockStorage | undefined =>
-  typeof globalThis.localStorage === 'undefined' ? undefined : globalThis.localStorage
+// Leer la propiedad global puede lanzar SecurityError: cuenta como «sin storage».
+const defaultStorage = (): ClockStorage | undefined => {
+  try {
+    return typeof globalThis.localStorage === 'undefined' ? undefined : globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
 
 // Storage ausente, bloqueado o con un valor corrupto cuenta como «sin hora guardada».
 const readHighest = (storage: ClockStorage | undefined): Date | null => {

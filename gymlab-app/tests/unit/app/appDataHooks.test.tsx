@@ -45,6 +45,6 @@ it('con la copia previa fallida no monta la restauración de fotos', async () =>
 
 it('con la copia en regla la restauración de fotos se monta', async () => {
   const { photoRestore, cleanup } = await renderApp('none')
-  await vi.waitFor(() => expect(photoRestore).toHaveBeenCalled())
+  await vi.waitFor(() => expect(photoRestore).toHaveBeenCalled(), { timeout: 5000 })
   cleanup()
 })

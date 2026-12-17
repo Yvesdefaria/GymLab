@@ -8,8 +8,15 @@ export const ACTIVE_ACCOUNT_STORAGE_KEY = 'gymlab.activeAccountId'
 type ReadableStorage = Pick<Storage, 'getItem'>
 type WritableStorage = Pick<Storage, 'setItem' | 'removeItem'>
 
-const defaultStorage = (): (ReadableStorage & WritableStorage) | undefined =>
-  typeof globalThis.localStorage === 'undefined' ? undefined : globalThis.localStorage
+// Leer la propiedad global puede lanzar SecurityError (WebView u origen con el
+// almacenamiento deshabilitado): eso cuenta como «sin storage», nunca rompe el arranque.
+const defaultStorage = (): (ReadableStorage & WritableStorage) | undefined => {
+  try {
+    return typeof globalThis.localStorage === 'undefined' ? undefined : globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
 
 // Cualquier fallo (storage ausente, bloqueado o valor inválido) cuenta como «sin cuenta».
 export const readActiveAccountId = (storage: ReadableStorage | undefined = defaultStorage()): string | null => {
