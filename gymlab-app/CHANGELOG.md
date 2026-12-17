@@ -8,6 +8,7 @@ El versionado sigue [SemVer](https://semver.org/lang/es/) cuando haya releases f
 ## [Unreleased]
 
 ### Added
+- **Restaurar no se cierra a medias** (review `review-470759c54b0ef46e`, R3-001): mientras sobrescribe o añade, Escape y tocar el fondo ya no cierran el diálogo.
 - **Motor de identidad sin pérdidas** (review `review-49eddfcdb5adb774`, 2 BLOCKER corregidos y validados): al reemplazar una rutina propia, los entrenos del destino siguen al día equivalente de la versión nueva (sin equivalente, la fusión se bloquea); dos filas por día de la fuente que reclaman el mismo registro del destino bloquean la fusión en vez de perder una.
 - **Arranque con almacenamiento bloqueado** (review `review-4ffe0304ac3581a0`, R3-001): si el WebView bloquea `localStorage`, la cuenta activa y el reloj de sesión cuentan como «sin storage» en vez de romper el arranque.
 - **148.5 (d) — Sin slug viejo al copiar** (avisos del review `review-351f6132d25e8e50`): crear un entreno o fijar un programa limpia `routineSlug`/`dayIndex` que vengan en el objeto antes de resolver la referencia al catálogo; los tests de fechas de restauración usan un reloj determinista.

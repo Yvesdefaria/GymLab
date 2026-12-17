@@ -93,4 +93,14 @@ describe('textos aprobados', () => {
       expect((en.ajustes as Record<string, string>)[key], key).toBeTruthy()
     }
   })
+
+  it('mientras restaura, Escape y el fondo no cierran el diálogo (review-470759c54b0ef46e R3-001)', () => {
+    const onCancel = vi.fn()
+    render(
+      <RestoreModeSheet canAdd busy onOverwrite={vi.fn()} onAdd={vi.fn()} onCancel={onCancel} />,
+    )
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('alertdialog').parentElement as HTMLElement)
+    expect(onCancel).not.toHaveBeenCalled()
+  })
 })

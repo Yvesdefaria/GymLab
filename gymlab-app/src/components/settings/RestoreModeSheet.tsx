@@ -17,14 +17,18 @@ type Props = {
 
 export const RestoreModeSheet = ({ canAdd, busy, onOverwrite, onAdd, onCancel }: Props) => {
   const { t } = useTranslation()
-  useOverlayDismiss(onCancel)
+  // Mientras restaura no se puede cerrar: la operación sigue y recargaría la app después.
+  const dismiss = () => {
+    if (!busy) onCancel()
+  }
+  useOverlayDismiss(dismiss)
   const overwriteDesc = useId()
   const addDesc = useId()
 
   return (
     <div
       className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center"
-      onClick={onCancel}
+      onClick={dismiss}
     >
       <div
         role="alertdialog"
