@@ -114,11 +114,20 @@ export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void>
   })
   // 2b) Copias previas a migraciones (F148.7 Q10): otra base de IndexedDB. Best-effort y
   //     con tope de tiempo: si otra pestaña la tiene abierta, el borrado quedaría esperando
-  //     y el reset no puede colgarse con la DB principal ya wipeada.
+  //     y el reset no puede colgarse con la DB principal ya wipeada. Un fallo o el tope se
+  //     registran y el wipe continúa.
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    await Promise.race([deps.deleteBackups(), new Promise((resolve) => setTimeout(resolve, 3000))])
-  } catch {
-    // el wipe continúa.
+    await Promise.race([
+      deps.deleteBackups(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('deleteBackups timed out after 3000 ms')), 3000)
+      }),
+    ])
+  } catch (error) {
+    console.error('No se pudieron borrar las copias previas a la actualización', error)
+  } finally {
+    clearTimeout(timer)
   }
   // 3) Stores en memoria: recién con la DB wipeada — un fallo de la transacción no
   //    los toca a medias, y ningún writer diferido repuebla storage o Dexie. Cada

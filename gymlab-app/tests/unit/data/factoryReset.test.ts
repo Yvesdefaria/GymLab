@@ -147,6 +147,47 @@ describe('performFactoryReset', () => {
     expect(h.events.slice(-3)).toEqual(['stores', 'storage', 'reload'])
   })
 
+  it('si borrar las copias previas falla, registra el error', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const h = makeHarness()
+    const cause = new Error('blocked')
+    h.deps.deleteBackups = async () => {
+      throw cause
+    }
+    await performFactoryReset(h.deps)
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(error).toHaveBeenCalledWith('No se pudieron borrar las copias previas a la actualización', cause)
+    error.mockRestore()
+  })
+
+  it('si borrar las copias previas no termina en 3 s, registra el tope y el reset sigue', async () => {
+    vi.useFakeTimers()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const h = makeHarness()
+      h.deps.deleteBackups = () => new Promise<void>(() => {})
+      const done = performFactoryReset(h.deps)
+      await vi.advanceTimersByTimeAsync(3000)
+      await done
+      expect(h.events.slice(-3)).toEqual(['stores', 'storage', 'reload'])
+      expect(error).toHaveBeenCalledTimes(1)
+      expect(error).toHaveBeenCalledWith(
+        'No se pudieron borrar las copias previas a la actualización',
+        new Error('deleteBackups timed out after 3000 ms'),
+      )
+    } finally {
+      error.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('si borrar las copias previas sale bien, no registra nada', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await performFactoryReset(makeHarness().deps)
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
   it('deleteBackups por defecto elimina la base de copias previas (Q10)', async () => {
     const backup = new Dexie(BACKUP_DB_NAME)
     backup.version(1).stores({ snapshots: '++id' })
