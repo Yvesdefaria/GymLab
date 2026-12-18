@@ -29,16 +29,21 @@ export const backfillCatalogRefs = async (t: CatalogRefTables): Promise<Record<s
     // Solo `toArray` + `update` de las filas que cambian (sin escrituras de más).
     for (const row of (await table.toArray()) as Record<string, unknown>[]) {
       const routineId = row.routineId as number | null | undefined
-      if (!isSeededRoutineId(routineId) || row.routineSlug) continue
-      const slug = slugById.get(routineId)
-      if (!slug) {
-        unresolved[name] = (unresolved[name] ?? 0) + 1
-        continue
+      if (!isSeededRoutineId(routineId)) continue
+      // Cada campo se completa por separado: una fila con slug pero sin `dayIndex` también
+      // recibe su `dayIndex`.
+      const changes: Record<string, unknown> = {}
+      if (!row.routineSlug) {
+        const slug = slugById.get(routineId)
+        if (!slug) {
+          unresolved[name] = (unresolved[name] ?? 0) + 1
+          continue
+        }
+        changes.routineSlug = slug
       }
-      const changes: Record<string, unknown> = { routineSlug: slug }
       const day = typeof row.routineDayId === 'number' ? dayById.get(row.routineDayId) : undefined
       if (day && day.routineId === routineId && row.dayIndex === undefined) changes.dayIndex = day.dayIndex
-      await table.update(row.id as number, changes)
+      if (Object.keys(changes).length > 0) await table.update(row.id as number, changes)
     }
   }
   return unresolved
