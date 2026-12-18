@@ -1,5 +1,8 @@
 package com.gymlab.app
 
+import java.time.Instant
+import java.time.ZoneId
+
 // F135.4/135.8 (S3, S5, S6, S8, S9): decisiones puras del render en vivo del widget y
 // de la notificación. Sin imports de Android, testeadas en JVM (LiveStepsRenderTest,
 // F135OptimizationTest).
@@ -13,6 +16,16 @@ object LiveStepsRender {
     // encender la pantalla y luego solo con pasos nuevos y >= 60 s; apagada o en
     // reposo no hay timer.
     const val BASE_REFRESH_SCREEN_ON_INTERVAL_MS = 60 * 1000L
+    // T8 (S8): la alarma de medianoche cae 1 s después del cambio de día local.
+    const val MIDNIGHT_MARGIN_MS = 1000L
+
+    // T8 (S8): con la pantalla encendida y sin pasos, el cambio de día se aplica igual:
+    // ms hasta la próxima medianoche local (respeta el cambio de hora) + margen.
+    fun msUntilNextLocalMidnight(nowMs: Long, zone: ZoneId): Long {
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val next = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return (next - nowMs).coerceAtLeast(0L) + MIDNIGHT_MARGIN_MS
+    }
 
     data class RenderTotal(val total: Long, val provisional: Boolean)
 
@@ -137,6 +150,7 @@ object LiveStepsRender {
             samples = samples.map { it.timeMs to it.counter },
             liveCounter = liveCounter,
             previousShown = previousShown,
+            phoneSensorCounts = base?.watchActive != true,
         )
         return RenderTotal(result.total, result.provisional)
     }

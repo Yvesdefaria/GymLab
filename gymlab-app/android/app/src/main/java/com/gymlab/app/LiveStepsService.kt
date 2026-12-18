@@ -95,6 +95,24 @@ class LiveStepsService : Service(), SensorEventListener {
         }
     }
 
+    // T8 (S8): con la pantalla encendida y sin pasos, el cambio de día se aplica a
+    // medianoche: el render inmediato pasa por el control de lastDate de renderTick.
+    private val midnightRunnable = Runnable {
+        if (!running || !screenOn) return@Runnable
+        requestRender(immediate = true)
+        armMidnight()
+    }
+
+    private fun armMidnight() {
+        mainHandler.removeCallbacks(midnightRunnable)
+        val delay = LiveStepsRender.msUntilNextLocalMidnight(System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+        mainHandler.postDelayed(midnightRunnable, delay)
+    }
+
+    private fun cancelMidnight() {
+        mainHandler.removeCallbacks(midnightRunnable)
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -197,6 +215,7 @@ class LiveStepsService : Service(), SensorEventListener {
             // base de Health Connect al instante, sin timer.
             requestRender(immediate = true)
             refreshBase()
+            armMidnight()
         }
         return START_STICKY
     }
@@ -264,6 +283,8 @@ class LiveStepsService : Service(), SensorEventListener {
                 // F135.8 (S9): un único volcado al apagar la pantalla; después no corre
                 // ningún timer ni sensor hasta encenderla.
                 LiveStepsScreenCycle.Action.PERSIST_SAMPLES -> persistSamplesNow()
+                LiveStepsScreenCycle.Action.ARM_MIDNIGHT -> armMidnight()
+                LiveStepsScreenCycle.Action.CANCEL_MIDNIGHT -> cancelMidnight()
             }
         }
     }
@@ -554,6 +575,7 @@ class LiveStepsService : Service(), SensorEventListener {
             }
             screenReceiverRegistered = false
         }
+        cancelMidnight()
         stopSensors()
         val discardSamples = discardSamplesOnDestroy
         discardSamplesOnDestroy = false

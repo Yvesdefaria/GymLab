@@ -280,7 +280,7 @@ Estado: «siempre encendido» funciona en el Realme del usuario con la app de pr
 **Otros:**
 7. Reviews nativos del rango F135 `8e3096ef..e1b0c3f7` (riesgo alto) en la cola de «Acciones del owner» (relay timeout); bloquean push/PR.
 8. Owner en Play Console: declaración del servicio de salud con video (`docs/play-fgs-health-declaration.md`) y Data safety.
-9. Menores conocidos sin pérdida de datos: cambio de día con pantalla encendida y sin pasos se aplica con el siguiente paso; con reloj puede sumar de más hasta ~1 min; carrera `aggregate`/registros puede atrasar la referencia.
+9. ~~Menores conocidos sin pérdida de datos: cambio de día con pantalla encendida y sin pasos se aplica con el siguiente paso; con reloj puede sumar de más hasta ~1 min; carrera `aggregate`/registros puede atrasar la referencia.~~ Resuelto (cierre pre-push T8): alarma de medianoche local con la pantalla encendida; con un registro del reloj (`Device.TYPE_WATCH`) de los últimos 30 min no se suma el sensor del teléfono; los registros se leen antes y después del `aggregate` y, si cambió el último del teléfono, se reintenta una vez (si sigue cambiando, se subcuenta). Tests: `LiveStepsMinorFixesTest`.
 10. Instalar la build real en el teléfono del usuario sigue bloqueado hasta los reviews (migración v24).
 
 ### Criterios de aceptación

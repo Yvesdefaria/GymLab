@@ -16,10 +16,13 @@ object LiveStepsScreenCycle {
         // relectura pendiente: al volver a encender se lee la base al instante.
         RESET_BASE_TIMERS,
         PERSIST_SAMPLES,
+        // T8 (S8): alarma de medianoche solo con la pantalla encendida.
+        ARM_MIDNIGHT,
+        CANCEL_MIDNIGHT,
     }
 
-    private val ON = listOf(Action.CLEAR_NEW_STEPS, Action.REGISTER_SENSORS, Action.RENDER_NOW, Action.REFRESH_BASE)
-    private val OFF = listOf(Action.STOP_RENDER, Action.STOP_SENSORS, Action.RESET_BASE_TIMERS, Action.PERSIST_SAMPLES)
+    private val ON = listOf(Action.CLEAR_NEW_STEPS, Action.REGISTER_SENSORS, Action.RENDER_NOW, Action.REFRESH_BASE, Action.ARM_MIDNIGHT)
+    private val OFF = listOf(Action.STOP_RENDER, Action.CANCEL_MIDNIGHT, Action.STOP_SENSORS, Action.RESET_BASE_TIMERS, Action.PERSIST_SAMPLES)
 
     // F135.4/135.8 (S8, S9): encendida se registran los sensores, se dibuja y se lee la
     // base al instante; apagada se corta todo y se vuelcan las muestras una sola vez.

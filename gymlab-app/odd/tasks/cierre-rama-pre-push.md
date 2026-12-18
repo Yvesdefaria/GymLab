@@ -27,7 +27,7 @@ Fuentes: `odd/tasks/handoff-2026-12-17.md` §4 y `PLAN.md` › «Fase 135 › Pe
 - [x] T5 (S5) — inline · `36f56efe`
 - [x] T6 (S6) — inline (worker no disponible: la sesión no arrancó en el repo) · ver commit
 - [ ] T7 (S7) — inline · commit propio
-- [ ] T8 (S8) — worker tras T1 (mismo archivo) · commit propio; incluye «con reloj, solo datos del reloj» (L4)
+- [x] T8 (S8) — inline (L6) · commit `fix(android): apply midnight, watch-only and base race fixes to live steps` (`LiveStepsMinorFixesTest` 10 tests; 111 tests Android en verde); ventana de reloj activo 30 min (L7)
 - [ ] T9 (S9) — decidido a+b (L5); implementar en la próxima sesión
 - [ ] T10 (S10) — teléfono, con OK del usuario
 - [ ] T11 (S11) — usuario
@@ -40,3 +40,4 @@ Fuentes: `odd/tasks/handoff-2026-12-17.md` §4 y `PLAN.md` › «Fase 135 › Pe
 - **L2** (usuario, 2026-12-18): eligió «Alcance de esta rama: A + B1/B2 + C4». Antes, la build release quedó instalada en el Realme (firma coincide, `firstInstallTime` conservado) y el usuario confirmó la fila «Copia previa a la actualización» en Backup.
 - **L5** (usuario, 2026-12-18): T9 «a+b (recomendada)»: (a) el aviso de batería de Ajustes guía a «Sin restricciones»; (b) con la app exenta, el refresco de 15 min relanza el servicio si `enabled` y no corre; sin `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. Sigue en una sesión nueva abierta en ProyectoGymLab (los workers no arrancan con la sesión en Desktop). Próximo orden sugerido: T1 → T8 (mismo archivo `LiveStepsService.kt`) → T9 → T7 → T10 (teléfono, con OK) → T11 (usuario).
 - **L6** (usuario, 2026-12-18): sesión abierta otra vez en Desktop; eligió «Seguir acá sin workers (recomendada)»: T1 → T8 → T9 → T7 inline, test primero, un commit por tarea. Tests Android en Windows: `JAVA_HOME='C:\PROGRA~1\Android\ANDROI~1\jbr'` y `-Porg.gradle.java.installations.paths=<misma ruta>` (sin eso Gradle no encuentra Java 21; la ruta larga se corta en el espacio).
+- **L7** (T8, decisión técnica): «reloj activo» = registro de pasos con `metadata.device.type == Device.TYPE_WATCH` terminado hace ≤ 30 min (`LiveStepsTotal.WATCH_ACTIVE_WINDOW_MS`); la carrera reintenta una vez y después acepta la lectura posterior (subcuenta, regla existente).

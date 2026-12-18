@@ -3,12 +3,23 @@ package com.gymlab.app
 // F135.3 (S3): Health Connect es la fuente de verdad; el sensor solo adelanta los
 // pasos que Health Connect todavía no anotó y el total converge a Health Connect.
 // Puro: sin imports de Android, testeado en JVM.
-data class LiveBase(val hcTotal: Long, val referenceMs: Long)
+// Cierre pre-push T8 (S8, L4): watchActive = hubo un registro del reloj reciente; con
+// reloj, solo datos del reloj (el sensor del teléfono no se suma encima).
+data class LiveBase(val hcTotal: Long, val referenceMs: Long, val watchActive: Boolean = false)
 
 object LiveStepsTotal {
     private const val SDK_UPSIDE_DOWN_CAKE = 34
     private const val EXTENSION_ON_DEVICE_STEPS = 20
     private const val PHONE_PACKAGE_PREFIX = "com.android.healthconnect.phone"
+
+    // T8 (S8): un registro del reloj que terminó hace como mucho 30 min marca el reloj
+    // como activo (los relojes sincronizan con Health Connect por tandas).
+    const val WATCH_ACTIVE_WINDOW_MS = 30 * 60 * 1000L
+
+    // T8 (S8): lecturas de la base como máximo por refresco (la original + un reintento).
+    const val MAX_BASE_READ_ATTEMPTS = 2
+
+    enum class RaceDecision { ACCEPT, RETRY }
 
     data class Result(val total: Long, val provisional: Boolean)
 
@@ -21,6 +32,7 @@ object LiveStepsTotal {
         samples: List<Pair<Long, Long>>,
         liveCounter: Long?,
         previousShown: Long?,
+        phoneSensorCounts: Boolean = true,
     ): Result {
         val shown = previousShown ?: 0L
         if (hcTotal == null) {
@@ -28,7 +40,8 @@ object LiveStepsTotal {
             // el delta del sensor como total diario.
             return Result(total = shown, provisional = true)
         }
-        val pending = pendingAfter(referenceMs, samples, liveCounter)
+        // T8 (S8, L4): con reloj activo no se suman los pasos del sensor del teléfono.
+        val pending = if (phoneSensorCounts) pendingAfter(referenceMs, samples, liveCounter) else 0L
         // Monótono dentro del día: si Health Connect baja en una relectura o se descarta
         // un exceso del detector, lo mostrado no retrocede.
         return Result(total = maxOf(shown, hcTotal + pending), provisional = false)
@@ -79,6 +92,18 @@ object LiveStepsTotal {
     // Referencia temporal para los pendientes del sensor. Con conteo propio de Health
     // Connect es el fin del último registro del teléfono de hoy (o el inicio del día si
     // todavía no hay ninguno); sin ese conteo, la hora de la lectura.
+    fun watchActive(latestWatchEndMs: Long?, nowMs: Long): Boolean =
+        latestWatchEndMs != null && nowMs - latestWatchEndMs <= WATCH_ACTIVE_WINDOW_MS
+
+    // T8 (S8): aggregate y readRecords no son atómicos. Si el fin del último registro del
+    // teléfono cambió entre la lectura previa y la posterior al aggregate, se reintenta;
+    // en el último intento se acepta la lectura posterior (ante la duda se subcuenta).
+    fun raceDecision(phoneEndBefore: Long?, phoneEndAfter: Long?, attempt: Int): RaceDecision = when {
+        phoneEndBefore == phoneEndAfter -> RaceDecision.ACCEPT
+        attempt >= MAX_BASE_READ_ATTEMPTS -> RaceDecision.ACCEPT
+        else -> RaceDecision.RETRY
+    }
+
     fun referenceMs(
         countsOnDevice: Boolean,
         startOfDayMs: Long,

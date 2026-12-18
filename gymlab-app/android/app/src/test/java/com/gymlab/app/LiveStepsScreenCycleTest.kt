@@ -12,7 +12,7 @@ class LiveStepsScreenCycleTest {
     @Test
     fun encender_con_el_servicio_corriendo_registra_sensores_dibuja_y_refresca_la_base() {
         assertEquals(
-            listOf(Action.CLEAR_NEW_STEPS, Action.REGISTER_SENSORS, Action.RENDER_NOW, Action.REFRESH_BASE),
+            listOf(Action.CLEAR_NEW_STEPS, Action.REGISTER_SENSORS, Action.RENDER_NOW, Action.REFRESH_BASE, Action.ARM_MIDNIGHT),
             LiveStepsScreenCycle.onScreenChanged(running = true, on = true),
         )
     }
@@ -21,7 +21,7 @@ class LiveStepsScreenCycleTest {
     fun apagar_con_el_servicio_corriendo_corta_render_y_sensores_y_vuelca_las_muestras_una_vez() {
         val actions = LiveStepsScreenCycle.onScreenChanged(running = true, on = false)
         assertEquals(
-            listOf(Action.STOP_RENDER, Action.STOP_SENSORS, Action.RESET_BASE_TIMERS, Action.PERSIST_SAMPLES),
+            listOf(Action.STOP_RENDER, Action.CANCEL_MIDNIGHT, Action.STOP_SENSORS, Action.RESET_BASE_TIMERS, Action.PERSIST_SAMPLES),
             actions,
         )
         assertEquals("un único volcado al apagar", 1, actions.count { it == Action.PERSIST_SAMPLES })
