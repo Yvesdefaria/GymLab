@@ -162,4 +162,70 @@ public class WidgetRenderTest {
             assertFalse(Arrays.asList(WidgetRender.liveTotalKeys()).contains(snapshotKey));
         }
     }
+
+    // F135.7 (S3, S6, S8): guarda de día del render — un snapshot de otro día muestra
+    // 0 pasos, 0 %, sin meta cumplida y sin kcal/km, pero conserva meta y zancada
+    // para el día nuevo (la medianoche no borra la configuración del widget).
+    @Test
+    public void resolve_dia_vencido_muestra_cero_y_conserva_meta_y_zancada() {
+        WidgetRender.Resolved stale = WidgetRender.resolveValues(false, 8_432, 12_000, 75f);
+        assertEquals(0, stale.steps);
+        assertEquals(12_000, stale.goal);
+        assertEquals(0, stale.fillPct);
+        assertEquals(0, stale.displayPct);
+        assertFalse(stale.met);
+        assertEquals(0, stale.calories);
+        assertEquals(0f, stale.distanceKm, 0.001f);
+
+        WidgetRender.Resolved invalidGoal = WidgetRender.resolveValues(false, 8_432, 0, 75f);
+        assertEquals(0, invalidGoal.steps);
+        assertEquals(10_000, invalidGoal.goal);
+        assertFalse(invalidGoal.met);
+        assertEquals(0, invalidGoal.calories);
+        assertEquals(0f, invalidGoal.distanceKm, 0.001f);
+    }
+
+    // F135.7 (S6, S8): reglas de render del widget fresco — la barra se topa al 100 %
+    // y el % es real; `met` exige pasos >= meta; kcal y km se derivan al pintar.
+    @Test
+    public void resolve_fresco_topa_la_barra_al_100_y_mantiene_el_porcentaje_real() {
+        WidgetRender.Resolved below = WidgetRender.resolveValues(true, 5_000, 10_000, 70f);
+        assertEquals(5_000, below.steps);
+        assertEquals(10_000, below.goal);
+        assertEquals(50, below.fillPct);
+        assertEquals(50, below.displayPct);
+        assertFalse(below.met);
+        assertEquals(200, below.calories);
+        assertEquals(3.5f, below.distanceKm, 0.001f);
+
+        WidgetRender.Resolved justBelow = WidgetRender.resolveValues(true, 9_999, 10_000, 70f);
+        assertEquals(100, justBelow.fillPct);
+        assertEquals(100, justBelow.displayPct);
+        assertFalse(justBelow.met);
+
+        WidgetRender.Resolved atGoal = WidgetRender.resolveValues(true, 10_000, 10_000, 70f);
+        assertEquals(100, atGoal.fillPct);
+        assertEquals(100, atGoal.displayPct);
+        assertTrue(atGoal.met);
+        assertEquals(400, atGoal.calories);
+        assertEquals(7.0f, atGoal.distanceKm, 0.001f);
+
+        WidgetRender.Resolved above = WidgetRender.resolveValues(true, 12_000, 10_000, 70f);
+        assertEquals(100, above.fillPct);
+        assertEquals(120, above.displayPct);
+        assertTrue(above.met);
+        assertEquals(480, above.calories);
+        assertEquals(8.4f, above.distanceKm, 0.001f);
+    }
+
+    // F135.7 (S3): el piso del total en vivo acota negativos de ambos lados; otro día
+    // o sin servicio el push conserva el valor que manda la web (PRESERVE).
+    @Test
+    public void piso_en_vivo_acota_negativos_de_ambos_lados() {
+        assertEquals(5_000, WidgetRender.stepsForSnapshotSave(true, true, -50, 5_000));
+        assertEquals(5_000, WidgetRender.stepsForSnapshotSave(true, true, 5_000, -50));
+        assertEquals(0, WidgetRender.stepsForSnapshotSave(true, true, -50, -50));
+        assertEquals(-50, WidgetRender.stepsForSnapshotSave(true, false, -50, 5_000));
+        assertEquals(1, WidgetRender.stepsForSnapshotSave(false, true, 1, 5_000));
+    }
 }

@@ -183,6 +183,8 @@ describe('startPageHealthFastRefresh', () => {
 
     await vi.advanceTimersByTimeAsync(HEALTH_FAST_REFRESH_MS * 10)
     expect(syncSpy).not.toHaveBeenCalled()
+    expect(visibilityListeners.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('un visible extra con timer pendiente reemplaza el timer: una sola cadena (R3-002)', async () => {
@@ -235,6 +237,68 @@ describe('startPageHealthFastRefresh', () => {
       process.off('unhandledRejection', onUnhandled)
       unsubscribe()
     }
+  })
+
+  // F135.7 (S3): el refresco de /pasos sigue igual con el widget en vivo: los estados
+  // que no se resuelven solos (denied/unavailable) frenan a ~30 s y, al volver a
+  // synced, retoma la cadencia rápida de ~3 s.
+  it.each(['denied', 'unavailable'] as const)(
+    "con status '%s' el siguiente tick pasa a ~30 s (backoff)",
+    async (status) => {
+      syncSpy.mockResolvedValue({ status })
+      startPageHealthFastRefresh()
+      await vi.advanceTimersByTimeAsync(HEALTH_FAST_REFRESH_MS)
+      expect(syncSpy).toHaveBeenCalledTimes(1)
+      await flushMicrotasks()
+
+      await vi.advanceTimersByTimeAsync(HEALTH_SLOW_RETRY_MS - 1)
+      expect(syncSpy).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(syncSpy).toHaveBeenCalledTimes(2)
+      await flushMicrotasks()
+    },
+  )
+
+  it('al volver a synced retoma la cadencia rápida de ~3 s', async () => {
+    syncSpy.mockResolvedValueOnce({ status: 'error' })
+    syncSpy.mockResolvedValue({ status: 'synced', days: 0 })
+    startPageHealthFastRefresh()
+    await vi.advanceTimersByTimeAsync(HEALTH_FAST_REFRESH_MS)
+    expect(syncSpy).toHaveBeenCalledTimes(1)
+    await flushMicrotasks()
+
+    await vi.advanceTimersByTimeAsync(HEALTH_SLOW_RETRY_MS)
+    expect(syncSpy).toHaveBeenCalledTimes(2)
+    await flushMicrotasks()
+
+    await vi.advanceTimersByTimeAsync(HEALTH_FAST_REFRESH_MS - 1)
+    expect(syncSpy).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(syncSpy).toHaveBeenCalledTimes(3)
+    await flushMicrotasks()
+  })
+
+  it('ocultar con un refresh en vuelo no agenda el siguiente tick; al volver refresca', async () => {
+    let resolveSync: (result: { status: 'synced'; days: number }) => void = () => {}
+    syncSpy.mockImplementation(
+      () => new Promise<{ status: 'synced'; days: number }>((resolve) => { resolveSync = resolve }),
+    )
+    startPageHealthFastRefresh()
+    await vi.advanceTimersByTimeAsync(HEALTH_FAST_REFRESH_MS)
+    expect(syncSpy).toHaveBeenCalledTimes(1)
+
+    fireVisibilityChange('hidden')
+    resolveSync({ status: 'synced', days: 0 })
+    await flushMicrotasks()
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(HEALTH_SLOW_RETRY_MS * 3)
+    expect(syncSpy).toHaveBeenCalledTimes(1)
+
+    syncSpy.mockResolvedValue({ status: 'synced', days: 0 })
+    fireVisibilityChange('visible')
+    await flushMicrotasks()
+    expect(syncSpy).toHaveBeenCalledTimes(2)
+    await flushMicrotasks()
   })
 
   it('un refresh lento no acumula ticks: el siguiente se agenda al asentarse (R3-004)', async () => {
