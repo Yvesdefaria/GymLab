@@ -16,6 +16,7 @@ import {
 } from '@/data/healthSyncController'
 import {
   canOpenSystemSettings,
+  getBatteryExemption,
   getDeviceManufacturer,
   needsBatteryHelp,
   openAppDetailsSettings,
@@ -47,6 +48,7 @@ export const PermissionsSection = () => {
   const live = useLiveSteps()
   const isAndroid = Capacitor.getPlatform() === 'android'
   const [manufacturer, setManufacturer] = useState('')
+  const [batteryExempt, setBatteryExempt] = useState<boolean | null>(null)
 
   // El aviso de batería solo aplica donde el OEM mata servicios en segundo plano.
   useEffect(() => {
@@ -57,6 +59,27 @@ export const PermissionsSection = () => {
     })
     return () => {
       cancelled = true
+    }
+  }, [isAndroid])
+
+  // Cierre pre-push T9 (S9): si la app ya está exenta no hace falta el aviso; se vuelve
+  // a leer al regresar de los ajustes del sistema.
+  useEffect(() => {
+    if (!isAndroid) return
+    let cancelled = false
+    const refresh = () => {
+      void getBatteryExemption().then((value) => {
+        if (!cancelled) setBatteryExempt(value)
+      })
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    refresh()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [isAndroid])
 
@@ -213,7 +236,9 @@ export const PermissionsSection = () => {
             )}
           </div>
           {/* Debajo de la fila, solo activo y solo en fabricantes que matan el servicio. */}
-          {liveState === 'enabled' && needsBatteryHelp(manufacturer) && (
+          {liveState === 'enabled' &&
+            needsBatteryHelp(manufacturer) &&
+            batteryExempt !== true && (
             <div className="pb-1">
               <p className="text-xs leading-snug text-muted">
                 {t('ajustes.widgetEnVivoBateria')}

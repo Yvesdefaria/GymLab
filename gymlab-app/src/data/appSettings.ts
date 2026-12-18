@@ -11,6 +11,8 @@ export interface GymLabSettingsPlugin {
   // F135.5: fabricante del teléfono y página de detalles de la app (ajustes de batería).
   getManufacturer(): Promise<{ manufacturer?: string }>
   openBatterySettings(): Promise<{ opened?: boolean }>
+  // Cierre pre-push T9 (S9): exención de la optimización de batería (solo consulta).
+  isIgnoringBatteryOptimizations(): Promise<{ ignoring?: boolean }>
 }
 
 // Plugin local de Android; el nombre debe coincidir con @CapacitorPlugin(name = "GymLabSettings").
@@ -60,6 +62,19 @@ export const getDeviceManufacturer = async (): Promise<string> => {
   } catch (error) {
     logger.warn('settings', 'no se pudo leer el fabricante', { error })
     return ''
+  }
+}
+
+// Cierre pre-push T9 (S9): true = la app ya está exenta de la optimización de batería;
+// null = no se pudo leer (web, plugin ausente o error).
+export const getBatteryExemption = async (): Promise<boolean | null> => {
+  if (!canOpenSystemSettings()) return null
+  try {
+    const result = await GymLabSettings.isIgnoringBatteryOptimizations()
+    return typeof result?.ignoring === 'boolean' ? result.ignoring : null
+  } catch (error) {
+    logger.warn('settings', 'no se pudo leer la exención de batería', { error })
+    return null
   }
 }
 

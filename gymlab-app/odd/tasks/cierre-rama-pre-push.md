@@ -28,7 +28,7 @@ Fuentes: `odd/tasks/handoff-2026-12-17.md` §4 y `PLAN.md` › «Fase 135 › Pe
 - [x] T6 (S6) — inline (worker no disponible: la sesión no arrancó en el repo) · ver commit
 - [ ] T7 (S7) — inline · commit propio
 - [x] T8 (S8) — inline (L6) · commit `fix(android): apply midnight, watch-only and base race fixes to live steps` (`LiveStepsMinorFixesTest` 10 tests; 111 tests Android en verde); ventana de reloj activo 30 min (L7)
-- [ ] T9 (S9) — decidido a+b (L5); implementar en la próxima sesión
+- [x] T9 (S9) — inline (L6) · commit `feat(android): guide battery to unrestricted and relaunch the live service from the 15-min refresh` (a+b: aviso «Sin restricciones» + exención vía `isIgnoringBatteryOptimizations`, relanzado desde el refresco de 15 min con `LiveStepsRelaunchTest` 8 tests; `permissionsSectionLiveWidget` 19/19; 119 tests Android y 3051 web + 1 skipped en verde; sin `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`)
 - [ ] T10 (S10) — teléfono, con OK del usuario
 - [ ] T11 (S11) — usuario
 

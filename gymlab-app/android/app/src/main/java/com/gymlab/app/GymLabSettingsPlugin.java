@@ -1,8 +1,10 @@
 package com.gymlab.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
 import com.getcapacitor.JSObject;
@@ -71,6 +73,22 @@ public class GymLabSettingsPlugin extends Plugin {
                 Log.e(TAG, "could not open battery settings", second);
                 result.put("opened", false);
             }
+        }
+        call.resolve(result);
+    }
+
+    // Cierre pre-push T9 (S9): solo consulta si la app ya está exenta de la optimización
+    // de batería; nunca pide la exención ni declara REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.
+    @PluginMethod
+    public void isIgnoringBatteryOptimizations(PluginCall call) {
+        JSObject result = new JSObject();
+        try {
+            PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            if (power != null) {
+                result.put("ignoring", power.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "could not read battery optimization exemption", error);
         }
         call.resolve(result);
     }

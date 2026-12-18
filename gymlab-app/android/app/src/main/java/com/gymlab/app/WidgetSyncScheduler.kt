@@ -25,6 +25,26 @@ internal object WidgetSyncScheduler {
     // early-return con el servicio en vivo corriendo; sin servicio, todo igual que F84d).
     fun shouldSkipPeriodicSync(liveServiceRunning: Boolean): Boolean = liveServiceRunning
 
+    // Cierre pre-push T9 (S9): el refresco de 15 min relanza el servicio en vivo solo si
+    // la app está exenta de la optimización de batería, el widget está activado y el
+    // servicio no corre ni tiene un arranque pendiente.
+    fun shouldRelaunchLiveService(
+        immediate: Boolean,
+        running: Boolean,
+        startPending: Boolean,
+        enabled: Boolean,
+        hasPermission: Boolean,
+        hasSensor: Boolean,
+        ignoringBatteryOptimizations: Boolean,
+    ): Boolean =
+        !immediate &&
+            !running &&
+            !startPending &&
+            enabled &&
+            hasPermission &&
+            hasSensor &&
+            ignoringBatteryOptimizations
+
     const val IMMEDIATE_TAG = "gymlab-widget-steps-immediate-tag"
 
     enum class SyncAction { FULL, RENDER_ONLY, SKIP }

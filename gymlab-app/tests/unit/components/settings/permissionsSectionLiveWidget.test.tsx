@@ -15,6 +15,7 @@ const { platform, settingsPlugin, live, backgroundState, healthState } = vi.hois
     setTelemetryConsent: vi.fn(async () => undefined),
     getManufacturer: vi.fn(async () => ({ manufacturer: 'realme' })),
     openBatterySettings: vi.fn(async () => ({ opened: true })),
+    isIgnoringBatteryOptimizations: vi.fn(async () => ({ ignoring: false })),
   }
   return {
     platform: { value: 'android' as string },
@@ -100,6 +101,7 @@ beforeEach(() => {
   live.deactivate.mockResolvedValue(undefined)
   settingsPlugin.getManufacturer.mockResolvedValue({ manufacturer: 'realme' })
   settingsPlugin.openBatterySettings.mockResolvedValue({ opened: true })
+  settingsPlugin.isIgnoringBatteryOptimizations.mockResolvedValue({ ignoring: false })
 })
 
 afterEach(cleanup)
@@ -218,7 +220,7 @@ describe('PermissionsSection — aviso de batería', () => {
 
     expect(
       screen.getByText(
-        'Si el widget deja de actualizarse, permite la actividad en segundo plano de GymLab en los ajustes de batería del teléfono.',
+        'Para que el widget vuelva solo si el teléfono cierra GymLab, pon su uso de batería en «Sin restricciones».',
       ),
     ).toBeTruthy()
 
@@ -235,7 +237,7 @@ describe('PermissionsSection — aviso de batería', () => {
 
     render(<PermissionsSection />)
 
-    expect(await screen.findByText(/permite la actividad en segundo plano/)).toBeTruthy()
+    expect(await screen.findByText(/«Sin restricciones»/)).toBeTruthy()
   })
 
   it('no avisa en otros fabricantes', async () => {
@@ -245,7 +247,47 @@ describe('PermissionsSection — aviso de batería', () => {
     render(<PermissionsSection />)
     await flush()
 
-    expect(screen.queryByText(/Si el widget deja de actualizarse/)).toBeNull()
+    expect(screen.queryByText(/«Sin restricciones»/)).toBeNull()
+  })
+
+  it('no avisa si la app ya está en «Sin restricciones»', async () => {
+    settingsPlugin.getManufacturer.mockResolvedValue({ manufacturer: 'realme' })
+    settingsPlugin.isIgnoringBatteryOptimizations.mockResolvedValue({ ignoring: true })
+    live.status = status({ enabled: true })
+
+    render(<PermissionsSection />)
+    await flush()
+
+    expect(screen.queryByText(/«Sin restricciones»/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir ajustes de batería' })).toBeNull()
+  })
+
+  it('al volver de los ajustes con la app ya exenta, el aviso desaparece', async () => {
+    settingsPlugin.getManufacturer.mockResolvedValue({ manufacturer: 'realme' })
+    settingsPlugin.isIgnoringBatteryOptimizations.mockResolvedValue({ ignoring: false })
+    live.status = status({ enabled: true })
+
+    render(<PermissionsSection />)
+    expect(await screen.findByText(/«Sin restricciones»/)).toBeTruthy()
+
+    settingsPlugin.isIgnoringBatteryOptimizations.mockResolvedValue({ ignoring: true })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(screen.queryByText(/«Sin restricciones»/)).toBeNull()
+  })
+
+  it('si no se puede leer la exención, avisa igual (como antes)', async () => {
+    settingsPlugin.getManufacturer.mockResolvedValue({ manufacturer: 'realme' })
+    settingsPlugin.isIgnoringBatteryOptimizations.mockRejectedValue(new Error('not implemented'))
+    live.status = status({ enabled: true })
+
+    render(<PermissionsSection />)
+
+    expect(await screen.findByText(/«Sin restricciones»/)).toBeTruthy()
   })
 
   it('no avisa con el widget apagado aunque el fabricante sea Realme', async () => {
@@ -254,7 +296,7 @@ describe('PermissionsSection — aviso de batería', () => {
     render(<PermissionsSection />)
     await flush()
 
-    expect(screen.queryByText(/Si el widget deja de actualizarse/)).toBeNull()
+    expect(screen.queryByText(/«Sin restricciones»/)).toBeNull()
   })
 })
 
@@ -269,7 +311,7 @@ describe('textos aprobados en inglés', () => {
     expect(en.ajustes.widgetEnVivoActivar).toBe('Turn on')
     expect(en.ajustes.widgetEnVivoDesactivar).toBe('Turn off')
     expect(en.ajustes.widgetEnVivoBateria).toBe(
-      "If the widget stops updating, allow background activity for GymLab in your phone's battery settings.",
+      "So the widget comes back on its own if your phone closes GymLab, set its battery usage to “Unrestricted”.",
     )
     expect(en.ajustes.widgetEnVivoBateriaAbrir).toBe('Open battery settings')
   })

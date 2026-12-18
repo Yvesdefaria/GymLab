@@ -264,7 +264,7 @@ backupRestoreError: 'No se pudo restaurar el backup.',
     widgetEnVivoActivar: 'Activar',
     widgetEnVivoDesactivar: 'Desactivar',
     widgetEnVivoBateria:
-      'Si el widget deja de actualizarse, permite la actividad en segundo plano de GymLab en los ajustes de batería del teléfono.',
+      'Para que el widget vuelva solo si el teléfono cierra GymLab, pon su uso de batería en «Sin restricciones».',
     widgetEnVivoBateriaAbrir: 'Abrir ajustes de batería',
     permisoNotificaciones: 'Notificaciones',
     permisoNotificacionesConcedidas: 'Permitidas.',

@@ -651,6 +651,9 @@ class LiveStepsService : Service(), SensorEventListener {
         @JvmStatic
         fun isRunning(): Boolean = running
 
+        // Cierre pre-push T9 (S9): arranque pedido pero aún no corriendo; evita relanzar.
+        fun isStartPending(): Boolean = lifecycle.isActive && !running
+
         // F135.2 (para 135.4): último contador confirmado más los pasos detectados aún
         // no confirmados; null si el servicio todavía no recibió el contador.
         fun currentLiveCounter(): Long? = sensorState?.liveCounter()
