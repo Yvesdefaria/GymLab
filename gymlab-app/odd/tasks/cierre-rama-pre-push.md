@@ -28,7 +28,7 @@ Fuentes: `odd/tasks/handoff-2026-12-17.md` §4 y `PLAN.md` › «Fase 135 › Pe
 - [x] T6 (S6) — inline (worker no disponible: la sesión no arrancó en el repo) · ver commit
 - [ ] T7 (S7) — inline · commit propio
 - [ ] T8 (S8) — worker tras T1 (mismo archivo) · commit propio; incluye «con reloj, solo datos del reloj» (L4)
-- [ ] T9 (S9) — decisión del usuario, luego inline
+- [ ] T9 (S9) — decidido a+b (L5); implementar en la próxima sesión
 - [ ] T10 (S10) — teléfono, con OK del usuario
 - [ ] T11 (S11) — usuario
 
@@ -38,3 +38,4 @@ Fuentes: `odd/tasks/handoff-2026-12-17.md` §4 y `PLAN.md` › «Fase 135 › Pe
 - **L3** (T0, explorador): S1 `LiveStepsService.kt:84-85,176,246-265,297-360,363-364,408`, sin test JVM del ciclo de pantalla. S2 `src/data/migrationSnapshot.ts` (`ensurePreMigrationSnapshot`, `toArray()` en una transacción). S3 `src/data/factoryReset.ts` paso 2b (`catch` vacío, timeout 3 s silencioso). S4 `src/data/migrations/backfillCatalogRefs.ts:32` (`|| row.routineSlug) continue`). S5 `src/data/repositories/dexie/catalogRefs.ts:23` (exige `routineDays` aunque no haya `routineDayId`). S6 `src/domain/legacyWindow.ts:22-37` recibe `todayLocalDate`; `observeNow` en `src/data/sessionClock.ts:40`; `legacyWindowState` sin consumidores en `src/`. S7 `WidgetRenderTest.java`, `useWidgetHosts.test.tsx`, `useHealthSync*.test.ts`. S8 medianoche solo en `renderTick` (`LiveStepsService.kt:369-378`); referencia `HealthStepsReader.kt:79,92-99`; `aggregate` y `readRecords` no atómicos.
 - **L4** (usuario, 2026-12-18, decisiones): S2 «Dejarla como está (recomendada)» → consistencia sobre memoria, documentar como límite conocido. S3 «Solo registrar el error». S6 «Compartir la clave de sesión». S8 (reloj +1 min): «si esta leyendo del reloj, no deberia estar leyendo del telefono, sino se sumaria y no seria logico» → confirmado «Con reloj, solo datos del reloj (recomendada)»: con escrituras recientes del reloj el widget no suma el sensor del teléfono. Preferencia: marcar siempre la opción recomendada.
 - **L2** (usuario, 2026-12-18): eligió «Alcance de esta rama: A + B1/B2 + C4». Antes, la build release quedó instalada en el Realme (firma coincide, `firstInstallTime` conservado) y el usuario confirmó la fila «Copia previa a la actualización» en Backup.
+- **L5** (usuario, 2026-12-18): T9 «a+b (recomendada)»: (a) el aviso de batería de Ajustes guía a «Sin restricciones»; (b) con la app exenta, el refresco de 15 min relanza el servicio si `enabled` y no corre; sin `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. Sigue en una sesión nueva abierta en ProyectoGymLab (los workers no arrancan con la sesión en Desktop). Próximo orden sugerido: T1 → T8 (mismo archivo `LiveStepsService.kt`) → T9 → T7 → T10 (teléfono, con OK) → T11 (usuario).
