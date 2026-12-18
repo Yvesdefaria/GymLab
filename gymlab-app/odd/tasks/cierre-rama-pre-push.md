@@ -20,14 +20,14 @@ Fuentes: `odd/tasks/handoff-2026-12-17.md` §4 y `PLAN.md` › «Fase 135 › Pe
 ## Tasks
 
 - [x] T0 (S1–S8) — mapa de evidencia `path:line` de cada follow-up · `gentle-ai-explore` · sin commit (L3)
-- [ ] T1 (S1) — inline · commit propio
-- [ ] T2 (S2) — inline · commit propio
-- [ ] T3 (S3) — inline · commit propio
-- [ ] T4 (S4) — inline · commit propio
-- [ ] T5 (S5) — inline · commit propio
-- [ ] T6 (S6) — inline · commit propio
+- [ ] T1 (S1) — worker · commit propio
+- [x] T2 (S2) — inline · `77130069` (test que fija la lectura en una transacción + PLAN.md)
+- [x] T3 (S3) — inline · `2884047f` (console.error en fallo y tope de 3 s)
+- [x] T4 (S4) — inline · `0afc108c`
+- [x] T5 (S5) — inline · `36f56efe`
+- [x] T6 (S6) — inline (worker no disponible: la sesión no arrancó en el repo) · ver commit
 - [ ] T7 (S7) — inline · commit propio
-- [ ] T8 (S8) — inline · opcional
+- [ ] T8 (S8) — worker tras T1 (mismo archivo) · commit propio; incluye «con reloj, solo datos del reloj» (L4)
 - [ ] T9 (S9) — decisión del usuario, luego inline
 - [ ] T10 (S10) — teléfono, con OK del usuario
 - [ ] T11 (S11) — usuario

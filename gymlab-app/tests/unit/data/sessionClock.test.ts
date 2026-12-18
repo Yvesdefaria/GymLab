@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionValidity } from '@/domain/sessionValidity'
 import { SESSION_CLOCK_HIGHEST_KEY, observeNow } from '@/data/sessionClock'
 
-console.log('DBG', typeof window, typeof window.localStorage, typeof window.localStorage?.clear, window.localStorage === globalThis.localStorage, Object.getOwnPropertyDescriptor(globalThis, 'localStorage'))
 // En Node 25 el `localStorage` global propio tapa al de jsdom en Vitest; se usa el Storage
 // real del DOM jsdom para probar el mismo contrato que el navegador.
 const domWindow = (globalThis as unknown as { jsdom: { window: Window } }).jsdom.window
