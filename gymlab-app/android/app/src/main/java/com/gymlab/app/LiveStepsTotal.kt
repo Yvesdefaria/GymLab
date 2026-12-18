@@ -104,6 +104,48 @@ object LiveStepsTotal {
         else -> RaceDecision.RETRY
     }
 
+    // S12 (auditoría pre-push): leer los registros es imprescindible solo cuando Health
+    // Connect cuenta los pasos del teléfono (de ahí salen la referencia y la carrera).
+    // Sin conteo propio, un fallo de readRecords degrada a «sin reloj» y conserva el
+    // aggregate ya leído; con conteo propio el fallo propaga como antes.
+    enum class RecordsFailure { PROPAGATE, DEGRADE_TO_NO_WATCH }
+
+    fun recordsFailure(countsOnDevice: Boolean): RecordsFailure =
+        if (countsOnDevice) RecordsFailure.PROPAGATE else RecordsFailure.DEGRADE_TO_NO_WATCH
+
+    // S12: fines de los últimos registros del teléfono (hoy) y del reloj (ventana activa).
+    data class RecordEnds(val latestPhoneEndMs: Long?, val latestWatchEndMs: Long?)
+
+    // S12: reduce un registro de pasos al estado de fines. Los registros del teléfono
+    // solo cuentan para la referencia si empezaron hoy (uno de ayer que cruza la
+    // medianoche no es la referencia de hoy); los del reloj cuentan por su fin si caen
+    // dentro de la ventana activa, así un reloj que escribió a las 23:55 sigue activo a
+    // las 00:05. Puro y testeado en JVM (LiveStepsAuditFixesTest).
+    fun foldRecordEnds(
+        current: RecordEnds,
+        originIsPhone: Boolean,
+        isWatch: Boolean,
+        startMs: Long,
+        endMs: Long,
+        count: Long,
+        startOfDayMs: Long,
+        nowMs: Long,
+    ): RecordEnds {
+        if (count <= 0) return current
+        if (originIsPhone) {
+            if (startMs < startOfDayMs) return current
+            val latest = current.latestPhoneEndMs
+            return if (latest == null || endMs > latest) current.copy(latestPhoneEndMs = endMs) else current
+        }
+        if (!isWatch || !watchActive(endMs, nowMs)) return current
+        val latest = current.latestWatchEndMs
+        return if (latest == null || endMs > latest) current.copy(latestWatchEndMs = endMs) else current
+    }
+
+    // S12: la lectura de registros arranca la ventana activa antes de la medianoche para
+    // ver un reloj que escribió a las 23:55 cuando ya es 00:05.
+    fun recordsWindowStartMs(startOfDayMs: Long): Long = startOfDayMs - WATCH_ACTIVE_WINDOW_MS
+
     fun referenceMs(
         countsOnDevice: Boolean,
         startOfDayMs: Long,

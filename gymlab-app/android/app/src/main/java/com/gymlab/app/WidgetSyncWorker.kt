@@ -19,22 +19,23 @@ class WidgetSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val ignoringBatteryOptimizations =
             power?.isIgnoringBatteryOptimizations(context.packageName) == true
-        // Cierre pre-push T9 (S9): con la app exenta, el refresco periódico relanza el
-        // servicio en vivo si está activado y no corre; el nativo revalida al arrancar.
-        if (WidgetSyncScheduler.shouldRelaunchLiveService(
-                immediate = immediate,
-                running = liveRunning,
-                startPending = LiveStepsService.isStartPending(),
-                enabled = LiveSteps.isEnabled(context),
-                hasPermission = LiveSteps.hasPermission(context),
-                hasSensor = LiveSteps.hasStepSensor(context),
-                ignoringBatteryOptimizations = ignoringBatteryOptimizations,
-            )
-        ) {
+        // Cierre pre-push T12 (S12, S15): el plan puro se ejecuta tal cual; si el
+        // refresco relanza el servicio en vivo, se lo trata como corriendo para
+        // syncAction y no se hace la lectura completa que competiría con el servicio.
+        val plan = WidgetSyncScheduler.workerPlan(
+            immediate = immediate,
+            liveRunning = liveRunning,
+            startPending = LiveStepsService.isStartPending(),
+            enabled = LiveSteps.isEnabled(context),
+            hasPermission = LiveSteps.hasPermission(context),
+            hasSensor = LiveSteps.hasStepSensor(context),
+            ignoringBatteryOptimizations = ignoringBatteryOptimizations,
+        )
+        if (plan.relaunch) {
             Log.i(TAG, "Relanzando el servicio en vivo desde el refresco de 15 min")
             LiveStepsService.start(context)
         }
-        when (WidgetSyncScheduler.syncAction(liveRunning, immediate)) {
+        when (plan.syncAction) {
             WidgetSyncScheduler.SyncAction.SKIP -> return Result.success()
             WidgetSyncScheduler.SyncAction.RENDER_ONLY -> {
                 // Review review-f3f15c351f386061 (R3-002/R4-002): mismo manejo de errores

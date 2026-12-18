@@ -57,6 +57,33 @@ internal object WidgetSyncScheduler {
         else -> SyncAction.SKIP
     }
 
+    data class WorkerPlan(val relaunch: Boolean, val syncAction: SyncAction)
+
+    // S12 (auditoría pre-push): plan único del worker, ejecutado tal cual. Si el
+    // refresco relanza el servicio en vivo, se lo trata como corriendo para syncAction
+    // (periódico → SKIP) y no se hace la lectura completa que competiría con el
+    // servicio recién arrancado. Puro y testeado en JVM (LiveStepsAuditFixesTest).
+    fun workerPlan(
+        immediate: Boolean,
+        liveRunning: Boolean,
+        startPending: Boolean,
+        enabled: Boolean,
+        hasPermission: Boolean,
+        hasSensor: Boolean,
+        ignoringBatteryOptimizations: Boolean,
+    ): WorkerPlan {
+        val relaunch = shouldRelaunchLiveService(
+            immediate = immediate,
+            running = liveRunning,
+            startPending = startPending,
+            enabled = enabled,
+            hasPermission = hasPermission,
+            hasSensor = hasSensor,
+            ignoringBatteryOptimizations = ignoringBatteryOptimizations,
+        )
+        return WorkerPlan(relaunch, syncAction(liveRunning || relaunch, immediate))
+    }
+
     fun schedulePeriodic(context: Context) {
         val request = PeriodicWorkRequestBuilder<WidgetSyncWorker>(PERIOD_MINUTES, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context)

@@ -11,6 +11,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import android.os.Build
 import android.os.ext.SdkExtensions
+import android.util.Log
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,6 +21,8 @@ import java.time.ZoneId
 // con la app cerrada. Devuelve null cuando no hay datos utilizables (sin SDK, sin
 // permiso o sin registros), y el worker lo trata como no-op.
 internal object HealthStepsReader {
+    private const val TAG = "HealthSteps"
+
     suspend fun readTodaySteps(context: Context): Int? {
         if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
             return null
@@ -77,6 +80,10 @@ internal object HealthStepsReader {
         val zone = ZoneId.systemDefault()
         val now = Instant.ofEpochMilli(nowMs)
         val start = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
+        val startOfDayMs = start.toEpochMilli()
+        // Cierre pre-push T12 (S12): los registros se leen desde la ventana activa antes
+        // de la medianoche para ver un reloj que escribió a las 23:55 cuando ya es 00:05.
+        val recordsStart = Instant.ofEpochMilli(LiveStepsTotal.recordsWindowStartMs(startOfDayMs))
         val extension = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         } else {
@@ -87,7 +94,11 @@ internal object HealthStepsReader {
         // T8 (S8): aggregate y readRecords no son atómicos. Con conteo propio del
         // teléfono se leen los registros antes y después del aggregate; si un registro
         // del teléfono llegó en el medio se reintenta una vez (raceDecision).
-        var before = if (countsOnDevice) readTodayRecordEnds(client, start, now) else null
+        var before = if (countsOnDevice) {
+            readRecordEnds(client, countsOnDevice = true, recordsStart, now, startOfDayMs, nowMs)
+        } else {
+            null
+        }
         var attempt = 1
         while (true) {
             val result = client.aggregate(
@@ -98,7 +109,7 @@ internal object HealthStepsReader {
             )
             val hcTotal = result[StepsRecord.COUNT_TOTAL] ?: return null
             // También sin conteo propio: los registros dicen si el reloj está activo.
-            val after = readTodayRecordEnds(client, start, now)
+            val after = readRecordEnds(client, countsOnDevice, recordsStart, now, startOfDayMs, nowMs)
             val decision = if (countsOnDevice) {
                 LiveStepsTotal.raceDecision(before?.latestPhoneEndMs, after.latestPhoneEndMs, attempt)
             } else {
@@ -111,7 +122,7 @@ internal object HealthStepsReader {
             }
             val referenceMs = LiveStepsTotal.referenceMs(
                 countsOnDevice = countsOnDevice,
-                startOfDayMs = start.toEpochMilli(),
+                startOfDayMs = startOfDayMs,
                 nowMs = nowMs,
                 latestDeviceRecordEndMs = after.latestPhoneEndMs,
             )
@@ -123,38 +134,65 @@ internal object HealthStepsReader {
         }
     }
 
-    private data class RecordEnds(val latestPhoneEndMs: Long?, val latestWatchEndMs: Long?)
+    // Cierre pre-push T12 (S12): sin conteo propio del teléfono los registros solo
+    // aportan el reloj activo; si la lectura falla se degrada a «sin reloj» y se
+    // conserva el aggregate ya leído. Con conteo propio el fallo propaga como antes.
+    private suspend fun readRecordEnds(
+        client: HealthConnectClient,
+        countsOnDevice: Boolean,
+        rangeStart: Instant,
+        end: Instant,
+        startOfDayMs: Long,
+        nowMs: Long,
+    ): LiveStepsTotal.RecordEnds {
+        return try {
+            readTodayRecordEnds(client, rangeStart, end, startOfDayMs, nowMs)
+        } catch (error: Exception) {
+            when (LiveStepsTotal.recordsFailure(countsOnDevice)) {
+                LiveStepsTotal.RecordsFailure.PROPAGATE -> throw error
+                LiveStepsTotal.RecordsFailure.DEGRADE_TO_NO_WATCH -> {
+                    Log.w(TAG, "No se pudieron leer los registros de pasos; sigo sin datos de reloj", error)
+                    LiveStepsTotal.RecordEnds(null, null)
+                }
+            }
+        }
+    }
 
-    // Fin del último registro de hoy escrito por el conteo propio del teléfono y del
-    // último escrito por un reloj (Device.TYPE_WATCH).
+    // Fin del último registro del teléfono de hoy y del último del reloj dentro de la
+    // ventana activa. Los registros se leen desde la ventana antes de la medianoche para
+    // que un reloj que escribió a las 23:55 siga visible a las 00:05.
     private suspend fun readTodayRecordEnds(
         client: HealthConnectClient,
-        start: Instant,
+        rangeStart: Instant,
         end: Instant,
-    ): RecordEnds {
+        startOfDayMs: Long,
+        nowMs: Long,
+    ): LiveStepsTotal.RecordEnds {
         var pageToken: String? = null
-        var latest: Long? = null
-        var latestWatch: Long? = null
+        var ends = LiveStepsTotal.RecordEnds(null, null)
         do {
             val response = client.readRecords(
                 ReadRecordsRequest(
                     recordType = StepsRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                    timeRangeFilter = TimeRangeFilter.between(rangeStart, end),
                     pageToken = pageToken,
                 )
             )
             for (record in response.records) {
-                if (record.count <= 0) continue
-                val endMs = record.endTime.toEpochMilli()
-                if (LiveStepsTotal.isStepCounterOrigin(record.metadata.dataOrigin.packageName)) {
-                    if (latest == null || endMs > latest) latest = endMs
-                } else if (record.metadata.device?.type == Device.TYPE_WATCH) {
-                    if (latestWatch == null || endMs > latestWatch) latestWatch = endMs
-                }
+                ends = LiveStepsTotal.foldRecordEnds(
+                    current = ends,
+                    originIsPhone = LiveStepsTotal.isStepCounterOrigin(record.metadata.dataOrigin.packageName),
+                    isWatch = record.metadata.device?.type == Device.TYPE_WATCH,
+                    startMs = record.startTime.toEpochMilli(),
+                    endMs = record.endTime.toEpochMilli(),
+                    count = record.count,
+                    startOfDayMs = startOfDayMs,
+                    nowMs = nowMs,
+                )
             }
             pageToken = response.pageToken?.takeIf { it.isNotEmpty() }
         } while (pageToken != null)
-        return RecordEnds(latest, latestWatch)
+        return ends
     }
 
     // Pasos de hoy por hora para el gráfico de /pasos (Fase 136.3). El plugin de salud

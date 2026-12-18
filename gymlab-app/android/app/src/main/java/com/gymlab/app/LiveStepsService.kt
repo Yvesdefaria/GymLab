@@ -394,7 +394,12 @@ class LiveStepsService : Service(), SensorEventListener {
         val now = System.currentTimeMillis()
         lastRenderAtMs = now
         val today = WidgetRender.todayLocalDate()
-        if (lastDate != today) {
+        // Cierre pre-push T12 (S12): el cambio de día reinicia el estado del día y, aunque
+        // no haya nada que escribir (0 pasos, base provisional), refresca una vez el
+        // widget y la notificación para no dejar los pasos de ayer; las acciones puras se
+        // ejecutan tal cual.
+        val dayChangeActions = LiveStepsRender.dayChangeActions(lastDate, today)
+        if (dayChangeActions.isNotEmpty()) {
             // Cruce de medianoche local: previousShown y base se reinician; el total de
             // ayer no se arrastra al día nuevo.
             lastDate = today
@@ -403,6 +408,12 @@ class LiveStepsService : Service(), SensorEventListener {
             base = null
             newSensorStepsSinceBaseRefresh = false
             refreshBase()
+            for (action in dayChangeActions) {
+                when (action) {
+                    LiveStepsRender.DayChangeAction.REFRESH_WIDGETS -> WidgetRender.refreshAll(this)
+                    LiveStepsRender.DayChangeAction.UPDATE_NOTIFICATION -> notifyCurrentNotification()
+                }
+            }
         }
         val state = sensorState ?: return
         val samples = persistedSamples + state.samples

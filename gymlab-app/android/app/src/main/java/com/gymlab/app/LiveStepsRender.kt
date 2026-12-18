@@ -123,6 +123,19 @@ object LiveStepsRender {
         return RenderWrite(written, shouldRender(screenOn, written, provisional, lastRendered))
     }
 
+    // S12 (auditoría pre-push): en un cambio de día el render reinicia el estado del día
+    // y, aunque no haya nada que escribir (0 pasos, base provisional), refresca una vez
+    // el widget y la notificación para no dejar los pasos de ayer a la vista. El widget
+    // muestra 0 con el snapshot de ayer (resolveValues con fresh=false) sin escribirlo.
+    enum class DayChangeAction { REFRESH_WIDGETS, UPDATE_NOTIFICATION }
+
+    fun dayChangeActions(lastDate: String?, today: String): List<DayChangeAction> =
+        if (lastDate == today) {
+            emptyList()
+        } else {
+            listOf(DayChangeAction.REFRESH_WIDGETS, DayChangeAction.UPDATE_NOTIFICATION)
+        }
+
     // S3: base de Health Connect o, si no hay lectura en segundo plano, el snapshot de
     // hoy como total y su updatedAt como referencia; sin snapshot de hoy => null
     // (provisional, no se escribe).
