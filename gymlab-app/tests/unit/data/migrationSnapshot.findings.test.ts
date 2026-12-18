@@ -208,3 +208,26 @@ describe('F4 · registrar el error original', () => {
     errorSpy.mockRestore()
   })
 })
+
+// Cierre pre-push S2 (decisión del usuario 2026-12-18): consistencia sobre memoria. La copia
+// previa lee todas las tablas de origen en UNA transacción de lectura; leer por tramos bajaría
+// el pico de memoria pero podría dejar una copia incoherente. Límite conocido: con muchas
+// fotos el pico de memoria es el tamaño de la base.
+describe('S2 · la copia previa lee el origen en una sola transacción', () => {
+  it('abre exactamente una transacción de lectura sobre todas las tablas de la base de origen', async () => {
+    await seedOld(22)
+    const spy = vi.spyOn(Dexie.prototype, 'transaction')
+    try {
+      expect(await ms.ensurePreMigrationSnapshot(23)).toBe('created')
+      const sourceCalls = spy.mock.contexts
+        .map((ctx, i) => ({ ctx: ctx as Dexie, args: spy.mock.calls[i] as unknown[] }))
+        .filter(({ ctx }) => ctx.name === ms.APP_DB_NAME)
+      expect(sourceCalls).toHaveLength(1)
+      const [mode, tables] = sourceCalls[0].args as [string, { name: string }[]]
+      expect(mode).toBe('r')
+      expect(tables.map((t) => t.name).sort()).toEqual(['bodyWeight', 'meta', 'workouts'])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
