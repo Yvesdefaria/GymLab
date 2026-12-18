@@ -7,7 +7,7 @@ Verifica en 375×812 (flujo completo) y 320×700 (overflow) que:
   deshabilitada; al ir a un mes anterior con datos se habilita para volver.
 - La meta se edita desde el menú «⋯» → sheet, validando el valor y actualizando el anillo.
 - El alta manual vive escondida en el mismo menú y reemplaza el total del día.
-- El registro que califica (≥10k) desbloquea y persiste diez-mil-dia.
+- El registro que califica (≥10k) desbloquea y persiste el claim diez-mil-dia:day:<hoy> (F158).
 - No hay overflow horizontal ni errores de consola.
 """
 import sys
@@ -78,9 +78,13 @@ SEED_SCRIPT = """
       txn.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ language: 'es' }) });
       // F109.1: primeros-pasos ya persistido (el total sembrado lo cumple) para
       // que el modal de celebración no interfiera con el flujo del test.
+      // F158 (logros repetibles): el array legacy solo alimenta la importación única
+      // a achievementClaims (primeros-pasos:once). La activación va 10 días atrás:
+      // los periodos previos a la activación no otorgan, así que con la fecha de hoy
+      // el diez-mil-dia de hoy no se reclamaría.
       txn.objectStore('meta').put({ key: 'unlockedAchievements', value: JSON.stringify(['primeros-pasos']) });
-      txn.objectStore('meta').put({ key: 'achievementCounts', value: JSON.stringify({ 'primeros-pasos': 1 }) });
-      txn.objectStore('meta').put({ key: 'achievementSnapshot', value: JSON.stringify(['primeros-pasos']) });
+      const activatedAt = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+      txn.objectStore('meta').put({ key: 'achievementClaimsActivatedAt', value: JSON.stringify(activatedAt) });
       txn.oncomplete = () => { db.close(); resolve(true); };
       txn.onerror = () => reject(txn.error);
     };
@@ -89,23 +93,23 @@ SEED_SCRIPT = """
 })()
 """
 
-# Lectura directa de meta.unlockedAchievements: evidencia de persistencia del
-# unlock (no solo del estado en vivo de la UI).
-READ_UNLOCKED_JS = """
+# Lectura directa de la tabla achievementClaims (F158): evidencia de persistencia
+# del unlock (no solo del estado en vivo de la UI).
+READ_CLAIMS_JS = """
 (async () => {
   const db = await new Promise((res, rej) => {
     const r = indexedDB.open('GymLabDB');
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
-  const raw = await new Promise((res, rej) => {
-    const tx = db.transaction(['meta'], 'readonly');
-    const req = tx.objectStore('meta').get('unlockedAchievements');
-    req.onsuccess = () => res(req.result ? req.result.value : null);
+  const rows = await new Promise((res, rej) => {
+    const tx = db.transaction(['achievementClaims'], 'readonly');
+    const req = tx.objectStore('achievementClaims').getAll();
+    req.onsuccess = () => res(req.result || []);
     req.onerror = () => rej(req.error);
   });
   db.close();
-  return raw ? JSON.parse(raw) : [];
+  return rows.map((row) => row.claimKey);
 })()
 """
 
@@ -292,16 +296,17 @@ def check_main_flow(browser, errors):
 
         # F109 (C4): un registro que CUALIFICA (≥10k) DESPUÉS de la carga debe
         # desbloquear diez-mil-dia por el camino real (recordSteps → liveQuery →
-        # debounce → evaluación → persistencia en meta).
+        # debounce → evaluación → claim en achievementClaims).
         open_manual_sheet(page)
         page.get_by_label("Total de hoy").fill(str(QUALIFYING_STEPS))
         page.get_by_text("Guardar", exact=True).click()
         wait_ring(page, "aria-valuenow", QUALIFYING_STEPS, tag, errors)
         dismiss_achievement_modal(page)
 
-        unlocked = page.evaluate(READ_UNLOCKED_JS)
-        if "diez-mil-dia" not in (unlocked or []):
-            errors.append(f"[{tag}] diez-mil-dia no quedó persistido en meta: {unlocked!r}")
+        claim_keys = page.evaluate(READ_CLAIMS_JS)
+        expected_claim = f"diez-mil-dia:day:{date.today().isoformat()}"
+        if expected_claim not in (claim_keys or []):
+            errors.append(f"[{tag}] {expected_claim} no quedó persistido en achievementClaims: {claim_keys!r}")
 
         # Persistencia comprobable: tras recargar, el medallón aparece en /pasos.
         page.reload(wait_until="networkidle")
