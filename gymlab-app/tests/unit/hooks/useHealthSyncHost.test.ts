@@ -171,4 +171,27 @@ describe('useHealthSyncHost — arranque y primer plano (F135.7, S3)', () => {
     await flush()
     expect(remove).toHaveBeenCalledTimes(1)
   })
+
+  it('un addListener que rechaza no escapa como unhandled rejection (ni al montar ni en el cleanup)', async () => {
+    const rejections: unknown[] = []
+    const onRejection = (reason: unknown) => {
+      rejections.push(reason)
+    }
+    process.on('unhandledRejection', onRejection)
+    try {
+      addListenerImplRef.current = () => Promise.reject(new Error('addListener caído'))
+      const { unmount } = renderHook(() => useHealthSyncHost())
+      await flush()
+      // Tick real para que Node emita `unhandledRejection` si la cadena rechazó sin catch.
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      unmount()
+      await flush()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      expect(rejections).toEqual([])
+      expect(addListenerCalls.map((call) => call.event)).toEqual(['appStateChange'])
+    } finally {
+      process.off('unhandledRejection', onRejection)
+    }
+  })
 })

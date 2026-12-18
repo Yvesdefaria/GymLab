@@ -31,14 +31,16 @@ export const useHealthSyncHost = () => {
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
+    // Un registro que rechaza no debe escapar como unhandled rejection: el catch se
+    // adjunta al crearlo (el cleanup puede llegar mucho después), como useWidgetSyncHost.
     const listener = App.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         resetHealthSyncSessionCaches()
         void refreshHealthSync()
       }
-    })
+    }).catch(() => undefined)
     return () => {
-      void listener.then((l) => l.remove())
+      void listener.then((l) => l?.remove()).catch(() => undefined)
     }
   }, [])
 }
