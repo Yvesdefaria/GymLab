@@ -173,7 +173,7 @@ class LiveStepsService : Service(), SensorEventListener {
         if (wasRunning) {
             // Arranque repetido con el servicio ya corriendo: solo ajusta si la
             // pantalla cambió y el receptor no lo vio (el resto sigue igual).
-            if (wasScreenOn != screenOn) onScreenChanged(screenOn)
+            if (LiveStepsScreenCycle.repeatedStartChangesScreen(wasScreenOn, screenOn)) onScreenChanged(screenOn)
             return START_STICKY
         }
         lastDate = WidgetRender.todayLocalDate()
@@ -243,23 +243,28 @@ class LiveStepsService : Service(), SensorEventListener {
     // de Health Connect. Apagada se desregistran ambos sensores y se vuelcan las
     // muestras una vez, sin timers ni lecturas; encendida se registran con latencia 0,
     // se refresca la base al instante y se redibuja al instante.
+    // Cierre pre-push T1 (S1): la decisión vive en LiveStepsScreenCycle (testeada en
+    // JVM); acá solo se ejecutan los efectos de Android en el orden devuelto.
     private fun onScreenChanged(on: Boolean) {
         screenOn = on
-        if (!running) return
-        if (on) {
-            newSensorStepsSinceBaseRefresh = false
-            if (!registerSensorsWithRetryOrStop()) return
-            requestRender(immediate = true)
-            refreshBase()
-        } else {
-            stopRenderLoop()
-            stopSensors()
-            lastBaseRefreshAtMs = null
-            newSensorStepsSinceBaseRefresh = false
-            baseRefreshPending = false
-            // F135.8 (S9): un único volcado al apagar la pantalla; después no corre
-            // ningún timer ni sensor hasta encenderla.
-            persistSamplesNow()
+        for (action in LiveStepsScreenCycle.onScreenChanged(running, on)) {
+            when (action) {
+                LiveStepsScreenCycle.Action.CLEAR_NEW_STEPS -> newSensorStepsSinceBaseRefresh = false
+                // Si el registro falla, el servicio ya se detuvo: no sigue el ciclo.
+                LiveStepsScreenCycle.Action.REGISTER_SENSORS -> if (!registerSensorsWithRetryOrStop()) return
+                LiveStepsScreenCycle.Action.RENDER_NOW -> requestRender(immediate = true)
+                LiveStepsScreenCycle.Action.REFRESH_BASE -> refreshBase()
+                LiveStepsScreenCycle.Action.STOP_RENDER -> stopRenderLoop()
+                LiveStepsScreenCycle.Action.STOP_SENSORS -> stopSensors()
+                LiveStepsScreenCycle.Action.RESET_BASE_TIMERS -> {
+                    lastBaseRefreshAtMs = null
+                    newSensorStepsSinceBaseRefresh = false
+                    baseRefreshPending = false
+                }
+                // F135.8 (S9): un único volcado al apagar la pantalla; después no corre
+                // ningún timer ni sensor hasta encenderla.
+                LiveStepsScreenCycle.Action.PERSIST_SAMPLES -> persistSamplesNow()
+            }
         }
     }
 
@@ -360,8 +365,9 @@ class LiveStepsService : Service(), SensorEventListener {
     // notificación; nada con pantalla apagada, nada provisional ni en 0.
     private fun renderTick() {
         if (!running) return
-        if (!isInteractive()) {
-            if (screenOn) onScreenChanged(false)
+        val interactive = isInteractive()
+        if (!interactive) {
+            if (LiveStepsScreenCycle.missedScreenOff(screenOn, interactive)) onScreenChanged(false)
             return
         }
         val now = System.currentTimeMillis()
