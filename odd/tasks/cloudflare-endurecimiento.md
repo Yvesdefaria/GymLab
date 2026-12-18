@@ -96,3 +96,7 @@ se aplicaron por API. Cerrado:
 
 Además se agregó WAF custom + rate limiting (no estaba en este audit) ante la evidencia de escaneo:
 39% de 16.627 requests eran 404 de exploits y 1.369 iban a `:8080`/`:8443`.
+
+## Actualización 2026-12-18
+
+Decisiones de producto ya tomadas (ver `gymlab-app/PLAN.md` › Fase 131): **Bot Fight Mode: activar** (Q19 A) y **AI Labyrinth: no activar** (Q20 B, para que los asistentes de IA puedan leer la web). Falta solo que el owner lo aplique en Cloudflare.

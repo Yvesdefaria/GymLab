@@ -13,7 +13,7 @@ Instrucciones para agentes de IA que trabajen en este repositorio.
 
 | Capa | Tecnología |
 |------|------------|
-| Build | Vite + React 18 + TypeScript |
+| Build | Vite + React 19 + TypeScript |
 | Estilos | Tailwind CSS v4 + CSS variables tema GymLab |
 | Rutas | react-router-dom |
 | Persistencia | Dexie (IndexedDB), local-first |
