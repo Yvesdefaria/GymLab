@@ -48,7 +48,9 @@ export const PermissionsSection = () => {
   const live = useLiveSteps()
   const isAndroid = Capacitor.getPlatform() === 'android'
   const [manufacturer, setManufacturer] = useState('')
-  const [batteryExempt, setBatteryExempt] = useState<boolean | null>(null)
+  // undefined = todavía no se leyó (no se muestra nada, evita el parpadeo); null = no se
+  // pudo leer (web, plugin ausente o error): se avisa igual.
+  const [batteryExempt, setBatteryExempt] = useState<boolean | null | undefined>(undefined)
 
   // El aviso de batería solo aplica donde el OEM mata servicios en segundo plano.
   useEffect(() => {
@@ -238,6 +240,7 @@ export const PermissionsSection = () => {
           {/* Debajo de la fila, solo activo y solo en fabricantes que matan el servicio. */}
           {liveState === 'enabled' &&
             needsBatteryHelp(manufacturer) &&
+            batteryExempt !== undefined &&
             batteryExempt !== true && (
             <div className="pb-1">
               <p className="text-xs leading-snug text-muted">

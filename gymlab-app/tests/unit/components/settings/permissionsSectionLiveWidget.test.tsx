@@ -262,6 +262,34 @@ describe('PermissionsSection — aviso de batería', () => {
     expect(screen.queryByRole('button', { name: 'Abrir ajustes de batería' })).toBeNull()
   })
 
+  it('no muestra el aviso mientras la exención aún no se leyó (sin parpadeo)', async () => {
+    settingsPlugin.getManufacturer.mockResolvedValue({ manufacturer: 'realme' })
+    let resolveExemption!: (value: { ignoring: boolean }) => void
+    settingsPlugin.isIgnoringBatteryOptimizations.mockReturnValue(
+      new Promise((resolve) => {
+        resolveExemption = resolve
+      }),
+    )
+    live.status = status({ enabled: true })
+
+    render(<PermissionsSection />)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(screen.queryByText(/«Sin restricciones»/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir ajustes de batería' })).toBeNull()
+
+    await act(async () => {
+      resolveExemption({ ignoring: true })
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(screen.queryByText(/«Sin restricciones»/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Abrir ajustes de batería' })).toBeNull()
+  })
+
   it('al volver de los ajustes con la app ya exenta, el aviso desaparece', async () => {
     settingsPlugin.getManufacturer.mockResolvedValue({ manufacturer: 'realme' })
     settingsPlugin.isIgnoringBatteryOptimizations.mockResolvedValue({ ignoring: false })

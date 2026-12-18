@@ -68,11 +68,15 @@ export const ALL_TABLES = [
 ] as const
 
 // Vuelca todas las tablas conocidas a un objeto { tabla: filas } para el backup.
+// Cierre pre-push S14: todas las lecturas van en una sola transacción de lectura, así
+// la copia (también la previa a restaurar) no mezcla instantes entre tablas.
 export const exportBackup = async (): Promise<BackupFile> => {
   const tables: Record<string, unknown[]> = {}
-  for (const name of ALL_TABLES) {
-    tables[name] = await db.table(name).toArray()
-  }
+  await db.transaction('r', ALL_TABLES, async () => {
+    for (const name of ALL_TABLES) {
+      tables[name] = await db.table(name).toArray()
+    }
+  })
   return {
     app: 'GymLab',
     version: 1,

@@ -217,6 +217,21 @@ describe('S2 · la copia previa lee el origen en una sola transacción', () => {
   it('abre exactamente una transacción de lectura sobre todas las tablas de la base de origen', async () => {
     await seedOld(22)
     const spy = vi.spyOn(Dexie.prototype, 'transaction')
+    const probe = new Dexie('table-proto-probe')
+    probe.version(1).stores({ t: 'id' })
+    let tableProto: object = probe.table('t')
+    while (!Object.prototype.hasOwnProperty.call(tableProto, 'toArray')) {
+      tableProto = Object.getPrototypeOf(tableProto) as object
+    }
+    const origToArray = (tableProto as { toArray: (...args: unknown[]) => Promise<unknown> })
+      .toArray
+    const reads: Array<{ table: string; tx: unknown }> = []
+    const toArraySpy = vi
+      .spyOn(tableProto as { toArray: (...args: unknown[]) => Promise<unknown> }, 'toArray')
+      .mockImplementation(function (this: { name: string }, ...args: unknown[]) {
+        reads.push({ table: this.name, tx: Dexie.currentTransaction })
+        return origToArray.apply(this, args)
+      })
     try {
       expect(await ms.ensurePreMigrationSnapshot(23)).toBe('created')
       const sourceCalls = spy.mock.contexts
@@ -226,7 +241,14 @@ describe('S2 · la copia previa lee el origen en una sola transacción', () => {
       const [mode, tables] = sourceCalls[0].args as [string, { name: string }[]]
       expect(mode).toBe('r')
       expect(tables.map((t) => t.name).sort()).toEqual(['bodyWeight', 'meta', 'workouts'])
+
+      // S15: las lecturas ocurren dentro de la transacción (no alcanza con abrirla).
+      expect(reads.map((r) => r.table).sort()).toEqual(['bodyWeight', 'meta', 'workouts'])
+      expect(reads.every((r) => r.tx !== null && r.tx !== undefined)).toBe(true)
+      expect(new Set(reads.map((r) => r.tx)).size).toBe(1)
+      expect((reads[0].tx as { mode?: string }).mode).toBe('readonly')
     } finally {
+      toArraySpy.mockRestore()
       spy.mockRestore()
     }
   })

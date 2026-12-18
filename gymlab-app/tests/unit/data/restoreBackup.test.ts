@@ -6,8 +6,8 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/data/repositories/dexie/db'
 import { markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
-import type { BackupFile } from '@/data/backup'
-import { addBackup, canAddBackup, restoreBackup } from '@/data/restoreBackup'
+import { ALL_TABLES, type BackupFile } from '@/data/backup'
+import { addBackup, canAddBackup, defaultRestoreDeps, restoreBackup } from '@/data/restoreBackup'
 
 const OLD = '2026-01-01T00:00:00.000Z'
 
@@ -39,6 +39,16 @@ const workout = (id: number, uid: string) => ({
   notes: uid,
   updatedAt: OLD,
 })
+
+const tablePrototype = (table: object) => {
+  let proto = table
+  while (!Object.prototype.hasOwnProperty.call(proto, 'toArray')) {
+    const next = Object.getPrototypeOf(proto)
+    if (!next) throw new Error('no se encontró toArray en la tabla')
+    proto = next
+  }
+  return proto as { toArray: (...args: unknown[]) => Promise<unknown> }
+}
 
 const seedLocal = async () => {
   await db.transaction('rw', db.workouts, async (tx) => {
@@ -114,6 +124,40 @@ describe('restoreBackup', () => {
     d.saveCopy.mockRejectedValue(new Error('sin espacio'))
     expect(await restoreBackup('overwrite', file({}), d)).toEqual({ status: 'safety-copy-failed' })
     expect(d.overwrite).not.toHaveBeenCalled()
+  })
+
+  it('la copia previa a sobrescribir lee todas las tablas en una sola transacción', async () => {
+    const saved: BackupFile[] = []
+    const reads: Array<{ table: string; tx: unknown }> = []
+    const proto = tablePrototype(db.table('meta'))
+    const origToArray = proto.toArray
+    const spy = vi.spyOn(proto, 'toArray').mockImplementation(
+      function (this: { name: string }, ...args: unknown[]) {
+        reads.push({ table: this.name, tx: Dexie.currentTransaction })
+        return origToArray.apply(this, args)
+      },
+    )
+    try {
+      const d = {
+        ...defaultRestoreDeps,
+        saveCopy: vi.fn(async (backup: BackupFile) => {
+          saved.push(backup)
+        }),
+        overwrite: vi.fn(async () => 5),
+      }
+      expect(await restoreBackup('overwrite', file({}), d)).toEqual({ status: 'overwritten', count: 5 })
+
+      expect(saved).toHaveLength(1)
+      expect(saved[0].app).toBe('GymLab')
+      expect(saved[0].version).toBe(1)
+      expect(saved[0].exportedAt).toEqual(expect.any(String))
+      expect(Object.keys(saved[0].tables).sort()).toEqual([...ALL_TABLES].sort())
+      expect(reads.map((r) => r.table).sort()).toEqual([...ALL_TABLES].sort())
+      expect(reads.every((r) => r.tx !== null && r.tx !== undefined)).toBe(true)
+      expect(new Set(reads.map((r) => r.tx)).size).toBe(1)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('añadir no descarga nada y usa el motor', async () => {
