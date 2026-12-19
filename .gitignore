@@ -59,8 +59,10 @@ Desktop.ini
 .pytest_cache/
 # Local AI runtime state
 .atl/
-# Caché local de `npx skills` (proyecto raíz) — los locks y las copias versionadas viven en .opencode/skills y gymlab-app/.agents/skills
+# Fase 160: las skills viven fuera del repo, en ~/.agents/skills. Copias locales y restos de herramientas no se versionan.
 /.agents/
+.claude/
+.gentle-ai-default-agent.json
 
 # Worktrees de multisesión — checkout anidado local, nunca se versiona
 .worktrees/
