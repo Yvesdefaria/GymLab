@@ -111,6 +111,18 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ---
 
+## Fase 160 — Ordenar y sanear el proyecto (auditoría 2026-12) — EN DISEÑO: `brainstorming` + `grilling` (2026-12-18)
+
+Origen: auditoría de solo lectura en [`docs/auditoria-2026-12/`](../docs/auditoria-2026-12/README.md) (inventario, errores, archivos fuera de lugar, duplicados y acoplamientos) y su spec `odd/tasks/auditoria-proyecto-2026-12.md`. Pedido del usuario: «agregalo como fase, usa brainstorming y grill me para arreglar el proyecto segun lo que has encontrado». **No se ejecuta nada hasta cerrar el diseño** (brainstorming → aprobación → grilling → spec en `docs/superpowers/specs/2026-12-18-saneamiento-proyecto-design.md` → plan).
+
+Frentes candidatos (alcance y orden se deciden en el diseño):
+- [ ] **160.A — Errores reales** (comprobados): clave i18n `session.repsPesoCorporal` inexistente (`SessionProgress.tsx:56`, `SessionSummaryView.tsx:101`); GPS de cardio sin `clearWatch` efectivo (`useCardioTracking.ts:176`); meta de pasos por defecto 7 000 (web) vs 10 000 (`WidgetRender.java:32`); `public/test-animations.html` publicado.
+- [ ] **160.B — Tests**: e2e rotos por F158 (`test_t2.py`, `test_f127_tour_logros.py`), sondas sin asserts, subconjunto e2e para CI, tests Android de plantilla/«Probe».
+- [ ] **160.C — Orden del repo**: skills de agentes dentro del repo (`.opencode/skills`, duplicados en `gymlab-app/.agents/skills`, dos `skills-lock.json`), copias/backups locales, `.gitignore`, carpetas con el mismo propósito (`odd/tasks`, `scripts`, `legal`), duplicados y huérfanos en `public/`.
+- [ ] **160.D — Publicación y docs**: fuente única de versión, iOS (reparar o suspender), docs operativos obsoletos (`MULTIPLATAFORMA.md`, `REQUISITOS-SO.md`), Site map/TabBar de este PLAN.
+- [ ] **160.E — Desacoplamiento** (roadmap de `06-acoplamientos.md` §8): registro único de tablas, contrato web↔nativo con fixtures compartidos, constantes de `meta`/storage, capas invertidas (`lib→data`, `AppLanguage`), bypass de Dexie, adaptador de plataforma, `AchievementsDataProvider`.
+- [ ] **160.F — Calidad de UI y dominio**: bypass UI→data, hojas/modales duplicados, accesibilidad de formularios, claves i18n sin uso y casts `as never`, fechas locales y kg↔lb unificados.
+
 ## Fase 159 — Analítica de producto (PostHog) — EN CURSO (2026-12-11)
 
 **Objetivo**: saber qué usan los usuarios para decidir en qué mejorar, sin romper el posicionamiento de privacidad.
