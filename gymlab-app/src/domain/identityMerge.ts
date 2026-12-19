@@ -1,4 +1,4 @@
-// Motor de identidad, Task 2 (docs/superpowers/plans/2026-12-13-motor-identidad.md).
+// Motor de identidad, Task 2 (docs/specs/2026-12-13-motor-identidad.md).
 // Planificador puro: decide qué filas de una fuente (la base anónima o un backup con uid)
 // entran en un destino sin duplicar, sin pisar registros ajenos y sin perder relaciones.
 // Lo usan la adopción al iniciar sesión (148.6) y «añadir» al restaurar (F150.2 Q6).

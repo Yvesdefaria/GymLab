@@ -99,4 +99,4 @@ Además se agregó WAF custom + rate limiting (no estaba en este audit) ante la 
 
 ## Actualización 2026-12-18
 
-Decisiones de producto ya tomadas (ver `gymlab-app/PLAN.md` › Fase 131): **Bot Fight Mode: activar** (Q19 A) y **AI Labyrinth: no activar** (Q20 B, para que los asistentes de IA puedan leer la web). Falta solo que el owner lo aplique en Cloudflare.
+Decisiones de producto ya tomadas (ver `PLAN.md` › Fase 131): **Bot Fight Mode: activar** (Q19 A) y **AI Labyrinth: no activar** (Q20 B, para que los asistentes de IA puedan leer la web). Falta solo que el owner lo aplique en Cloudflare.

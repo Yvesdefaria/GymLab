@@ -2,7 +2,7 @@
 
 > Objetivo: que la sugerencia de carga funcione **completa** con los settings de fábrica (RPE/RIR off) y que su acción escriba el **objetivo absoluto** (no el delta).
 > Rama: `main` con commits directos por tarea (convención del repo, sin PRs; push manual del usuario) · Runner: `npm test` (Vitest) + `npm run build` (typecheck real) + e2e Playwright (librería Python)
-> Spec: `gymlab-app/docs/superpowers/specs/2026-10-16-f118-sugerencia-carga-alcanzable-design.md` · Plan: `gymlab-app/docs/superpowers/plans/2026-10-16-f118-sugerencia-carga-alcanzable.md`
+> Spec: `docs/archivo/specs/2026-10-16-f118-sugerencia-carga-alcanzable-design.md` · Plan: `docs/archivo/plans/2026-10-16-f118-sugerencia-carga-alcanzable.md`
 
 ## Specs
 

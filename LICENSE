@@ -16,7 +16,7 @@ Third-party materials remain under their original terms and are not covered by
 this proprietary notice, including:
 
 - Exercise images from free-exercise-db (public/exercises/) — Unlicense
-  (public domain), as attributed in gymlab-app/README.md.
+  (public domain), as attributed in README.md.
 - npm packages — under their respective licenses (MIT, ISC, BSD, etc.).
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR

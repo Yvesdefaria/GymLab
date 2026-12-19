@@ -4,7 +4,7 @@
 **Autorización del usuario:** «termina los fixes restantes que han ido apareciendo, si tienes dudas preguntame» (2026-10-05).
 **Ámbito:** directorio principal (el worktree `f103` quedó cerrado y mergeado). Base: `main` con F103 completo.
 **Fuentes del backlog:**
-- Informe de re-auditoría: `gymlab-app/docs/performance-audit-2026-10-05-features-nuevas.md` → **30 hallazgos** (P1–P3, H1–H3, N1, A1–A5, T1–T2, S1–S2, PH-1–3, CB-1, OB-1, PC-1–2, PLAN-1–3, ONB-1–2, CAR-1–2).
+- Informe de re-auditoría: `docs/archivo/auditorias/performance-audit-2026-10-05-features-nuevas.md` → **30 hallazgos** (P1–P3, H1–H3, N1, A1–A5, T1–T2, S1–S2, PH-1–3, CB-1, OB-1, PC-1–2, PLAN-1–3, ONB-1–2, CAR-1–2).
 - Advisories de los reviews de F103 (ver `odd/tasks/f103-rendimiento-ampliado.md`).
 - 2 e2e rojos pre-existentes: `test_perf.py` (overlay del tour intercepta «Más») y `test_f93_16_chapas.py` (seed de logros sin datos que F112 reconcilia).
 

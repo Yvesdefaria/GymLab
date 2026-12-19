@@ -20,8 +20,8 @@ Dos widgets de pantalla de inicio que muestren los pasos de la app: **"GymLab ·
 
 ## Diseño aprobado (usuario, 2026-10-09 — brainstorming + grill)
 
-- **Spec**: `docs/superpowers/specs/2026-10-09-f84d-widget-nativo-design.md` (commit `d448d18`, inglés).
-- **Plan**: `docs/superpowers/plans/2026-10-09-f84d-widget-nativo.md` (commit `cbf5164`, 8 tareas).
+- **Spec**: `docs/archivo/specs/2026-10-09-f84d-widget-nativo-design.md` (commit `d448d18`, inglés).
+- **Plan**: `docs/archivo/plans/2026-10-09-f84d-widget-nativo.md` (commit `cbf5164`, 8 tareas).
 - Decisiones clave: layout A (2×2) + mini 2×1; estilo fijo dark `#121214` / dorado `#D9B384`; verde al cumplir; tamaños fijos; sin preview images; push plugin (SharedPreferences + `updateAppWidget`) + fallback 30 min; day-guard (fecha vieja → 0); deep link `com.gymlab.app://pasos`; números `Locale.US` (`8,432`).
 - Follow-ups anotados como futuros (no en esta fase): editor de meta de pasos; widget que se adapte al tema/paleta del usuario.
 

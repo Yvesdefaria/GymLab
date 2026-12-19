@@ -3,7 +3,7 @@
 **Objetivo:** cerrar los dos pendientes abiertos de `PLAN.md` §«Mejoras identificadas (sin fase asignada)»: nombres de día de rutina sin localizar y permiso de notificaciones bloqueado sin salida.
 **Rama:** `mejoras-identificadas` · worktree `.worktrees/mejoras-identificadas` (multisesión pedida por el usuario).
 **Runner:** `vitest` (`npm test`) + `npm run build`; verificación nativa en emulador Android; e2e con Playwright Python si el caso lo justifica.
-**Spec:** `gymlab-app/docs/superpowers/specs/2026-10-31-mejoras-identificadas-design.md`.
+**Spec:** `docs/archivo/specs/2026-10-31-mejoras-identificadas-design.md`.
 **Estado:** implementado, verificado y **mergeado en `main`** (`4572abe1`, ff-only) el 2026-11-01; worktree `mejoras-identificadas` cerrado y rama eliminada; **sin push**.
 
 ## Specs

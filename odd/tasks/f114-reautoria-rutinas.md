@@ -1,6 +1,6 @@
 # F114 — Re-autoría del contenido de las rutinas predefinidas
 
-Objetivo: subir la calidad del catálogo de rutinas (contenido, cobertura de casa, niveles e i18n) sin aumentar la cantidad. Spec de diseño: `docs/superpowers/specs/2026-11-15-f114-reautoria-rutinas-design.md`.
+Objetivo: subir la calidad del catálogo de rutinas (contenido, cobertura de casa, niveles e i18n) sin aumentar la cantidad. Spec de diseño: `docs/archivo/specs/2026-11-15-f114-reautoria-rutinas-design.md`.
 Branch: `main` · Entrega: commits work-unit, sin push · Runner: `npm test` + `npm run build`.
 
 ## Specs

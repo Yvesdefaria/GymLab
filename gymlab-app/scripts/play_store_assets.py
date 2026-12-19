@@ -4,7 +4,7 @@ Requiere:
   - `npm run preview -- --port 4173` sirviendo `dist/`
   - Playwright Python instalado
 
-Salida:
+Salida (raíz del repo):
   - release/play-store/feature-graphic-es.png (1024x500)
   - release/play-store/feature-graphic-en.png (1024x500)
   - release/play-store/screenshots/{es,en}/01..06-*.png (1080x1920)
@@ -23,7 +23,7 @@ from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
-OUT = ROOT / "release" / "play-store"
+OUT = ROOT.parent / "release" / "play-store"
 BASE = os.environ.get("PLAY_STORE_BASE", "http://localhost:4173")
 
 SCREENS = [

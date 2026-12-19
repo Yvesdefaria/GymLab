@@ -1,7 +1,7 @@
 # Seguimiento de reviews — advisories no bloqueantes (PLAN.md)
 
 > Arrancado 2026-10-08. Worktree aislado (multi-sesión): `.worktrees/seguimiento-reviews` (rama `seguimiento-reviews`).
-> Fuente de pendientes: `gymlab-app/PLAN.md` → sección «Seguimiento de reviews (advisories no bloqueantes)».
+> Fuente de pendientes: `PLAN.md` → sección «Seguimiento de reviews (advisories no bloqueantes)».
 > Regla de cada lote: TDD → verificación (build + suite) → review nativo del candidato → commit (sin push). Merge/close del worktree al final, con las otras sesiones idle.
 
 ## Objetivo

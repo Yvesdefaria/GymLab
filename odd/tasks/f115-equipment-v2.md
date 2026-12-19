@@ -1,6 +1,6 @@
 # F115 — Equipamiento v2: clasificación, disponibilidad y catálogo
 
-Objetivo: aplicar el mapeo de equipo aprobado, sin alterar silenciosamente matching, preferencias o datos custom. Implementación aplicada el 2026-12-04; revisión/entrega en `gymlab-app/docs/f115-handoff-2026-12-04.md`.
+Objetivo: aplicar el mapeo de equipo aprobado, sin alterar silenciosamente matching, preferencias o datos custom. Implementación aplicada el 2026-12-04; revisión/entrega en `docs/archivo/handoffs/f115-handoff-2026-12-04.md`.
 Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runner: `npm test` + `npm run build` + e2e Python de F66. Forecast inicial: ~200 líneas authored más catálogo generado; revisar antes de implementar.
 
 ## Specs
@@ -16,9 +16,9 @@ Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runn
 - **S3 — Matching**: `Exercise.equipment` representa requisitos simultáneos. `fits(required, available)` aplica subconjunto y disponibilidad vacía significa “sin filtro”. `equipmentQuery` sigue siendo coincidencia exacta (`includes`). `otro` conserva coincidencia exacta, nunca wildcard.
 - **S4 — Preferencias guardadas**: `gymlab-equipment` no se limpia ni se expande automáticamente. Si una instalación antigua tiene solo `selected = ['otro']`, las 28 filas reasignadas dejarán de coincidir hasta que la persona seleccione su equipo específico. Antes de source changes, explicar este efecto y obtener confirmación explícita; no asumir que esa preferencia significa que tiene todos los equipos nuevos.
 - **S5 — Presets**: `MATERIAL_PRESETS.Gimnasio` deriva de `EQUIPMENT_OPTIONS`, por lo que incluye las cuatro opciones nuevas. Los presets de casa son explícitos y no se cambian. No redefinir “doméstico”/“solo gimnasio” ni editar la regla de calidad de casa sin una decisión adicional del usuario.
-- **S6 — Persistencia**: preservar IDs, slugs, `externalId`, instrucciones no aprobadas, los 209 tags `otro`, ejercicios custom, rutinas custom y preferencias. No cambiar el esquema Dexie por cambiar valores de enum. El catálogo/runtime y `SEED_VERSION` deben actualizarse como está detallado en `gymlab-app/PLAN.md`, F115.
+- **S6 — Persistencia**: preservar IDs, slugs, `externalId`, instrucciones no aprobadas, los 209 tags `otro`, ejercicios custom, rutinas custom y preferencias. No cambiar el esquema Dexie por cambiar valores de enum. El catálogo/runtime y `SEED_VERSION` deben actualizarse como está detallado en `PLAN.md`, F115.
 - **S7 — Límites**: fuera de alcance F116 (sustitución automática), ejercicios nuevos, opciones personalizadas de equipo, y cambios de UX o de prioridad del onboarding. La comparativa Fitbod/Hevy es contexto, no una fuente para copiar su enum.
-- **S8 — Evidencia**: `gymlab-app/docs/f115-equipment-audit.md` y `.csv` registran la aprobación, los 237 registros y la paridad exacta 821/821 entre fuente ampliada y JSON runtime. Baseline total: 52 curados + 821 ampliados = 873; `otro` en 237 filas.
+- **S8 — Evidencia**: `docs/archivo/auditorias/f115-equipment-audit.md` y `.csv` registran la aprobación, los 237 registros y la paridad exacta 821/821 entre fuente ampliada y JSON runtime. Baseline total: 52 curados + 821 ampliados = 873; `otro` en 237 filas.
 - **S9 — Etiquetas**: los tokens son internos; labels ES/EN propuestas: `fitball` = “Pelota de estabilidad” / “Stability ball”; `balón medicinal` = “Balón medicinal” / “Medicine ball”; `trineo` = “Trineo” / “Sled”; `disco` = “Disco de peso” / “Weight plate”. Mantener las salidas ES existentes para los nueve tokens anteriores y el label actual de `banda`.
 
 ## Tasks
@@ -47,7 +47,7 @@ Branch: `feat/f115-equipment-v2` · Entrega: work-unit commits, sin push · Runn
   2. `npm run build` limpio.
   3. E2E F66 equipamiento, rutina guiada y planificador: **ALL OK**. Se fijó español en el test de equipamiento y se adaptó el de rutina guiada al onboarding vigente de 7 pasos.
   4. Upgrade aislado verificado: custom exercise, rutinas custom y preferencia conservados; `1147` recibe `fitball`.
-  5. Audit regenerado con 237 filas, 28 implementadas y 209 conservadas; PLAN y CHANGELOG actualizados. Handoff de revisión: `gymlab-app/docs/f115-handoff-2026-12-04.md`.
+  5. Audit regenerado con 237 filas, 28 implementadas y 209 conservadas; PLAN y CHANGELOG actualizados. Handoff de revisión: `docs/archivo/handoffs/f115-handoff-2026-12-04.md`.
   6. Cierre: commits `ad4175e0` + `bc3685df`; verifier independiente **0 blockers**; sin push/PR.
 
 ### Allowed edit surfaces (T2)
@@ -80,11 +80,11 @@ gymlab-app/tests/unit/domain/filterExercisesF115Rows.test.ts
 gymlab-app/tests/unit/i18n/catalogCoverage.test.ts
 gymlab-app/tests/e2e/test_f66_equipamiento.py
 gymlab-app/tests/e2e/test_f66_f67_rutina_guiada.py
-gymlab-app/CHANGELOG.md
-gymlab-app/PLAN.md
-gymlab-app/docs/f115-equipment-audit.md
-gymlab-app/docs/f115-equipment-audit.csv
-gymlab-app/docs/f115-handoff-2026-12-04.md
+CHANGELOG.md
+PLAN.md
+docs/archivo/auditorias/f115-equipment-audit.md
+docs/archivo/auditorias/f115-equipment-audit.csv
+docs/archivo/handoffs/f115-handoff-2026-12-04.md
 odd/tasks/f115-equipment-v2.md
 
 ### Read-only references for T2

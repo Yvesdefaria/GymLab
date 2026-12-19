@@ -1,6 +1,6 @@
-# Cierre de pendientes — «Estado verificado — 2026-10-04» (gymlab-app/PLAN.md)
+# Cierre de pendientes — «Estado verificado — 2026-10-04» (PLAN.md)
 
-**Objetivo**: cerrar los pendientes restantes de la sección `Estado verificado — 2026-10-04` de `gymlab-app/PLAN.md`, podar la tabla de filas resueltas y (al terminar) archivar/reubicar la sección para limpiar el plan.
+**Objetivo**: cerrar los pendientes restantes de la sección `Estado verificado — 2026-10-04` de `PLAN.md`, podar la tabla de filas resueltas y (al terminar) archivar/reubicar la sección para limpiar el plan.
 
 ## Verificación 2026-10-11 (read-only, código actual)
 

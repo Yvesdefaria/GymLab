@@ -4,7 +4,7 @@
 
 **Estado**: 0/3 abierta (2026-11-13).
 
-> **DESCARTADA (2026-12-15)** — no se llevó a cabo. Ver L5 y `gymlab-app/COMPLETED.md`.
+> **DESCARTADA (2026-12-15)** — no se llevó a cabo. Ver L5 y `COMPLETED.md`.
 
 ## Specs
 

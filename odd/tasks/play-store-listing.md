@@ -1,7 +1,7 @@
 # Play Store — ficha y assets de la tienda
 
 **Objetivo**: dejar listos los assets y textos de la ficha de Google Play (ES/EN) para subirlos cuando la cuenta esté disponible.
-**Rama**: `main` (sin worktree). **Entrega**: `gymlab-app/release/play-store/` + copy en `release/play-store/listing-es.md` / `listing-en.md`; commit local, sin push.
+**Rama**: `main` (sin worktree). **Entrega**: `release/play-store/` + copy en `release/play-store/listing-es.md` / `listing-en.md`; commit local, sin push.
 **Runner**: Playwright Python (capturas), build de Vite ya generado en `dist/`.
 
 ## Specs

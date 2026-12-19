@@ -1,6 +1,6 @@
 // Red de seguridad de la auditoría H1–H17: un caso por hallazgo. Los corregidos
 // corren; los abiertos quedan como `it.skip` con la conducta deseada para activarlos
-// en el mismo commit que los corrija. La definición vive en docs/METRICS-CONTRACT.md.
+// en el mismo commit que los corrija. La definición vive en docs/datos.md.
 import { describe, expect, it } from 'vitest'
 import {
   bestPRsFromSets,

@@ -50,7 +50,7 @@ L4 — No se arrancó la implementación: la sesión quedó sin contexto disponi
 
 L5 — Implementación (2026-11-03). Desvío consciente de T4: en vez de sumar `@capacitor/preferences` (no instalado) se extendió el plugin local `GymLabSettings` con `setTelemetryConsent`. Motivos: no agrega una dependencia (regla del repo: no cambiar el stack sin acuerdo), el plugin ya está registrado y tiene wrapper tipado, y permite aplicar `init`/`close` del SDK nativo en el acto en vez de esperar al próximo arranque. El flag sigue en SharedPreferences (`gymlab_telemetry`) y lo escribe el JS con el gate completo (producción + claves + consentimiento), no el consentimiento crudo.
 
-L6 — T1–T4 implementadas: `BuildConfig.SENTRY_DSN` desde `gymlab-app/.env`; `io.sentry:sentry-android:8.62.0`; init en `GymLabApplication` con `io.sentry.auto-init=false`; toggle JS→nativo con `Sentry.close()` al apagar. T6: política ES/EN + `legal/privacidad.html` + Data safety actualizados.
+L6 — T1–T4 implementadas: `BuildConfig.SENTRY_DSN` desde `gymlab-app/.env`; `io.sentry:sentry-android:8.62.0`; init en `GymLabApplication` con `io.sentry.auto-init=false`; toggle JS→nativo con `Sentry.close()` al apagar. T6: política ES/EN + `docs/legal/privacidad.html` + Data safety actualizados.
 
 L7 — Verificación estática (2026-11-03): `npm run build` limpio; `npm test` **225 archivos / 2049 passed + 1 skipped**; `assembleRelease` BUILD SUCCESSFUL; `BuildConfig.SENTRY_DSN` con el DSN real del `.env`; manifest fusionado con `com.gymlab.app.GymLabApplication` y `io.sentry.auto-init=false`.
 

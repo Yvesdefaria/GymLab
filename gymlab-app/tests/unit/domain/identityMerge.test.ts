@@ -1,4 +1,4 @@
-// Motor de identidad, Task 2 (docs/superpowers/plans/2026-12-13-motor-identidad.md):
+// Motor de identidad, Task 2 (docs/specs/2026-12-13-motor-identidad.md):
 // planificador puro que decide qué filas de la fuente entran en el destino sin duplicar,
 // sin pisar registros ajenos y sin perder relaciones.
 import { describe, expect, it } from 'vitest'

@@ -194,7 +194,7 @@ const module = `// GENERADO por scripts/build-muscle-seed.mjs — no editar a ma
 //
 // Límites conocidos: el dataset nunca trae más de un primario, no tiene ceros explícitos y
 // no conoce serrato, oblicuos, flexores de cadera ni tibial. Ver
-// docs/muscle-seed-report-2026-11-16.md y la Fase 157 del PLAN.md.
+// docs/archivo/auditorias/muscle-seed-report-2026-11-16.md y la Fase 157 del PLAN.md.
 import type { MuscleSlug } from '@/domain/muscleMap'
 
 export interface MuscleSeedEntry {

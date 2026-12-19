@@ -60,7 +60,7 @@ Publicar GymLab en Google Play (track de producción) desde una cuenta **de orga
 
 ### D2 — Data safety (coherente con la telemetría activa)
 
-> Fuente actual: `docs/PLAY-STORE-DATA-SAFETY.md`. Tabla resumida:
+> Fuente actual: `docs/play/PLAY-STORE-DATA-SAFETY.md`. Tabla resumida:
 
 | Categoría | Recogido | Opcional | Compartido | En tránsito |
 |---|---|---|---|---|
@@ -225,5 +225,5 @@ Cuando exista `android/gymlab-release.jks`, la sesión siguiente debe:
 
 **Lo que necesito del owner para no bloquear**: confirmar la contraseña guardada en un gestor, la copia del `.jks` en dos lugares, y si tiene **D-U-N-S** (si no, iniciar el trámite porque tarda días).
 
-**Dónde está la evidencia de lo ya verificado**: tabla «Verificado el 2026-10-22» de este documento, y `gymlab-app/PLAN.md` → Fase 130.
+**Dónde está la evidencia de lo ya verificado**: tabla «Verificado el 2026-10-22» de este documento, y `PLAN.md` → Fase 130.
 

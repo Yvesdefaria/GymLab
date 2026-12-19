@@ -123,7 +123,7 @@ Advisories informativos del review (no bloquean, quedan para otra pasada):
 
 **L8 — rebase, merge y cierre (2026-10-26).** `main` había avanzado con F132.6 y
 F132.7 (`968816fd`). El rebase aplicó el commit de código sin conflictos y el de
-docs chocó en `CHANGELOG.md` y `docs/design/README.md`: se conservaron las
+docs chocó en `CHANGELOG.md` y `docs/archivo/design/README.md`: se conservaron las
 entradas de 132.6 y 132.7 y la de 132.8 quedó primera (mergea última). F132.6 y
 F132.7 ya usaban «§22» en el manual de diseño, así que la sección de esta fase
 se renumeró a **§23** (y se corrigieron las referencias).

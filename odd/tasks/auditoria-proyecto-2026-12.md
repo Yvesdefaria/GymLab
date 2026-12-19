@@ -1,6 +1,6 @@
 # Auditoría completa del proyecto (2026-12-18) — solo lectura y documentación
 
-Inventario archivo a archivo de la app y de la carpeta del proyecto, con posibles errores, archivos fuera de lugar y acoplamientos con propuestas para reducirlos. Sin cambios de código ni movimientos de archivos: solo documentos en `docs/auditoria-2026-12/` y un bloque de estado en `gymlab-app/PLAN.md` › Fase 148.
+Inventario archivo a archivo de la app y de la carpeta del proyecto, con posibles errores, archivos fuera de lugar y acoplamientos con propuestas para reducirlos. Sin cambios de código ni movimientos de archivos: solo documentos en `docs/auditoria-2026-12/` y un bloque de estado en `PLAN.md` › Fase 148.
 
 ## Specs
 
@@ -16,7 +16,7 @@ Inventario archivo a archivo de la app y de la carpeta del proyecto, con posible
 
 ## Tasks
 
-- [x] T1 (S1) — inline · bloque «Estado (2026-12-18)» en `gymlab-app/PLAN.md` › Fase 148 (hecho, va en el commit de T8)
+- [x] T1 (S1) — inline · bloque «Estado (2026-12-18)» en `PLAN.md` › Fase 148 (hecho, va en el commit de T8)
 - [x] T2 (S2, S3, S8) — worker · `docs/auditoria-2026-12/01-raiz-y-herramientas.md` (raíz, `.opencode`, `.agents`, `.claude`, `.config`, `.superpowers`, `opencode.json*`, `skills-lock.json`, `reports`, `scripts`, `legal`, `content`, `odd`, `.github`, `.vscode`, `.worktrees`, `gymlab-app/.agents`, `gymlab-app/.claude`)
 - [x] T3 (S2, S3, S7, S8) — worker · `docs/auditoria-2026-12/02-gymlab-app-fuera-de-src.md` (config, `android`, `ios`, `release`, `scripts`, `docs`, `public` agrupado, `assets`, locales ignorados)
 - [x] T4 (S2, S3) — worker · `docs/auditoria-2026-12/03-src-datos-dominio.md` (`src/data`, `src/domain`, `src/lib`, `src/worker` y afines)

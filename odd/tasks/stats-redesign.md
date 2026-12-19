@@ -6,7 +6,7 @@
 **Entrega:** `exception-ok` — commits locales, sin push/merge; el usuario decide.
 **Runner:** `npm test`, `npm run build`, Playwright Python.
 
-**Diseño aprobado:** `docs/design/NOCTURNO-MINIMAL.md` §3.5 (paleta de datos) y §10.2 (Stats tabs + chart stack). Mockups: `.superpowers/brainstorm/pasos-redesign-20261023/content/stats-color-v2.html` (C1) y `stats-c1-tabs-v4.html` (Cuerpo/Fuerza/Periodización).
+**Diseño aprobado:** `docs/archivo/design/NOCTURNO-MINIMAL.md` §3.5 (paleta de datos) y §10.2 (Stats tabs + chart stack). Mockups: `.superpowers/brainstorm/pasos-redesign-20261023/content/stats-color-v2.html` (C1) y `stats-c1-tabs-v4.html` (Cuerpo/Fuerza/Periodización).
 
 ---
 
@@ -126,10 +126,10 @@ Decisiones: C1; tabs conservados; todas las métricas; paleta categórica con ve
 
 - El usuario aprobó el mockup del Entreno C1: *“ok ahora si quedó… solo que faltaban más detalles por eso lo vi diferente, pero está bien”*. La dirección C1 queda aprobada; los detalles finos se cierran en otra sesión.
 - Mockups C1: `stats-c1-entreno-v1.html` (Entreno), `stats-c1-tabs-v4.html` (Cuerpo/Fuerza/Periodización), `stats-color-v2.html` (comparación C1/C2/C3).
-- Ruta de estilos/pautas: `gymlab-app/docs/design/README.md` → `NOCTURNO-MINIMAL.md` §15/§16. El README es el punto de entrada para la próxima sesión/multisesión.
+- Ruta de estilos/pautas: `docs/archivo/design/README.md` → `NOCTURNO-MINIMAL.md` §15/§16. El README es el punto de entrada para la próxima sesión/multisesión.
 - Commit C1: `6cb1940f` (hash tras rebase; original `1b61686a`); review `medium / under_budget`; sin push.
 - Pendientes finos: detalle mockup vs app (hero, charts, spacing, rango global vs por sección, “Más datos”), formulario de medidas del Perfil con `BODY_ZONES` es/en, y los e2e de entorno (`test_f103_smoke`, retraso lazy de Rutinas en `test_f101_tour`).
-- Próximo: nueva sesión desde `gymlab-app/docs/design/README.md`; usar worktree si es multisesión; seguir con §11 (Home, Nutrición, Rutinas, Perfil, TabBar).
+- Próximo: nueva sesión desde `docs/archivo/design/README.md`; usar worktree si es multisesión; seguir con §11 (Home, Nutrición, Rutinas, Perfil, TabBar).
 
 ### L5 — Pase de fidelidad C1 en worktree `stats-c1-detalle` (2026-10-23)
 

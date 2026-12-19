@@ -6,7 +6,7 @@ Instrucciones para agentes de IA que trabajen en este repositorio.
 
 - **Nombre:** GymLab App
 - **Ruta app:** `gymlab-app/` (este directorio)
-- **Plan maestro:** leer y actualizar `PLAN.md` al completar fases (marcar checkboxes).
+- **Plan maestro:** leer y actualizar `../PLAN.md` al completar fases (marcar checkboxes).
 - **Distribución:** Esta app se publicará en **Google Play Store** y **Apple App Store** via Capacitor. Todo el diseño, rendimiento y UX debe pensarse para producción en tiendas de apps.
 
 ## Stack (no cambiar sin acuerdo explícito)
@@ -46,7 +46,7 @@ UI (pages/components) → hooks → repositories (interface) → Dexie impl
 ## Diseño y UX
 
 - **Mobile-first**, UI tipo app (tab bar inferior).
-- **Sistema de diseño: `docs/DESIGN.md`** — documento único y verificado (tokens, paletas noche/día,
+- **Sistema de diseño: `../docs/diseno.md`** — documento único y verificado (tokens, paletas noche/día,
   tipografía, superficies, componentes, movimiento). No dupliques valores de diseño acá: si cambia un
   token, se actualiza ese archivo.
 - Touch targets ≥ 44×44px; gap ≥ 8px; `touch-action: manipulation`.
@@ -155,7 +155,7 @@ Antes de commitear cualquier tarea, ejecutar verificación completa:
 
 ## Skills del repo
 
-### Skills de diseño/UX (`.opencode/skills/`)
+### Skills de diseño/UX (`~/.agents/skills/`)
 Usar según tarea de UI/UX:
 - **`frontend-design`** — crear componentes, páginas, interfaces web de producción.
 - **`ui-ux-pro-max`** — diseñar UI con paletas, tipografía, animaciones, stacks específicos.
@@ -164,14 +164,14 @@ Usar según tarea de UI/UX:
 - **`seo`** — optimización meta tags, structured data, sitemap.
 - **`webapp-testing`** — testing con Playwright, screenshots, browser logs.
 
-### Skills de workflow (`.agents/skills/` — superpowers; `grilling` en `.opencode/skills/`)
+### Skills de workflow (`~/.agents/skills/` — superpowers; `grilling` y `grill-me` en `~/.agents/skills/`)
 
 **OBLIGATORIO** usar estas skills en los casos indicados:
 
 | Skill | Cuándo usarla |
 |-------|---------------|
 | **`brainstorming`** | **SIEMPRE** antes de implementar cualquier feature nueva, componente, funcionalidad o cambio de comportamiento. Flujo: explorar → clarificar → proponer enfoques → diseño → aprobación → spec → commit. No escribir código sin aprobación. |
-| **`grilling`** (disparador **`grill-me`**, en `.opencode/skills/`) | Cuando el usuario quiera **estresar un diseño, decisión o idea** («grill me», «grilléame», «interrogame»). **User-invoked**: los agentes pueden **sugerirlo**, nunca dispararlo solos. Checkpoints sugeridos: (1) **cierre de diseño** — tras el `brainstorming` y **antes de congelar la spec/plan** (no se escribe spec con ramas abiertas); (2) **arranque de fase del PLAN.md** con alcance abierto; (3) **decisiones puntuales grandes** (contrato de datos, refactor, producto). Entrevista por rondas del árbol de diseño: hechos por subagentes, decisiones del usuario; termina con el frente vacío + confirmación. |
+| **`grilling`** (disparador **`grill-me`**, en `~/.agents/skills/`) | Cuando el usuario quiera **estresar un diseño, decisión o idea** («grill me», «grilléame», «interrogame»). **User-invoked**: los agentes pueden **sugerirlo**, nunca dispararlo solos. Checkpoints sugeridos: (1) **cierre de diseño** — tras el `brainstorming` y **antes de congelar la spec/plan** (no se escribe spec con ramas abiertas); (2) **arranque de fase del PLAN.md** con alcance abierto; (3) **decisiones puntuales grandes** (contrato de datos, refactor, producto). Entrevista por rondas del árbol de diseño: hechos por subagentes, decisiones del usuario; termina con el frente vacío + confirmación. |
 | **`writing-plans`** | Cuando se necesita un plan de implementación detallado para una tarea multi-paso o feature compleja. |
 | **`executing-plans`** | **SIEMPRE** Cuando se tiene un plan escrito (de PLAN.md o de writing-plans) y se va a ejecutar en una sesión con review checkpoints. |
 | **`test-driven-development`** | **SIEMPRE** antes de escribir implementación de una feature o bugfix. Escribir tests primero, luego implementar. |
@@ -198,7 +198,7 @@ Usar según tarea de UI/UX:
 
 ## Planear antes de implementar (obligatorio)
 
-Usar la skill **`brainstorming`** (ver tabla de skills arriba). Flujo: explorar contexto → preguntar clarificaciones una a una → proponer 2-3 enfoques → presentar diseño → **aprobación del usuario** → *(a pedido del usuario)* **`grilling`** («grill me») para estresar el diseño antes de congelarlo → escribir spec en `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` → commit → transición a plan de implementación. No escribir código hasta que el diseño esté aprobado.
+Usar la skill **`brainstorming`** (ver tabla de skills arriba). Flujo: explorar contexto → preguntar clarificaciones una a una → proponer 2-3 enfoques → presentar diseño → **aprobación del usuario** → *(a pedido del usuario)* **`grilling`** («grill me») para estresar el diseño antes de congelarlo → escribir spec en `../docs/specs/YYYY-MM-DD-<topic>-design.md` → commit → transición a plan de implementación. No escribir código hasta que el diseño esté aprobado.
 
 ### Preguntas visuales: mockups en el navegador (preferencia del usuario)
 
@@ -222,7 +222,7 @@ Para decisiones **visuales** (direcciones de UI, layout, look & feel, comparar v
 
 ## Changelog (obligatorio)
 
-- Mantener **`CHANGELOG.md`** al día (formato Keep a Changelog).
+- Mantener **`../CHANGELOG.md`** al día (formato Keep a Changelog).
 - Tras **cada cambio relevante** (feature, fix, refactor visible, dependencia, fase del plan):
   1. Añadir entradas bajo `[Unreleased]` en la sección correcta: `Added` / `Changed` / `Fixed` / `Removed`.
   2. Ser concreto (qué archivo/área y para qué), en español o inglés consistente con el archivo.
@@ -232,8 +232,8 @@ Para decisiones **visuales** (direcciones de UI, layout, look & feel, comparar v
 
 ## Al terminar una fase
 
-1. Marcar checkboxes en `PLAN.md`.
-2. **Actualizar `CHANGELOG.md`** con lo entregado en esa fase.
+1. Marcar checkboxes en `../PLAN.md`.
+2. **Actualizar `../CHANGELOG.md`** con lo entregado en esa fase.
 3. Dejar el proyecto compilando (`npm run build`).
 4. Resumir al usuario qué quedó hecho y el siguiente paso del plan.
 5. Si la fase corrió en worktree aislado: completar el cierre — rebase + merge en el principal y `.\scripts\worktree.ps1 close <fase>` (ciclo completo en «Sesiones paralelas»).
@@ -275,7 +275,7 @@ Desde gentle-ai **v4.0.0**, SDD y OpenSpec se **retiraron**: ODD es el único fl
 1. **Autorizar** — explorar, explicar, revisar o proponer es read-only; solo un pedido explícito habilita cambios.
 2. **Explorar** el código existente proporcionalmente al pedido y **resolver la incertidumbre** con research opcional (una sola pregunta al usuario si hay una decisión de producto real).
 3. **Clasificar** — trabajo sustancial = 2+ pasos de implementación o progreso que valga recuperar entre sesiones.
-4. **Registrar antes de escribir** — para lo sustancial: un doc por feature en `odd/tasks/<nombre>.md` + espejo en Engram bajo `odd/<nombre>/tasks`.
+4. **Registrar antes de escribir** — para lo sustancial: un doc por feature en `../odd/tasks/<nombre>.md` + espejo en Engram bajo `odd/<nombre>/tasks`.
 5. **Implementar tarea por tarea** con la ruta mínima (directo o delegado), TDD según el modo configurado y checks proporcionales; cada tarea cierra con un commit work-unit (Conventional Commit) cuyo hash se registra en el doc.
 6. **Cerrar** reportando el resultado verificado + todo check fallido/pendiente + el próximo paso.
 
@@ -368,7 +368,7 @@ git merge --ff-only <fase>
 
 **Ojo con `cap sync` adentro del worktree:** `npm run android:sync` (y `npx cap sync android`) reescribe `android/capacitor.settings.gradle` —y a veces `android/app/capacitor.build.gradle`— con rutas hacia el `node_modules` REAL (el de la copia principal), porque resuelve la junction por su ruta real. Es ruido local de build: **no se commitea** — revertir esos archivos con `git checkout --` antes de commitear (comprobado en F111, 2026-09-27).
 
-**El cierre se audita antes de borrar.** `close` corre los dos chequeos: `status --porcelain -uall` (¿quedó algo sin commitear?) y `git log main..<fase>` (¿hay commits sin mergear?). Audit vacío = no hay nada importante → el worktree se elimina (junction + worktree + rama + prune). Audit con contenido — archivos sin commitear, untracked que existen solo ahí (planes, notas, backups) o commits que no llegaron a `main` (p. ej. si el paso 2 falló) — = hay algo importante y **no se borra nada**: el script frena y lo muestra. **Avisar al usuario** qué quedó y por qué, **documentarlo** en el doc de la fase (`docs/superpowers/plans/…`) y en Engram, y dejar el worktree y la rama en pie hasta resolverlo. Los ignorados (`node_modules`, `dist/`, `.tmp/`) no cuentan: no bloquean el cierre.
+**El cierre se audita antes de borrar.** `close` corre los dos chequeos: `status --porcelain -uall` (¿quedó algo sin commitear?) y `git log main..<fase>` (¿hay commits sin mergear?). Audit vacío = no hay nada importante → el worktree se elimina (junction + worktree + rama + prune). Audit con contenido — archivos sin commitear, untracked que existen solo ahí (planes, notas, backups) o commits que no llegaron a `main` (p. ej. si el paso 2 falló) — = hay algo importante y **no se borra nada**: el script frena y lo muestra. **Avisar al usuario** qué quedó y por qué, **documentarlo** en el doc de la fase (`../docs/archivo/plans/…`) y en Engram, y dejar el worktree y la rama en pie hasta resolverlo. Los ignorados (`node_modules`, `dist/`, `.tmp/`) no cuentan: no bloquean el cierre.
 
 **Rebase + `--ff-only` en vez de `--no-ff`:** el historial de este repo es lineal, con un commit convencional por tarea. `--no-ff` metería el primer merge commit del repo y rompería esa lectura. El rebase va en la rama de la fase, que no está pusheada, así que no reescribe nada publicado.
 

@@ -7,7 +7,7 @@ violaciones de checklist, migrando la TabBar a la dirección B y dejando docs y 
 Rama: `132.10-cierre` (worktree `.worktrees/132.10-cierre`, multisesión pedida por el usuario).
 Entrega: 3 work-unit commits de código/test + docs; merge `--ff-only` `eacc1692` y push a
 `origin/main` (2026-10-26); worktree cerrado. Runner: `npm run build`, `npm test`, e2e Python.
-Spec: `gymlab-app/docs/superpowers/specs/2026-10-26-f132-10-cierre-design.md`.
+Spec: `docs/archivo/specs/2026-10-26-f132-10-cierre-design.md`.
 Mockup aprobado: `.superpowers/brainstorm/132.10-cierre-20261026/content/tabbar-direcciones-v1.html` (B).
 
 ## Specs
@@ -26,7 +26,7 @@ Mockup aprobado: `.superpowers/brainstorm/132.10-cierre-20261026/content/tabbar-
 - **S5 — Verificación.** `npm run build`, `npm test`, nuevo `test_132_10_cierre.py` (375/768) y
   e2e relevantes (tour, home layout, carrusel, f45b2, rutas multi-segmento). Revisión visual de
   capturas + muestra día/paleta.
-- **S6 — Documentación.** `docs/design/README.md`, `CHANGELOG.md`, `PLAN.md` 132.10 `[x]`,
+- **S6 — Documentación.** `docs/archivo/design/README.md`, `CHANGELOG.md`, `PLAN.md` 132.10 `[x]`,
   `NOCTURNO-MINIMAL.md` §11 y §24.
 - **S7 — Entrega.** Commits convencionales sin push; review nativo antes del commit de código;
   merge ff-only y cierre del worktree cuando las otras sesiones estén idle.

@@ -3,7 +3,7 @@
 // Es una dimensión distinta de `MuscleGroup` (10) y de `VolumeGroup` (12): esos siguen
 // mandando en catálogo, filtros, rutinas y bandas de volumen. Este módulo solo traduce
 // entre el dibujo y el grupo que hoy tiene el dato, para que ningún músculo quede muerto
-// mientras la auditoría del catálogo avanza (docs/muscle-seed-report-2026-11-16.md).
+// mientras la auditoría del catálogo avanza (docs/archivo/auditorias/muscle-seed-report-2026-11-16.md).
 import type { MuscleGroup, MuscleZone } from './types'
 
 // Orden cabeza→pies: también ordena listas y rankings construidos sobre estos slugs.

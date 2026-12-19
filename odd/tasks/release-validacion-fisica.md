@@ -1,6 +1,6 @@
 # Release 1.0.0 — validación física + firma
 
-Objetivo: cerrar «Pendientes de release (validación física + firma)» de `gymlab-app/PLAN.md` sobre un APK release firmado construido desde `main`.
+Objetivo: cerrar «Pendientes de release (validación física + firma)» de `PLAN.md` sobre un APK release firmado construido desde `main`.
 Rama: `main` (HEAD `7e0071dd`). Entrega: sin PR (operación local de release). Runner: `adb` + `apksigner`.
 
 ## Specs

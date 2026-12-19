@@ -11,7 +11,7 @@
 ## Specs
 
 ### S1 — Dirección visual
-`/pasos` usa la expresión **Nocturno Minimal** documentada en `gymlab-app/docs/design/NOCTURNO-MINIMAL.md`: un solo héroe circular, hairlines en vez de tarjetas, Oswald liviano para números, verde solo para objetivo cumplido, fondo oscuro y mucho aire.
+`/pasos` usa la expresión **Nocturno Minimal** documentada en `docs/archivo/design/NOCTURNO-MINIMAL.md`: un solo héroe circular, hairlines en vez de tarjetas, Oswald liviano para números, verde solo para objetivo cumplido, fondo oscuro y mucho aire.
 
 ### S2 — Héroe
 El héroe muestra los pasos de hoy, la meta, el link para editarla y el tiempo caminando estimado. Un solo anillo en la pantalla.
@@ -95,7 +95,7 @@ Sin Health Connect/HealthKit, «Hoy por hora» muestra el estado vacío; el rest
 Tests unitarios de dominio y del bucketing horario, `npm test` verde, `npm run build` limpio, e2e visual de `/pasos` en navegador y smoke en emulador si el cambio nativo lo requiere.
 
 ### S18 — Documentación
-Actualizar `CHANGELOG.md`, `PLAN.md` si corresponde, y dejar la estética en `docs/design/NOCTURNO-MINIMAL.md`. Registrar commits en este doc.
+Actualizar `CHANGELOG.md`, `PLAN.md` si corresponde, y dejar la estética en `docs/archivo/design/NOCTURNO-MINIMAL.md`. Registrar commits en este doc.
 
 ### S19 — Lo que no se toca
 `/calendario` de entrenos, la lógica de logros (umbral fijo de 10k como constante de diseño), la fuente de datos de pasos diarios y el resto de pantallas.
@@ -112,7 +112,7 @@ Actualizar `CHANGELOG.md`, `PLAN.md` si corresponde, y dejar la estética en `do
 | T4 | Primitivas UI: AppHeader actions/kicker, Button flat, StepSheet, ChartSection, EmptyState | S1, S15 | inline | hecho | `AppHeader`, `Button`, `StepSheet`, `StepChartSection`, `StepEmptyState`, `StepSyncStatus` |
 | T5 | Componentes del dashboard: héroe, week strip, 3 gráficas nuevas, calendario, stats, logros, reto | S2, S4–S10, S12 | inline | hecho | `StepHero`, `StepWeekStrip`, `StepTodayChart`, `StepMonthChart`, `StepYearChart`, `StepActivityCalendar`, etc. |
 | T6 | Reescritura de StepsPage + sheets de meta y alta manual | S2, S3, S11, S16 | inline | hecho | `StepsPage`, `StepGoalSheet`, `StepManualSheet`, `StepOptionsSheet`, `useTodayHourlySteps` |
-| T7 | Verificación: test, build, e2e, changelog/PLAN | S17, S18 | inline | hecho | `npm test` 168 archivos / 1.696 tests; build limpio; e2e `test_f84b_pasos.py` ALL OK; CHANGELOG + `docs/design/NOCTURNO-MINIMAL.md` |
+| T7 | Verificación: test, build, e2e, changelog/PLAN | S17, S18 | inline | hecho | `npm test` 168 archivos / 1.696 tests; build limpio; e2e `test_f84b_pasos.py` ALL OK; CHANGELOG + `docs/archivo/design/NOCTURNO-MINIMAL.md` |
 | T8 | Review RDD + commit work-unit | S17, S18 | inline | hecho | Commit `21056e6f`; `review assess` **medium / under_budget** (`review_due=false`), sin review obligatorio |
 
 ---
@@ -224,7 +224,7 @@ Actualizar `CHANGELOG.md`, `PLAN.md` si corresponde, y dejar la estética en `do
 | i18n | `src/i18n/locales/es/features.ts`, `src/i18n/locales/en/features.ts` (bloque `steps`) |
 | Formato | `src/lib/intl.ts` (`formatDurationMinutes`, `formatStepNumber`, `monthLetters`) |
 | Compartidos | `components/layout/AppHeader.tsx` (`kicker`, `actions`), `components/ui/Button.tsx` (`flat`) |
-| Docs | `docs/design/NOCTURNO-MINIMAL.md`, `docs/DESIGN.md` (enlace), `CHANGELOG.md` |
+| Docs | `docs/archivo/design/NOCTURNO-MINIMAL.md`, `docs/diseno.md` (enlace), `CHANGELOG.md` |
 | Tests | `tests/unit/domain/stepAnalytics.test.ts`, `tests/unit/data/healthBridge.test.ts`, `tests/unit/hooks/f120w3Regression.test.ts`, `tests/e2e/test_f84b_pasos.py` |
 
 ### Verificación reproducible
@@ -248,7 +248,7 @@ Resultado esperado: **168 archivos / 1.696 tests**, build limpio y e2e **ALL OK*
    Si el usuario prefiere PR, pushear la rama y abrirlo; el review RDD ya no está pendiente.
 2. **Probar el detalle horario en un teléfono real** con Health Connect/HealthKit. El emulador no tiene fuente de pasos; el bucketing está testeado y, si falla o no hay permiso, la UI cae a estado vacío sin romper.
 3. **Si la próxima tarea no depende de `/pasos`**: mergear esta rama a `main` primero y crear la nueva rama desde `main`. Si depende, continuar sobre `feat/pasos-nocturno-minimal`.
-4. **Opcional**: extender Nocturno Minimal al resto de la app con las 12 recetas de `docs/design/NOCTURNO-MINIMAL.md` (Home, Estadísticas, Calendario, Rutinas, Nutrición, Ajustes, Calculadoras, Onboarding, Logros, share, TabBar, tema día).
+4. **Opcional**: extender Nocturno Minimal al resto de la app con las 12 recetas de `docs/archivo/design/NOCTURNO-MINIMAL.md` (Home, Estadísticas, Calendario, Rutinas, Nutrición, Ajustes, Calculadoras, Onboarding, Logros, share, TabBar, tema día).
 5. **Si se vuelve a la B**: leer `.superpowers/brainstorm/pasos-redesign-20261023/B-direction.md` y el mockup `pasos-direcciones-v1.html` (variante B); memoria Engram `d81cfe9e-1909-43b6-b366-6c829c95f557`.
 6. **PLAN/COMPLETED**: no se tocó porque esto es un rediseño, no una fase numerada. Si el usuario quiere registrarlo como fase, agregarlo con su propio candidato.
 

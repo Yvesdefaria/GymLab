@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Motor de identidad, Task 4: diálogo para elegir cómo usar una copia (textos aprobados
-// por el usuario el 2026-12-13, ver docs/superpowers/plans/2026-12-13-motor-identidad.md).
+// por el usuario el 2026-12-13, ver docs/specs/2026-12-13-motor-identidad.md).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { RestoreModeSheet } from '@/components/settings/RestoreModeSheet'

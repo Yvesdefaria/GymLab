@@ -1,6 +1,6 @@
 // Restauración de scroll por pantalla (F134/T4).
 // Guarda en un listener de scroll pasivo con rAF: es O(1) por frame y NO toca estado
-// de React (antipatrón prohibido: docs/performance-audit-2026-10-05-features-nuevas.md).
+// de React (antipatrón prohibido: docs/archivo/auditorias/performance-audit-2026-10-05-features-nuevas.md).
 // Restaura en `useLayoutEffect` y reintenta unos frames mientras el contenido termina
 // de crecer (Dexie, chunks lazy), con el alto real como tope.
 import { useEffect, useLayoutEffect } from 'react'

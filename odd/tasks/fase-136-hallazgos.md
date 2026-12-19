@@ -1,6 +1,6 @@
 ﻿# Fase 136 — Hallazgos de la validación física de release
 
-Objetivo: cerrar los hallazgos abiertos de `gymlab-app/PLAN.md` Fase 136 (136.1, 136.2, 136.5, 136.6) con decisión de producto, tests y verificación. Rama: `main`. Entrega: commits work-unit sin push. Runner: `vitest` (`npm test`) + `npm run build`.
+Objetivo: cerrar los hallazgos abiertos de `PLAN.md` Fase 136 (136.1, 136.2, 136.5, 136.6) con decisión de producto, tests y verificación. Rama: `main`. Entrega: commits work-unit sin push. Runner: `vitest` (`npm test`) + `npm run build`.
 
 ## Specs
 

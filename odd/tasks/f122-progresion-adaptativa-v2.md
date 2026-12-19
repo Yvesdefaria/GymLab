@@ -2,7 +2,7 @@
 
 > Objetivo: prescribir el día como una **escalada** hacia el próximo escalón del **peso de trabajo** (evidencia de doble progresión; RPE opcional afina), aplicable con un toque; **freno de ritmo por ejercicio** que consolida cuando la subida es demasiado rápida para tendones/articulaciones.
 > Rama: `main` con commits directos por tarea (convención del repo; sin PRs; push manual del usuario) · Runner: `npm test` (Vitest) + `npm run build` (typecheck real) + e2e Playwright (librería Python)
-> Spec: `gymlab-app/docs/superpowers/specs/2026-10-16-f122-progresion-adaptativa-v2-design.md` (commit `3196871`) · Plan: `gymlab-app/docs/superpowers/plans/2026-10-16-f122-progresion-adaptativa-v2.md` (commit `248c5b4`)
+> Spec: `docs/archivo/specs/2026-10-16-f122-progresion-adaptativa-v2-design.md` (commit `3196871`) · Plan: `docs/archivo/plans/2026-10-16-f122-progresion-adaptativa-v2.md` (commit `248c5b4`)
 
 ## Specs
 
