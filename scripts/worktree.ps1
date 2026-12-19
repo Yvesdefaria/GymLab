@@ -1,6 +1,6 @@
 ﻿<#
   worktree.ps1 — ciclo de vida de los worktrees de multisesión.
-  Regla y contexto: gymlab-app/AGENTS.md -> "Sesiones paralelas".
+  Regla y contexto: AGENTS.md (raíz) y docs/guias/worktrees.md.
 
   Uso (desde cualquier carpeta del repo):
     .\scripts\worktree.ps1 open  <fase>
