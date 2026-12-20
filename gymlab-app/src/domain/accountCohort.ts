@@ -5,6 +5,9 @@
 // (prs, achievementClaims) nunca cuentan. Las claves del dispositivo en `meta`
 // (idioma, tema, seed, tours) tampoco.
 import { SUPPLEMENT_SEED } from './supplements'
+import { USER_DATA_TABLES, type UserDataTable } from './tableRegistry'
+
+export { USER_DATA_TABLES, type UserDataTable }
 
 export type AccountCohort = 'new' | 'legacy'
 
@@ -12,24 +15,7 @@ export type AccountCohort = 'new' | 'legacy'
 export const DEFAULT_PROFILE_NAME = 'Atleta'
 export const DEFAULT_WEEKLY_GOAL = 3
 
-// Tablas donde una sola fila ya es un dato del usuario.
-export const USER_DATA_TABLES = [
-  'workouts',
-  'dailySteps',
-  'bodyWeight',
-  'bodyMeasurements',
-  'skinfolds',
-  'mealEntries',
-  'foods',
-  'progressPhotos',
-  'sessionJournals',
-  'exerciseNotes',
-  'benchmarkResults',
-  'periodizationPlans',
-  'workoutTemplates',
-  'posts',
-] as const
-export type UserDataTable = (typeof USER_DATA_TABLES)[number]
+// Tablas donde una sola fila ya es un dato del usuario (Fase 160 T5: derivadas del registro).
 
 // Claves de `meta` que escribe el usuario (onboarding, avatar, metas de pasos).
 export const USER_META_KEYS = [

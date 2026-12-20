@@ -20,8 +20,16 @@
 //   reemplazan a los del destino (`deletes` + inserciones).
 import { CUSTOM_ID_BASE } from './catalogRefs'
 import { SYNCED_META_KEYS } from './metaKeys'
-import { PER_DAY_TABLES } from './perDayTables'
 import { SUPPLEMENT_SEED } from './supplements'
+import {
+  EXCLUDED_TABLES,
+  MERGED_TABLES,
+  PER_DAY_TABLES,
+  type MergeHandlers,
+  type MergedTableName,
+} from './tableRegistry'
+
+export { EXCLUDED_TABLES, MERGED_TABLES }
 
 export type Row = Record<string, unknown>
 export type TableRows = Partial<Record<string, Row[]>>
@@ -44,45 +52,7 @@ export interface MergePlan {
   blockers: string[]
 }
 
-// Orden de proceso: padres antes que hijos.
-export const MERGED_TABLES = [
-  'routines',
-  'routineDays',
-  'routineItems',
-  'foods',
-  'workouts',
-  'workoutSets',
-  'sessionJournals',
-  'mealEntries',
-  'bodyWeight',
-  'bodyMeasurements',
-  'skinfolds',
-  'dailySteps',
-  'benchmarkResults',
-  'supplements',
-  'workoutTemplates',
-  'periodizationPlans',
-  'achievementClaims',
-  'profile',
-  'activeProgram',
-  'exerciseNotes',
-  'progressPhotos',
-  'meta',
-] as const
-
-// Catálogo/seed (ejercicios, papers, guías), derivadas (`prs` se reconstruye), alias sin
-// uso y social (fuera de la sincronización).
-export const EXCLUDED_TABLES = [
-  'exercises',
-  'papers',
-  'guides',
-  'prs',
-  'exerciseAlias',
-  'socialProfiles',
-  'posts',
-  'postMedia',
-] as const
-
+// Orden de proceso (padres antes que hijos), listas y políticas: domain/tableRegistry.
 const PER_DAY = new Set<string>(PER_DAY_TABLES)
 const SYNCED_META = new Set<string>(SYNCED_META_KEYS)
 // Rutinas propias, sus días e ítems usan ids desde CUSTOM_ID_BASE (routineRepo).
@@ -134,7 +104,14 @@ interface Ctx {
   nextId: Record<string, number>
   seedRoutineIds: Set<number>
   seedDayIds: Set<number>
+  // Estado compartido entre handlers del pipeline (rutinas y alimentos).
+  replacedDays: Map<number, number>
+  keptDays: Set<number>
+  freshDays: Set<number>
+  customFoodIdByKey: Map<unknown, unknown>
 }
+
+type MergeHandler = (ctx: Ctx) => void
 
 const rowsOf = (t: TableRows, table: string): Row[] => t[table] ?? []
 
@@ -334,10 +311,21 @@ const insertFresh = (ctx: Ctx, table: string, src: Row, remapped: Row) => {
   return id
 }
 
+// Rutinas, días e ítems se procesan en tres handlers para que cada tabla tenga su
+// entrada tipada en MERGE_HANDLERS; el estado compartido vive en ctx.
+const mergeRoutines: MergeHandler = (ctx) => {
+  mergeByUid(
+    ctx,
+    'routines',
+    rowsOf(ctx.source, 'routines').filter((r) => !ctx.seedRoutineIds.has(r.id as number)),
+    optionalRef(ctx, 'basedOnId', 'routines'),
+  )
+}
+
 // Días e ítems siguen a la versión ganadora de su rutina (ver cabecera).
-const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Remap, itemRemap: Remap) => {
+const mergeRoutineDays: MergeHandler = (ctx) => {
   const targetDays = rowsOf(ctx.target, 'routineDays')
-  const replacedDays = new Map<number, number>()
+  const replacedDays = ctx.replacedDays
   const targetItems = rowsOf(ctx.target, 'routineItems')
   const routineOutcome = (day: Row) => ctx.outcome.routines?.get(day.routineId as number)
   for (const [sourceRoutine, kind] of ctx.outcome.routines ?? []) {
@@ -350,8 +338,13 @@ const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Rem
     const itemIds = targetItems.filter((i) => daySet.has(i.routineDayId as number)).map((i) => i.id as number)
     if (itemIds.length > 0) (ctx.plan.deletes.routineItems ??= []).push(...itemIds)
   }
-  const keptDays = new Set<number>()
-  const freshDays = new Set<number>()
+  const days = rowsOf(ctx.source, 'routineDays').filter((d) => !ctx.seedDayIds.has(d.id as number))
+  const dayRemap = chain(
+    requireParent(ctx, 'routineId', 'routines'),
+    optionalRef(ctx, 'basedOnDayId', 'routineDays'),
+  )
+  const keptDays = ctx.keptDays
+  const freshDays = ctx.freshDays
   const regularDays: Row[] = []
   for (const day of days) {
     const kind = routineOutcome(day)
@@ -375,18 +368,24 @@ const mergeRoutineChildren = (ctx: Ctx, days: Row[], items: Row[], dayRemap: Rem
     } else regularDays.push(day)
   }
   mergeByUid(ctx, 'routineDays', regularDays, dayRemap)
+}
+
+const mergeRoutineItems: MergeHandler = (ctx) => {
+  const items = rowsOf(ctx.source, 'routineItems').filter(
+    (i) => !ctx.seedDayIds.has(i.routineDayId as number),
+  )
+  const itemRemap = requireParent(ctx, 'routineDayId', 'routineDays')
   const regularItems: Row[] = []
   for (const item of items) {
     const dayId = item.routineDayId as number
-    if (keptDays.has(dayId)) record(ctx, 'routineItems', item.id, 'kept')
-    else if (freshDays.has(dayId)) {
+    if (ctx.keptDays.has(dayId)) record(ctx, 'routineItems', item.id, 'kept')
+    else if (ctx.freshDays.has(dayId)) {
       const remapped = itemRemap(item)
       if (typeof remapped === 'string') ctx.plan.blockers.push(`routineItems ${label(item)}: ${remapped}`)
       else insertFresh(ctx, 'routineItems', item, remapped)
     } else regularItems.push(item)
   }
   mergeByUid(ctx, 'routineItems', regularItems, itemRemap)
-  return replacedDays
 }
 
 // Un entreno del destino que apuntaba a un día borrado de una rutina reemplazada sigue al
@@ -499,6 +498,85 @@ const keepSingleActivePlan = (ctx: Ctx) => {
   }
 }
 
+const mergeFoods: MergeHandler = (ctx) => {
+  const sourceFoods = rowsOf(ctx.source, 'foods')
+  mergeByUid(ctx, 'foods', sourceFoods)
+  // Los ítems de comida apuntan a alimentos del catálogo (ids virtuales, estables) o a
+  // alimentos propios; se distinguen por foodKey, porque los dos espacios de ids se pisan.
+  ctx.customFoodIdByKey = new Map(sourceFoods.map((f) => [f.foodKey, f.id]))
+}
+
+const mergeMealEntries: MergeHandler = (ctx) => {
+  const remapMealItems: Remap = (row) => {
+    const items = Array.isArray(row.items) ? (row.items as Row[]) : []
+    const next: Row[] = []
+    for (const item of items) {
+      if (!ctx.customFoodIdByKey.has(item.foodKey)) {
+        next.push(item)
+        continue
+      }
+      const mapped = parentId(ctx, 'foods', ctx.customFoodIdByKey.get(item.foodKey))
+      if (mapped === undefined) return `falta foods ${String(item.foodKey)}`
+      next.push({ ...item, foodId: mapped })
+    }
+    return { ...row, items: next }
+  }
+  mergeByUid(ctx, 'mealEntries', rowsOf(ctx.source, 'mealEntries'), remapMealItems)
+}
+
+// Un handler por tabla con `mergeOrder` en TABLE_POLICY, en el orden del pipeline
+// (padres antes que hijos). MergeHandlers obliga a cubrir todas las tablas fusionadas:
+// agregar una tabla `merge` al registro sin handler rompe tsc.
+const MERGE_HANDLERS: MergeHandlers<MergeHandler> = {
+  routines: mergeRoutines,
+  routineDays: mergeRoutineDays,
+  routineItems: mergeRoutineItems,
+  foods: mergeFoods,
+  workouts: (ctx) => {
+    mergeByUid(ctx, 'workouts', rowsOf(ctx.source, 'workouts'), (row) => remapRoutineRef(ctx, row, true))
+    remapReplacedDayWorkouts(ctx, ctx.replacedDays)
+  },
+  workoutSets: (ctx) =>
+    mergeByUid(ctx, 'workoutSets', rowsOf(ctx.source, 'workoutSets'), requireParent(ctx, 'workoutId', 'workouts')),
+  sessionJournals: (ctx) =>
+    mergeByUid(
+      ctx,
+      'sessionJournals',
+      rowsOf(ctx.source, 'sessionJournals'),
+      requireParent(ctx, 'workoutId', 'workouts'),
+    ),
+  mealEntries: mergeMealEntries,
+  bodyWeight: (ctx) => mergeByUid(ctx, 'bodyWeight', rowsOf(ctx.source, 'bodyWeight')),
+  bodyMeasurements: (ctx) => mergeByUid(ctx, 'bodyMeasurements', rowsOf(ctx.source, 'bodyMeasurements')),
+  skinfolds: (ctx) => mergeByUid(ctx, 'skinfolds', rowsOf(ctx.source, 'skinfolds')),
+  dailySteps: (ctx) => mergeByUid(ctx, 'dailySteps', rowsOf(ctx.source, 'dailySteps')),
+  benchmarkResults: (ctx) => mergeByUid(ctx, 'benchmarkResults', rowsOf(ctx.source, 'benchmarkResults')),
+  supplements: (ctx) =>
+    mergeByUid(ctx, 'supplements', rowsOf(ctx.source, 'supplements'), (r) => r, seedSupplementKey),
+  workoutTemplates: (ctx) =>
+    mergeByUid(
+      ctx,
+      'workoutTemplates',
+      rowsOf(ctx.source, 'workoutTemplates').filter((t) => t.isBuiltIn !== true),
+    ),
+  periodizationPlans: (ctx) => {
+    mergeByUid(ctx, 'periodizationPlans', rowsOf(ctx.source, 'periodizationPlans'))
+    keepSingleActivePlan(ctx)
+  },
+  achievementClaims: mergeClaims,
+  profile: (ctx) => mergeSingleton(ctx, 'profile', stamp),
+  activeProgram: (ctx) =>
+    mergeSingleton(ctx, 'activeProgram', (r) => str(r.createdAt) ?? '', (row) => remapRoutineRef(ctx, row, false)),
+  exerciseNotes: mergeExerciseNotes,
+  progressPhotos: mergePhotos,
+  meta: mergeMeta,
+}
+
+// Orden y cobertura en runtime de los handlers (paridad con MERGED_TABLES en tests).
+export const MERGE_HANDLER_TABLES: readonly MergedTableName[] = Object.keys(
+  MERGE_HANDLERS,
+) as MergedTableName[]
+
 export const planIdentityMerge = (source: TableRows, target: TableRows): MergePlan => {
   const plan: MergePlan = { writes: {}, deletes: {}, counts: {}, detached: 0, blockers: [] }
   const sourceRoutines = rowsOf(source, 'routines')
@@ -510,65 +588,21 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
       .filter((d) => seedRoutineIds.has(d.routineId as number))
       .map((d) => d.id as number),
   )
-  const ctx: Ctx = { source, target, plan, ids: {}, outcome: {}, nextId: {}, seedRoutineIds, seedDayIds }
-
-  mergeByUid(
-    ctx,
-    'routines',
-    sourceRoutines.filter((r) => !seedRoutineIds.has(r.id as number)),
-    optionalRef(ctx, 'basedOnId', 'routines'),
-  )
-  const replacedDays = mergeRoutineChildren(
-    ctx,
-    rowsOf(source, 'routineDays').filter((d) => !seedDayIds.has(d.id as number)),
-    rowsOf(source, 'routineItems').filter((i) => !seedDayIds.has(i.routineDayId as number)),
-    chain(requireParent(ctx, 'routineId', 'routines'), optionalRef(ctx, 'basedOnDayId', 'routineDays')),
-    requireParent(ctx, 'routineDayId', 'routineDays'),
-  )
-
-  const sourceFoods = rowsOf(source, 'foods')
-  mergeByUid(ctx, 'foods', sourceFoods)
-  // Los ítems de comida apuntan a alimentos del catálogo (ids virtuales, estables) o a
-  // alimentos propios; se distinguen por foodKey, porque los dos espacios de ids se pisan.
-  const customFoodIdByKey = new Map(sourceFoods.map((f) => [f.foodKey, f.id]))
-  const remapMealItems: Remap = (row) => {
-    const items = Array.isArray(row.items) ? (row.items as Row[]) : []
-    const next: Row[] = []
-    for (const item of items) {
-      if (!customFoodIdByKey.has(item.foodKey)) {
-        next.push(item)
-        continue
-      }
-      const mapped = parentId(ctx, 'foods', customFoodIdByKey.get(item.foodKey))
-      if (mapped === undefined) return `falta foods ${String(item.foodKey)}`
-      next.push({ ...item, foodId: mapped })
-    }
-    return { ...row, items: next }
+  const ctx: Ctx = {
+    source,
+    target,
+    plan,
+    ids: {},
+    outcome: {},
+    nextId: {},
+    seedRoutineIds,
+    seedDayIds,
+    replacedDays: new Map(),
+    keptDays: new Set(),
+    freshDays: new Set(),
+    customFoodIdByKey: new Map(),
   }
-
-  mergeByUid(ctx, 'workouts', rowsOf(source, 'workouts'), (row) => remapRoutineRef(ctx, row, true))
-  remapReplacedDayWorkouts(ctx, replacedDays)
-  mergeByUid(ctx, 'workoutSets', rowsOf(source, 'workoutSets'), requireParent(ctx, 'workoutId', 'workouts'))
-  mergeByUid(ctx, 'sessionJournals', rowsOf(source, 'sessionJournals'), requireParent(ctx, 'workoutId', 'workouts'))
-  mergeByUid(ctx, 'mealEntries', rowsOf(source, 'mealEntries'), remapMealItems)
-  for (const table of ['bodyWeight', 'bodyMeasurements', 'skinfolds', 'dailySteps', 'benchmarkResults']) {
-    mergeByUid(ctx, table, rowsOf(source, table))
-  }
-  mergeByUid(ctx, 'supplements', rowsOf(source, 'supplements'), (r) => r, seedSupplementKey)
-  mergeByUid(
-    ctx,
-    'workoutTemplates',
-    rowsOf(source, 'workoutTemplates').filter((t) => t.isBuiltIn !== true),
-  )
-  mergeByUid(ctx, 'periodizationPlans', rowsOf(source, 'periodizationPlans'))
-  keepSingleActivePlan(ctx)
-
-  mergeClaims(ctx)
-  mergeSingleton(ctx, 'profile', stamp)
-  mergeSingleton(ctx, 'activeProgram', (r) => str(r.createdAt) ?? '', (row) => remapRoutineRef(ctx, row, false))
-  mergeExerciseNotes(ctx)
-  mergePhotos(ctx)
-  mergeMeta(ctx)
+  for (const table of MERGED_TABLES) MERGE_HANDLERS[table](ctx)
   // Con bloqueantes no se escribe nada: el plan no lleva escrituras ni borrados.
   if (plan.blockers.length > 0) {
     plan.writes = {}

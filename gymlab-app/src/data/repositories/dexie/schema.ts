@@ -2,6 +2,7 @@
 // Solo los repositorios importan la base; la UI nunca la toca.
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import { ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
+import type { TableName } from '@/domain/tableRegistry'
 import { ANON_DB_NAME } from '@/domain/accountDb'
 import type {
   Exercise,
@@ -68,6 +69,19 @@ export type GymLabDB = Dexie & {
   periodizationPlans: EntityTable<PeriodizationPlanRow, 'id'>
   achievementClaims: EntityTable<AchievementClaimRow, 'id'>
 }
+
+// Fase 160 T5: el tipo de GymLabDB y el registro de tablas deben cubrirse exactamente.
+// Si una tabla se agrega a GymLabDB sin registrarla en TABLE_POLICY (o al revés), este
+// tipo deja de satisfacer `true` y `tsc -b` falla.
+type SchemaTableName = Exclude<keyof GymLabDB, keyof Dexie>
+type Assert<T extends true> = T
+export type SchemaMatchesTableRegistry = Assert<
+  [SchemaTableName] extends [TableName]
+    ? [TableName] extends [SchemaTableName]
+      ? true
+      : false
+    : false
+>
 
 // Tablas que mantienen identidad estable y timestamp para el sync (F133).
 // Fuente única en el dominio (F148.5 b); la usan las migraciones históricas v18/v21.

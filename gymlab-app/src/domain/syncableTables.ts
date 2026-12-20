@@ -3,37 +3,12 @@
 // (el usuario: «Todo menos las fotos, por ahora»), las filas únicas por clave natural
 // (`activeProgram`, `exerciseNotes`, `meta`; C3), el catálogo sembrado (C2), `prs` (se
 // reconstruye) y lo social (función no activa).
+// Fase 160 T5: las listas se derivan del registro único en domain/tableRegistry.
+import {
+  NEW_SYNCABLE_TABLES,
+  ORIGINAL_SYNC_TABLES,
+  SYNCABLE_TABLES,
+  type SyncableTable,
+} from './tableRegistry'
 
-// Las 7 originales (F133/F144.7). Fuente única: `schema.SYNC_TABLES` la reexporta.
-export const ORIGINAL_SYNC_TABLES = [
-  'workouts',
-  'workoutSets',
-  'routines',
-  'routineDays',
-  'routineItems',
-  'bodyWeight',
-  'profile',
-] as const
-
-// Las que v23 suma (migrations.ts).
-export const NEW_SYNCABLE_TABLES = [
-  'bodyMeasurements',
-  'skinfolds',
-  'dailySteps',
-  'mealEntries',
-  'foods',
-  'sessionJournals',
-  'benchmarkResults',
-  'periodizationPlans',
-  'workoutTemplates',
-  'supplements',
-] as const
-
-// `achievementClaims` ya nació con uid/updatedAt en v22 (sync por `claimKey`).
-export const SYNCABLE_TABLES = [
-  ...ORIGINAL_SYNC_TABLES,
-  ...NEW_SYNCABLE_TABLES,
-  'achievementClaims',
-] as const
-
-export type SyncableTable = (typeof SYNCABLE_TABLES)[number]
+export { NEW_SYNCABLE_TABLES, ORIGINAL_SYNC_TABLES, SYNCABLE_TABLES, type SyncableTable }

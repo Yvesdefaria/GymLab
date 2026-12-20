@@ -19,6 +19,7 @@ import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY } from '@/domain/achievementKeys'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { WorkoutSet } from '@/domain/types'
 import { dedupeByLocalDate, isNewerPerDayRow, isPerDayTable, type PerDayRow } from '@/domain/perDayTables'
+import { ALL_TABLES } from '@/domain/tableRegistry'
 import { backfillCatalogRefs } from './migrations/backfillCatalogRefs'
 
 export interface BackupFile {
@@ -30,42 +31,11 @@ export interface BackupFile {
   tables: Record<string, unknown[]>
 }
 
-// Lista explícita de tablas incluidas en el backup: las 30 del schema (F158/T2
+// Tablas incluidas en el backup: las 30 del schema (F158/T2
 // incluye achievementClaims; la semántica legacy de import se completa en T4).
-// Al agregar una tabla al schema, sumarla acá: exportBackup la cubre y las tablas
-// ausentes de un backup viejo se ignoran al importar.
-export const ALL_TABLES = [
-  'exercises',
-  'routines',
-  'routineDays',
-  'routineItems',
-  'workouts',
-  'workoutSets',
-  'papers',
-  'guides',
-  'profile',
-  'activeProgram',
-  'prs',
-  'exerciseAlias',
-  'meta',
-  'socialProfiles',
-  'posts',
-  'postMedia',
-  'bodyWeight',
-  'bodyMeasurements',
-  'skinfolds',
-  'exerciseNotes',
-  'dailySteps',
-  'sessionJournals',
-  'benchmarkResults',
-  'foods',
-  'mealEntries',
-  'supplements',
-  'progressPhotos',
-  'workoutTemplates',
-  'periodizationPlans',
-  'achievementClaims',
-] as const
+// Fase 160 T5: derivada del registro único (domain/tableRegistry) con el mismo orden;
+// al agregar una tabla al schema, el registro obliga a declararla.
+export { ALL_TABLES }
 
 // Vuelca todas las tablas conocidas a un objeto { tabla: filas } para el backup.
 // Cierre pre-push S14: todas las lecturas van en una sola transacción de lectura, así

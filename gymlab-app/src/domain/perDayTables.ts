@@ -1,11 +1,9 @@
 // F148.5 (c): tablas con una fila por día (C4: gana la última escritura del día).
 // `mealEntries` queda fuera: varias comidas el mismo día son hechos distintos.
+// Fase 160 T5: las listas se derivan del registro único en domain/tableRegistry.
+import { PER_DAY_TABLES } from './tableRegistry'
 
-// Todas las tablas de una fila por día (pasos ya tenía `&localDate` desde v13).
-export const PER_DAY_TABLES = ['dailySteps', 'bodyWeight', 'bodyMeasurements', 'skinfolds'] as const
-
-// Las que v23 deduplica antes de que v24 agregue el índice único.
-export const PER_DAY_DEDUPE_ON_MIGRATION = ['bodyWeight', 'bodyMeasurements', 'skinfolds'] as const
+export { PER_DAY_DEDUPE_ON_MIGRATION, PER_DAY_TABLES } from './tableRegistry'
 
 export const isPerDayTable = (name: string): boolean =>
   (PER_DAY_TABLES as readonly string[]).includes(name)
