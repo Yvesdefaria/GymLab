@@ -18,6 +18,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "GymLabSettings")
 public class GymLabSettingsPlugin extends Plugin {
     private static final String TAG = "GymLabSettings";
+    static final String FIELD_ENABLED = "enabled";
+    static final String FIELD_MANUFACTURER = "manufacturer";
+    static final String FIELD_OPENED = "opened";
+    static final String FIELD_IGNORING = "ignoring";
 
     @PluginMethod
     public void openNotificationSettings(PluginCall call) {
@@ -47,7 +51,7 @@ public class GymLabSettingsPlugin extends Plugin {
     @PluginMethod
     public void getManufacturer(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
+        result.put(FIELD_MANUFACTURER, Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
         call.resolve(result);
     }
 
@@ -61,17 +65,17 @@ public class GymLabSettingsPlugin extends Plugin {
             intent.setData(Uri.parse("package:" + getContext().getPackageName()));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(intent);
-            result.put("opened", true);
+            result.put(FIELD_OPENED, true);
         } catch (Exception first) {
             Log.w(TAG, "app details unavailable, falling back to system settings", first);
             try {
                 Intent fallback = new Intent(Settings.ACTION_SETTINGS);
                 fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 getContext().startActivity(fallback);
-                result.put("opened", true);
+                result.put(FIELD_OPENED, true);
             } catch (Exception second) {
                 Log.e(TAG, "could not open battery settings", second);
-                result.put("opened", false);
+                result.put(FIELD_OPENED, false);
             }
         }
         call.resolve(result);
@@ -85,7 +89,7 @@ public class GymLabSettingsPlugin extends Plugin {
         try {
             PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
             if (power != null) {
-                result.put("ignoring", power.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+                result.put(FIELD_IGNORING, power.isIgnoringBatteryOptimizations(getContext().getPackageName()));
             }
         } catch (Exception error) {
             Log.w(TAG, "could not read battery optimization exemption", error);
@@ -97,7 +101,7 @@ public class GymLabSettingsPlugin extends Plugin {
     // consentimiento). NativeTelemetry lo persiste y aplica init/close en el acto.
     @PluginMethod
     public void setTelemetryConsent(PluginCall call) {
-        Boolean enabled = call.getBoolean("enabled", false);
+        Boolean enabled = call.getBoolean(FIELD_ENABLED, false);
         NativeTelemetry.setConsent(getContext(), Boolean.TRUE.equals(enabled));
         call.resolve();
     }

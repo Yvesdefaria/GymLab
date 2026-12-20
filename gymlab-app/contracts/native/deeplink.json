@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "widgetPassos": {
+    "url": "com.gymlab.app://pasos",
+    "scheme": "com.gymlab.app",
+    "host": "pasos",
+    "path": "/pasos",
+    "alternateUrl": "com.gymlab.app:///pasos"
+  }
+}

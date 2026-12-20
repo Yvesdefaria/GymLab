@@ -27,6 +27,12 @@ import kotlinx.coroutines.withContext
 // no deje el permiso inalcanzable para siempre.
 @CapacitorPlugin(name = "GymLabHealth")
 class GymLabHealthPlugin : Plugin() {
+    companion object {
+        const val FIELD_GRANTED = "granted"
+        const val FIELD_AVAILABLE = "available"
+        const val FIELD_HOURS = "hours"
+    }
+
     private lateinit var backgroundLauncher: ActivityResultLauncher<Set<String>>
     private val pendingCall = AtomicReference<PluginCall?>(null)
 
@@ -95,11 +101,11 @@ class GymLabHealthPlugin : Plugin() {
         CoroutineScope(Dispatchers.IO).launch {
             val hours = HealthStepsReader.readTodayStepsByHour(context)
             withContext(Dispatchers.Main) {
-                val result = JSObject().put("available", hours != null)
+                val result = JSObject().put(FIELD_AVAILABLE, hours != null)
                 if (hours != null) {
                     val array = JSArray()
                     hours.forEach { array.put(it) }
-                    result.put("hours", array)
+                    result.put(FIELD_HOURS, array)
                 }
                 call.resolve(result)
             }
@@ -122,5 +128,5 @@ class GymLabHealthPlugin : Plugin() {
     }
 
     private fun result(granted: Boolean, available: Boolean): JSObject =
-        JSObject().put("granted", granted).put("available", available)
+        JSObject().put(FIELD_GRANTED, granted).put(FIELD_AVAILABLE, available)
 }

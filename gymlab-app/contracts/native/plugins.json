@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "plugins": {
+    "GymLabWidget": {
+      "capacitorName": "GymLabWidget",
+      "androidClass": "com.gymlab.app.GymLabWidgetPlugin",
+      "methods": {
+        "update": {
+          "request": {
+            "steps": { "type": "number", "format": "integer", "unit": "steps", "required": true },
+            "goal": { "type": "number", "format": "integer", "unit": "steps/day", "required": true },
+            "date": { "type": "string", "format": "YYYY-MM-DD", "unit": "local-date", "required": true },
+            "strideCm": { "type": "number", "format": "float", "unit": "cm", "required": false }
+          },
+          "response": {}
+        }
+      }
+    },
+    "GymLabLiveSteps": {
+      "capacitorName": "GymLabLiveSteps",
+      "androidClass": "com.gymlab.app.GymLabLiveStepsPlugin",
+      "methods": {
+        "getStatus": {
+          "request": {},
+          "response": {
+            "enabled": { "type": "boolean", "required": true },
+            "permission": { "type": "boolean", "required": true },
+            "sensor": { "type": "boolean", "required": true },
+            "running": { "type": "boolean", "required": true }
+          }
+        },
+        "getPermissionState": {
+          "request": {},
+          "response": {
+            "state": { "type": "string", "required": true }
+          }
+        },
+        "requestPermission": {
+          "request": {},
+          "response": {
+            "enabled": { "type": "boolean", "required": true },
+            "permission": { "type": "boolean", "required": true },
+            "sensor": { "type": "boolean", "required": true },
+            "running": { "type": "boolean", "required": true }
+          }
+        },
+        "enable": {
+          "request": {},
+          "response": {
+            "enabled": { "type": "boolean", "required": true },
+            "permission": { "type": "boolean", "required": true },
+            "sensor": { "type": "boolean", "required": true },
+            "running": { "type": "boolean", "required": true }
+          }
+        },
+        "disable": {
+          "request": {},
+          "response": {
+            "enabled": { "type": "boolean", "required": true },
+            "permission": { "type": "boolean", "required": true },
+            "sensor": { "type": "boolean", "required": true },
+            "running": { "type": "boolean", "required": true }
+          }
+        },
+        "clearData": {
+          "request": {},
+          "response": {
+            "enabled": { "type": "boolean", "required": true },
+            "permission": { "type": "boolean", "required": true },
+            "sensor": { "type": "boolean", "required": true },
+            "running": { "type": "boolean", "required": true }
+          }
+        },
+        "setLanguage": {
+          "request": {
+            "lang": { "type": "string", "required": true }
+          },
+          "response": {}
+        }
+      }
+    },
+    "GymLabSettings": {
+      "capacitorName": "GymLabSettings",
+      "androidClass": "com.gymlab.app.GymLabSettingsPlugin",
+      "methods": {
+        "openNotificationSettings": {
+          "request": {},
+          "response": {}
+        },
+        "setTelemetryConsent": {
+          "request": {
+            "enabled": { "type": "boolean", "required": true }
+          },
+          "response": {}
+        },
+        "getManufacturer": {
+          "request": {},
+          "response": {
+            "manufacturer": { "type": "string", "required": true }
+          }
+        },
+        "openBatterySettings": {
+          "request": {},
+          "response": {
+            "opened": { "type": "boolean", "required": true }
+          }
+        },
+        "isIgnoringBatteryOptimizations": {
+          "request": {},
+          "response": {
+            "ignoring": { "type": "boolean", "required": false }
+          }
+        }
+      }
+    },
+    "GymLabHealth": {
+      "capacitorName": "GymLabHealth",
+      "androidClass": "com.gymlab.app.GymLabHealthPlugin",
+      "methods": {
+        "getBackgroundReadStatus": {
+          "request": {},
+          "response": {
+            "granted": { "type": "boolean", "required": true },
+            "available": { "type": "boolean", "required": true }
+          }
+        },
+        "requestBackgroundRead": {
+          "request": {},
+          "response": {
+            "granted": { "type": "boolean", "required": true },
+            "available": { "type": "boolean", "required": true }
+          }
+        },
+        "readStepsByHour": {
+          "request": {},
+          "response": {
+            "available": { "type": "boolean", "required": true },
+            "hours": { "type": "array", "items": "number", "required": false }
+          }
+        }
+      }
+    }
+  }
+}

@@ -66,6 +66,12 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+    sourceSets {
+        test {
+            // Fase 160 T7 (S6): los contratos web↔nativo son la fuente única compartida.
+            resources.srcDirs += ['../../contracts/native']
+        }
+    }
 }
 
 repositories {

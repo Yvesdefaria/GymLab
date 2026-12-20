@@ -12,9 +12,9 @@ import androidx.core.content.ContextCompat
 // desde Ajustes (S7); mientras está activo, el servicio en primer plano corre siempre
 // (como la app de podómetro del usuario) y se actualiza desde el primer paso.
 object LiveSteps {
-    private const val PREFS = "gymlab_live_steps"
-    private const val KEY_ENABLED = "enabled"
-    private const val KEY_LANG = "lang"
+    const val PREFS = "gymlab_live_steps"
+    const val KEY_ENABLED = "enabled"
+    const val KEY_LANG = "lang"
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)

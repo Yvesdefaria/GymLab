@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "files": {
+    "gymlab_widget": {
+      "keys": {
+        "steps": { "type": "int", "default": 0 },
+        "goal": { "type": "int", "default": 7000 },
+        "date": { "type": "string", "default": null },
+        "updatedAt": { "type": "long", "default": 0 },
+        "strideCm": { "type": "float", "default": 70 },
+        "liveSteps": { "type": "int", "default": 0 },
+        "liveDate": { "type": "string", "default": null }
+      }
+    },
+    "gymlab_live_steps": {
+      "keys": {
+        "enabled": { "type": "boolean", "default": false },
+        "lang": { "type": "string", "default": "en" }
+      }
+    },
+    "gymlab_live_steps_samples": {
+      "keys": {
+        "samples": { "type": "string", "default": null }
+      }
+    },
+    "gymlab_telemetry": {
+      "keys": {
+        "consent": { "type": "boolean", "default": false }
+      }
+    },
+    "gymlab_widget_debug": {
+      "keys": {
+        "steps": { "type": "int", "default": null }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "plugin": "GymLabWidget",
+  "method": "update",
+  "fields": {
+    "steps": { "type": "number", "format": "integer", "unit": "steps", "required": true },
+    "goal": { "type": "number", "format": "integer", "unit": "steps/day", "required": true },
+    "date": { "type": "string", "format": "YYYY-MM-DD", "unit": "local-date", "required": true },
+    "strideCm": { "type": "number", "format": "float", "unit": "cm", "required": false }
+  }
+}

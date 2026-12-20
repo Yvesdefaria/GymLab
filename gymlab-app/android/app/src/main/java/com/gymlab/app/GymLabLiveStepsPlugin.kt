@@ -18,6 +18,15 @@ import com.getcapacitor.annotation.PermissionCallback
     permissions = [Permission(alias = "activity", strings = [Manifest.permission.ACTIVITY_RECOGNITION])],
 )
 class GymLabLiveStepsPlugin : Plugin() {
+    companion object {
+        const val FIELD_STATE = "state"
+        const val FIELD_ENABLED = "enabled"
+        const val FIELD_PERMISSION = "permission"
+        const val FIELD_SENSOR = "sensor"
+        const val FIELD_RUNNING = "running"
+        const val FIELD_LANG = "lang"
+    }
+
     // F135 (S4): al abrir la app en primer plano, si quedó activado y hay permiso y
     // sensor, se asegura de que el servicio esté corriendo (tras un reinicio o si el
     // sistema lo mató).
@@ -41,7 +50,7 @@ class GymLabLiveStepsPlugin : Plugin() {
     // Android ya no deja volver a preguntar. La web solo abre ajustes con `denied`.
     @PluginMethod
     fun getPermissionState(call: PluginCall) {
-        call.resolve(JSObject().put("state", activityPermissionState()))
+        call.resolve(JSObject().put(FIELD_STATE, activityPermissionState()))
     }
 
     private fun activityPermissionState(): String =
@@ -80,13 +89,13 @@ class GymLabLiveStepsPlugin : Plugin() {
         LiveStepsService.stop(context)
         // F135.8 (S9): al desactivar se re-agenda el refresco de 15 min (KEEP) como en F84d.
         WidgetSyncScheduler.schedulePeriodic(context)
-        call.resolve(status().put("running", false))
+        call.resolve(status().put(FIELD_RUNNING, false))
     }
 
     // F135.4 (S5): la notificación y su canal siguen el idioma elegido en la app.
     @PluginMethod
     fun setLanguage(call: PluginCall) {
-        LiveSteps.setLanguage(context, call.getString("lang"))
+        LiveSteps.setLanguage(context, call.getString(FIELD_LANG))
         LiveStepsService.refreshLanguage(context)
         call.resolve()
     }
@@ -102,12 +111,12 @@ class GymLabLiveStepsPlugin : Plugin() {
         WidgetRender.clearLiveTotal(context)
         // F135.8 (S9): con el widget en vivo desactivado queda el refresco de F84d (KEEP).
         WidgetSyncScheduler.schedulePeriodic(context)
-        call.resolve(status().put("running", false))
+        call.resolve(status().put(FIELD_RUNNING, false))
     }
 
     private fun status(): JSObject = JSObject()
-        .put("enabled", LiveSteps.isEnabled(context))
-        .put("permission", LiveSteps.hasPermission(context))
-        .put("sensor", LiveSteps.hasStepSensor(context))
-        .put("running", LiveStepsService.running)
+        .put(FIELD_ENABLED, LiveSteps.isEnabled(context))
+        .put(FIELD_PERMISSION, LiveSteps.hasPermission(context))
+        .put(FIELD_SENSOR, LiveSteps.hasStepSensor(context))
+        .put(FIELD_RUNNING, LiveStepsService.running)
 }

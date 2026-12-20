@@ -12,8 +12,8 @@ import io.sentry.android.core.SentryAndroid;
 // (producción + claves + consentimiento). Sin flag no hay init ni handler.
 final class NativeTelemetry {
     private static final String TAG = "GymLabTelemetry";
-    private static final String PREFS = "gymlab_telemetry";
-    private static final String KEY_CONSENT = "consent";
+    static final String PREFS = "gymlab_telemetry";
+    static final String KEY_CONSENT = "consent";
 
     private static boolean initialized = false;
 

@@ -10,8 +10,8 @@ import java.time.ZoneId
 // de ~3000 entradas. Los helpers puros (prune/thin/serialize/parse) se testean en
 // JVM; datos corruptos devuelven lista vacía y nunca rompen.
 object LiveStepsSamples {
-    private const val PREFS = "gymlab_live_steps_samples"
-    private const val KEY_SAMPLES = "samples"
+    const val PREFS = "gymlab_live_steps_samples"
+    const val KEY_SAMPLES = "samples"
 
     const val MIN_INTERVAL_MS = 30_000L
     const val MAX_ENTRIES = 3000

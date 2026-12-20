@@ -8,12 +8,17 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 // Puente JS → nativo (F84d): recibe el snapshot y redibuja ambos widgets al instante.
 @CapacitorPlugin(name = "GymLabWidget")
 public class GymLabWidgetPlugin extends Plugin {
+    static final String FIELD_STEPS = "steps";
+    static final String FIELD_GOAL = "goal";
+    static final String FIELD_DATE = "date";
+    static final String FIELD_STRIDE_CM = "strideCm";
+
     @PluginMethod
     public void update(PluginCall call) {
-        Integer steps = call.getInt("steps");
-        Integer goal = call.getInt("goal");
-        String date = call.getString("date");
-        Double strideCm = call.getDouble("strideCm");
+        Integer steps = call.getInt(FIELD_STEPS);
+        Integer goal = call.getInt(FIELD_GOAL);
+        String date = call.getString(FIELD_DATE);
+        Double strideCm = call.getDouble(FIELD_STRIDE_CM);
         if (steps == null || goal == null || date == null) {
             call.reject("steps, goal and date are required");
             return;

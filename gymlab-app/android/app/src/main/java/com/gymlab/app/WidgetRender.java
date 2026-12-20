@@ -19,29 +19,29 @@ import java.util.Locale;
 // Render compartido de los widgets de pasos (F84d): resuelve el snapshot guardado
 // (con guarda de día) y arma los RemoteViews de ambos tamaños desde un solo lugar.
 final class WidgetRender {
-    private static final String PREFS = "gymlab_widget";
-    private static final String KEY_STEPS = "steps";
-    private static final String KEY_GOAL = "goal";
-    private static final String KEY_DATE = "date";
-    private static final String KEY_UPDATED_AT = "updatedAt";
-    private static final String KEY_STRIDE_CM = "strideCm";
+    static final String PREFS = "gymlab_widget";
+    static final String KEY_STEPS = "steps";
+    static final String KEY_GOAL = "goal";
+    static final String KEY_DATE = "date";
+    static final String KEY_UPDATED_AT = "updatedAt";
+    static final String KEY_STRIDE_CM = "strideCm";
     // F135.4 (S3): último total escrito por el servicio en vivo, por día local, para
     // que el push de la web no lo baje mientras el servicio sigue corriendo.
-    private static final String KEY_LIVE_STEPS = "liveSteps";
-    private static final String KEY_LIVE_DATE = "liveDate";
+    static final String KEY_LIVE_STEPS = "liveSteps";
+    static final String KEY_LIVE_DATE = "liveDate";
     // Fase 160 T3 (S2): espejo de DEFAULT_STEPS_GOAL (7000) del dominio web.
-    private static final int DEFAULT_GOAL = 7_000;
+    static final int DEFAULT_GOAL = 7_000;
     // Zancada por defecto, espejo de defaultStrideFromHeight(null) del dominio.
-    private static final float DEFAULT_STRIDE_CM = 70f;
+    static final float DEFAULT_STRIDE_CM = 70f;
     // Override de E2E: solo se lee/escribe con la app debuggable.
-    private static final String DEBUG_PREFS = "gymlab_widget_debug";
-    private static final String DEBUG_KEY_STEPS = "steps";
+    static final String DEBUG_PREFS = "gymlab_widget_debug";
+    static final String DEBUG_KEY_STEPS = "steps";
     // Colores desde colors.xml (84d.followups e): fuente única con los layouts,
     // sin ARGB duplicado acá. El verde de meta cumplida es `widget_success`.
     // `context.getColor` es API 23+ (lote 29, R3-context-getcolor-api23); el proyecto
     // es minSdk 26 (android/variables.gradle): siempre disponible.
     // Contraparte web: WIDGET_PASSOS_URL en src/data/widgetDeepLinks.ts.
-    private static final String PASSOS_URL = "com.gymlab.app://pasos";
+    static final String PASSOS_URL = "com.gymlab.app://pasos";
 
     private WidgetRender() {}
 
