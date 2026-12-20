@@ -1,0 +1,29 @@
+# Fase 160 — Errores reales y Ola 1 de desacoplamiento
+
+Implementación de lo que encontró el repaso de solo lectura (`docs/auditoria-2026-12/07-acoplamientos-evidencia.md`, auditoría 2026-12 frente 160.A) y de la Ola 1 (contratos y fuentes únicas). Rama `refactor/fase-160-ola1` desde `chore/saneamiento-proyecto` (`3294ce9b`). Cada error con su test RED antes del arreglo; un commit por tarea; lo que toca datos (riesgo ítem 1) va solo en su commit.
+
+## Specs
+
+- **S1** (L1) — «Errores reales + Ola 1 (recomendada)»: «Primero los 9 errores (4 de la auditoría + 5 nuevos) con test cada uno, después los contratos de bajo riesgo».
+- **S2** (L1, D-1) — meta de pasos por defecto: «7000 en las dos pero se cambia al modificar la meta en la app».
+- **S3** (L1, D-2) — idioma por defecto del widget en vivo: «Usar el idioma del producto (recomendada)»: «El widget toma el mismo idioma por defecto que la app (inglés) hasta recibir el elegido por el usuario».
+- **S4** (L1, D-3) — módulos de cuentas sin cablear: «Conservarlos como pendientes (recomendada)»: «Se quedan en el código, el control los acepta explícitamente como «esperan F148» y vuelve a verde».
+- **S5** (07-acoplamientos-evidencia.md §2 y auditoría README) — los 9 errores: clave i18n `session.repsPesoCorporal` inexistente; GPS de cardio sin `clearWatch` efectivo (`useCardioTracking.ts:176`); meta por defecto 7 000 vs 10 000 (`WidgetRender.java:32`); `public/test-animations.html` publicado en producción; `saveWorkoutSession` fuera de transacción; reconstrucción de PRs con otro criterio de serie de trabajo (`rebuildPrsAndVolumes.ts:21`); carrera en `useSettings().update`; foto restaurada con fecha UTC (`usePhotoRestore.ts:27`); posible duplicación de suplementos seed al «Añadir copia».
+- **S6** (07 §4 Ola 1) — registro único de tablas con `MergeHandlers` tipados; `MetaKey` y `STORAGE_KEYS` tipadas con reset derivado; contrato web↔nativo en `contracts/native/*.json` con tests Vitest y JVM; capas limpias (`AppLanguage`/`TimeFormat` a contratos, `lib` sin `data`/`domain`, `i18n` sin seeds) y guardrail ampliado; predicado único de serie de trabajo.
+
+## Tasks
+
+- [ ] T1 (S5) — worker A · errores de UI: i18n `repsPesoCorporal`, GPS `clearWatch`, fecha local de foto restaurada, carrera de `useSettings` · commit propio
+- [ ] T2 (S5) — worker B · errores de datos: `saveWorkoutSession` atómico, predicado de PRs, suplementos seed en merge · commit propio (riesgo ítem 1)
+- [ ] T3 (S2, S3, S5) — worker C · Android/plataforma: meta 7 000 alineada y seguida desde la app, idioma por defecto del widget, `test-animations.html` fuera de producción · commit propio
+- [ ] T4 (S4) — inline · baseline de `audit:architecture` acepta los 5 módulos de cuentas como «esperan F148» · commit propio
+- [ ] T5 (S6) — registro único de tablas + `MergeHandlers` tipados · commit propio (riesgo ítem 1)
+- [ ] T6 (S6) — `MetaKey` y `STORAGE_KEYS` tipadas · commit propio
+- [ ] T7 (S6) — contrato web↔nativo `contracts/native` · commit propio
+- [ ] T8 (S6) — capas limpias + guardrail ampliado · commit propio
+- [ ] T9 (S1) — verificación final contra la línea base de la Fase 160
+
+## Log
+
+- **L1** (usuario, 2026-12-19, respuestas): «7000 en las dos pero se cambia al modificar la meta en la app»; idioma del widget «Usar el idioma del producto (recomendada)»; módulos de cuentas «Conservarlos como pendientes (recomendada)»; inicio «Errores reales + Ola 1 (recomendada)». Pedido previo: «ok, documenta todo, y ahora vamos en busqueda de acomplamientos en el codigo del proyecto, para optimizarlo, este repaso sera read only , cuando tengamos la evidencia ya podemos actuar sobre los posibles cambios».
+- **L2** (pendiente de decidir más adelante, Ola 2): D-4 retirar la rama `importBackup({ mode: 'merge' })` muerta.
