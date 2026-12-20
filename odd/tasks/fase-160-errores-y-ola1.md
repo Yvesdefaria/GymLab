@@ -13,10 +13,10 @@ Implementación de lo que encontró el repaso de solo lectura (`docs/auditoria-2
 
 ## Tasks
 
-- [ ] T1 (S5) — worker A · errores de UI: i18n `repsPesoCorporal`, GPS `clearWatch`, fecha local de foto restaurada, carrera de `useSettings` · commit propio
-- [ ] T2 (S5) — worker B · errores de datos: `saveWorkoutSession` atómico, predicado de PRs, suplementos seed en merge · commit propio (riesgo ítem 1)
-- [ ] T3 (S2, S3, S5) — worker C · Android/plataforma: meta 7 000 alineada y seguida desde la app, idioma por defecto del widget, `test-animations.html` fuera de producción · commit propio
-- [ ] T4 (S4) — inline · baseline de `audit:architecture` acepta los 5 módulos de cuentas como «esperan F148» · commit propio
+- [x] T1 (S5) — worker A · errores de UI: i18n `repsPesoCorporal`, GPS `clearWatch`, fecha local de foto restaurada, carrera de `useSettings` · c43dbb83
+- [x] T2 (S5) — worker B · errores de datos · a5d2708b (riesgo ítem 1)
+- [x] T3 (S2, S3, S5) — worker C · Android/plataforma: meta 7 000 alineada y seguida desde la app, idioma por defecto del widget, `test-animations.html` fuera de producción · 428f9bb9
+- [x] T4 (S4) — inline · baseline de `audit:architecture` acepta los 5 módulos de cuentas como «esperan F148» · 07134871
 - [ ] T5 (S6) — registro único de tablas + `MergeHandlers` tipados · commit propio (riesgo ítem 1)
 - [ ] T6 (S6) — `MetaKey` y `STORAGE_KEYS` tipadas · commit propio
 - [ ] T7 (S6) — contrato web↔nativo `contracts/native` · commit propio
@@ -27,3 +27,4 @@ Implementación de lo que encontró el repaso de solo lectura (`docs/auditoria-2
 
 - **L1** (usuario, 2026-12-19, respuestas): «7000 en las dos pero se cambia al modificar la meta en la app»; idioma del widget «Usar el idioma del producto (recomendada)»; módulos de cuentas «Conservarlos como pendientes (recomendada)»; inicio «Errores reales + Ola 1 (recomendada)». Pedido previo: «ok, documenta todo, y ahora vamos en busqueda de acomplamientos en el codigo del proyecto, para optimizarlo, este repaso sera read only , cuando tengamos la evidencia ya podemos actuar sobre los posibles cambios».
 - **L2** (pendiente de decidir más adelante, Ola 2): D-4 retirar la rama `importBackup({ mode: 'merge' })` muerta.
+- **L3** (T1–T4): T1 `c43dbb83` (4 errores de UI con test RED→GREEN); T3 `428f9bb9` (meta 7 000 nativa y la app sigue empujando la meta elegida; widget arranca en inglés; `test-animations.html` a `tests/e2e/fixtures/` y fuera de `dist/`); T4 `07134871` (`PENDING_WIRING` en `architecture-audit.mjs`, audit en verde). T2 (riesgo ítem 1): `saveWorkoutSession` en una transacción; reconstrucción de PRs con `isRecordCandidate` (la verificación halló que el primer arreglo aceptaba reps < 1); suplementos seed emparejados por definición completa (nombre + dosis + frecuencia), uid primero, propios homónimos conservados y seeds ya duplicados insertados sin bloquear (dos verificaciones independientes encontraron 3 + 1 defectos, todos con test RED→GREEN). Suite: 3089 | 1, tsc 0, lint 0; Android 137/0.
