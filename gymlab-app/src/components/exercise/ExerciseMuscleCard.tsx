@@ -4,7 +4,7 @@ import { MuscleDummy } from '@/components/body/MuscleDummy'
 import type { MuscleGroup, MuscleZone } from '@/domain/types'
 import type { MuscleSlug } from '@/domain/muscleMap'
 import { localizeMuscleZone } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const ExerciseMuscleCard = ({
   muscleGroup,

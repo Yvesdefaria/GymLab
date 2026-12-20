@@ -1,5 +1,5 @@
 // Barrel del catálogo i18n: helpers localize* y overlay EN para datos de catálogo.
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Equipment } from '@/domain/types'
 import { localizeEquipment } from './en'
 

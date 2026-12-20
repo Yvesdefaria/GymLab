@@ -4,7 +4,7 @@
 // El locale EN se carga lazy la primera vez que se aplica.
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { EsSchema } from './locales/es'
 import { es } from './locales/es'
 

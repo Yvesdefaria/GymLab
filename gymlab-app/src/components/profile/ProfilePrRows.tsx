@@ -6,7 +6,7 @@ import { muscleColor } from '@/components/charts/muscleColors'
 import { parseLocalDate } from '@/domain/dates'
 import { formatWeight, type Units } from '@/domain/settings'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise, PRRecord } from '@/domain/types'
 
 type ProfilePrRowsProps = {

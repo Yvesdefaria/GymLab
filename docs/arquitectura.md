@@ -26,6 +26,8 @@ ProyectoGymLab/
         ├── hooks/              # puente UI ↔ datos
         ├── store/              # Zustand de estado de app
         ├── i18n/               # locales es (EsSchema) / en
+        ├── contracts/          # vocabulario y políticas puras sin React/Dexie (idioma, tiempo, storage, logger, telemetría, URLs seguras)
+        ├── content/            # datos estáticos puros (seed de rutinas/días)
         ├── domain/             # TypeScript puro: fechas, rachas, fatiga, PRs, volumen, calculadoras
         ├── data/               # orquestadores, seed y repositories/ (interfaces + Dexie)
         ├── lib/                # utilidades de plataforma (intl, logger, telemetría…)
@@ -37,6 +39,8 @@ ProyectoGymLab/
 
 | Capa | Regla | Detalle |
 |------|-------|---------|
+| `contracts/` | Sin React, Dexie ni UI | Vocabulario y políticas puras compartidas entre capas (`language.ts`, `time.ts`, `storage.ts`, `logger.ts`, `telemetry.ts`, `safeAssetUrl.ts`). |
+| `content/` | Datos estáticos puros | Seed de rutinas y días; lo consumen `data/seed` e `i18n` sin acoplarse a `data/`. |
 | `domain/` | Sin React, Dexie ni UI | TypeScript puro; volumen, PRs, rachas, fatiga y calculadoras (`domain/calculators/`). |
 | `data/repositories/` | Interfaces + implementación Dexie | La UI no importa `db`; hoy Dexie, mañana API/Supabase sin cambiar la UI. |
 | `pages/` + `components/` | UI vía `hooks/` | Cero queries Dexie directas (hooks OK); sin lógica de negocio en presentación. |
@@ -45,7 +49,23 @@ ProyectoGymLab/
 | `i18n/` | `es` es el esquema fuente | `EsSchema` tipa `t()`; locales es/en; default del producto inglés. |
 | `worker/` | Cloudflare Worker | Sirve assets y fallback de la SPA en `app.gymlab.dev` (`wrangler.jsonc`). |
 
-Fronteras: `domain/` no importa capas superiores; `data/` puede importar `domain/`; la UI consume `hooks/`, `store/` e `i18n/`; `lib/` es infraestructura de plataforma.
+Fronteras: `domain/` no importa capas superiores; `data/` puede importar `domain/`; la UI consume `hooks/`, `store/` e `i18n/`; `lib/` es infraestructura de plataforma y `contracts/` es vocabulario neutral.
+
+## Reglas de dependencia
+
+Las direcciones prohibidas se miden en `gymlab-app/scripts/architecture-audit.mjs` contra `scripts/architecture-baseline.json` (el baseline es el techo: una arista nueva falla).
+
+| Origen → destino prohibido | Qué implica | Métrica del guardrail |
+|---|---|---|
+| `domain/**` → `lib/`, `data/`, `store/`, `hooks/`, `pages/`, `components/`, `i18n/` | Dominio puro sin salir de dominio | `domainExternal`, `domainToLib`, `domain→data/hooks/i18n` (0) |
+| `lib/**` → `domain/`, `data/`, `store/`, UI | Infraestructura sin conocer la app; puertos inyectados desde `app/` | `libToDomain`, `libToData` (0) |
+| `i18n/**` → `data/`, `lib/` | Traducciones sin seeds ni infraestructura; lo estático vive en `content/` | `i18nToData` (0) |
+| `hooks/**` → `app/` | Los hooks no importan el composition root | `hooksToApp` (0) |
+| `components/**` + `pages/**` → `data/` de orquestadores/repositorios/`db`, `@capacitor/*` | UI vía `hooks/`; deuda de Ola 2 en baseline | `uiToData` (valor), `uiToCapacitor`; además `uiDb`/`uiRepoBypass` (0) |
+| `data/**` → `store/`, `hooks/`, UI, `i18n/`, `app/` | Datos sin depender de UI/estado de app | `dataToStoreValue` (0) y regla estructural |
+| `store/**` → `data/`, `hooks/`, UI, `i18n/` | Stores de app aislados de datos | regla estructural |
+
+`contracts/**` no importa `domain/`, `data/`, `hooks/`, UI, `lib/` ni `i18n/`; `domain/`, `lib/`, `i18n/`, `data/`, `store/` y la UI pueden importarlo. Las métricas con valor 0 se bloquean solas; `uiToData` y `uiToCapacitor` parten del conteo actual (15 aristas en 10 archivos y 6 imports en 5 archivos) y solo pueden bajar.
 
 ## Verificación
 

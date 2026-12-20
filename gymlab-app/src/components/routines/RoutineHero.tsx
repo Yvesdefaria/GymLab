@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Star } from 'lucide-react'
 import { routineCover } from './routineMeta'
 import { localizeLevel, localizeObjective, localizeRoutine } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Routine } from '@/domain/types'
 
 interface RoutineHeroProps {

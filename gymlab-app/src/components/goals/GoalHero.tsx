@@ -5,7 +5,7 @@ import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { goalProgressRatio, type GoalProjection } from '@/domain/goalProjection'
 import { formatDate, formatNumber } from '@/lib/intl'
 import { parseLocalDate } from '@/domain/dates'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { Button } from '@/components/ui/Button'
 
 interface GoalHeroProps {

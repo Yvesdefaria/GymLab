@@ -6,7 +6,7 @@ import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { goalProgressRatio, type GoalRow as GoalRowModel } from '@/domain/goalProjection'
 import { formatDate, formatNumber } from '@/lib/intl'
 import { parseLocalDate } from '@/domain/dates'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 interface GoalRowProps {
   row: GoalRowModel

@@ -1,5 +1,6 @@
-// Política pura del logger de desarrollo (F110): sin imports de runtime (regla domain/).
-import { STORAGE_KEYS } from './storageKeys'
+// Política pura del logger de desarrollo (F110): sin imports de runtime.
+// Fase 160 T8 (07c §7): vive en contracts para que lib/logger no dependa de domain/.
+import { STORAGE_KEYS } from './storage'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 export type LogFlagState = 'on' | 'off' | 'auto'

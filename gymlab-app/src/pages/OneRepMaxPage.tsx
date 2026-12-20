@@ -12,7 +12,7 @@ import { OneRmRecordCard } from '@/components/calculators/OneRmRecordCard'
 import { oneRepMaxLabel } from '@/domain/calculators/oneRepMax'
 import { usePRs } from '@/hooks/usePRs'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
 
 export const OneRepMaxPage = () => {

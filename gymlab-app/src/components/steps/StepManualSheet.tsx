@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StepSheet } from './StepSheet'
 import { Button } from '../ui/Button'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { MANUAL_STEPS_MAX, parseManualSteps } from '@/domain/stepAnalytics'
 import { formatStepNumber } from '@/lib/intl'
 

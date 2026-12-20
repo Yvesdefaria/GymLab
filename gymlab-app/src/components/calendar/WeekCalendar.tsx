@@ -6,7 +6,7 @@ import { Star } from 'lucide-react'
 import { buildWeekGrid } from '@/domain/calendar'
 import { toLocalDateStr } from '@/domain/dates'
 import { weekdayLetters } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ActiveProgram } from '@/domain/types'
 
 export interface WeekCalendarProps {

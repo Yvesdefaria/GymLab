@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { calculateMacroShares } from '@/domain/nutrition'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { I18nKey } from '@/i18n'
 import { formatNumber } from '@/lib/intl'
 

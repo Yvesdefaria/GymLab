@@ -1,5 +1,6 @@
 // Lógica del onboarding: presets de equipamiento, reparto de días de entreno
 // y validación de datos personales (edad y fecha de nacimiento).
+import type { AppLanguage } from '@/contracts/language'
 import { EQUIPMENT_OPTIONS, LEVELS, OBJECTIVES } from './catalog'
 import { META_KEYS } from './metaKeys'
 import type { Equipment, Level, Objective, Sex } from './types'
@@ -25,10 +26,6 @@ export const ONBOARDING_DAYS_OPTIONS = [2, 3, 4, 5] as const
 // Rangos plausibles para validar los datos del perfil antes de continuar.
 export const HEIGHT_RANGE = { min: 100, max: 250 }
 export const WEIGHT_RANGE = { min: 30, max: 300 }
-
-// Idioma elegido en el onboarding; la app es bilingüe y el default del producto
-// es inglés (la preferencia guardada manda sobre ese default).
-export type AppLanguage = 'es' | 'en'
 
 export interface OnboardingAnswers {
   name?: string

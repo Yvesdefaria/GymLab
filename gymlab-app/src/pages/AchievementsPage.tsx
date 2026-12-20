@@ -13,7 +13,7 @@ import {
 } from '@/domain/achievements'
 import type { AchievementProgress } from '@/domain/achievementProgress'
 import type { CycleProgress } from '@/domain/achievementClaims'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
 import { EmptyState } from '@/components/ui/EmptyState'

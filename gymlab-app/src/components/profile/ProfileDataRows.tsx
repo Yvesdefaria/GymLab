@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type ProfileDataRowsProps = {
   age: number | null

@@ -33,7 +33,7 @@ import {
 import { toLocalDateStr } from '@/domain/dates'
 import { urlPattern, useUrlState } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatDate } from '@/lib/intl'
 
 type Sheet = 'none' | 'options' | 'goal' | 'manual'

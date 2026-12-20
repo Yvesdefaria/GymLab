@@ -1,7 +1,7 @@
 // Reto diario de /pasos (dirección C): fila hairline, barra fina y progreso
 // contra la meta real del usuario (no un 10k fijo).
 import { useTranslation } from 'react-i18next'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { getDailyStepChallenge } from '@/domain/challenges'
 import { clampPercent } from '@/domain/numberGuard'
 import { formatStepNumber } from '@/lib/intl'

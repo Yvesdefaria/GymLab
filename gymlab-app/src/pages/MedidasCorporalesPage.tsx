@@ -21,7 +21,7 @@ import { useMetaActions } from '@/hooks/useMetaActions'
 import { BODY_SEX_KEY, HEIGHT_KEY } from '@/domain/profileMeta'
 import { BODY_ZONES, MINIMAL_BODY_ZONES } from '@/domain/bodyMeasurements'
 import { localizeBodyGuide } from '@/i18n/catalog/bodyGuidesEn'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { BodyZone, Sex } from '@/domain/types'
 
 // Zonas mínimas (alimentan los ratios WHtR/WHR); el resto son opcionales.

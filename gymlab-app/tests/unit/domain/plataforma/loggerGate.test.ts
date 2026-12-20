@@ -1,7 +1,7 @@
 // Propósito: El logger de consola respeta el gate de debug, formato de niveles y helpers de ventana.
 // Cubre: F110
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LOG_FLAG_KEY } from '@/domain/logger'
+import { LOG_FLAG_KEY } from '@/contracts/logger'
 
 // storage en memoria: el gate memoiza UNA lectura al importar el módulo.
 const makeStorage = (initial: Record<string, string> = {}) => {

@@ -4,7 +4,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PlanNaming } from '@/domain/routineResolution'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Objective } from '@/domain/types'
 import type { I18nKey } from '@/i18n'
 import { localizeRoutineDay } from '@/i18n/catalog'

@@ -6,7 +6,7 @@ import { exerciseRepo, routineRepo } from '@/data/repositories'
 import { useLiveList } from './useLiveList'
 import { selectableDays } from '@/domain/routines'
 import type { RoutineDay, RoutineItem, MuscleGroup } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
 
 // Item de rutina enriquecido con el nombre y slug del ejercicio para mostrarlo en la UI.

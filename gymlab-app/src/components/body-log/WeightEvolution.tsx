@@ -13,7 +13,7 @@ import { axisTick, showAreaDots } from '@/components/charts/chartStyle'
 import { useThemeColors } from '@/hooks/useThemeColors'
 import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { WeightSummary } from '@/domain/bodyProgress'
 import type { BodyWeightEntry } from '@/domain/types'
 

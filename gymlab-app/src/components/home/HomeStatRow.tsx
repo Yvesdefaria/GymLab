@@ -1,7 +1,7 @@
 // Fila de 3 métricas de la home: racha, sesiones de la semana y volumen semanal.
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type Props = {
   streak: number

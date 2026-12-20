@@ -20,7 +20,7 @@ import { applyUnits, formatUnits, parseWeightToKg } from '@/domain/settings'
 import { clamp } from '@/domain/numberGuard'
 import { inRange, toLocalDateStr, type StatsRange } from '@/domain/dates'
 import { weightSummary } from '@/domain/bodyProgress'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 const MAX_BODY_WEIGHT_KG = 400
 

@@ -1,8 +1,8 @@
 // Tipos y valores por defecto de la configuración de la app, más utilidades de conversión de unidades (kg/lb).
-import type { AppLanguage } from './onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { META_KEYS } from './metaKeys'
 import type { PlateInventory } from './calculators/plates'
-import type { TimeFormat } from '@/lib/duration'
+import type { TimeFormat } from '@/contracts/time'
 
 export type Units = 'kg' | 'lb'
 

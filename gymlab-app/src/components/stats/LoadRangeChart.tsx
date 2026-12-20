@@ -14,7 +14,7 @@ import { applyUnits, formatUnits } from '@/domain/settings'
 import { formatDayShort } from '@/lib/intl'
 import { buildLoadRangeSeries } from '@/domain/trainingStats'
 import type { Exercise, Workout, WorkoutSet } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type Props = {
   sets: WorkoutSet[]

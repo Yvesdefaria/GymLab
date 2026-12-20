@@ -14,7 +14,7 @@ import { axisTick } from '@/components/charts/chartStyle'
 import { inRange } from '@/domain/dates'
 import { IMC_THRESHOLDS } from '@/domain/calculators/imc'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ImcPoint } from '@/domain/calculators/bodyComposition'
 
 type Props = {

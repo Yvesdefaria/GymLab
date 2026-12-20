@@ -16,7 +16,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useAchievementsData } from '@/hooks/useAchievementsData'
 import { buildVolumeByWorkout } from '@/domain/volume'
 import { localizeExercise } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 const PAGE_SIZE = 10
 

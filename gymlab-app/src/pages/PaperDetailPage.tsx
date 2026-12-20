@@ -6,7 +6,7 @@ import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
 import { usePaperBySlug } from '@/hooks/usePapers'
 import { localizePaper, localizePaperTopic } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const PaperDetailPage = () => {
   const { t, i18n } = useTranslation()

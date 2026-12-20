@@ -5,7 +5,7 @@
 import { memo, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Star } from 'lucide-react'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { DailyStepsEntry } from '@/domain/types'
 import {
   getAdjacentMonthKey,

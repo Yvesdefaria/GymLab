@@ -13,7 +13,7 @@ import { useDataColors } from '@/hooks/useDataColors'
 import { axisTick } from '@/components/charts/chartStyle'
 import { inRange } from '@/domain/dates'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { WHTR_LIMITS, WHR_LIMITS, type RatiosPoint } from '@/domain/calculators/bodyComposition'
 import type { Sex } from '@/domain/types'
 

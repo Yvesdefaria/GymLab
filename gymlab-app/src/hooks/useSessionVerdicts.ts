@@ -9,7 +9,7 @@ import {
   type ProgressionResult,
   type ProgressionSet,
 } from '@/domain/progression'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise, Workout, WorkoutSet } from '@/domain/types'
 import { localizeExercise } from '@/i18n/catalog'
 import { useExerciseCatalog } from './useExerciseCatalog'

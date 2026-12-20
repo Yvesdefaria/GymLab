@@ -3,6 +3,11 @@
 // estado compartido vive en `app/seeding.tsx` (`useSeedingStatus`).
 import type { ReactNode } from 'react'
 import { SeedingProvider } from './seeding'
+import { registerTelemetryConsentPort } from './telemetryPort'
+
+// Composition root: registra el puente nativo de consentimiento antes de montar
+// la shell; lib/telemetry no importa data (Fase 160 T8, 07c §7).
+registerTelemetryConsentPort()
 
 type ProvidersProps = {
   children: ReactNode

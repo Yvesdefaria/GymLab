@@ -7,7 +7,7 @@ import { countMuscles, type MuscleExerciseCounts } from '@/domain/muscleExplorer
 import { PRIMARY_WEIGHT, type MuscleSlug } from '@/domain/muscleMap'
 import type { Exercise } from '@/domain/types'
 import { localizeExercise } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { useExerciseCatalog } from './useExerciseCatalog'
 import { usePRs } from './usePRs'
 

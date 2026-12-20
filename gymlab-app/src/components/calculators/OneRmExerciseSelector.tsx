@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Search, X } from 'lucide-react'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
 
 const MAX_RESULTS = 12

@@ -142,12 +142,33 @@ const strongConnect = (v) => {
 for (const v of nodes.keys()) if (!idx.has(v)) strongConnect(v);
 
 const violations = { dataToStoreValue: [], domainToHooks: [], domainToData: [], domainToI18n: [] };
+const layerEdges = {
+  libToData: [],
+  libToDomain: [],
+  domainToLib: [],
+  i18nToData: [],
+  hooksToApp: [],
+  uiToData: [],
+};
 const uiDb = [];
 const uiRepo = [];
 const uiRepoType = [];
 const statsExternal = [];
+const uiCapacitor = [];
+const recordLayerEdges = (sourceLayer, targetLayer, from, to) => {
+  if (sourceLayer === 'lib' && targetLayer === 'data') layerEdges.libToData.push({ from, to });
+  if (sourceLayer === 'lib' && targetLayer === 'domain') layerEdges.libToDomain.push({ from, to });
+  if (sourceLayer === 'domain' && targetLayer === 'lib') layerEdges.domainToLib.push({ from, to });
+  if (sourceLayer === 'i18n' && targetLayer === 'data') layerEdges.i18nToData.push({ from, to });
+  if (sourceLayer === 'hooks' && targetLayer === 'app') layerEdges.hooksToApp.push({ from, to });
+};
 for (const node of nodes.values()) {
   const sourceLayer = node.layer;
+  for (const pkg of node.external) {
+    if (['components', 'pages'].includes(sourceLayer) && pkg.startsWith('@capacitor/')) {
+      uiCapacitor.push({ from: node.rel, to: pkg });
+    }
+  }
   for (const target of node.value) {
     const tr = rel(target);
     const targetLayer = layerOf(tr);
@@ -155,6 +176,10 @@ for (const node of nodes.values()) {
     if (sourceLayer === 'domain' && targetLayer === 'hooks') violations.domainToHooks.push({ from: node.rel, to: tr });
     if (sourceLayer === 'domain' && targetLayer === 'data') violations.domainToData.push({ from: node.rel, to: tr });
     if (sourceLayer === 'domain' && targetLayer === 'i18n') violations.domainToI18n.push({ from: node.rel, to: tr });
+    recordLayerEdges(sourceLayer, targetLayer, node.rel, tr);
+    if (['components', 'pages'].includes(sourceLayer) && targetLayer === 'data') {
+      layerEdges.uiToData.push({ from: node.rel, to: tr });
+    }
   }
   for (const target of node.typeOnly) {
     const tr = rel(target);
@@ -162,6 +187,7 @@ for (const node of nodes.values()) {
     if (sourceLayer === 'domain' && targetLayer === 'hooks') violations.domainToHooks.push({ from: node.rel, to: tr });
     if (sourceLayer === 'domain' && targetLayer === 'data') violations.domainToData.push({ from: node.rel, to: tr });
     if (sourceLayer === 'domain' && targetLayer === 'i18n') violations.domainToI18n.push({ from: node.rel, to: tr });
+    recordLayerEdges(sourceLayer, targetLayer, node.rel, tr);
   }
   for (const target of node.internal) {
     const tr = rel(target);
@@ -204,6 +230,7 @@ const pendingWiring = unreachable.filter((f) => PENDING_WIRING.has(f.replace(/\\
 const dead = unreachable.filter((f) => !PENDING_WIRING.has(f.replace(/\\/g, '/')));
 
 const uniqSorted = (items) => [...new Set(items)].sort();
+const layerFiles = (key) => uniqSorted(layerEdges[key].map((v) => v.from));
 const sets = {
   dataToStoreValueFiles: uniqSorted(violations.dataToStoreValue.map((v) => v.from)),
   domainToHooksFiles: uniqSorted(violations.domainToHooks.map((v) => v.from)),
@@ -213,6 +240,13 @@ const sets = {
   uiRepoBypassFiles: uniqSorted(uiRepo.map((v) => v.from)),
   uiRepoTypeBypassFiles: uniqSorted(uiRepoType.map((v) => v.from)),
   statsExternalImporterFiles: uniqSorted(statsExternal.map((v) => v.from)),
+  libToDataFiles: layerFiles('libToData'),
+  libToDomainFiles: layerFiles('libToDomain'),
+  domainToLibFiles: layerFiles('domainToLib'),
+  i18nToDataFiles: layerFiles('i18nToData'),
+  hooksToAppFiles: layerFiles('hooksToApp'),
+  uiToDataFiles: layerFiles('uiToData'),
+  uiToCapacitorFiles: uniqSorted(uiCapacitor.map((v) => v.from)),
   deadFiles: dead,
 };
 
@@ -233,6 +267,13 @@ const metrics = {
   uiRepoTypeBypass: sets.uiRepoTypeBypassFiles.length,
   statsExternalImporters: sets.statsExternalImporterFiles.length,
   deadFiles: sets.deadFiles.length,
+  libToData: layerEdges.libToData.length,
+  libToDomain: layerEdges.libToDomain.length,
+  domainToLib: layerEdges.domainToLib.length,
+  i18nToData: layerEdges.i18nToData.length,
+  hooksToApp: layerEdges.hooksToApp.length,
+  uiToData: layerEdges.uiToData.length,
+  uiToCapacitor: uiCapacitor.length,
   fanOutOver10: [...nodes.values()].filter((n) => n.internal.length > 10).length,
   filesOver200: [...nodes.values()].filter((n) => fs.readFileSync(n.file, 'utf8').split(/\r?\n/).length > 200).length,
 };
@@ -268,6 +309,13 @@ const trackedMetrics = [
   'uiRepoBypass',
   'statsExternalImporters',
   'deadFiles',
+  'libToData',
+  'libToDomain',
+  'domainToLib',
+  'i18nToData',
+  'hooksToApp',
+  'uiToData',
+  'uiToCapacitor',
 ];
 if (metrics.cycles > 0) regressions.push(`cycles=${metrics.cycles} (debe ser 0)`);
 if (metrics.domainExternalFiles.length > 0) regressions.push(`domainExternal=${metrics.domainExternalFiles.length} (debe ser 0)`);
@@ -286,6 +334,8 @@ console.log(`  files=${metrics.files} lines=${metrics.lines} edges=${metrics.edg
 console.log(`  cycles=${metrics.cycles} domainExternal=${metrics.domainExternalFiles.length}`);
 console.log(`  data->store(value)=${metrics.dataToStoreValue} domain->hooks=${metrics.domainToHooks} domain->data=${metrics.domainToData} domain->i18n=${metrics.domainToI18n}`);
 console.log(`  ui->db=${metrics.uiDb} ui->repos=${metrics.uiRepoBypass} (type-only=${metrics.uiRepoTypeBypass}) statsExternal=${metrics.statsExternalImporters} dead=${metrics.deadFiles} pendingWiring=${pendingWiring.length} (esperan F148)`);
+console.log(`  lib->data=${metrics.libToData} lib->domain=${metrics.libToDomain} domain->lib=${metrics.domainToLib} i18n->data=${metrics.i18nToData} hooks->app=${metrics.hooksToApp}`);
+console.log(`  ui->data(value)=${metrics.uiToData} (${sets.uiToDataFiles.length} files) ui->capacitor=${metrics.uiToCapacitor} (${sets.uiToCapacitorFiles.length} files)`);
 console.log(`  fanOut>10=${metrics.fanOutOver10} files>200=${metrics.filesOver200}`);
 
 if (regressions.length) {

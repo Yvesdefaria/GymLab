@@ -9,7 +9,7 @@ import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclaimer'
 import { kgToLb, lbToKg } from '@/domain/calculators/converter'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type Mode = 'kg-lb' | 'lb-kg'
 

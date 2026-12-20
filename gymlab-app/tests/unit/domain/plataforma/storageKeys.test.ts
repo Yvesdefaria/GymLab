@@ -9,10 +9,10 @@ import {
   STORAGE_KEYS,
   STORAGE_KEY_POLICY,
   type StorageKey,
-} from '@/domain/storageKeys'
+} from '@/contracts/storage'
 
 const SRC = join(process.cwd(), 'src')
-const STORAGE_KEYS_FILE = 'domain/storageKeys.ts'
+const STORAGE_KEYS_FILE = 'contracts/storage.ts'
 
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {

@@ -1,6 +1,6 @@
 // Guías EN para medir zonas con cinta y pliegues cutáneos (los labels ya viven en i18n).
 // El seed guarda las guías en español; este overlay se aplica en render cuando el idioma es EN.
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const BODY_ZONE_GUIDES_EN: Record<string, string> = {
   cuello:

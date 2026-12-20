@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ProgressPhotoEntry } from '@/domain/types'
 
 const ANGLES = ['frontUri', 'sideUri', 'backUri'] as const

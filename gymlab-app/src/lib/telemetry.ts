@@ -1,4 +1,4 @@
-// Telemetría pseudónima de uso (Sentry + PostHog). El gating vive en domain/telemetry:
+// Telemetría pseudónima de uso (Sentry + PostHog). El gating vive en contracts/telemetry:
 // sin build de producción + claves + consentimiento, estas funciones son no-op y no
 // cargan ningún SDK (imports dinámicos solo dentro del guard, para no romper el tree-shake).
 import {
@@ -6,8 +6,7 @@ import {
   POSTHOG_INIT_OPTIONS,
   scrubTelemetryProperties,
   type TelemetryKeys,
-} from '@/domain/telemetry'
-import { syncNativeTelemetryConsent } from '@/data/appSettings'
+} from '@/contracts/telemetry'
 import type { BeforeSendFn, CaptureResult, PostHog, PostHogConfig } from 'posthog-js'
 
 export const TELEMETRY_KEYS: TelemetryKeys = {
@@ -41,6 +40,15 @@ const pendingEvents: Array<{ event: string; props: Record<string, unknown> }> = 
 let posthogClient: PostHog | null = null
 let sentryLoaded = false
 
+// Puerto de consentimiento nativo (Fase 160 T8, 07c §7): data/appSettings lo registra
+// desde app/telemetryPort al arrancar; lib/ no importa data. Sin registro es no-op.
+export type TelemetryConsentPort = (enabled: boolean) => void | Promise<void>
+let telemetryConsentPort: TelemetryConsentPort = () => {}
+
+export const setTelemetryConsentPort = (port: TelemetryConsentPort): void => {
+  telemetryConsentPort = port
+}
+
 const gate = (consent: boolean) =>
   describeTelemetryState({
     prod: import.meta.env.PROD,
@@ -48,7 +56,7 @@ const gate = (consent: boolean) =>
     consent,
   }) === 'on'
 
-// El redactor vive en domain/telemetry (puro y testeable): descarta claves con
+// El redactor vive en contracts/telemetry (puro y testeable): descarta claves con
 // contenido de usuario y recorta la query de las URLs antes de enviar.
 export const beforeSend: BeforeSendFn = (result) => {
   if (!result) return result
@@ -146,7 +154,7 @@ export const reportError = async (error: unknown, context?: Record<string, unkno
 export const applyTelemetryConsent = async (consent: boolean): Promise<void> => {
   // F128: el contenedor nativo replica el mismo gate (producción + claves +
   // consentimiento); el flag persistido es la fuente de verdad para el init nativo.
-  await syncNativeTelemetryConsent(gate(consent))
+  await telemetryConsentPort(gate(consent))
   if (consent) {
     await initTelemetry(true)
     if (posthogClient) posthogClient.opt_in_capturing()

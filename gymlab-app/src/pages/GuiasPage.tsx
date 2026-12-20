@@ -13,7 +13,7 @@ import { urlEnum, useUrlState } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { GUIDE_CATEGORY_ORDER, splitGuides } from '@/domain/guideIndex'
 import { localizeGuide, localizeGuideCategory } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { GuideCategory } from '@/domain/types'
 
 // Categoría en la URL (F134/T3): sobrevive a abrir una guía y volver.

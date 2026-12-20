@@ -24,7 +24,7 @@ import { buildVolumeByWorkout, volumeOf } from '@/domain/volume'
 import { isCardioCategory } from '@/domain/exerciseCategory'
 import { haptics } from '@/lib/haptics'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type WorkoutDetailProps = {
   workoutId: number

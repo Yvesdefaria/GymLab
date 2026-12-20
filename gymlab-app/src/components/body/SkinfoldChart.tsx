@@ -16,7 +16,7 @@ import { axisTick } from '@/components/charts/chartStyle'
 import { calcJacksonPollock } from '@/domain/calculators/bodyComposition'
 import { inRange } from '@/domain/dates'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { SkinfoldEntry } from '@/domain/types'
 
 

@@ -15,7 +15,7 @@ import {
   type RoutineDraftDay,
 } from '@/domain/routines'
 import { localizeExercise, localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { useRoutineSlugs } from '@/hooks/useRoutines'
 import {
   routineDraftScopeFor,

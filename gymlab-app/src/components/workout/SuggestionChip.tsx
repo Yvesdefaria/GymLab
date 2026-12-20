@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TrendingUp, TrendingDown, Clock, AlertTriangle, Flame, X } from 'lucide-react'
 import type { SessionSuggestion, SuggestionAction } from '@/domain/sessionSuggestions'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatNumber } from '@/lib/intl'
 
 type SuggestionChipProps = {

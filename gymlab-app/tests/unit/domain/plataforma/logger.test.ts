@@ -1,7 +1,7 @@
 // Propósito: La política del logger decide salida por nivel/estado y formatea la categoría para consola.
 // Cubre: F110
 import { describe, expect, it } from 'vitest'
-import { LOG_FLAG_KEY, formatCategory, parseFlagState, shouldLog } from '@/domain/logger'
+import { LOG_FLAG_KEY, formatCategory, parseFlagState, shouldLog } from '@/contracts/logger'
 
 describe('parseFlagState', () => {
   it("'1' → on, '0' → off, cualquier otra cosa → auto", () => {

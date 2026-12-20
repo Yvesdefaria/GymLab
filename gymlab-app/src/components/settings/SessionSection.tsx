@@ -4,7 +4,7 @@
 import { useTranslation } from 'react-i18next'
 import { useSettings } from '@/hooks/useSettings'
 import type { PreloadWeightMode } from '@/domain/settings'
-import type { TimeFormat } from '@/lib/duration'
+import type { TimeFormat } from '@/contracts/time'
 import {
   SectionLabel,
   Toggle,

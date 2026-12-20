@@ -9,7 +9,7 @@
 import Dexie from 'dexie'
 import { ANON_DB_NAME } from '@/domain/accountDb'
 import { CARRIED_DEVICE_META_KEYS } from '@/domain/metaKeys'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 
 type MetaRow = { key: string; value: string }
 type MarkerStorage = Pick<Storage, 'getItem' | 'setItem'>

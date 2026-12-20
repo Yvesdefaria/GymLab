@@ -11,7 +11,7 @@ import { usePapers } from '@/hooks/usePapers'
 import { urlEnum, useUrlState } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import { localizePaper, localizePaperTopic } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 // Temas disponibles para el filtro por chips.
 const TOPICS = ['hipertrofia', 'nutricion', 'entrenamiento', 'recuperacion'] as const

@@ -24,10 +24,10 @@ import type { RoutinePlan } from '@/domain/routineResolution'
 import { uniqueSlug } from '@/domain/routines'
 import { LEVELS, OBJECTIVES } from '@/domain/catalog'
 import { localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
+import type { AppLanguage } from '@/contracts/language'
 import {
   ONBOARDING_ANSWERS_META_KEY,
   plannerPrefillFromAnswers,
-  type AppLanguage,
   type OnboardingAnswers,
 } from '@/domain/onboarding'
 import type { Level, Objective } from '@/domain/types'

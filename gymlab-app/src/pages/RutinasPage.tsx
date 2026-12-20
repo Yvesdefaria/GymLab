@@ -27,7 +27,7 @@ import { isSafeRoutineCover } from '@/domain/safeAssetUrl'
 import { programWeekNumber, routineMatchesFilters } from '@/domain/routines'
 import { toLocalDateStr } from '@/domain/dates'
 import { localizeObjective, localizeRoutine } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Objective } from '@/domain/types'
 
 const EMPTY_OBJECTIVE_COUNTS: Record<Objective, number> = {

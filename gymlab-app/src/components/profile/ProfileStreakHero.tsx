@@ -7,7 +7,7 @@ import { parseLocalDate, toLocalDateStr } from '@/domain/dates'
 import { countActiveDays, streakBadge } from '@/domain/profile'
 import { buildThirtyDayGrid } from '@/domain/streak'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { StreakResult, Workout } from '@/domain/types'
 
 type HeroWorkout = Pick<Workout, 'localDate' | 'startedAt' | 'finishedAt'>

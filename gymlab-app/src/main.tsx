@@ -7,7 +7,7 @@ import { AppErrorBoundary } from './components/layout/AppErrorBoundary'
 import { logger } from './lib/logger'
 import { registerServiceWorker } from './lib/serviceWorker'
 import { initSuppressLinkLongPress } from './lib/suppressLinkLongPress'
-import { STORAGE_KEYS } from './domain/storageKeys'
+import { STORAGE_KEYS } from './contracts/storage'
 
 // El service worker (PWA) puede quedar sirviendo un index.html VIEJO que apunta a chunks
 // lazy ya rehasheados en el build nuevo: el `import()` dinámico da 404 y, sin manejarlo,

@@ -1,7 +1,8 @@
-// Propósito: El reset de los stores en memoria vive en app/resetStores (composition root), no en data/factoryReset.
+// Propósito: El reset de los stores en memoria vive en store/resetStores, no en data/factoryReset ni en app.
 // Cubre: F144.4
-// F144.4 — el reset de los stores en memoria vive en app/resetStores (composition
-// root), no en data/factoryReset. Caracteriza el orden y el best-effort por store.
+// F144.4 — el reset de los stores en memoria vive en store/resetStores (Fase 160 T8,
+// 07c §7: hooks no importan app), no en data/factoryReset. Caracteriza el orden y el
+// best-effort por store.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const spies = vi.hoisted(() => ({
@@ -40,7 +41,7 @@ vi.mock('@/store/plannerStore', () => ({
   },
 }))
 
-import { resetAllStores } from '@/app/resetStores'
+import { resetAllStores } from '@/store/resetStores'
 
 const allSpies = [
   spies.activeReset,

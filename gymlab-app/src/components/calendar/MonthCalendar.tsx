@@ -10,7 +10,7 @@ import { toLocalDateStr } from '@/domain/dates'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { useSettings } from '@/hooks/useSettings'
 import { formatDate, weekdayLetters } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ActiveProgram } from '@/domain/types'
 
 export interface MonthCalendarProps {

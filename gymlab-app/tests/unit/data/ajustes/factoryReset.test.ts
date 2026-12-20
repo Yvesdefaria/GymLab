@@ -3,7 +3,7 @@
 // Reset de fábrica (F112, 112.1): orden congelado (D4), las 30 tablas reales del
 // schema, claves exactas de storage y comportamiento ante fallos. Deps dobles;
 // del `db` real solo se lee `db.tables` (no requiere IndexedDB).
-// El reset de los stores en memoria vive en app/resetStores (F144.4) y se prueba ahí.
+// El reset de los stores en memoria vive en store/resetStores (F144.4) y se prueba ahí.
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -51,7 +51,7 @@ const {
 // Fase 160 T6: dueños de cada clave de storage. Cada uno exporta su constante (derivada de
 // STORAGE_KEYS); el reset se compara contra estas constantes y no contra literales copiados
 // acá, así renombrar la clave del dueño sin actualizar el registro/reset hace fallar el test.
-const { STORAGE_KEYS, STORAGE_KEY_POLICY } = await import('@/domain/storageKeys')
+const { STORAGE_KEYS, STORAGE_KEY_POLICY } = await import('@/contracts/storage')
 const { ACTIVE_WORKOUT_STORAGE_KEY } = await import('@/store/activeWorkout/persistence')
 const { GOALS_STORAGE_KEY } = await import('@/store/goalStore')
 const { EQUIPMENT_STORAGE_KEY } = await import('@/store/equipmentStore')
@@ -62,7 +62,7 @@ const { RECENT_CALCULATORS_STORAGE_KEY } = await import('@/components/calculator
 const { PENDING_PHOTO_ANGLE_STORAGE_KEY } = await import('@/lib/photoCapture')
 const { ACTIVE_ACCOUNT_STORAGE_KEY } = await import('@/data/activeAccount')
 const { SESSION_CLOCK_HIGHEST_KEY } = await import('@/data/sessionClock')
-const { LOG_FLAG_KEY } = await import('@/domain/logger')
+const { LOG_FLAG_KEY } = await import('@/contracts/logger')
 const { CARRIED_MARKER_PREFIX } = await import('@/data/deviceMetaCarry')
 
 type StorageKey = keyof typeof STORAGE_KEYS
@@ -82,7 +82,7 @@ const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: stri
   { key: 'preloadReload', value: STORAGE_KEYS.preloadReload, owner: 'main.tsx' },
   { key: 'activeAccountId', value: ACTIVE_ACCOUNT_STORAGE_KEY, owner: 'data/activeAccount.ts' },
   { key: 'sessionClockHighest', value: SESSION_CLOCK_HIGHEST_KEY, owner: 'data/sessionClock.ts' },
-  { key: 'debug', value: LOG_FLAG_KEY, owner: 'domain/logger.ts' },
+  { key: 'debug', value: LOG_FLAG_KEY, owner: 'contracts/logger.ts' },
   { key: 'deviceMetaCarriedPrefix', value: CARRIED_MARKER_PREFIX, owner: 'data/deviceMetaCarry.ts' },
 ]
 

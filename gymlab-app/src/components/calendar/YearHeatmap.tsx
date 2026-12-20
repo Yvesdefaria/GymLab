@@ -2,7 +2,7 @@
 // Presentacional: recibe el grid ya calculado por el dominio y solo pinta/selecciona.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { HeatmapDay, HeatmapLevel, YearHeatmap as YearHeatmapData } from '@/domain/calendar'
 import { formatDate } from '@/lib/intl'
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { usePagedList } from '@/hooks/usePagedList'
 import { countPhotoAngles } from '@/domain/bodyProgress'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ProgressPhotoEntry } from '@/domain/types'
 
 const PAGE_SIZE = 10

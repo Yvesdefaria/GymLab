@@ -11,7 +11,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { weightDeltaBetween } from '@/domain/bodyProgress'
 import { diffLocalDays, toLocalDateStr } from '@/domain/dates'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { BodyWeightEntry, ProgressPhotoEntry } from '@/domain/types'
 
 const ANGLES = ['frontUri', 'sideUri', 'backUri'] as const

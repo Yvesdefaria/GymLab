@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { buildWeeklyVolumeSeries } from '@/domain/weeklyVolume'
 import type { VolumeByWorkout } from '@/domain/volume'
 import { formatDayShort, formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { WeeklySummary } from '@/domain/weeklySummary'
 import type { Workout } from '@/domain/types'
 

@@ -11,7 +11,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 
 // Cada entrada enlaza a su ruta bajo /calculadoras; las etiquetas se resuelven con t()
 // dentro de la página (claves de i18n fuertes de EsSchema gracias al `as const`).

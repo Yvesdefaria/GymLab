@@ -1,5 +1,6 @@
 // Reset de los stores en memoria durante el factory reset (F144.4).
-// Vive en app (composition root) para que data/factoryReset no dependa de store.
+// Vive en store (Fase 160 T8, 07c §7) para que hooks no importen app y data/factoryReset
+// siga sin depender de store (recibe resetStores inyectado).
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useEquipmentStore } from '@/store/equipmentStore'
 import { useGoalStore } from '@/store/goalStore'

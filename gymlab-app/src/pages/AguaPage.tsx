@@ -9,7 +9,7 @@ import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclaimer'
 import { calcDailyWater, calcVasosAgua } from '@/domain/calculators/water'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const AguaPage = () => {
   const { t, i18n } = useTranslation()

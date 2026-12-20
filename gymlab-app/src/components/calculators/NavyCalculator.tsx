@@ -7,7 +7,7 @@ import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
 import { calcNavy, type NavyClass, type Sex, type NavyResult } from '@/domain/calculators/navy'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const NavyCalculator = () => {
   const { t, i18n } = useTranslation()

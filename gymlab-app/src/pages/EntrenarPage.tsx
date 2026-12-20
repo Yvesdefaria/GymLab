@@ -56,7 +56,7 @@ import { usePRs } from "@/hooks/usePRs";
 import { buildWeeklySummary } from "@/domain/weeklySummary";
 import { deriveLevel, computeChallengeStats } from "@/domain/challenges";
 import { formatDate } from "@/lib/intl";
-import type { AppLanguage } from "@/domain/onboarding";
+import type { AppLanguage } from "@/contracts/language";
 
 // Fallback estable para los grupos del día: evita que el memo se invalide por un
 // array nuevo en cada render cuando no hay rutina o el día no está en el selector.

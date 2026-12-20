@@ -10,7 +10,7 @@ import { formatDate } from '@/lib/intl'
 import { toLocalDateStr } from '@/domain/dates'
 import type { BodyWeightEntry } from '@/domain/types'
 import type { Units } from '@/domain/settings'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 const PAGE_SIZE = 10
 

@@ -31,7 +31,7 @@ import {
 } from '@/domain/trainingStats'
 import { buildE1rmSeries } from '@/domain/e1rm'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type {
   Exercise,
   MuscleGroup,

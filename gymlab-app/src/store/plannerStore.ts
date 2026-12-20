@@ -7,7 +7,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDebouncedPersistStorage } from '@/lib/debouncedPersistStorage'
 import { DEFAULT_SESSION_DURATION_MIN } from '@/domain/routineResolution'
-import { PLANNER_STORAGE_KEY } from '@/domain/storageKeys'
+import { PLANNER_STORAGE_KEY } from '@/contracts/storage'
 import type { Level, Objective } from '@/domain/types'
 
 // La clave vive en domain para que factoryReset no importe el store (F144.4).

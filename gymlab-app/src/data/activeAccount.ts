@@ -2,7 +2,7 @@
 // Solo guarda el id de usuario (nunca tokens ni credenciales). Cambiar de cuenta escribe
 // el nuevo id y recarga la app: la base nunca se cambia en caliente.
 import { isValidAccountId } from '@/domain/accountDb'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 
 export const ACTIVE_ACCOUNT_STORAGE_KEY = STORAGE_KEYS.activeAccountId
 

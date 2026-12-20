@@ -2,7 +2,7 @@
 // en español; estos helpers devuelven la versión EN cuando el idioma es 'en'.
 // Los datos no se modifican: se copia con los campos traducidos.
 import type { Exercise, Guide, Paper, Routine, RoutineDay } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { EXERCISE_NAMES_EN } from './exerciseNamesEn'
 import { INSTRUCTION_TEMPLATES_EN } from './instructionTemplatesEn'
 import { CURATED_EXERCISES_EN } from './curatedExercisesEn'

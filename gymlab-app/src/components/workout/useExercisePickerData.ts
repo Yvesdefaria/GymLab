@@ -16,7 +16,7 @@ import {
   letterOffsetsFromRows,
   sortAndGroupExercises,
 } from '@/domain/exerciseIndex'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
 import { localizeExercise } from '@/i18n/catalog'
 

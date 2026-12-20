@@ -1,6 +1,6 @@
 // Traducciones EN del catálogo de rutinas y de los nombres de día.
-import { seedRoutines } from '@/data/seed/routines/routines'
-import { seedRoutineDays } from '@/data/seed/routines/days'
+import { seedRoutines } from '@/content/routines'
+import { seedRoutineDays } from '@/content/routineDays'
 
 // Mapas de origen para localizar clones: basedOnId/basedOnDayId apuntan al seed.
 export const SEED_ROUTINE_BY_ID = new Map(seedRoutines.map((r) => [r.id, r]))

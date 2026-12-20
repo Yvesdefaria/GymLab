@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { LEVELS, OBJECTIVES } from '@/domain/catalog'
 import type { Level, Objective } from '@/domain/types'
 import { localizeLevel, localizeObjective } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 interface RoutineInfoFormProps {
   title: string

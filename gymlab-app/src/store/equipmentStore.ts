@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { EQUIPMENT_OPTIONS } from '@/domain/catalog'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 import type { Equipment } from '@/domain/types'
 
 export const EQUIPMENT_STORAGE_KEY = STORAGE_KEYS.equipment

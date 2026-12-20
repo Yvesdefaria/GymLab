@@ -10,7 +10,7 @@ import { localizeRoutine } from '@/i18n/catalog'
 import { compareSessions } from '@/domain/sessionComparison'
 import { ComparisonMetricTable } from './ComparisonMetricTable'
 import { MuscleGroupBars } from './MuscleGroupBars'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Units } from '@/domain/settings'
 import type { Exercise, PRRecord, Workout } from '@/domain/types'
 

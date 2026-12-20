@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, Plus, Target } from 'lucide-react'
 import { StepSheet } from './StepSheet'
 import { Button } from '../ui/Button'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatStepNumber } from '@/lib/intl'
 
 type StepOptionsSheetProps = {

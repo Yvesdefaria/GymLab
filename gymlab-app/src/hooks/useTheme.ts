@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { metaRepo } from '@/data/repositories'
 import { META_KEYS } from '@/domain/metaKeys'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 
 export type Theme = 'night' | 'day'
 

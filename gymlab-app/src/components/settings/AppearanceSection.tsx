@@ -5,7 +5,7 @@ import { Moon, Sun } from 'lucide-react'
 import { useTheme, PALETTES } from '@/hooks/useTheme'
 import { useSettings } from '@/hooks/useSettings'
 import { applyLanguage } from '@/i18n'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Units } from '@/domain/settings'
 import {
   SectionLabel,

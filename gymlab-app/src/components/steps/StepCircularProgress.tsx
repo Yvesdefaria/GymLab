@@ -1,7 +1,7 @@
 // Anillo de progreso circular del contador de pasos (dirección C): trazo fino
 // dorado, número en blanco y meta en muted. Es el único anillo de la página.
 import { useTranslation } from 'react-i18next'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { clampPercent } from '@/domain/numberGuard'
 import { formatStepNumber } from '@/lib/intl'
 

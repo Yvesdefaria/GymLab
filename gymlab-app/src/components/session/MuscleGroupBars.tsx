@@ -5,7 +5,7 @@ import { applyUnits, formatUnits } from '@/domain/settings'
 import { formatVolume } from '@/domain/volume'
 import { localizeMuscleGroup } from '@/i18n/catalog'
 import type { Units } from '@/domain/settings'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { MuscleGroup } from '@/domain/types'
 
 interface GroupVolume {

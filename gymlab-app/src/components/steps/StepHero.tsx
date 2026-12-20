@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { StepCircularProgress } from './StepCircularProgress'
 import { estimateWalkingMinutes } from '@/domain/stepAnalytics'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatDurationMinutes, formatStepNumber } from '@/lib/intl'
 
 type StepHeroProps = {

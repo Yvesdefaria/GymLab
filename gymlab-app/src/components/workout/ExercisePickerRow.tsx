@@ -4,7 +4,7 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Star } from 'lucide-react'
 import { MuscleGroupIcon } from '@/components/exercises/MuscleGroupIcon'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
 import { localizeCategory, localizeEquipmentList, localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Chip } from '@/components/ui/Chip'
 import { HScroll } from '@/components/ui/HScroll'
 import { OBJECTIVES } from '@/domain/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Objective } from '@/domain/types'
 import { localizeObjective } from '@/i18n/catalog'
 

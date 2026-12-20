@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { localizeMuscleGroup } from '@/i18n/catalog/en'
 import { FATIGUE_LABEL_KEYS } from './fatigueLabels'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Exercise, FatigueLevel, MuscleGroup } from '@/domain/types'
 
 type Props = {

@@ -1,12 +1,7 @@
 // Helpers puros de duración (segundos ↔ texto) compartidos por la sesión y el detalle read-only.
 // F96 D1: un único formateador con modos para todos los timers; el modo por
 // defecto (`clock`) conserva intacta la salida que ya consumen el resto de vistas.
-
-// Modo de salida de `formatDuration`:
-// - 'clock'   → "m:ss" / "h:mm:ss" (histórico; sin rellenar el campo de minutos)
-// - 'mm:ss'   → "mm:ss", acumulando las horas en minutos ("60:00")
-// - 'seconds' → total de segundos como número plano ("65")
-export type TimeFormat = 'clock' | 'mm:ss' | 'seconds'
+import type { TimeFormat } from '@/contracts/time'
 
 // Formatea segundos al modo indicado.
 export const formatDuration = (seconds: number, format: TimeFormat = 'clock'): string => {

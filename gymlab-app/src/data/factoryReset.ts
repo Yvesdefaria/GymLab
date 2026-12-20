@@ -7,7 +7,7 @@ import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
 import {
   RESET_LOCAL_STORAGE_KEYS,
   RESET_SESSION_STORAGE_KEYS,
-} from '@/domain/storageKeys'
+} from '@/contracts/storage'
 import { clearLiveStepsData } from './liveStepsBridge'
 import { getLocalNotificationsBackend } from './localNotificationsBackend'
 import { deleteAllSnapshots } from './migrationSnapshot'
@@ -19,7 +19,7 @@ export const RESET_NOTIFICATION_IDS: readonly number[] = [
 ]
 
 // Claves que sobreviven a IndexedDB y no deben sobrevivir al reset (spec §4.3.4):
-// derivadas de STORAGE_KEY_POLICY en domain/storageKeys (Fase 160 T6). Se re-exportan
+// derivadas de STORAGE_KEY_POLICY en contracts/storage (Fase 160 T6/T8). Se re-exportan
 // desde acá para conservar el contrato con los consumidores y tests del reset.
 export { RESET_LOCAL_STORAGE_KEYS, RESET_SESSION_STORAGE_KEYS }
 
@@ -42,7 +42,7 @@ export interface FactoryResetDeps {
 }
 
 // El reset de stores es orquestación de UI: lo inyecta el composition root
-// (app/resetStores) para que data no dependa de store (F144.4).
+// (store/resetStores) para que data no dependa de store (F144.4).
 export type FactoryResetDataDeps = Omit<FactoryResetDeps, 'resetStores'>
 
 // Best-effort por paso (112.followups-3): con la DB ya wipeada, un paso que lanza

@@ -28,7 +28,7 @@ import { RoutineFollowCard } from '@/components/routines/RoutineFollowCard'
 import { RepeatLastButton } from '@/components/routines/RepeatLastButton'
 import { estimateWorkoutMinutes } from '@/domain/calendar'
 import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 // Día seleccionado en la URL (F134/T3): sobrevive a abrir un ejercicio y volver.
 const ROUTINE_DETAIL_URL = { day: urlNumber('dia', 0) }

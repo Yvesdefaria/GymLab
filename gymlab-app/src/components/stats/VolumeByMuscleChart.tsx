@@ -15,7 +15,7 @@ import { CHART_HEIGHTS, Y_AXIS_WIDTH } from '@/domain/chartTokens'
 import { formatVolume } from '@/domain/volume'
 import { localizeMuscleGroup } from '@/i18n/catalog'
 import type { MuscleVolume } from '@/domain/trainingStats'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type Props = {
   data: MuscleVolume[]

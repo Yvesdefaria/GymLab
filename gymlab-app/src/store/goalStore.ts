@@ -1,7 +1,7 @@
 // Store de objetivos de e1rm por ejercicio (estado efímero, persiste en localStorage).
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 
 export const GOALS_STORAGE_KEY = STORAGE_KEYS.goals
 

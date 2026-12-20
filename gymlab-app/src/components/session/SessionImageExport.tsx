@@ -24,7 +24,7 @@ import {
 import { isAbortError, pickShareTarget, shareCanvasNative, shareCanvasWeb } from '@/lib/shareImage'
 import { savePhotosToGallery } from '@/lib/saveToGallery'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { renderSessionCanvas, volumeText } from './sessionTemplates'
 import { drawPhotoHero } from './sessionPhotoTemplate'
 

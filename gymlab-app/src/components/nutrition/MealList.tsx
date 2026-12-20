@@ -3,7 +3,7 @@
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { MealEntry } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatNumber } from '@/lib/intl'
 
 const macroText = (grams: number, protein: number, carbs: number, fat: number, lang: AppLanguage) =>

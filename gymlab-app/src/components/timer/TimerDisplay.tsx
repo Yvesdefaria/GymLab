@@ -1,7 +1,8 @@
 // Valor numérico compartido por los temporizadores (F96, D1). Un solo
 // formateador (`lib/duration.ts`) sirve a descanso, ronda y calentamiento;
 // el modo sale del ajuste `timerFormat`.
-import { formatDuration, type TimeFormat } from '@/lib/duration'
+import type { TimeFormat } from '@/contracts/time'
+import { formatDuration } from '@/lib/duration'
 
 interface TimerDisplayProps {
   seconds: number

@@ -5,7 +5,7 @@ import { Dumbbell, Play } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { ProgressRing } from '@/components/ui/ProgressRing'
 import { localizeRoutineDay } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ActiveProgram, RoutineDay } from '@/domain/types'
 
 interface HeroCardProps {

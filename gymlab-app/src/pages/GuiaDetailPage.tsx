@@ -8,7 +8,7 @@ import { BackLink } from '@/components/ui/BackLink'
 import { useGuideBySlug } from '@/hooks/useGuides'
 import { localizeGuide, localizeGuideCategory } from '@/i18n/catalog'
 import { staggerFade } from '@/lib/animations'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const GuiaDetailPage = () => {
   const { t, i18n } = useTranslation()

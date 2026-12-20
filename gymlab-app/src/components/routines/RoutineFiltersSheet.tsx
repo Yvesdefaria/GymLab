@@ -5,7 +5,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { FilterChips } from '@/components/ui/FilterChips'
 import { LEVELS } from '@/domain/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Level, Objective } from '@/domain/types'
 import { localizeLevel } from '@/i18n/catalog'
 

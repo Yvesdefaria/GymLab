@@ -13,7 +13,7 @@ import { axisTick } from '@/components/charts/chartStyle'
 import { applyUnits, formatUnits, formatWeight } from '@/domain/settings'
 import { formatDate } from '@/lib/intl'
 import { sortByDate } from '@/domain/benchmark'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { BenchmarkResult } from '@/domain/types'
 import type { BenchmarkExercise } from '@/domain/benchmark'
 

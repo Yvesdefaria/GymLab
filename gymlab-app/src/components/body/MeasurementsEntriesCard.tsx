@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { BODY_ZONES } from '@/domain/bodyMeasurements'
 import { formatDate } from '@/lib/intl'
 import type { BodyMeasurementEntry } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 // Formatea la variación vs. registro anterior: +x, -x o ±0.0 según signo.
 const formatDelta = (d: number) => (d > 0 ? `+${d.toFixed(1)}` : d < 0 ? d.toFixed(1) : '±0.0')

@@ -7,7 +7,7 @@ import {
   shouldLog,
   type LogFlagState,
   type LogLevel,
-} from '@/domain/logger'
+} from '@/contracts/logger'
 
 export type LogData = unknown | (() => unknown)
 export type LogFn = (category: string, message: string, data?: LogData) => void

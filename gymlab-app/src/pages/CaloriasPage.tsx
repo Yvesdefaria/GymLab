@@ -11,7 +11,7 @@ import { useBodyProfile } from '@/hooks/useBodyProfile'
 import { calcTDEERange, type Sexo, type NivelActividad } from '@/domain/calculators/tdee'
 import { calcMacros, type MacroObjetivo } from '@/domain/calculators/macros'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 const ACTIVITY_LEVELS: NivelActividad[] = ['sedentario', 'ligero', 'moderado', 'intenso', 'muy_intenso']
 const GOALS: MacroObjetivo[] = ['volumen', 'mantenimiento', 'definicion']

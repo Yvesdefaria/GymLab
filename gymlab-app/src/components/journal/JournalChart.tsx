@@ -10,7 +10,7 @@ import { useDataColors } from '@/hooks/useDataColors'
 import { useChartHeight } from '@/components/charts/ChartSizing'
 import { axisTick } from '@/components/charts/chartStyle'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { SessionJournalEntry, Workout } from '@/domain/types'
 
 type Props = {

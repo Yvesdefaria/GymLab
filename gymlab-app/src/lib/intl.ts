@@ -1,5 +1,5 @@
 // Formateo localizado de fechas, números y volumen con Intl según el idioma.
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 const localeFor = (lang: AppLanguage): string => (lang === 'en' ? 'en-GB' : 'es-ES')
 

@@ -18,7 +18,7 @@ import { useWorkoutVolumes } from '@/hooks/useWorkoutVolumes'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { localizeRoutine } from '@/i18n/catalog'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 // Calcula las fechas y el volumen local (una vez, vía useMemo) y los pasa al calendario.
 export const CalendarioPage = () => {

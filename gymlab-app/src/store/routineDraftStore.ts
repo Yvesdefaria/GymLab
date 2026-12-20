@@ -5,7 +5,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDebouncedPersistStorage } from '@/lib/debouncedPersistStorage'
-import { ROUTINE_DRAFT_STORAGE_KEY } from '@/domain/storageKeys'
+import { ROUTINE_DRAFT_STORAGE_KEY } from '@/contracts/storage'
 import type { RoutineDraftDay } from '@/domain/routines'
 import type { Level, Objective } from '@/domain/types'
 

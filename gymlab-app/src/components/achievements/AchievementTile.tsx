@@ -7,7 +7,7 @@ import { AchievementMedal } from './AchievementMedal'
 import type { Achievement } from '@/domain/achievements'
 import type { CycleProgress } from '@/domain/achievementClaims'
 import type { AchievementProgress } from '@/domain/achievementProgress'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatNumber } from '@/lib/intl'
 
 interface AchievementTileProps {

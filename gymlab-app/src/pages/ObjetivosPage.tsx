@@ -23,7 +23,7 @@ import {
 } from '@/domain/goalProjection'
 import { applyUnits, parseWeightToKg } from '@/domain/settings'
 import { localizeExercise } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 interface Draft {
   mode: 'create' | 'edit'

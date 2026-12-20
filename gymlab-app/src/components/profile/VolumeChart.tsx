@@ -12,7 +12,7 @@ import { formatVolume } from '@/domain/volume'
 import { buildWeeklyVolumeSeries } from '@/domain/trainingStats'
 import type { VolumeByWorkout } from '@/domain/volume'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Workout } from '@/domain/types'
 
 type VolumeChartProps = {

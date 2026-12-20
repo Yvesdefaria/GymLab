@@ -6,7 +6,7 @@ import { ChevronRight, X } from 'lucide-react'
 import { useRoutineDays, useRoutines } from '@/hooks/useRoutines'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 interface RoutineDestinationSheetProps {
   exerciseName: string

@@ -31,7 +31,7 @@ import { alphabetRowKeyAt, shouldShowStickyIndex, sortAndGroupExercises } from '
 import type { ExerciseSection } from '@/domain/exerciseIndex'
 import { prefersReducedMotion } from '@/lib/animations'
 import type { Exercise } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 const ROW_HEIGHT = 64
 const HEADER_HEIGHT = 44

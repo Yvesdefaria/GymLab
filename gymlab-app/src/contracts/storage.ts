@@ -1,5 +1,6 @@
 // Claves de persistencia compartidas por stores, dueños y el reset de fábrica (F144.4).
-// Viven en domain para que data no importe stores solo para conocer las claves.
+// Viven en contracts (Fase 160 T8, 07c §7) para que domain, lib, data, stores y UI
+// conozcan las claves sin depender entre capas.
 //
 // Fase 160 T6 (S6, 07a §2 D4): registro único de las claves de localStorage/sessionStorage
 // con su política de reset. El reset de fábrica deriva sus listas de acá y ningún dueño

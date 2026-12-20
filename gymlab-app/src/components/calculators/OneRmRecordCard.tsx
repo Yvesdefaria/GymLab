@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Trophy, TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { compareOneRepMax } from '@/domain/calculators/oneRepMax'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { PRRecord } from '@/domain/types'
 
 export const OneRmRecordCard = ({

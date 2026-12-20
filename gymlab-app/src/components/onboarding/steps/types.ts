@@ -1,5 +1,6 @@
 // Estado compartido del wizard de onboarding (F144.8).
-import type { AppLanguage, MaterialBucket } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
+import type { MaterialBucket } from '@/domain/onboarding'
 import type { Level, Objective, Sex } from '@/domain/types'
 
 export interface OnboardingState {

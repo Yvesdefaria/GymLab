@@ -9,7 +9,7 @@ import { AchievementMedal } from './AchievementMedal'
 import { ACHIEVEMENT_TIERS, type Achievement } from '@/domain/achievements'
 import { REPEAT_POLICIES, type CycleProgress } from '@/domain/achievementClaims'
 import type { AchievementProgress } from '@/domain/achievementProgress'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatNumber } from '@/lib/intl'
 
 interface AchievementDetailSheetProps {

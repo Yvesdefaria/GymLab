@@ -9,7 +9,7 @@ import { AvatarPicker } from '@/components/profile/AvatarPicker'
 import { parseLocalDate } from '@/domain/dates'
 import { formatDate } from '@/lib/intl'
 import { isSafeAvatarUri } from '@/lib/avatar'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type ProfileUserCardProps = {
   workoutsCount: number

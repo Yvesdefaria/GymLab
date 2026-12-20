@@ -1,7 +1,7 @@
 // «Último registro» de grasa corporal: % recalculado, fecha y cantidad de pliegues.
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { SkinfoldEntry } from '@/domain/types'
 
 interface LastSkinfoldCardProps {

@@ -23,7 +23,7 @@ import { BODY_SEX_KEY } from '@/domain/profileMeta'
 import { SKINFOLD_SITES } from '@/domain/bodyMeasurements'
 import { localizeBodyGuide } from '@/i18n/catalog/bodyGuidesEn'
 import { calcJacksonPollock, latestBodyFat, optionalSkinfolds } from '@/domain/calculators/bodyComposition'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Sex, SkinfoldSite } from '@/domain/types'
 
 export const GrasaCorporalPage = () => {

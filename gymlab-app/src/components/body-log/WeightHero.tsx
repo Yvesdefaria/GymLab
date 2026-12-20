@@ -7,7 +7,7 @@ import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { formatDate } from '@/lib/intl'
 import type { StatsRange } from '@/domain/dates'
 import type { BodyWeightEntry } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type Props = {
   latest: BodyWeightEntry | null

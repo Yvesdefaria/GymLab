@@ -2,7 +2,7 @@
 // columnas con separadores hairline. Los pasos ya viven en el héroe; no se
 // duplican acá. Solo presentación: los cálculos llegan hechos desde el hook.
 import { useTranslation } from 'react-i18next'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { formatNumber } from '@/lib/intl'
 
 type StepStatsProps = {

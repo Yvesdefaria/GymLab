@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, X } from 'lucide-react'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { localizeRoutineDay } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { RoutineDay } from '@/domain/types'
 
 interface DaySelectorSheetProps {

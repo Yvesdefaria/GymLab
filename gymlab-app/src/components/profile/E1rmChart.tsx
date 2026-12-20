@@ -13,7 +13,7 @@ import { axisTick } from '@/components/charts/chartStyle'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { formatNumber } from '@/lib/intl'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { E1rmPoint } from '@/domain/e1rm'
 
 type E1rmChartProps = {

@@ -17,7 +17,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { addLocalDays, toLocalDateStr } from '@/domain/dates'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import {
   buildBodyCompSeries,
   buildImcSeries,

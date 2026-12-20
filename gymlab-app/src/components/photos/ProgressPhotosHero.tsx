@@ -4,7 +4,7 @@ import { Image as ImageIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { countPhotoAngles } from '@/domain/bodyProgress'
 import { formatDate } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { ProgressPhotoEntry } from '@/domain/types'
 
 const ANGLES = ['frontUri', 'sideUri', 'backUri'] as const

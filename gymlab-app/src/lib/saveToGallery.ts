@@ -3,7 +3,7 @@
 // Web: descarga directa con <a download>.
 import { Capacitor } from '@capacitor/core'
 import { Media } from '@capacitor-community/media'
-import { isSafePhotoUri } from '@/domain/safeAssetUrl'
+import { isSafePhotoUri } from '@/contracts/safeAssetUrl'
 import { logger } from '@/lib/logger'
 
 export interface GalleryPhoto {
@@ -30,7 +30,7 @@ const downloadOnWeb = (photo: GalleryPhoto) => {
 }
 
 // El sink solo acepta lo que producen la cámara y el canvas: una data URL de
-// imagen. La regla vive en domain/safeAssetUrl para que el render y el guardado
+// imagen. La regla vive en contracts/safeAssetUrl para que el render y el guardado
 // nativo no puedan divergir.
 export const savePhotosToGallery = async (
   photos: GalleryPhoto[],

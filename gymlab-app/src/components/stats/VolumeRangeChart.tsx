@@ -17,7 +17,7 @@ import { buildWeeklyVolumeSeries } from '@/domain/trainingStats'
 import type { VolumeByWorkout } from '@/domain/volume'
 import { formatDayShort } from '@/lib/intl'
 import type { Workout } from '@/domain/types'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 type Props = {
   workouts: Workout[]

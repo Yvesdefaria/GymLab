@@ -4,7 +4,7 @@
 import { useTranslation } from 'react-i18next'
 import { Star } from 'lucide-react'
 import { buildWeekSeries } from './stepSeries'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { DailyStepsEntry } from '@/domain/types'
 import { formatDayShort, formatStepNumber, weekdayLetters } from '@/lib/intl'
 

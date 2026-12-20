@@ -1,7 +1,7 @@
 // Captura de fotos: plugin Camera en nativo (cámara/galería) y fallback a input file en web.
 import { Capacitor } from '@capacitor/core'
 import { Camera } from '@capacitor/camera'
-import { STORAGE_KEYS } from '@/domain/storageKeys'
+import { STORAGE_KEYS } from '@/contracts/storage'
 
 export type PhotoSource = 'camera' | 'gallery'
 export type PhotoAngle = 'frontUri' | 'sideUri' | 'backUri'

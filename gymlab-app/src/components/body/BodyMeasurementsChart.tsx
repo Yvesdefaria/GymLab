@@ -14,7 +14,7 @@ import { axisTick } from '@/components/charts/chartStyle'
 import { BODY_ZONES } from '@/domain/bodyMeasurements'
 import { inRange } from '@/domain/dates'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { BodyMeasurementEntry, BodyZone } from '@/domain/types'
 
 

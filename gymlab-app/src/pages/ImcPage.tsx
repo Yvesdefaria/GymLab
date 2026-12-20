@@ -9,7 +9,7 @@ import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclai
 import { useBodyProfile } from '@/hooks/useBodyProfile'
 import { calcIMC, getIMCCategory, IMC_THRESHOLDS } from '@/domain/calculators/imc'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 
 export const ImcPage = () => {
   const { t, i18n } = useTranslation()

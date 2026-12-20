@@ -8,7 +8,7 @@ import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { workoutDurationMin } from '@/domain/workouts'
 import { volumeOf, type VolumeByWorkout } from '@/domain/volume'
 import { formatDate, formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Workout } from '@/domain/types'
 
 type ProfileWorkoutRowsProps = {

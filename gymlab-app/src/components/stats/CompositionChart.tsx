@@ -15,7 +15,7 @@ import { axisTick } from '@/components/charts/chartStyle'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { inRange } from '@/domain/dates'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { BodyCompPoint } from '@/domain/calculators/bodyComposition'
 
 type Props = {

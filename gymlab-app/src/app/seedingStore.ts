@@ -1,7 +1,7 @@
 // F103/T3: estado del arranque dividido. `idle` = arranque mínimo (Ajustes +
 // idioma) aún en curso; `seeding` = seed en segundo plano; `ready` = contenido
 // habilitado; `error` = fallo recuperable (el gate ofrece reintento).
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { SnapshotOutcome } from '@/data/migrationSnapshot'
 
 export type SeedingStatus = 'idle' | 'seeding' | 'ready' | 'error'

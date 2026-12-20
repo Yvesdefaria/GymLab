@@ -9,7 +9,7 @@ import { useThemeColors } from '@/hooks/useThemeColors'
 import { useChartHeight } from '@/components/charts/ChartSizing'
 import { axisTick } from '@/components/charts/chartStyle'
 import { formatDayShort } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { FrequencyPoint } from '@/domain/trainingStats'
 
 type Props = {

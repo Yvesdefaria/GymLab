@@ -31,7 +31,7 @@ import { isSafeAvatarUri } from '@/lib/avatar'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { usePeriodization } from '@/hooks/usePeriodization'
 import { localizeRoutine } from '@/i18n/catalog'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { calculateTotalWeeks, getCurrentWeek, type PeriodizationPlan } from '@/domain/periodization'
 
 // Claves de etiqueta: se reutilizan las de la pantalla dueña cuando existe

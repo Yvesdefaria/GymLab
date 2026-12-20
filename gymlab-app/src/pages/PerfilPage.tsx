@@ -26,7 +26,7 @@ import { weeklyVolume } from '@/domain/workouts'
 import { buildVolumeByWorkout } from '@/domain/volume'
 import { firstWorkoutDate, profileSections } from '@/domain/profile'
 import { formatNumber } from '@/lib/intl'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import { localizeExercise } from '@/i18n/catalog'
 
 export const PerfilPage = () => {

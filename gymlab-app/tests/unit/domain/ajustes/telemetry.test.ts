@@ -7,7 +7,7 @@ import {
   scrubTelemetryProperties,
   POSTHOG_INIT_OPTIONS,
   type TelemetryKeys,
-} from '@/domain/telemetry'
+} from '@/contracts/telemetry'
 
 const KEYS: TelemetryKeys = { posthogKey: 'phc_x', sentryDsn: 'https://a@b.ingest.sentry.io/1' }
 const GATE = { prod: true, keys: KEYS, consent: true }

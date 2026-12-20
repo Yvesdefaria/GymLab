@@ -11,7 +11,7 @@ import { countPrsInWorkout } from '@/domain/prs'
 import { localizeExercise, localizeRoutine } from '@/i18n/catalog'
 import { prepareSessionImage, resolveWorkoutName } from '@/domain/sessionImage'
 import type { SessionImageData } from '@/domain/sessionImage'
-import type { AppLanguage } from '@/domain/onboarding'
+import type { AppLanguage } from '@/contracts/language'
 import type { Workout, WorkoutSet } from '@/domain/types'
 import { useLiveList } from './useLiveList'
 
