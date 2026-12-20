@@ -21,6 +21,7 @@
 import { CUSTOM_ID_BASE } from './catalogRefs'
 import { SYNCED_META_KEYS } from './metaKeys'
 import { PER_DAY_TABLES } from './perDayTables'
+import { SUPPLEMENT_SEED } from './supplements'
 
 export type Row = Record<string, unknown>
 export type TableRows = Partial<Record<string, Row[]>>
@@ -93,6 +94,16 @@ const stamp = (r: Row): string => str(r.updatedAt) ?? ''
 // El destino gana los empates: la fuente solo reemplaza si es estrictamente más reciente.
 const sourceWins = (src: Row, dst: Row, at: (r: Row) => string = stamp): boolean => at(src) > at(dst)
 const label = (r: Row): string => str(r.uid) ?? `#${String(r.id)}`
+// Los 8 suplementos de la siembra no tienen slug ni id estable entre dispositivos:
+// su identidad seed es nombre + dosis + frecuencia por defecto. Un suplemento propio
+// homónimo (otra dosis/frecuencia) no es seed y se fusiona solo por uid.
+const SEED_SUPPLEMENTS_BY_NAME = new Map(SUPPLEMENT_SEED.map((s) => [s.name, s]))
+const seedSupplementKey = (r: Row): string | undefined => {
+  const name = str(r.name)
+  const seed = name === undefined ? undefined : SEED_SUPPLEMENTS_BY_NAME.get(name)
+  if (!seed) return undefined
+  return str(r.dose) === seed.dose && str(r.frequency) === seed.frequency ? name : undefined
+}
 
 // Si hay dos filas con la misma clave (archivo manipulado), queda la más reciente.
 const newestBy = (rows: Row[], keyOf: (r: Row) => string | undefined, at: (r: Row) => string = stamp): Row[] => {
@@ -242,12 +253,32 @@ const chain =
     return current
   }
 
-// Filas con uid (y, en tablas por día, también por localDate).
-const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (r) => r) => {
+// Filas con uid (y, en tablas por día, también por localDate). `naturalKey` permite
+// emparejar además filas seed por su identidad estable (p. ej. suplementos por nombre).
+const mergeByUid = (
+  ctx: Ctx,
+  table: string,
+  sourceRows: Row[],
+  remap: Remap = (r) => r,
+  naturalKey?: (r: Row) => string | undefined,
+) => {
   const perDay = PER_DAY.has(table)
   const targetRows = rowsOf(ctx.target, table)
   const byUid = new Map(targetRows.filter((r) => str(r.uid)).map((r) => [r.uid as string, r]))
   const byDay = perDay ? new Map(targetRows.filter((r) => str(r.localDate)).map((r) => [r.localDate as string, r])) : null
+  const byNatural = new Map<string, Row>()
+  if (naturalKey) {
+    // Una fila del destino cuyo uid viene en la copia se empareja por uid; no se ofrece
+    // también por identidad seed (evita que dos filas de la fuente reclamen la misma).
+    const sourceUids = new Set(sourceRows.map((r) => str(r.uid)).filter(Boolean))
+    for (const r of targetRows) {
+      if (sourceUids.has(str(r.uid))) continue
+      const key = naturalKey(r)
+      if (key === undefined) continue
+      const prev = byNatural.get(key)
+      if (!prev || stamp(r) > stamp(prev)) byNatural.set(key, r)
+    }
+  }
   const claimed = new Set<number>()
   let rows = newestBy(sourceRows, (r) => str(r.uid))
   if (perDay) rows = newestBy(rows, (r) => str(r.localDate))
@@ -258,11 +289,13 @@ const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (
     }
     const uidMatch = byUid.get(src.uid as string)
     const dayMatch = byDay?.get(str(src.localDate) ?? '')
+    const naturalValue = naturalKey?.(src)
+    const naturalMatch = naturalValue === undefined ? undefined : byNatural.get(naturalValue)
     if (uidMatch && dayMatch && uidMatch !== dayMatch) {
       ctx.plan.blockers.push(`${table} ${label(src)}: el uid y la fecha ${String(src.localDate)} corresponden a registros distintos`)
       continue
     }
-    const match = uidMatch ?? dayMatch
+    const match = uidMatch ?? dayMatch ?? naturalMatch
     const remapped = remap(src)
     if (typeof remapped === 'string') {
       ctx.plan.blockers.push(`${table} ${label(src)}: ${remapped}`)
@@ -270,6 +303,12 @@ const mergeByUid = (ctx: Ctx, table: string, sourceRows: Row[], remap: Remap = (
     }
     if (match) {
       const matchId = match.id as number
+      if (claimed.has(matchId) && !uidMatch && !dayMatch) {
+        // Solo coincidía por identidad seed y esa fila ya la tomó otra: se inserta como
+        // estaba en la copia (p. ej. seeds duplicados por el bug anterior), sin bloquear.
+        insertFresh(ctx, table, src, remapped)
+        continue
+      }
       if (claimed.has(matchId)) {
         ctx.plan.blockers.push(`${table} ${label(src)}: dos filas de la fuente corresponden al mismo registro ${matchId} del destino`)
         continue
@@ -512,9 +551,10 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
   mergeByUid(ctx, 'workoutSets', rowsOf(source, 'workoutSets'), requireParent(ctx, 'workoutId', 'workouts'))
   mergeByUid(ctx, 'sessionJournals', rowsOf(source, 'sessionJournals'), requireParent(ctx, 'workoutId', 'workouts'))
   mergeByUid(ctx, 'mealEntries', rowsOf(source, 'mealEntries'), remapMealItems)
-  for (const table of ['bodyWeight', 'bodyMeasurements', 'skinfolds', 'dailySteps', 'benchmarkResults', 'supplements']) {
+  for (const table of ['bodyWeight', 'bodyMeasurements', 'skinfolds', 'dailySteps', 'benchmarkResults']) {
     mergeByUid(ctx, table, rowsOf(source, table))
   }
+  mergeByUid(ctx, 'supplements', rowsOf(source, 'supplements'), (r) => r, seedSupplementKey)
   mergeByUid(
     ctx,
     'workoutTemplates',

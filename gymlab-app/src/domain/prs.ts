@@ -91,7 +91,8 @@ const withEstimate = (record: Omit<PRRecord, 'estimated1RM'>): PRRecord => ({
 })
 
 // Candidatos válidos: series de trabajo dentro del rango fiable de reps.
-const isRecordCandidate = (set: WorkoutSet): boolean =>
+// Fuente única del criterio para PR en vivo y en la reconstrucción de derivados.
+export const isRecordCandidate = (set: WorkoutSet): boolean =>
   isWorkingSet(set) && set.reps >= 1 && set.reps <= MAX_E1RM_REPS
 
 // Mejor hecho por [ejercicio + reps] dentro de una lista de series.

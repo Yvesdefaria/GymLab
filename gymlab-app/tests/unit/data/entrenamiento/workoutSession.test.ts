@@ -21,7 +21,14 @@ vi.mock('@/data/repositories', () => ({
 }))
 
 vi.mock('@/data/repositories/dexie/db', () => ({
-  db: { workoutSets: { bulkAdd: vi.fn(async () => undefined) } },
+  db: {
+    workouts: {},
+    workoutSets: { bulkAdd: vi.fn(async () => undefined) },
+    prs: {},
+    routines: {},
+    routineDays: {},
+    transaction: vi.fn(async (_mode: string, _tables: unknown, scope: () => Promise<unknown>) => scope()),
+  },
 }))
 
 vi.mock('@/data/repositories/dexie/base', () => ({

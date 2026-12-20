@@ -4,8 +4,8 @@
 // Se usa en la migración v17 y en el import de backup; al ser puro se puede testear
 // sin IndexedDB y re-ejecutar sin estado oculto.
 import type { PRRow, WorkoutSet } from '@/domain/types'
-
-const REP_CAP = 12
+import { isWorkingSet } from '@/domain/setFilters'
+import { isRecordCandidate, prKey } from '@/domain/prs'
 
 export interface RebuildResult {
   // Filas listas para `prs` (sin id; la tabla lo autoincrementa).
@@ -18,16 +18,15 @@ export const rebuildPrsAndVolumes = (sets: WorkoutSet[]): RebuildResult => {
   const volumeByWorkout = new Map<number, number>()
 
   for (const set of sets) {
-    const working = set.completed && !set.isWarmup && set.weightKg > 0 && set.reps > 0
-    if (!working) continue
+    if (!isWorkingSet(set)) continue
 
     volumeByWorkout.set(
       set.workoutId,
       (volumeByWorkout.get(set.workoutId) ?? 0) + set.weightKg * set.reps
     )
 
-    if (set.reps < 1 || set.reps > REP_CAP) continue
-    const key = `${set.exerciseId}:${set.reps}`
+    if (!isRecordCandidate(set)) continue
+    const key = prKey(set.exerciseId, set.reps)
     const current = best.get(key)
     if (!current || set.weightKg > current.weightKg) {
       best.set(key, {

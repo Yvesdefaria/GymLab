@@ -65,63 +65,75 @@ export const saveWorkoutSession = async (
     if (sets > 0 && reps > 0) planSnapshot[exercise.exerciseId] = { sets, reps }
   }
 
-  const workoutId = await workoutRepo.create({
-    startedAt: startedAt ?? finishedAtISO,
-    finishedAt: finishedAtISO,
-    routineId,
-    routineDayId,
-    localDate: toLocalDateStr(),
-    // La nota de sesión viaja en el snapshot (F98.1); sin nota se guarda vacío.
-    notes: notes ?? '',
-    ...(Object.keys(muscleSnapshot).length > 0 ? { muscleSnapshot } : {}),
-    ...(Object.keys(planSnapshot).length > 0 ? { planSnapshot } : {}),
-  })
-
   const savedSets: WorkoutSet[] = []
   let skippedSets = 0
-  const setDrafts: Omit<WorkoutSet, 'id'>[] = []
-  for (const ex of exercises) {
-    for (const set of ex.sets) {
-      if (!set.completed) continue
-      const isCardio = (set.durationSeconds ?? 0) > 0
-      if (set.weightKg <= 0 && set.reps <= 0 && !isCardio) {
-        skippedSets += 1
-        continue
-      }
-      setDrafts.push({
-        workoutId,
-        exerciseId: ex.exerciseId,
-        setNumber: set.setNumber,
-        weightKg: set.weightKg,
-        reps: set.reps,
-        completed: true,
-        isWarmup: set.isWarmup,
-        rpe: set.rpe,
-        rir: set.rir,
-        supersetGroup: set.supersetGroup,
-        createdAt: finishedAtISO,
-        durationSeconds: set.durationSeconds,
-        distanceMeters: set.distanceMeters,
+  let workoutId = 0
+  let newPRs: PRRecord[] = []
+
+  // Una sola transacción rw sobre todo lo que toca la escritura (incluidas las lecturas
+  // de catálogo de workoutRepo.create): cabecera, series y PRs se confirman juntos o no
+  // se escribe nada; un fallo a mitad no deja un entreno sin series ni PRs huérfanos (D6).
+  await db.transaction(
+    'rw',
+    [db.workouts, db.workoutSets, db.prs, db.routines, db.routineDays],
+    async () => {
+      workoutId = await workoutRepo.create({
+        startedAt: startedAt ?? finishedAtISO,
+        finishedAt: finishedAtISO,
+        routineId,
+        routineDayId,
+        localDate: toLocalDateStr(),
+        // La nota de sesión viaja en el snapshot (F98.1); sin nota se guarda vacío.
+        notes: notes ?? '',
+        ...(Object.keys(muscleSnapshot).length > 0 ? { muscleSnapshot } : {}),
+        ...(Object.keys(planSnapshot).length > 0 ? { planSnapshot } : {}),
       })
-    }
-  }
 
-  // Bulk insert: un solo round-trip a IndexedDB en vez de N llamadas secuenciales.
-  if (setDrafts.length > 0) {
-    let nextSetId = await nextId(db.workoutSets)
-    const rows = setDrafts.map((draft) => {
-      const id = nextSetId++
-      savedSets.push({ ...draft, id })
-      return { ...draft, id }
-    })
-    await db.workoutSets.bulkAdd(rows)
-  }
+      const setDrafts: Omit<WorkoutSet, 'id'>[] = []
+      for (const ex of exercises) {
+        for (const set of ex.sets) {
+          if (!set.completed) continue
+          const isCardio = (set.durationSeconds ?? 0) > 0
+          if (set.weightKg <= 0 && set.reps <= 0 && !isCardio) {
+            skippedSets += 1
+            continue
+          }
+          setDrafts.push({
+            workoutId,
+            exerciseId: ex.exerciseId,
+            setNumber: set.setNumber,
+            weightKg: set.weightKg,
+            reps: set.reps,
+            completed: true,
+            isWarmup: set.isWarmup,
+            rpe: set.rpe,
+            rir: set.rir,
+            supersetGroup: set.supersetGroup,
+            createdAt: finishedAtISO,
+            durationSeconds: set.durationSeconds,
+            distanceMeters: set.distanceMeters,
+          })
+        }
+      }
 
-  // Compara las series guardadas con los PRs previos y registra solo los nuevos.
-  const newPRs = detectPRsFromSets(savedSets, existingPRs)
-  for (const pr of newPRs) {
-    await prRepo.upsert(pr)
-  }
+      // Bulk insert: un solo round-trip a IndexedDB en vez de N llamadas secuenciales.
+      if (setDrafts.length > 0) {
+        let nextSetId = await nextId(db.workoutSets)
+        const rows = setDrafts.map((draft) => {
+          const id = nextSetId++
+          savedSets.push({ ...draft, id })
+          return { ...draft, id }
+        })
+        await db.workoutSets.bulkAdd(rows)
+      }
+
+      // Compara las series guardadas con los PRs previos y registra solo los nuevos.
+      newPRs = detectPRsFromSets(savedSets, existingPRs)
+      for (const pr of newPRs) {
+        await prRepo.upsert(pr)
+      }
+    },
+  )
 
   // Duración real solo si hay hora de inicio; mínimo 1 min para no mostrar 0.
   const durationMin = startedAt
