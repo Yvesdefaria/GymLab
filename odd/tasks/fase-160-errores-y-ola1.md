@@ -17,14 +17,15 @@ Implementación de lo que encontró el repaso de solo lectura (`docs/auditoria-2
 - [x] T2 (S5) — worker B · errores de datos · a5d2708b (riesgo ítem 1)
 - [x] T3 (S2, S3, S5) — worker C · Android/plataforma: meta 7 000 alineada y seguida desde la app, idioma por defecto del widget, `test-animations.html` fuera de producción · 428f9bb9
 - [x] T4 (S4) — inline · baseline de `audit:architecture` acepta los 5 módulos de cuentas como «esperan F148» · 07134871
-- [ ] T5 (S6) — registro único de tablas + `MergeHandlers` tipados · commit propio (riesgo ítem 1)
-- [ ] T6 (S6) — `MetaKey` y `STORAGE_KEYS` tipadas · commit propio
-- [ ] T7 (S6) — contrato web↔nativo `contracts/native` · commit propio
-- [ ] T8 (S6) — capas limpias + guardrail ampliado · commit propio
-- [ ] T9 (S1) — verificación final contra la línea base de la Fase 160
+- [x] T5 (S6) — registro único de tablas + `MergeHandlers` tipados · 9fb1a075 (riesgo ítem 1)
+- [x] T6 (S6) — `MetaKey` y `STORAGE_KEYS` tipadas · 665d8a8b
+- [x] T7 (S6) — contrato web↔nativo `contracts/native` · 000355a4
+- [x] T8 (S6) — capas limpias + guardrail ampliado · afc594c0
+- [x] T9 (S1) — verificación final contra la línea base de la Fase 160 (L4)
 
 ## Log
 
 - **L1** (usuario, 2026-12-19, respuestas): «7000 en las dos pero se cambia al modificar la meta en la app»; idioma del widget «Usar el idioma del producto (recomendada)»; módulos de cuentas «Conservarlos como pendientes (recomendada)»; inicio «Errores reales + Ola 1 (recomendada)». Pedido previo: «ok, documenta todo, y ahora vamos en busqueda de acomplamientos en el codigo del proyecto, para optimizarlo, este repaso sera read only , cuando tengamos la evidencia ya podemos actuar sobre los posibles cambios».
 - **L2** (pendiente de decidir más adelante, Ola 2): D-4 retirar la rama `importBackup({ mode: 'merge' })` muerta.
 - **L3** (T1–T4): T1 `c43dbb83` (4 errores de UI con test RED→GREEN); T3 `428f9bb9` (meta 7 000 nativa y la app sigue empujando la meta elegida; widget arranca en inglés; `test-animations.html` a `tests/e2e/fixtures/` y fuera de `dist/`); T4 `07134871` (`PENDING_WIRING` en `architecture-audit.mjs`, audit en verde). T2 (riesgo ítem 1): `saveWorkoutSession` en una transacción; reconstrucción de PRs con `isRecordCandidate` (la verificación halló que el primer arreglo aceptaba reps < 1); suplementos seed emparejados por definición completa (nombre + dosis + frecuencia), uid primero, propios homónimos conservados y seeds ya duplicados insertados sin bloquear (dos verificaciones independientes encontraron 3 + 1 defectos, todos con test RED→GREEN). Suite: 3089 | 1, tsc 0, lint 0; Android 137/0.
+- **L4** (T5–T9, 2026-12-20): T5 `9fb1a075` (registro único de tablas, `MergeHandlers` tipados; verificador: listas idénticas y 20 000 planes de merge iguales a HEAD; test de órdenes sin repetidos), T6 `665d8a8b` (33 claves `meta` y 14 de storage tipadas, reset derivado, guardas que muerden), T7 `000355a4` (`contracts/native` + tests Vitest y JVM que muerden), T8 `afc594c0` (`src/contracts`, sin capas invertidas, audit con 7 direcciones nuevas; deuda Ola 2: UI→data 15, UI→@capacitor 6). Verificación final en `limpiezaproyecto/_verificacion-ola1-2026-12-20/`: vitest 358 archivos, 3125 | 1; tsc, lint, audit y build 0; `dist/` = F160 salvo `test-animations.html` fuera y chunks renombrados por los módulos movidos; Android 145/0 y `assembleDebug` OK; e2e: pasan migración, pasos, claims, builder, logger y animaciones; fallan igual que la base los 4 preexistentes (achievement_modal, tour_achievement_modal, router_smoke_empty_db, factory_reset).
