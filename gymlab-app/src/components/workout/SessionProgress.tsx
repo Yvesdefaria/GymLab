@@ -53,7 +53,7 @@ export const SessionProgress = ({
           </span>
           {bodyweightReps > 0 && (
             <span className="mt-0.5 block text-[8px] text-muted">
-              {t('session.repsPesoCorporal' as never, { count: bodyweightReps })}
+              {t('workout.repsPesoCorporal', { count: bodyweightReps })}
             </span>
           )}
         </div>

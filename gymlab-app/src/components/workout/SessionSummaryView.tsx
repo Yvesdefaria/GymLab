@@ -98,7 +98,7 @@ export const SessionSummaryView = ({
           </p>
           {bodyweightReps > 0 && (
             <p className="mt-0.5 text-[10px] text-muted">
-              {t('session.repsPesoCorporal' as never, { count: bodyweightReps })}
+              {t('workout.repsPesoCorporal', { count: bodyweightReps })}
             </p>
           )}
         </div>

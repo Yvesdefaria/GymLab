@@ -9,6 +9,9 @@ import {
   type AppSettings,
 } from '@/domain/settings'
 
+// Serializa las escrituras de settings para que dos update concurrentes no se pisen el campo del otro.
+let settingsWriteQueue: Promise<unknown> = Promise.resolve()
+
 // Lee los ajustes persistidos fusionándolos con los valores por defecto y permite actualizarlos.
 export const useSettings = () => {
   const stored = useLiveQuery(
@@ -24,14 +27,16 @@ export const useSettings = () => {
   // true cuando los ajustes persistidos ya están cargados (evita actuar sobre los defaults).
   const loaded = stored !== undefined
 
-  const update = useCallback(
-    async (patch: Partial<AppSettings>) => {
-      const next = { ...settings, ...patch }
-      track('settings_changed', { key: Object.keys(patch).join(',') })
+  const update = useCallback(async (patch: Partial<AppSettings>) => {
+    track('settings_changed', { key: Object.keys(patch).join(',') })
+    const write = settingsWriteQueue.then(async () => {
+      const persisted = await metaRepo.getJson<Partial<AppSettings>>(SETTINGS_META_KEY, {})
+      const next = { ...DEFAULT_SETTINGS, ...persisted, ...patch }
       await metaRepo.setJson(SETTINGS_META_KEY, next)
-    },
-    [settings]
-  )
+    })
+    settingsWriteQueue = write.catch(() => undefined)
+    await write
+  }, [])
 
   return { settings, update, loaded }
 }

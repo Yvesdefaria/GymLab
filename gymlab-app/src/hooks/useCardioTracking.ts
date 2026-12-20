@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { calcCalories, calcPace, calcSpeed, isGpsModeAvailable } from '@/domain/cardio'
+import { logger } from '@/lib/logger'
 
 export type CardioMode = 'gps' | 'pedometer' | 'manual'
 
@@ -173,11 +174,17 @@ export const useCardioTracking = ({
       intervalRef.current = setInterval(tickUpdate, 1000)
 
       if (mode === 'gps' && gpsAvailable()) {
-        navigator.geolocation.watchPosition(handlePosition, () => {}, {
-          enableHighAccuracy: true,
-          maximumAge: 1000,
-          timeout: 10000,
-        })
+        watchIdRef.current = navigator.geolocation.watchPosition(
+          handlePosition,
+          (error) => {
+            logger.error('cardio', 'no se pudo obtener la posición GPS', { error })
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 1000,
+            timeout: 10000,
+          },
+        )
       } else if (mode === 'pedometer' && hasDeviceMotion()) {
         window.addEventListener('devicemotion', handleMotion)
       }
@@ -211,7 +218,10 @@ export const useCardioTracking = ({
   useEffect(() => {
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
-      if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current)
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current)
+        watchIdRef.current = null
+      }
       window.removeEventListener('devicemotion', handleMotion)
     }
   }, [handleMotion])

@@ -7,6 +7,7 @@ import {
   resizeImageToDataUrl,
 } from '@/lib/photoCapture'
 import { progressPhotoRepo } from '@/data/repositories'
+import { toLocalDateStr } from '@/domain/dates'
 
 type RestoredResult = {
   pluginId?: string
@@ -24,7 +25,7 @@ export const usePhotoRestore = () => {
         clearPendingPhotoAngle()
         try {
           const dataUrl = await resizeImageToDataUrl(data.data.webPath, 800)
-          const today = new Date().toISOString().slice(0, 10)
+          const today = toLocalDateStr()
           const existing = await progressPhotoRepo.getByDate(today)
           await progressPhotoRepo.upsert(
             existing
