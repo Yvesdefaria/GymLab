@@ -4,6 +4,7 @@
 // papers, guías, suplementos de la semilla) y las tablas derivadas de los entrenos
 // (prs, achievementClaims) nunca cuentan. Las claves del dispositivo en `meta`
 // (idioma, tema, seed, tours) tampoco.
+import { META_KEYS, USER_DATA_META_KEYS } from './metaKeys'
 import { SUPPLEMENT_SEED } from './supplements'
 import { USER_DATA_TABLES, type UserDataTable } from './tableRegistry'
 
@@ -17,17 +18,12 @@ export const DEFAULT_WEEKLY_GOAL = 3
 
 // Tablas donde una sola fila ya es un dato del usuario (Fase 160 T5: derivadas del registro).
 
-// Claves de `meta` que escribe el usuario (onboarding, avatar, metas de pasos).
-export const USER_META_KEYS = [
-  'onboardingDone',
-  'onboardingAnswers',
-  'avatarUri',
-  'stepsGoal',
-  'strideLengthCm',
-] as const
+// Claves de `meta` que escribe el usuario (onboarding, avatar, metas de pasos): derivadas
+// de la política de `metaKeys` (userDataSignal) para no duplicar la lista.
+export const USER_META_KEYS = USER_DATA_META_KEYS
 
 // Clave del dispositivo (nunca sincroniza, C3) donde se guarda la cohorte una sola vez.
-export const ACCOUNT_COHORT_META_KEY = 'accountCohort'
+export const ACCOUNT_COHORT_META_KEY = META_KEYS.accountCohort
 
 export interface StoredCohort {
   cohort: AccountCohort

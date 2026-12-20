@@ -1,7 +1,9 @@
 // F101: tour guiado y tips de primera vez — claves de meta y helpers puros.
-export const TOUR_DONE_META_KEY = 'tourDone'
-export const TOUR_PENDING_META_KEY = 'tourPending'
-export const SECTION_TIPS_SEEN_META_KEY = 'sectionTipsSeen'
+import { META_KEYS } from './metaKeys'
+
+export const TOUR_DONE_META_KEY = META_KEYS.tourDone
+export const TOUR_PENDING_META_KEY = META_KEYS.tourPending
+export const SECTION_TIPS_SEEN_META_KEY = META_KEYS.sectionTipsSeen
 
 export const SECTION_IDS = ['inicio', 'rutinas', 'estadisticas', 'logros', 'mas', 'perfil'] as const
 export type SectionId = (typeof SECTION_IDS)[number]

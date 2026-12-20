@@ -3,7 +3,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { EQUIPMENT_OPTIONS } from '@/domain/catalog'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 import type { Equipment } from '@/domain/types'
+
+export const EQUIPMENT_STORAGE_KEY = STORAGE_KEYS.equipment
 
 export interface EquipmentState {
   selected: Equipment[]
@@ -30,6 +33,6 @@ export const useEquipmentStore = create<EquipmentState>()(
       // Copia la lista recibida para no compartir la referencia del preset.
       setSelected: (equipment) => set({ selected: [...equipment] }),
     }),
-    { name: 'gymlab-equipment' }
+    { name: EQUIPMENT_STORAGE_KEY }
   )
 )

@@ -11,6 +11,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 
 // Cada entrada enlaza a su ruta bajo /calculadoras; las etiquetas se resuelven con t()
 // dentro de la página (claves de i18n fuertes de EsSchema gracias al `as const`).
@@ -33,12 +34,12 @@ export interface CalculatorCatalogItem {
 }
 
 // Recientes: se persisten en localStorage (máx. 3) para recordar las últimas usadas.
-const RECENTS_KEY = 'gymlab.recentCalculators'
+export const RECENT_CALCULATORS_STORAGE_KEY = STORAGE_KEYS.recentCalculators
 const MAX_RECENTS = 3
 
 export const getRecents = (): string[] => {
   try {
-    const raw = localStorage.getItem(RECENTS_KEY)
+    const raw = localStorage.getItem(RECENT_CALCULATORS_STORAGE_KEY)
     const arr = raw ? (JSON.parse(raw) as string[]) : []
     return Array.isArray(arr) ? arr : []
   } catch {
@@ -50,7 +51,7 @@ export const getRecents = (): string[] => {
 export const pushRecent = (to: string) => {
   const next = [to, ...getRecents().filter((t) => t !== to)].slice(0, MAX_RECENTS)
   try {
-    localStorage.setItem(RECENTS_KEY, JSON.stringify(next))
+    localStorage.setItem(RECENT_CALCULATORS_STORAGE_KEY, JSON.stringify(next))
   } catch {
     // noop
   }

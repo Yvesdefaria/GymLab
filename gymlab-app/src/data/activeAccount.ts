@@ -2,8 +2,9 @@
 // Solo guarda el id de usuario (nunca tokens ni credenciales). Cambiar de cuenta escribe
 // el nuevo id y recarga la app: la base nunca se cambia en caliente.
 import { isValidAccountId } from '@/domain/accountDb'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 
-export const ACTIVE_ACCOUNT_STORAGE_KEY = 'gymlab.activeAccountId'
+export const ACTIVE_ACCOUNT_STORAGE_KEY = STORAGE_KEYS.activeAccountId
 
 type ReadableStorage = Pick<Storage, 'getItem'>
 type WritableStorage = Pick<Storage, 'setItem' | 'removeItem'>

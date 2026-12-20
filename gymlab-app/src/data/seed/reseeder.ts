@@ -8,6 +8,7 @@ import { seedGuides } from '@/data/seed/guides'
 import { profileRepo } from '@/data/repositories'
 import { CUSTOM_ID_BASE } from '@/data/repositories/dexie/routineRepo'
 import { withCategory } from '@/domain/exerciseCategory'
+import { META_KEYS } from '@/domain/metaKeys'
 import type { RoutineDay, RoutineItem } from '@/domain/types'
 
 // Guarda en memoria las rutinas personalizadas (y sus días/ítems) antes de vaciar tablas.
@@ -29,7 +30,7 @@ const preserveCustom = async () => {
 
 // Si el seed ya está al día solo garantiza el perfil; si no, re-siembra todo.
 export const ensureSeeded = async () => {
-  const meta = await db.meta.get('seedVersion')
+  const meta = await db.meta.get(META_KEYS.seedVersion)
   const current = meta?.value
 
   if (current === SEED_VERSION) {
@@ -87,7 +88,7 @@ export const ensureSeeded = async () => {
 
       // Metadatos previos se conservan; seedVersion pasa a la versión actual.
       await db.meta.bulkPut(metaRows)
-      await db.meta.put({ key: 'seedVersion', value: SEED_VERSION })
+      await db.meta.put({ key: META_KEYS.seedVersion, value: SEED_VERSION })
     }
   )
 

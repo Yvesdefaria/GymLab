@@ -1,13 +1,14 @@
 // Captura de fotos: plugin Camera en nativo (cámara/galería) y fallback a input file en web.
 import { Capacitor } from '@capacitor/core'
 import { Camera } from '@capacitor/camera'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 
 export type PhotoSource = 'camera' | 'gallery'
 export type PhotoAngle = 'frontUri' | 'sideUri' | 'backUri'
 
 // Códigos de cancelación del plugin Camera (el usuario cerró cámara/galería/editor).
 const CANCEL_CODES = ['OS-PLUG-CAMR-0006', 'OS-PLUG-CAMR-0013', 'OS-PLUG-CAMR-0020']
-const PENDING_KEY = 'gymlab-pending-photo-angle'
+export const PENDING_PHOTO_ANGLE_STORAGE_KEY = STORAGE_KEYS.pendingPhotoAngle
 
 export const isNativePlatform = (): boolean => Capacitor.isNativePlatform()
 
@@ -85,11 +86,11 @@ export const resizeImageToDataUrl = (
 
 // Ángulo pendiente: sobrevive si Android mata la app con la cámara abierta (appRestoredResult).
 export const setPendingPhotoAngle = (angle: PhotoAngle) =>
-  localStorage.setItem(PENDING_KEY, angle)
+  localStorage.setItem(PENDING_PHOTO_ANGLE_STORAGE_KEY, angle)
 
 export const getPendingPhotoAngle = (): PhotoAngle | null => {
-  const v = localStorage.getItem(PENDING_KEY)
+  const v = localStorage.getItem(PENDING_PHOTO_ANGLE_STORAGE_KEY)
   return v === 'frontUri' || v === 'sideUri' || v === 'backUri' ? v : null
 }
 
-export const clearPendingPhotoAngle = () => localStorage.removeItem(PENDING_KEY)
+export const clearPendingPhotoAngle = () => localStorage.removeItem(PENDING_PHOTO_ANGLE_STORAGE_KEY)

@@ -2,8 +2,9 @@
 // revalide una sesión vencida. La marca vive solo en localStorage del dispositivo:
 // nunca se sincroniza, nunca va a Dexie y nunca guarda tokens.
 import { monotonicNow } from '@/domain/sessionValidity'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 
-export const SESSION_CLOCK_HIGHEST_KEY = 'gymlab.sessionClockHighest'
+export const SESSION_CLOCK_HIGHEST_KEY = STORAGE_KEYS.sessionClockHighest
 
 type ClockStorage = Pick<Storage, 'getItem' | 'setItem'>
 

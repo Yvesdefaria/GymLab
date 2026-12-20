@@ -1,11 +1,12 @@
 // Constantes y utilidades del perfil que el onboarding persiste en meta (dominio puro, sin Dexie).
+import { META_KEYS } from './metaKeys'
 import type { Sex } from './types'
 
-export const HEIGHT_KEY = 'heightCm'
-export const BODY_SEX_KEY = 'bodySex'
-export const BIRTH_DATE_KEY = 'birthDate'
+export const HEIGHT_KEY = META_KEYS.heightCm
+export const BODY_SEX_KEY = META_KEYS.bodySex
+export const BIRTH_DATE_KEY = META_KEYS.birthDate
 // Nombre visible del usuario; el onboarding y el editor del perfil escriben la misma clave.
-export const PROFILE_NAME_KEY = 'profileName'
+export const PROFILE_NAME_KEY = META_KEYS.profileName
 export const NAME_MAX_LENGTH = 24
 
 // Recorta y acota el nombre antes de persistirlo o compararlo.

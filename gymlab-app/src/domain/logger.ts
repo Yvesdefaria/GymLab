@@ -1,8 +1,10 @@
 // Política pura del logger de desarrollo (F110): sin imports de runtime (regla domain/).
+import { STORAGE_KEYS } from './storageKeys'
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 export type LogFlagState = 'on' | 'off' | 'auto'
 
-export const LOG_FLAG_KEY = 'gymlab.debug'
+export const LOG_FLAG_KEY = STORAGE_KEYS.debug
 
 // Tres estados: '1' fuerza on, '0' fuerza off (incluso en dev), ausente = automático.
 export const parseFlagState = (raw: string | null): LogFlagState =>

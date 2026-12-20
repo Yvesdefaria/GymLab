@@ -2,8 +2,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback } from 'react'
 import { metaRepo } from '@/data/repositories'
+import { META_KEYS } from '@/domain/metaKeys'
 
-export const AVATAR_META_KEY = 'avatarUri'
+export const AVATAR_META_KEY = META_KEYS.avatarUri
 
 export const useAvatar = () => {
   const avatarUri = useLiveQuery(() => metaRepo.getJson<string>(AVATAR_META_KEY, ''), [])

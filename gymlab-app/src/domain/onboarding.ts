@@ -1,10 +1,11 @@
 // Lógica del onboarding: presets de equipamiento, reparto de días de entreno
 // y validación de datos personales (edad y fecha de nacimiento).
 import { EQUIPMENT_OPTIONS, LEVELS, OBJECTIVES } from './catalog'
+import { META_KEYS } from './metaKeys'
 import type { Equipment, Level, Objective, Sex } from './types'
 
-export const ONBOARDING_DONE_META_KEY = 'onboardingDone'
-export const ONBOARDING_ANSWERS_META_KEY = 'onboardingAnswers'
+export const ONBOARDING_DONE_META_KEY = META_KEYS.onboardingDone
+export const ONBOARDING_ANSWERS_META_KEY = META_KEYS.onboardingAnswers
 
 // Cómo se pide el equipamiento en el onboarding: 4 atajos que siembran equipmentStore,
 // más los chips de EquipmentFilter para afinar. Una sola verdad: el store.

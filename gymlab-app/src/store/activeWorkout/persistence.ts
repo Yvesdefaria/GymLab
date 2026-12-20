@@ -1,10 +1,11 @@
 // Persistencia del store de sesión activa (F144.7): storage debounced, partialize
 // y reconciliación del descanso al rehidratar.
 import { reconcile, remainingSeconds } from '@/domain/countdown'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 import { createDebouncedPersistStorage } from '@/lib/debouncedPersistStorage'
 import type { ActiveWorkoutState, PersistedActiveWorkoutState } from './types'
 
-export const ACTIVE_WORKOUT_STORAGE_KEY = 'gymLab-activeWorkout'
+export const ACTIVE_WORKOUT_STORAGE_KEY = STORAGE_KEYS.activeWorkout
 
 // Storage equivalente al default (createJSONStorage) pero con setItem diferido:
 // mantiene el formato {state, version} para que la rehidratación sea idéntica.

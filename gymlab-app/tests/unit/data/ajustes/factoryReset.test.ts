@@ -5,6 +5,8 @@
 // del `db` real solo se lee `db.tables` (no requiere IndexedDB).
 // El reset de los stores en memoria vive en app/resetStores (F144.4) y se prueba ahí.
 import 'fake-indexeddb/auto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKUP_DB_NAME } from '@/data/migrationSnapshot'
@@ -45,6 +47,44 @@ const {
   RESET_NOTIFICATION_IDS,
   RESET_SESSION_STORAGE_KEYS,
 } = await import('@/data/factoryReset')
+
+// Fase 160 T6: dueños de cada clave de storage. Cada uno exporta su constante (derivada de
+// STORAGE_KEYS); el reset se compara contra estas constantes y no contra literales copiados
+// acá, así renombrar la clave del dueño sin actualizar el registro/reset hace fallar el test.
+const { STORAGE_KEYS, STORAGE_KEY_POLICY } = await import('@/domain/storageKeys')
+const { ACTIVE_WORKOUT_STORAGE_KEY } = await import('@/store/activeWorkout/persistence')
+const { GOALS_STORAGE_KEY } = await import('@/store/goalStore')
+const { EQUIPMENT_STORAGE_KEY } = await import('@/store/equipmentStore')
+const { PLANNER_STORAGE_KEY } = await import('@/store/plannerStore')
+const { ROUTINE_DRAFT_STORAGE_KEY } = await import('@/store/routineDraftStore')
+const { THEME_STORAGE_KEY, PALETTE_STORAGE_KEY } = await import('@/hooks/useTheme')
+const { RECENT_CALCULATORS_STORAGE_KEY } = await import('@/components/calculators/catalog')
+const { PENDING_PHOTO_ANGLE_STORAGE_KEY } = await import('@/lib/photoCapture')
+const { ACTIVE_ACCOUNT_STORAGE_KEY } = await import('@/data/activeAccount')
+const { SESSION_CLOCK_HIGHEST_KEY } = await import('@/data/sessionClock')
+const { LOG_FLAG_KEY } = await import('@/domain/logger')
+const { CARRIED_MARKER_PREFIX } = await import('@/data/deviceMetaCarry')
+
+type StorageKey = keyof typeof STORAGE_KEYS
+
+// main.tsx no se puede importar (monta React al cargar): su clave se valida por fuente
+// más abajo y acá se usa la entrada del registro que ese archivo referencia.
+const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: string }[] = [
+  { key: 'activeWorkout', value: ACTIVE_WORKOUT_STORAGE_KEY, owner: 'store/activeWorkout/persistence.ts' },
+  { key: 'goals', value: GOALS_STORAGE_KEY, owner: 'store/goalStore.ts' },
+  { key: 'equipment', value: EQUIPMENT_STORAGE_KEY, owner: 'store/equipmentStore.ts' },
+  { key: 'theme', value: THEME_STORAGE_KEY, owner: 'hooks/useTheme.ts' },
+  { key: 'palette', value: PALETTE_STORAGE_KEY, owner: 'hooks/useTheme.ts' },
+  { key: 'recentCalculators', value: RECENT_CALCULATORS_STORAGE_KEY, owner: 'components/calculators/catalog.ts' },
+  { key: 'pendingPhotoAngle', value: PENDING_PHOTO_ANGLE_STORAGE_KEY, owner: 'lib/photoCapture.ts' },
+  { key: 'routineDraft', value: ROUTINE_DRAFT_STORAGE_KEY, owner: 'store/routineDraftStore.ts' },
+  { key: 'plannerConfig', value: PLANNER_STORAGE_KEY, owner: 'store/plannerStore.ts' },
+  { key: 'preloadReload', value: STORAGE_KEYS.preloadReload, owner: 'main.tsx' },
+  { key: 'activeAccountId', value: ACTIVE_ACCOUNT_STORAGE_KEY, owner: 'data/activeAccount.ts' },
+  { key: 'sessionClockHighest', value: SESSION_CLOCK_HIGHEST_KEY, owner: 'data/sessionClock.ts' },
+  { key: 'debug', value: LOG_FLAG_KEY, owner: 'domain/logger.ts' },
+  { key: 'deviceMetaCarriedPrefix', value: CARRIED_MARKER_PREFIX, owner: 'data/deviceMetaCarry.ts' },
+]
 
 // Las 30 tablas del schema Dexie. El orden replica la declaración de
 // db.ts (referencia de auditoría); las aserciones comparan como conjunto (sort),
@@ -226,6 +266,46 @@ describe('performFactoryReset', () => {
       'gymLab-plannerConfig',
     ])
     expect(RESET_SESSION_STORAGE_KEYS).toEqual(['gymLab-preloadReload'])
+  })
+
+  it('cada dueño usa la clave de su entrada del registro y no falta ninguno', () => {
+    expect(STORAGE_OWNER_KEYS.map(({ key }) => key).sort()).toEqual(Object.keys(STORAGE_KEYS).sort())
+    for (const { key, value, owner } of STORAGE_OWNER_KEYS) {
+      expect(value, `${owner} → ${key}`).toBe(STORAGE_KEYS[key])
+    }
+  })
+
+  it('las listas de reset son las claves de los dueños cuya política pide reset', () => {
+    const ownerResetKeys = (area: 'local' | 'session'): string[] =>
+      STORAGE_OWNER_KEYS.filter(({ key }) => {
+        const policy = STORAGE_KEY_POLICY[key]
+        return policy.area === area && policy.onReset
+      }).map(({ value }) => value)
+    expect(RESET_LOCAL_STORAGE_KEYS).toEqual(ownerResetKeys('local'))
+    expect(RESET_SESSION_STORAGE_KEYS).toEqual(ownerResetKeys('session'))
+  })
+
+  it('las claves de dueños que no se resetean quedan fuera de las listas de reset', () => {
+    const notReset = STORAGE_OWNER_KEYS.filter(({ key }) => !STORAGE_KEY_POLICY[key].onReset).map(
+      ({ value }) => value,
+    )
+    expect(notReset.sort()).toEqual([
+      'gymlab.activeAccountId',
+      'gymlab.debug',
+      'gymlab.deviceMetaCarried.',
+      'gymlab.sessionClockHighest',
+    ])
+    const allReset = new Set<string>([...RESET_LOCAL_STORAGE_KEYS, ...RESET_SESSION_STORAGE_KEYS])
+    for (const value of notReset) expect(allReset.has(value), value).toBe(false)
+  })
+
+  it('main.tsx usa la entrada del registro para la clave de sesión de precarga', () => {
+    const main = readFileSync(join(process.cwd(), 'src/main.tsx'), 'utf8')
+    const calls = [...main.matchAll(/sessionStorage\.(?:getItem|setItem)\(([^,)]+)/g)].map((m) =>
+      m[1].trim(),
+    )
+    expect(calls.length).toBeGreaterThan(0)
+    for (const call of calls) expect(call).toBe('STORAGE_KEYS.preloadReload')
   })
 
   // R3-PARTIAL-WIPE: los stores se resetean recién DESPUÉS de la transacción; un

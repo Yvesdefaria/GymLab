@@ -11,10 +11,11 @@ import { getBackgroundPromptState, setBackgroundPromptState } from './healthBack
 import { syncStepsFromHealth, type SyncMode, type SyncStatus } from './stepsSync'
 import { metaRepo } from './repositories'
 import { nextBackgroundPromptAction } from '@/domain/healthBackgroundPrompt'
+import { META_KEYS } from '@/domain/metaKeys'
 
 export type HealthSyncStatus = 'idle' | 'syncing' | 'granted' | 'denied' | 'unavailable' | 'error'
 
-export const HEALTH_PERMISSION_ASKED_KEY = 'healthPermissionAskedAt'
+export const HEALTH_PERMISSION_ASKED_KEY = META_KEYS.healthPermissionAskedAt
 
 export const mapSyncStatus = (status: SyncStatus): HealthSyncStatus =>
   status === 'synced' ? 'granted' : status

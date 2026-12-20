@@ -23,8 +23,9 @@ import {
 import { planRestAlert, type AlertPermission } from '@/domain/restAlert'
 import { NOTIFICATION_IDS, checkTriggers } from '@/domain/notifications'
 import { localDateOf } from '@/domain/dates'
+import { META_KEYS } from '@/domain/metaKeys'
 
-const LAST_CHECKED_KEY = 'notificationLastChecked'
+const LAST_CHECKED_KEY = META_KEYS.notificationLastChecked
 
 // API para la UI de Ajustes: estado del permiso y solicitud explícita.
 export const useNotifications = () => {

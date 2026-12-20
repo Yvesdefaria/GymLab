@@ -7,6 +7,7 @@ import { AppErrorBoundary } from './components/layout/AppErrorBoundary'
 import { logger } from './lib/logger'
 import { registerServiceWorker } from './lib/serviceWorker'
 import { initSuppressLinkLongPress } from './lib/suppressLinkLongPress'
+import { STORAGE_KEYS } from './domain/storageKeys'
 
 // El service worker (PWA) puede quedar sirviendo un index.html VIEJO que apunta a chunks
 // lazy ya rehasheados en el build nuevo: el `import()` dinámico da 404 y, sin manejarlo,
@@ -15,10 +16,9 @@ import { initSuppressLinkLongPress } from './lib/suppressLinkLongPress'
 // chunks consistentes entre sí y la app se recupera sola.
 // Se permite UNA recarga por sesión: si vuelve a fallar, dejamos propagar el throw para
 // que lo capture el ErrorBoundary (mensaje recuperable) en vez de recargar en loop.
-const PRELOAD_RELOAD_KEY = 'gymLab-preloadReload'
 window.addEventListener('vite:preloadError', () => {
-  if (sessionStorage.getItem(PRELOAD_RELOAD_KEY)) return
-  sessionStorage.setItem(PRELOAD_RELOAD_KEY, '1')
+  if (sessionStorage.getItem(STORAGE_KEYS.preloadReload)) return
+  sessionStorage.setItem(STORAGE_KEYS.preloadReload, '1')
   window.location.reload()
 })
 

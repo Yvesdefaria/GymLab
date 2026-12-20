@@ -1,5 +1,6 @@
 // F148.3: arma el snapshot de datos del usuario con conteos (nunca carga tablas enteras)
 // y registra la cohorte de cuentas una sola vez en `meta` (clave del dispositivo).
+import { META_KEYS } from '@/domain/metaKeys'
 import { db } from './db'
 import { CUSTOM_ID_BASE } from './routineRepo'
 import {
@@ -37,7 +38,7 @@ const readSnapshot = async (): Promise<UserDataSnapshot> => {
   const userMetaKeys = metaRows
     .filter((row) => row !== undefined)
     // onboardingDone solo cuenta cuando el wizard terminó (se guarda como JSON `true`).
-    .filter((row) => row.key !== 'onboardingDone' || row.value === 'true')
+    .filter((row) => row.key !== META_KEYS.onboardingDone || row.value === 'true')
     .map((row) => row.key)
   return {
     userRowCounts,

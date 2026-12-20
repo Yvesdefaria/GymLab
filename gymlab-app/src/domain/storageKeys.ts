@@ -1,4 +1,70 @@
-// Claves de persistencia compartidas por stores y el reset de fábrica (F144.4).
+// Claves de persistencia compartidas por stores, dueños y el reset de fábrica (F144.4).
 // Viven en domain para que data no importe stores solo para conocer las claves.
-export const PLANNER_STORAGE_KEY = 'gymLab-plannerConfig'
-export const ROUTINE_DRAFT_STORAGE_KEY = 'gymLab-routineDraft'
+//
+// Fase 160 T6 (S6, 07a §2 D4): registro único de las claves de localStorage/sessionStorage
+// con su política de reset. El reset de fábrica deriva sus listas de acá y ningún dueño
+// redeclara el literal (lo exige tests/unit/domain/plataforma/storageKeys.test.ts).
+export const STORAGE_KEYS = {
+  activeWorkout: 'gymLab-activeWorkout',
+  goals: 'gymlab-goals',
+  equipment: 'gymlab-equipment',
+  theme: 'gymlab.theme',
+  palette: 'gymlab.palette',
+  recentCalculators: 'gymlab.recentCalculators',
+  pendingPhotoAngle: 'gymlab-pending-photo-angle',
+  routineDraft: 'gymLab-routineDraft',
+  plannerConfig: 'gymLab-plannerConfig',
+  preloadReload: 'gymLab-preloadReload',
+  activeAccountId: 'gymlab.activeAccountId',
+  sessionClockHighest: 'gymlab.sessionClockHighest',
+  debug: 'gymlab.debug',
+  deviceMetaCarriedPrefix: 'gymlab.deviceMetaCarried.',
+} as const
+
+export type StorageKey = keyof typeof STORAGE_KEYS
+
+export interface StorageKeyPolicy {
+  readonly area: 'local' | 'session'
+  // Si el reset de fábrica debe borrar la clave.
+  readonly onReset: boolean
+}
+
+// El orden de las claves es el histórico de la lista de reset (las locales primero, en
+// el orden en que se limpiaban) para que las listas derivadas conserven el mismo orden.
+export const STORAGE_KEY_POLICY = {
+  activeWorkout: { area: 'local', onReset: true },
+  goals: { area: 'local', onReset: true },
+  equipment: { area: 'local', onReset: true },
+  theme: { area: 'local', onReset: true },
+  palette: { area: 'local', onReset: true },
+  recentCalculators: { area: 'local', onReset: true },
+  pendingPhotoAngle: { area: 'local', onReset: true },
+  routineDraft: { area: 'local', onReset: true },
+  plannerConfig: { area: 'local', onReset: true },
+  preloadReload: { area: 'session', onReset: true },
+  // Decisión de cuenta: identifica qué base local abrir; no se borra en el reset.
+  activeAccountId: { area: 'local', onReset: false },
+  // Reloj monotónico anti-retroceso del dispositivo; no es un dato del usuario.
+  sessionClockHighest: { area: 'local', onReset: false },
+  // Switch de diagnóstico de desarrollo; no es un dato del usuario.
+  debug: { area: 'local', onReset: false },
+  // Marca por cuenta del traslado de preferencias anónimas→cuenta (debe sobrevivir).
+  deviceMetaCarriedPrefix: { area: 'local', onReset: false },
+} as const satisfies Record<StorageKey, StorageKeyPolicy>
+
+const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]
+
+const resetKeys = (area: StorageKeyPolicy['area']): readonly string[] =>
+  STORAGE_KEY_NAMES.filter((key) => {
+    const policy = STORAGE_KEY_POLICY[key]
+    return policy.area === area && policy.onReset
+  }).map((key) => STORAGE_KEYS[key])
+
+// Claves que sobreviven a IndexedDB y no deben sobrevivir al reset (spec §4.3.4).
+export const RESET_LOCAL_STORAGE_KEYS = resetKeys('local')
+
+export const RESET_SESSION_STORAGE_KEYS = resetKeys('session')
+
+// Alias históricos que importan los stores y los tests.
+export const PLANNER_STORAGE_KEY = STORAGE_KEYS.plannerConfig
+export const ROUTINE_DRAFT_STORAGE_KEY = STORAGE_KEYS.routineDraft

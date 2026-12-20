@@ -34,6 +34,7 @@ import type {
 } from '@/domain/types'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
 import type { AuthSession } from '@/domain/auth'
+import type { MetaKey } from '@/domain/metaKeys'
 import type { RoutineDraft, RoutineDayDraft, RoutineItemDraft } from '@/domain/routineDraftPayload'
 
 // El payload de rutinas vive en domain (F144.4); se re-exporta para no romper a
@@ -134,11 +135,11 @@ export interface ActiveProgramRepository {
 
 // Pares clave/valor de metadatos internos (seed, ajustes, flags de logros).
 export interface MetaRepository {
-  get(key: string): Promise<MetaRow | undefined>
-  set(key: string, value: string): Promise<unknown>
+  get(key: MetaKey): Promise<MetaRow | undefined>
+  set(key: MetaKey, value: string): Promise<unknown>
   // Variantes tipadas: guardan/leen JSON serializado, con fallback en error.
-  getJson<T>(key: string, fallback: T): Promise<T>
-  setJson<T>(key: string, value: T): Promise<unknown>
+  getJson<T>(key: MetaKey, fallback: T): Promise<T>
+  setJson<T>(key: MetaKey, value: T): Promise<unknown>
 }
 
 // Registro de récords personales por ejercicio y cantidad de repeticiones.

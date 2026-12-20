@@ -1,6 +1,9 @@
 // Store de objetivos de e1rm por ejercicio (estado efímero, persiste en localStorage).
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
+
+export const GOALS_STORAGE_KEY = STORAGE_KEYS.goals
 
 export interface GoalState {
   goals: Record<number, number> // exerciseId → targetE1rm
@@ -24,6 +27,6 @@ export const useGoalStore = create<GoalState>()(
         }),
       reset: () => set({ goals: {} }),
     }),
-    { name: 'gymlab-goals' }
+    { name: GOALS_STORAGE_KEY }
   )
 )

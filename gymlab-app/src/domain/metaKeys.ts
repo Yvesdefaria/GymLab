@@ -2,66 +2,123 @@
 // que está en SYNCED_META_KEYS; una clave nueva no sincroniza hasta que alguien la agregue
 // acá (lo exige tests/unit/domain/cuenta/metaKeys.test.ts). Ante la duda, dispositivo: ahí no se
 // pierde nada. El puntero del plan activo (C8) se sumará cuando exista.
+//
+// Fase 160 T6 (S6, 07a §2 D3): registro único de las 33 claves de `meta` (META_KEYS +
+// META_KEY_POLICY). Los dueños referencian estas constantes; ningún literal de clave vive
+// fuera de este módulo (lo exige el guard de tests/unit/domain/cuenta/metaKeys.test.ts).
+
+export const META_KEYS = {
+  // Datos del usuario: viajan con la cuenta.
+  profileName: 'profileName',
+  heightCm: 'heightCm',
+  bodySex: 'bodySex',
+  birthDate: 'birthDate',
+  stepsGoal: 'stepsGoal',
+  strideLengthCm: 'strideLengthCm',
+  onboardingAnswers: 'onboardingAnswers',
+  onboardingDone: 'onboardingDone',
+  exerciseFavorites: 'exerciseFavorites',
+  routineFavorites: 'routineFavorites',
+  // Del dispositivo: nunca viajan.
+  settings: 'settings',
+  theme: 'theme',
+  palette: 'palette',
+  seedVersion: 'seedVersion',
+  accountCohort: 'accountCohort',
+  tourDone: 'tourDone',
+  tourPending: 'tourPending',
+  sectionTipsSeen: 'sectionTipsSeen',
+  notificationLastChecked: 'notificationLastChecked',
+  healthLastSyncAt: 'healthLastSyncAt',
+  healthBackgroundPrompt: 'healthBackgroundPrompt',
+  healthPermissionAskedAt: 'healthPermissionAskedAt',
+  exerciseRecents: 'exerciseRecents',
+  avatarUri: 'avatarUri',
+  migrationV23Dropped: 'migrationV23Dropped',
+  migrationV23Unresolved: 'migrationV23Unresolved',
+  // Logros legacy/bootstrap: los logros viajan por `achievementClaims` (claimKey).
+  unlockedAchievements: 'unlockedAchievements',
+  achievementCounts: 'achievementCounts',
+  collectibles: 'collectibles',
+  achievementClaimsActivatedAt: 'achievementClaimsActivatedAt',
+  achievementCumulativeBase: 'achievementCumulativeBase',
+  achievementPolicyActivation: 'achievementPolicyActivation',
+  achievementPrBase: 'achievementPrBase',
+} as const
+
+export type MetaKey = keyof typeof META_KEYS
+
+export interface MetaKeyPolicy {
+  // 'synced': viaja con la cuenta; 'device': nunca viaja (C3).
+  readonly scope: 'synced' | 'device'
+  // Preferencia del dispositivo que pasa a la base de una cuenta la primera vez que se
+  // abre (plan del motor de identidad, Task 1).
+  readonly carried: boolean
+  // Clave que escribe el usuario (onboarding, avatar, metas de pasos): cuenta como señal
+  // de datos del usuario en la cohorte de cuentas (F148.3).
+  readonly userDataSignal: boolean
+}
+
+// El orden de las claves es el histórico de los exports (sincronizadas y después del
+// dispositivo) para que las listas derivadas conserven el mismo orden.
+export const META_KEY_POLICY = {
+  profileName: { scope: 'synced', carried: false, userDataSignal: false },
+  heightCm: { scope: 'synced', carried: false, userDataSignal: false },
+  bodySex: { scope: 'synced', carried: false, userDataSignal: false },
+  birthDate: { scope: 'synced', carried: false, userDataSignal: false },
+  stepsGoal: { scope: 'synced', carried: false, userDataSignal: true },
+  strideLengthCm: { scope: 'synced', carried: false, userDataSignal: true },
+  onboardingAnswers: { scope: 'synced', carried: false, userDataSignal: true },
+  onboardingDone: { scope: 'synced', carried: false, userDataSignal: true },
+  exerciseFavorites: { scope: 'synced', carried: false, userDataSignal: false },
+  routineFavorites: { scope: 'synced', carried: false, userDataSignal: false },
+  settings: { scope: 'device', carried: true, userDataSignal: false },
+  theme: { scope: 'device', carried: true, userDataSignal: false },
+  palette: { scope: 'device', carried: true, userDataSignal: false },
+  seedVersion: { scope: 'device', carried: false, userDataSignal: false },
+  accountCohort: { scope: 'device', carried: false, userDataSignal: false },
+  tourDone: { scope: 'device', carried: true, userDataSignal: false },
+  tourPending: { scope: 'device', carried: true, userDataSignal: false },
+  sectionTipsSeen: { scope: 'device', carried: true, userDataSignal: false },
+  notificationLastChecked: { scope: 'device', carried: false, userDataSignal: false },
+  healthLastSyncAt: { scope: 'device', carried: false, userDataSignal: false },
+  healthBackgroundPrompt: { scope: 'device', carried: true, userDataSignal: false },
+  healthPermissionAskedAt: { scope: 'device', carried: true, userDataSignal: false },
+  exerciseRecents: { scope: 'device', carried: false, userDataSignal: false },
+  // Foto: como las fotos de progreso, no sube por ahora (decisión del usuario).
+  avatarUri: { scope: 'device', carried: false, userDataSignal: true },
+  // Contadores de la migración v23 (diagnóstico local).
+  migrationV23Dropped: { scope: 'device', carried: false, userDataSignal: false },
+  migrationV23Unresolved: { scope: 'device', carried: false, userDataSignal: false },
+  unlockedAchievements: { scope: 'device', carried: false, userDataSignal: false },
+  achievementCounts: { scope: 'device', carried: false, userDataSignal: false },
+  collectibles: { scope: 'device', carried: false, userDataSignal: false },
+  achievementClaimsActivatedAt: { scope: 'device', carried: false, userDataSignal: false },
+  achievementCumulativeBase: { scope: 'device', carried: false, userDataSignal: false },
+  achievementPolicyActivation: { scope: 'device', carried: false, userDataSignal: false },
+  achievementPrBase: { scope: 'device', carried: false, userDataSignal: false },
+} as const satisfies Record<MetaKey, MetaKeyPolicy>
+
+const META_KEY_NAMES = Object.keys(META_KEY_POLICY) as MetaKey[]
+
+const keysWhere = (predicate: (policy: MetaKeyPolicy) => boolean): readonly MetaKey[] =>
+  META_KEY_NAMES.filter((key) => predicate(META_KEY_POLICY[key]))
 
 // Datos del usuario: viajan con la cuenta.
-export const SYNCED_META_KEYS = [
-  'profileName',
-  'heightCm',
-  'bodySex',
-  'birthDate',
-  'stepsGoal',
-  'strideLengthCm',
-  'onboardingAnswers',
-  'onboardingDone',
-  'exerciseFavorites',
-  'routineFavorites',
-] as const
+export const SYNCED_META_KEYS = keysWhere((p) => p.scope === 'synced')
 
 // Del dispositivo: nunca viajan.
-export const DEVICE_META_KEYS = [
-  // Idioma, unidades, preferencias y consentimiento de telemetría (C10) van juntos acá.
-  'settings',
-  'theme',
-  'palette',
-  'seedVersion',
-  'accountCohort',
-  'tourDone',
-  'tourPending',
-  'sectionTipsSeen',
-  'notificationLastChecked',
-  'healthLastSyncAt',
-  'healthBackgroundPrompt',
-  'healthPermissionAskedAt',
-  'exerciseRecents',
-  // Foto: como las fotos de progreso, no sube por ahora (decisión del usuario).
-  'avatarUri',
-  // Contadores de la migración v23 (diagnóstico local).
-  'migrationV23Dropped',
-  'migrationV23Unresolved',
-  // Logros legacy/bootstrap: los logros viajan por `achievementClaims` (claimKey).
-  'unlockedAchievements',
-  'achievementCounts',
-  'collectibles',
-  'achievementClaimsActivatedAt',
-  'achievementCumulativeBase',
-  'achievementPolicyActivation',
-  'achievementPrBase',
-] as const
+export const DEVICE_META_KEYS = keysWhere((p) => p.scope === 'device')
 
 // Preferencias del dispositivo que pasan a la base de una cuenta la primera vez que se abre
 // (plan del motor de identidad, Task 1). No incluye claves que describen los datos de la
 // base anónima: el seed, la cohorte, el cursor de salud (`healthLastSyncAt` haría que la
 // cuenta no importe esos pasos), los contadores de migración ni los logros legacy.
-export const CARRIED_DEVICE_META_KEYS = [
-  'settings',
-  'theme',
-  'palette',
-  'tourDone',
-  'tourPending',
-  'sectionTipsSeen',
-  'healthBackgroundPrompt',
-  'healthPermissionAskedAt',
-] as const
+export const CARRIED_DEVICE_META_KEYS = keysWhere((p) => p.carried)
+
+// Claves de `meta` que escribe el usuario (onboarding, avatar, metas de pasos): señal de
+// datos del usuario para la cohorte de cuentas (F148.3).
+export const USER_DATA_META_KEYS = keysWhere((p) => p.userDataSignal)
 
 const SYNCED = new Set<string>(SYNCED_META_KEYS)
 

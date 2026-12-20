@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { metaRepo, profileRepo } from '@/data/repositories'
 import { db, SEED_VERSION } from '@/data/repositories/dexie/db'
+import { META_KEYS } from '@/domain/metaKeys'
 import { SETTINGS_META_KEY, type AppSettings } from '@/domain/settings'
 import { applyLanguage } from '@/i18n'
 import { logger } from '@/lib/logger'
@@ -25,7 +26,7 @@ const defaultDeps: SeedingDeps = {
   },
   loadSettings: () => metaRepo.getJson<Partial<AppSettings>>(SETTINGS_META_KEY, {}),
   applyLanguage: (lang) => applyLanguage(lang),
-  isSeedCurrent: async () => (await metaRepo.get('seedVersion'))?.value === SEED_VERSION,
+  isSeedCurrent: async () => (await metaRepo.get(META_KEYS.seedVersion))?.value === SEED_VERSION,
   ensureProfile: async () => {
     await profileRepo.ensure()
   },

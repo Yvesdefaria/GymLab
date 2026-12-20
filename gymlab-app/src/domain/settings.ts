@@ -1,5 +1,6 @@
 // Tipos y valores por defecto de la configuración de la app, más utilidades de conversión de unidades (kg/lb).
 import type { AppLanguage } from './onboarding'
+import { META_KEYS } from './metaKeys'
 import type { PlateInventory } from './calculators/plates'
 import type { TimeFormat } from '@/lib/duration'
 
@@ -98,7 +99,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   telemetry: false,
 }
 
-export const SETTINGS_META_KEY = 'settings'
+export const SETTINGS_META_KEY = META_KEYS.settings
 
 // Convierte un peso interno en kg a la unidad mostrada al usuario.
 export const applyUnits = (kg: number, units: Units): number =>

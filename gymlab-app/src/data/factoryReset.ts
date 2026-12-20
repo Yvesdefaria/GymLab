@@ -4,7 +4,10 @@
 import { db } from '@/data/repositories/dexie/db'
 import { NOTIFICATION_IDS } from '@/domain/notifications'
 import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
-import { PLANNER_STORAGE_KEY, ROUTINE_DRAFT_STORAGE_KEY } from '@/domain/storageKeys'
+import {
+  RESET_LOCAL_STORAGE_KEYS,
+  RESET_SESSION_STORAGE_KEYS,
+} from '@/domain/storageKeys'
 import { clearLiveStepsData } from './liveStepsBridge'
 import { getLocalNotificationsBackend } from './localNotificationsBackend'
 import { deleteAllSnapshots } from './migrationSnapshot'
@@ -15,20 +18,10 @@ export const RESET_NOTIFICATION_IDS: readonly number[] = [
   ...Object.values(NOTIFICATION_IDS),
 ]
 
-// Claves que sobreviven a IndexedDB y no deben sobrevivir al reset (spec §4.3.4).
-export const RESET_LOCAL_STORAGE_KEYS: readonly string[] = [
-  'gymLab-activeWorkout',
-  'gymlab-goals',
-  'gymlab-equipment',
-  'gymlab.theme',
-  'gymlab.palette',
-  'gymlab.recentCalculators',
-  'gymlab-pending-photo-angle',
-  ROUTINE_DRAFT_STORAGE_KEY,
-  PLANNER_STORAGE_KEY,
-]
-
-export const RESET_SESSION_STORAGE_KEYS: readonly string[] = ['gymLab-preloadReload']
+// Claves que sobreviven a IndexedDB y no deben sobrevivir al reset (spec §4.3.4):
+// derivadas de STORAGE_KEY_POLICY en domain/storageKeys (Fase 160 T6). Se re-exportan
+// desde acá para conservar el contrato con los consumidores y tests del reset.
+export { RESET_LOCAL_STORAGE_KEYS, RESET_SESSION_STORAGE_KEYS }
 
 // Tabla mínima que el wipe necesita; db.tables las expone en runtime (nunca
 // ALL_TABLES, que es la lista del backup y puede estar desactualizada).

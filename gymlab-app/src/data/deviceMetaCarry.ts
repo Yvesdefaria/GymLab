@@ -9,11 +9,12 @@
 import Dexie from 'dexie'
 import { ANON_DB_NAME } from '@/domain/accountDb'
 import { CARRIED_DEVICE_META_KEYS } from '@/domain/metaKeys'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 
 type MetaRow = { key: string; value: string }
 type MarkerStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-export const CARRIED_MARKER_PREFIX = 'gymlab.deviceMetaCarried.'
+export const CARRIED_MARKER_PREFIX = STORAGE_KEYS.deviceMetaCarriedPrefix
 
 const defaultMarker = (): MarkerStorage | undefined =>
   typeof globalThis.localStorage === 'undefined' ? undefined : globalThis.localStorage

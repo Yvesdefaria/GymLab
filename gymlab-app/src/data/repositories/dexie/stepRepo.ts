@@ -3,14 +3,15 @@
 import type { Table } from 'dexie'
 import type { DailyStepsEntry } from '@/domain/types'
 import { DEFAULT_STEPS_GOAL, defaultStrideFromHeight } from '@/domain/stepsTracker'
+import { META_KEYS } from '@/domain/metaKeys'
 import { HEIGHT_KEY } from '@/domain/profileMeta'
 import { db } from './db'
 import { getByDate, nextId } from './base'
 import { metaRepo } from './metaRepo'
 
 // Claves de meta persistidas como JSON numérico en la tabla `meta`.
-export const STEPS_GOAL_META_KEY = 'stepsGoal'
-export const STRIDE_LENGTH_META_KEY = 'strideLengthCm'
+export const STEPS_GOAL_META_KEY = META_KEYS.stepsGoal
+export const STRIDE_LENGTH_META_KEY = META_KEYS.strideLengthCm
 
 export interface StepRepository {
   getAll(): Promise<DailyStepsEntry[]>

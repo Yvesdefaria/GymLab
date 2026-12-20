@@ -2,6 +2,7 @@
 // cada versión nueva se agrega al final sin modificar las anteriores.
 import type { GymLabDB } from './schema'
 import { SYNC_TABLES } from './schema'
+import { META_KEYS } from '@/domain/metaKeys'
 import { NEW_SYNCABLE_TABLES } from '@/domain/syncableTables'
 import { dedupeByLocalDate, PER_DAY_DEDUPE_ON_MIGRATION } from '@/domain/perDayTables'
 import { backfillCatalogRefs } from '@/data/migrations/backfillCatalogRefs'
@@ -545,7 +546,7 @@ db.version(23)
       dropped[name] = losers.length
     }
     if (Object.keys(dropped).length > 0) {
-      await tx.table('meta').put({ key: 'migrationV23Dropped', value: JSON.stringify(dropped) })
+      await tx.table('meta').put({ key: META_KEYS.migrationV23Dropped, value: JSON.stringify(dropped) })
     }
 
     // F148.5 (d): entrenos y programa activo de rutinas del catálogo guardan también
@@ -558,7 +559,7 @@ db.version(23)
       activeProgram: tx.table('activeProgram'),
     })
     if (Object.keys(unresolved).length > 0) {
-      await tx.table('meta').put({ key: 'migrationV23Unresolved', value: JSON.stringify(unresolved) })
+      await tx.table('meta').put({ key: META_KEYS.migrationV23Unresolved, value: JSON.stringify(unresolved) })
     }
 
     const now = new Date().toISOString()

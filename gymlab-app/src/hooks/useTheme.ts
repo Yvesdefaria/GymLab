@@ -1,20 +1,22 @@
 // Hook que gestiona el tema claro/oscuro y la paleta de color, sincronizando CSS, localStorage y meta.
 import { useCallback, useEffect, useState } from 'react'
 import { metaRepo } from '@/data/repositories'
+import { META_KEYS } from '@/domain/metaKeys'
+import { STORAGE_KEYS } from '@/domain/storageKeys'
 
 export type Theme = 'night' | 'day'
 
 export const PALETTES = ['gold', 'energy', 'crimson', 'electric', 'violet', 'gray'] as const
 export type Palette = (typeof PALETTES)[number]
 
-const THEME_KEY = 'gymlab.theme'
-const PALETTE_KEY = 'gymlab.palette'
+export const THEME_STORAGE_KEY = STORAGE_KEYS.theme
+export const PALETTE_STORAGE_KEY = STORAGE_KEYS.palette
 
 // Lee el tema guardado; migra los valores antiguos 'gray-night'/'gray-day' a la paleta gray.
 const readTheme = (): Theme => {
-  const saved = localStorage.getItem(THEME_KEY)
+  const saved = localStorage.getItem(THEME_STORAGE_KEY)
   if (saved === 'gray-night' || saved === 'gray-day') {
-    localStorage.setItem(PALETTE_KEY, 'gray')
+    localStorage.setItem(PALETTE_STORAGE_KEY, 'gray')
     return saved === 'gray-day' ? 'day' : 'night'
   }
   return saved === 'day' ? 'day' : 'night'
@@ -38,21 +40,23 @@ const applyThemeColorMeta = () => {
 // Expone tema y paleta actuales con sus setters; cada cambio se aplica al DOM y se persiste.
 export const useTheme = () => {
   const [theme, setThemeState] = useState<Theme>(readTheme)
-  const [palette, setPaletteState] = useState<Palette>(() => readStored(PALETTE_KEY, PALETTES, 'gold'))
+  const [palette, setPaletteState] = useState<Palette>(() =>
+    readStored(PALETTE_STORAGE_KEY, PALETTES, 'gold'),
+  )
 
   // Aplica el tema al documento y lo guarda en localStorage y en la tabla meta.
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem(THEME_KEY, theme)
-    void metaRepo.set('theme', theme)
+    localStorage.setItem(THEME_STORAGE_KEY, theme)
+    void metaRepo.set(META_KEYS.theme, theme)
     applyThemeColorMeta()
   }, [theme])
 
   // Aplica la paleta al documento y la guarda igualmente.
   useEffect(() => {
     document.documentElement.dataset.palette = palette
-    localStorage.setItem(PALETTE_KEY, palette)
-    void metaRepo.set('palette', palette)
+    localStorage.setItem(PALETTE_STORAGE_KEY, palette)
+    void metaRepo.set(META_KEYS.palette, palette)
     applyThemeColorMeta()
   }, [palette])
 

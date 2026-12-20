@@ -2,6 +2,7 @@
 // permiso, trae el rango (backfill 90 días o incremental desde lastHealthSyncAt),
 // fusiona por día con la regla del dominio y persiste la meta de última sync.
 import { addLocalDays, toLocalDateStr } from '@/domain/dates'
+import { META_KEYS } from '@/domain/metaKeys'
 import { mergeHealthSample } from '@/domain/stepsFusion'
 import type { DailyStepsEntry } from '@/domain/types'
 import { getHealthBridge, type HealthBridge } from './healthBridge'
@@ -21,7 +22,7 @@ export interface SyncResult {
   days?: number
 }
 
-const HEALTH_LAST_SYNC_KEY = 'healthLastSyncAt'
+const HEALTH_LAST_SYNC_KEY = META_KEYS.healthLastSyncAt
 
 // Caché de sesión (F120/H2): availability, permiso y zancada no cambian entre
 // ticks del loop de 3 s de /pasos. El foreground la invalida con
