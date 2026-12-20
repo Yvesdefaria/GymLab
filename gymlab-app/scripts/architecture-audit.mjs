@@ -189,7 +189,19 @@ while (queue.length) {
     }
   }
 }
-const dead = [...nodes.keys()].filter((f) => !seen.has(f)).map(rel).sort();
+// Fase 160 (decisión del owner, 2026-12-19): módulos preparados para las cuentas que
+// todavía nada importa. Esperan F148/F149; se aceptan explícitamente y no cuentan como
+// código muerto. Al cablearlos, salen de esta lista.
+const PENDING_WIRING = new Set([
+  'data/accountSession.ts',
+  'data/legacyWindowClock.ts',
+  'data/sessionClock.ts',
+  'domain/legacyWindow.ts',
+  'domain/sessionValidity.ts',
+]);
+const unreachable = [...nodes.keys()].filter((f) => !seen.has(f)).map(rel).sort();
+const pendingWiring = unreachable.filter((f) => PENDING_WIRING.has(f.replace(/\\/g, '/')));
+const dead = unreachable.filter((f) => !PENDING_WIRING.has(f.replace(/\\/g, '/')));
 
 const uniqSorted = (items) => [...new Set(items)].sort();
 const sets = {
@@ -273,7 +285,7 @@ console.log('Architecture audit (Fase 144.1)');
 console.log(`  files=${metrics.files} lines=${metrics.lines} edges=${metrics.edges} (value=${metrics.valueEdges}, type=${metrics.typeEdges})`);
 console.log(`  cycles=${metrics.cycles} domainExternal=${metrics.domainExternalFiles.length}`);
 console.log(`  data->store(value)=${metrics.dataToStoreValue} domain->hooks=${metrics.domainToHooks} domain->data=${metrics.domainToData} domain->i18n=${metrics.domainToI18n}`);
-console.log(`  ui->db=${metrics.uiDb} ui->repos=${metrics.uiRepoBypass} (type-only=${metrics.uiRepoTypeBypass}) statsExternal=${metrics.statsExternalImporters} dead=${metrics.deadFiles}`);
+console.log(`  ui->db=${metrics.uiDb} ui->repos=${metrics.uiRepoBypass} (type-only=${metrics.uiRepoTypeBypass}) statsExternal=${metrics.statsExternalImporters} dead=${metrics.deadFiles} pendingWiring=${pendingWiring.length} (esperan F148)`);
 console.log(`  fanOut>10=${metrics.fanOutOver10} files>200=${metrics.filesOver200}`);
 
 if (regressions.length) {
