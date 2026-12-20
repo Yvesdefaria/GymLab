@@ -1,3 +1,5 @@
+// Propósito: garantiza que el detector adelanta un paso con la pantalla encendida y el contador lo confirma, con el valor en vivo convergiendo al contador sin superar los pasos aún no confirmados.
+// Cubre: F135.2 (S3, S8)
 package com.gymlab.app
 
 import org.junit.Assert.assertEquals

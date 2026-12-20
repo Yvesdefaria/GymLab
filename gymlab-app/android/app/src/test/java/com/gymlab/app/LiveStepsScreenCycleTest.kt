@@ -1,3 +1,5 @@
+// Propósito: garantiza las decisiones puras del ciclo de pantalla del servicio en vivo (acciones al encender y apagar, arranque repetido y apagado perdido) que el servicio ejecuta en orden.
+// Cubre: Cierre pre-push T1 (S1)
 package com.gymlab.app
 
 import com.gymlab.app.LiveStepsScreenCycle.Action

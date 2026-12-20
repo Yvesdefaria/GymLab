@@ -29,7 +29,7 @@ Los comandos npm corren **dentro de `gymlab-app/`**:
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Vite dev server |
-| `npm test` | Vitest (`tests/unit/**/*.test.{ts,tsx}`) |
+| `npm test` | Vitest (`tests/unit/**` y `tests/integracion/**`) |
 | `npm run lint` | oxlint |
 | `npm run build` | `tsc -b && vite build`; **typecheck real** |
 | `npx tsc -b` | typecheck por project references (alternativa) |
@@ -39,7 +39,7 @@ Los comandos npm corren **dentro de `gymlab-app/`**:
 
 - ⚠️ **Nunca uses `npx tsc --noEmit` como evidencia de typecheck**: `tsconfig.json` tiene `files: []` + `references`, no chequea ningún archivo y da falso verde (caso 2026-09-17: 6 `TS2345` con `--noEmit` OK).
 - Antes de commitear: `npm run build`, `npm test` y `npm run lint` según el alcance; sin regresiones.
-- E2E: biblioteca Python de Playwright, patrón `python tests/e2e/scripts/with_server.py tests/e2e/test_<fase>.py [--port 5220]` (el script ignora `E2E_PORT`; navegadores con `python -m playwright install chromium`). El CLI Node `playwright-cli` **no** es parte del workflow de tests.
+- E2E: biblioteca Python de Playwright, patrón `python tests/e2e/scripts/with_server.py tests/e2e/<funcionalidad>/test_<comportamiento>.py [--port 5220]` (el script ignora `E2E_PORT`; navegadores con `python -m playwright install chromium`). El CLI Node `playwright-cli` **no** es parte del workflow de tests.
 - CI (`.github/workflows/ci.yml`): push/PR a `main` con cambios en `gymlab-app/**` → lint, tests, build y un e2e de migración Dexie v15→v18.
 - Tests JVM Android: `gymlab-app/android/app/src/test/...` (Gradle). Si tocas algo nativo o rutas, prueba en emulador (§9).
 - Verificación detallada en [docs/arquitectura.md](docs/arquitectura.md).

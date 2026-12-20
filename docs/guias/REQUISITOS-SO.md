@@ -179,10 +179,10 @@ npm install          # instala dependencias (genera node_modules/)
 
 ```bash
 # Ejecutar un archivo e2e (levanta servidor + Playwright):
-python3 tests/e2e/scripts/with_server.py tests/e2e/test_f99_home_layout.py
+python3 tests/e2e/scripts/with_server.py tests/e2e/entrenamiento/test_home_day_selector_layout.py
 
 # Suite completa (lento):
-python3 tests/e2e/scripts/with_server.py tests/e2e/test_full.py
+python3 tests/e2e/scripts/with_server.py tests/e2e/sistema/test_pages_smoke.py
 ```
 
 Verificación completa de que TODO funciona:
@@ -191,7 +191,7 @@ cd gymlab-app
 npm install
 npm test          # expect: 827 tests pass
 npm run build     # expect: build limpio, PWA v1.3.0
-python3 tests/e2e/scripts/with_server.py tests/e2e/test_f99_home_layout.py
+python3 tests/e2e/scripts/with_server.py tests/e2e/entrenamiento/test_home_day_selector_layout.py
 ```
 
 ---

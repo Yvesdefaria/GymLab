@@ -1,3 +1,5 @@
+// Propósito: garantiza en dispositivo que el servicio en vivo siempre está encendido mientras el widget está activado y que el ciclo enable/disable coincide con el del plugin.
+// Cubre: F135.1 (S4 actualizada 2026-12-15) · Ejecutar: gradlew :app:connectedDebugAndroidTest
 package com.gymlab.app
 
 import android.Manifest

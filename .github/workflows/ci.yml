@@ -83,4 +83,4 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Migración v15 → v18
-        run: python tests/e2e/scripts/with_server.py tests/e2e/test_calculos_migracion_v18.py --port 5173
+        run: python tests/e2e/scripts/with_server.py tests/e2e/migraciones/test_calculos_migracion_v18.py --port 5173

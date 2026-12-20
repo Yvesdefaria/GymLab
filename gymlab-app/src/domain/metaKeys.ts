@@ -1,6 +1,6 @@
 // F148.5 (f): `meta` partida en dos listas explícitas (C3). Solo viaja con la cuenta lo
 // que está en SYNCED_META_KEYS; una clave nueva no sincroniza hasta que alguien la agregue
-// acá (lo exige tests/unit/domain/metaKeys.test.ts). Ante la duda, dispositivo: ahí no se
+// acá (lo exige tests/unit/domain/cuenta/metaKeys.test.ts). Ante la duda, dispositivo: ahí no se
 // pierde nada. El puntero del plan activo (C8) se sumará cuando exista.
 
 // Datos del usuario: viajan con la cuenta.

@@ -1,3 +1,5 @@
+// Propósito: garantiza las decisiones puras del widget: clamp de pasos, refresco manual y sync debug solo en debug, resolve() con meta válida o default, piso del total en vivo y claves de reset, fecha local y derivación de kcal/km.
+// Cubre: F84d-followup (lote 29)
 package com.gymlab.app;
 
 import static org.junit.Assert.assertEquals;

@@ -46,7 +46,7 @@ Verificación e2e en ambos SO (idéntico):
 
 ```bash
 cd gymlab-app
-python3 tests/e2e/scripts/with_server.py tests/e2e/test_f99_home_layout.py
+python3 tests/e2e/scripts/with_server.py tests/e2e/entrenamiento/test_home_day_selector_layout.py
 ```
 
 > Si Playwright no está en el PATH de Windows, usar `python -m playwright` o el

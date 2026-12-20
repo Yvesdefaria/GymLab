@@ -1,3 +1,5 @@
+// Propósito: garantiza la persistencia de lecturas (hora, contador): conserva las de hoy y la última antes de medianoche, adelgaza a una cada 30 s con tope de ~3000 entradas, y datos corruptos devuelven lista vacía.
+// Cubre: F135.2 (S3)
 package com.gymlab.app
 
 import java.time.Instant

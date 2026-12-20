@@ -1,3 +1,5 @@
+// Propósito: garantiza que el refresco de 15 min relanza el servicio en vivo solo si es periódico, la app está exenta de optimización de batería, el widget está activado, hay permiso y sensor, y el servicio no corre ni tiene arranque pendiente.
+// Cubre: Cierre pre-push T9 (S9)
 package com.gymlab.app
 
 import org.junit.Assert.assertFalse

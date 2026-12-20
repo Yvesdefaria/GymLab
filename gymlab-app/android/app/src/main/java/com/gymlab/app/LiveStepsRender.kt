@@ -5,7 +5,7 @@ import java.time.ZoneId
 
 // F135.4/135.8 (S3, S5, S6, S8, S9): decisiones puras del render en vivo del widget y
 // de la notificación. Sin imports de Android, testeadas en JVM (LiveStepsRenderTest,
-// F135OptimizationTest).
+// LiveStepsRenderCadenceTest).
 object LiveStepsRender {
     // F135.8 (S8): render por eventos con throttle de 1500 ms; la cadencia visible
     // sigue siendo de 1–2 s mientras se camina (sin polling cuando no llegan pasos).

@@ -1,3 +1,5 @@
+// Propósito: garantiza los menores del widget en vivo: alarma de medianoche tras cambio de día local con soporte de cambio de hora, solo datos del reloj cuando el reloj está activo, y reintento ante carrera entre aggregate y readRecords.
+// Cubre: Cierre pre-push T8 (S8)
 package com.gymlab.app
 
 import java.time.LocalDateTime

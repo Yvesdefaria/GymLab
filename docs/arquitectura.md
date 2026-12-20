@@ -54,8 +54,8 @@ Fronteras: `domain/` no importa capas superiores; `data/` puede importar `domain
 | Dev | `npm run dev` (desde `gymlab-app/`) |
 | Build + typecheck | `npm run build` (`tsc -b && vite build`); `npx tsc -b` como alternativa |
 | Lint | `npm run lint` (oxlint) |
-| Tests unit | `npm test` (Vitest: `tests/unit/**/*.test.{ts,tsx}`) |
-| E2E | `python tests/e2e/scripts/with_server.py tests/e2e/test_<fase>.py [--port 5220]` (Playwright Python; no `playwright-cli`) |
+| Tests unit | `npm test` (Vitest: `tests/unit/**` y `tests/integracion/**`) |
+| E2E | `python tests/e2e/scripts/with_server.py tests/e2e/<funcionalidad>/test_<comportamiento>.py [--port 5220]` (Playwright Python; no `playwright-cli`) |
 | Android JVM | `android/app/src/test/...` (Gradle, un archivo por clase) |
 | CI | `.github/workflows/ci.yml`: push/PR a `main` con cambios en `gymlab-app/**` → lint, test, build y e2e de migración v15→v18 |
 | Emulador | cambios nativos o de rutas: [docs/guias/emulador-y-cdp.md](guias/emulador-y-cdp.md); probar al menos una ruta multi-segmento |

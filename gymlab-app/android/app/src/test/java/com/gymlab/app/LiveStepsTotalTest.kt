@@ -1,3 +1,5 @@
+// Propósito: garantiza que el total del día suma Health Connect más los pasos del sensor posteriores a la referencia, sin contar dos veces y sin bajar dentro del día.
+// Cubre: F135.3 (S3)
 package com.gymlab.app
 
 import org.junit.Assert.assertEquals

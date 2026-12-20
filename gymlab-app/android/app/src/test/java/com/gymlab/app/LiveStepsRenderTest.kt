@@ -1,3 +1,5 @@
+// Propósito: garantiza las decisiones puras del render en vivo: cadencia de 1–2 s con pantalla encendida, lote de hardware con pantalla apagada, escritura solo cuando el total cambia y no es provisional/cero, base con fallback al snapshot de hoy y persistencia de muestras cada 30 s.
+// Cubre: F135.4 (S3, S5, S6, S8)
 package com.gymlab.app
 
 import org.junit.Assert.assertEquals

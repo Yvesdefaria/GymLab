@@ -1,3 +1,5 @@
+// Propósito: garantiza la decisión pura de arranque/parada del servicio en vivo: parar con startForegroundService() pendiente no llama stopService(), sino que entra en primer plano y enseguida se detiene.
+// Cubre: F135.9 (S10)
 package com.gymlab.app
 
 import org.junit.Assert.assertEquals

@@ -1,3 +1,5 @@
+// Propósito: garantiza los textos aprobados de la notificación del widget en vivo (título, cuerpo, canal y descripción) en español e inglés, con las mismas cuentas que el widget.
+// Cubre: F135 (S5)
 package com.gymlab.app
 
 import org.junit.Assert.assertEquals

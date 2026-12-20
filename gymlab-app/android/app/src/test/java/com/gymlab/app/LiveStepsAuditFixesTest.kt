@@ -1,3 +1,5 @@
+// Propósito: garantiza los hallazgos 1–4 de la auditoría pre-push del worker: medianoche sin pasos refresca widget y notificación, fallo de readRecords degrada o propaga según conteo propio, ventana de reloj activo cruza medianoche, y helpers fuertes del worker.
+// Cubre: Cierre pre-push T12 (S12, S15 Android)
 package com.gymlab.app
 
 import java.time.LocalDateTime
