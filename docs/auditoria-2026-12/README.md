@@ -12,6 +12,7 @@ Auditoría **de solo lectura** (2026-12-18, rama `feat/logros-repetibles`, `4933
 | 04 | [`src`: interfaz](04-src-ui.md) | 479 archivos de componentes, páginas, hooks, i18n (hallazgos U01–U26) | 884 líneas |
 | 05 | [Tests](05-tests.md) | 478 archivos de `tests/` (unit y 115 e2e) + tests Android | 350 líneas |
 | 06 | [Acoplamientos](06-acoplamientos.md) | Grafo de imports, datos, estado global, frontera web↔nativo, features; arquitectura objetivo y roadmap | 460 líneas |
+| 07 | [Acoplamientos — evidencia](07-acoplamientos-evidencia.md) | Síntesis del repaso de solo lectura (2026-12-19): 07a datos, 07b plataforma, 07c capas y features | — |
 
 ## Errores reales (comprobados por el orquestador en el código)
 
