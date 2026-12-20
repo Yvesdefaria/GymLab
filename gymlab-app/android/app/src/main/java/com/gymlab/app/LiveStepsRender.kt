@@ -99,6 +99,13 @@ object LiveStepsRender {
     // (incluido null) queda en español.
     fun normalizeLanguage(raw: String?): String = if (raw == "en") "en" else "es"
 
+    // Fase 160 T3 (S3): sin idioma guardado rige el default del producto (inglés),
+    // igual que la app; con un valor guardado se conserva la normalización histórica.
+    const val DEFAULT_LANGUAGE = "en"
+
+    fun resolveLanguage(stored: String?): String =
+        normalizeLanguage(stored ?: DEFAULT_LANGUAGE)
+
     // S8: un render solo escribe con pantalla encendida, total no provisional, distinto
     // de 0 y distinto del último valor renderizado (un solo refresh por render).
     fun shouldRender(

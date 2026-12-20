@@ -1,5 +1,5 @@
-// Propósito: garantiza las decisiones puras del widget: clamp de pasos, refresco manual y sync debug solo en debug, resolve() con meta válida o default, piso del total en vivo y claves de reset, fecha local y derivación de kcal/km.
-// Cubre: F84d-followup (lote 29)
+// Propósito: garantiza las decisiones puras del widget: clamp de pasos, refresco manual y sync debug solo en debug, resolve() con meta válida o default (7000), piso del total en vivo y claves de reset, fecha local y derivación de kcal/km.
+// Cubre: F84d-followup (lote 29) · Fase 160 T3 (S2)
 package com.gymlab.app;
 
 import static org.junit.Assert.assertEquals;
@@ -58,9 +58,22 @@ public class WidgetRenderTest {
 
     @Test
     public void resolveValues_meta_invalida_cae_al_default_y_valida_se_conserva() {
-        assertEquals(10_000, WidgetRender.resolveValues(true, 10, 0).goal);
-        assertEquals(10_000, WidgetRender.resolveValues(true, 10, -1).goal);
+        assertEquals(7_000, WidgetRender.resolveValues(true, 10, 0).goal);
+        assertEquals(7_000, WidgetRender.resolveValues(true, 10, -1).goal);
         assertEquals(12_000, WidgetRender.resolveValues(true, 10, 12_000).goal);
+    }
+
+    // Fase 160 T3 (S2): sin meta guardada el widget resuelve la meta por defecto
+    // del producto (7000), igual que el dominio web; antes divergía en 10.000.
+    @Test
+    public void meta_por_defecto_sin_meta_guardada_es_7000() {
+        assertEquals(7_000, WidgetRender.resolveValues(true, 10, 0).goal);
+        assertEquals(7_000, WidgetRender.resolveValues(true, 10, -1).goal);
+        assertEquals(7_000, WidgetRender.resolveValues(false, 0, 0).goal);
+        WidgetRender.Resolved r = WidgetRender.resolveValues(true, 3_500, 0);
+        assertEquals(7_000, r.goal);
+        assertEquals(50, r.displayPct);
+        assertFalse(r.met);
     }
 
     // F84d-followup: el worker nativo nunca persiste 0 (no pisa un registro manual).
@@ -181,7 +194,7 @@ public class WidgetRenderTest {
 
         WidgetRender.Resolved invalidGoal = WidgetRender.resolveValues(false, 8_432, 0, 75f);
         assertEquals(0, invalidGoal.steps);
-        assertEquals(10_000, invalidGoal.goal);
+        assertEquals(7_000, invalidGoal.goal);
         assertFalse(invalidGoal.met);
         assertEquals(0, invalidGoal.calories);
         assertEquals(0f, invalidGoal.distanceKm, 0.001f);

@@ -29,7 +29,7 @@ class LiveStepsTextTest {
     fun usa_las_mismas_cuentas_que_el_widget() {
         // % redondeado sin tope (como el widget) y kcal = pasos × 0,04.
         assertEquals("15.000 pasos · 150 % de tu meta · 600 kcal", LiveStepsText.body("es", 15_000, 10_000))
-        // Meta inválida → 10.000, pasos negativos → 0 (mismas reglas que WidgetRender).
+        // Meta inválida → 7.000, pasos negativos → 0 (mismas reglas que WidgetRender).
         assertEquals("0 pasos · 0 % de tu meta · 0 kcal", LiveStepsText.body("es", -5, 0))
     }
 

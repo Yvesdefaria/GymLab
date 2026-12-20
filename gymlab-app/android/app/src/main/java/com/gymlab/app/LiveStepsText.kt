@@ -10,7 +10,7 @@ object LiveStepsText {
     fun title(lang: String): String = if (isEnglish(lang)) "Today's steps" else "Pasos de hoy"
 
     // Mismas cuentas que el widget (WidgetRender): % redondeado sin tope, kcal = pasos × 0,04,
-    // pasos negativos → 0 y meta inválida → 10.000.
+    // pasos negativos → 0 y meta inválida → 7.000.
     fun body(lang: String, steps: Int, goal: Int): String {
         val values = WidgetRender.resolveValues(true, steps, goal)
         val grouped = String.format(Locale.US, "%,d", values.steps)

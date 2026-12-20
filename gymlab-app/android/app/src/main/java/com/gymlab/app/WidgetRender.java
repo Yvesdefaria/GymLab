@@ -29,7 +29,8 @@ final class WidgetRender {
     // que el push de la web no lo baje mientras el servicio sigue corriendo.
     private static final String KEY_LIVE_STEPS = "liveSteps";
     private static final String KEY_LIVE_DATE = "liveDate";
-    private static final int DEFAULT_GOAL = 10_000;
+    // Fase 160 T3 (S2): espejo de DEFAULT_STEPS_GOAL (7000) del dominio web.
+    private static final int DEFAULT_GOAL = 7_000;
     // Zancada por defecto, espejo de defaultStrideFromHeight(null) del dominio.
     private static final float DEFAULT_STRIDE_CM = 70f;
     // Override de E2E: solo se lee/escribe con la app debuggable.

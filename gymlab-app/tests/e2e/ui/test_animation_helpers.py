@@ -1,5 +1,5 @@
 # Propósito: helpers de animación anime.js visibles y respeto a prefers-reduced-motion
-# Cubre: F43 · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/ui/test_animation_helpers.py
+# Cubre: F43 · Fase 160 T3 (S5) · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/ui/test_animation_helpers.py
 """Test F43: helpers de animacion (anime.js) visibles en iPhone + iPad y
 respetan prefers-reduced-motion."""
 
@@ -10,7 +10,7 @@ from scripts.e2e_utils import run_views, base_url
 
 
 def assert_animations(page, view_name, shot):
-    page.goto(f"{base_url()}/test-animations.html", wait_until="networkidle")
+    page.goto(f"{base_url()}/tests/e2e/fixtures/test-animations.html", wait_until="networkidle")
     page.wait_for_timeout(600)
 
     # 1. Los helpers arrancan con anime-ready (oculto) y se vuelven visibles al animar.

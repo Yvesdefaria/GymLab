@@ -23,10 +23,11 @@ object LiveSteps {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    // F135.4 (S5): idioma elegido en la app (la web lo empuja); por defecto español.
+    // F135.4 (S5) + Fase 160 T3 (S3): idioma elegido en la app (la web lo empuja);
+    // sin valor guardado rige el default del producto (inglés).
     fun language(context: Context): String =
-        LiveStepsRender.normalizeLanguage(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, "es"),
+        LiveStepsRender.resolveLanguage(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, null),
         )
 
     // F135.4 (S5): guarda el idioma de la notificación; cualquier valor que no sea en
