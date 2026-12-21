@@ -1,0 +1,21 @@
+# Fase 160 — Ola 3 de desacoplamiento: rendimiento y estructura
+
+Implementa la Ola 3 de `docs/auditoria-2026-12/07-acoplamientos-evidencia.md` §4 (evidencia en 07c). Rama `refactor/fase-160-ola3` desde `refactor/fase-160-ola2` (`a6fe0da1`). Sin cambios de comportamiento visibles; un commit por tarea; lo que toca escrituras de logros (claims) va solo en su commit con verificación independiente.
+
+## Specs
+
+- **S1** (L1) — «ok dale»: continuar con la Ola 3 tras la Ola 2.
+- **S2** (07 §4 Ola 3) — «Partir el contexto de logros por familias y sacar el escritor de claims de la UI (07c H1): el mayor ahorro de renders»; «Catálogo compartido y fuera las lecturas completas duplicadas (07c H4)»; «Dividir `EntrenarPage` y `useActiveSession` (07c H8/H9)»; «Presupuesto de bundle: separar recharts de `useThemeColors` y partir los textos EN (07c H11)».
+- **S3** (cierre de la Ola 2, L3) — la carga inicial no bajó con las fachadas (750,5 kB → 754,2 kB): esta ola debe medir y reducir el JS precargado en la entrada.
+
+## Tasks
+
+- [ ] T1 (S2) — worker · contexto de logros partido por familias + escritor de claims fuera de la UI · commit propio (riesgo ítem 1: escrituras de claims)
+- [ ] T2 (S2) — worker · catálogo compartido y sin lecturas completas duplicadas · commit propio
+- [ ] T3 (S2) — worker · `EntrenarPage` y `useActiveSession` divididos · commit propio
+- [ ] T4 (S2, S3) — worker · presupuesto de bundle: recharts fuera de la entrada, textos EN partidos, chunks de la entrada medidos · commit propio
+- [ ] T5 (S1) — verificación final (suites, e2e con servidor caliente, emulador) contra la línea base
+
+## Log
+
+- **L1** (usuario, 2026-12-21): «ok dale» tras el cierre de la Ola 2 (propuesta: Ola 3; push y T10 quedan aparte).
