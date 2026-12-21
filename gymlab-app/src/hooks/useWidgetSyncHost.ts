@@ -3,17 +3,17 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { capabilities, onAppStateChange } from '@/platform'
-import { stepRepo } from '@/data/repositories/facades/steps'
+import { stepsService } from '@/data/steps/stepsService'
 import { toLocalDateStr } from '@/domain/dates'
 import { buildWidgetSnapshot, pushWidgetSnapshot } from '@/data/widgetBridge'
 
 const PUSH_DEBOUNCE_MS = 1000
 
 export const useWidgetSyncHost = (): void => {
-  const entry = useLiveQuery(() => stepRepo.getByDate(toLocalDateStr()), [])
-  const goal = useLiveQuery(() => stepRepo.getGoal(), [])
+  const entry = useLiveQuery(() => stepsService.getToday(), [])
+  const goal = useLiveQuery(() => stepsService.getGoal(), [])
   // Zancada: el worker nativo la usa para recomputar km/kcal con la app cerrada.
-  const strideCm = useLiveQuery(() => stepRepo.getStrideLengthCm(), [])
+  const strideCm = useLiveQuery(() => stepsService.getStrideLengthCm(), [])
 
   // Debounce: un sync + un registro seguidos generan un solo push.
   useEffect(() => {
@@ -32,7 +32,7 @@ export const useWidgetSyncHost = (): void => {
       if (!isActive) return
       const today = toLocalDateStr()
       // Fire-and-forget sin unhandled (84d.followups c): el fresh read traga su rechazo.
-      void stepRepo
+      void stepsService
         .getByDate(today)
         .then((fresh) => pushWidgetSnapshot(buildWidgetSnapshot(fresh?.steps, goal, today, strideCm)))
         .catch(() => undefined)

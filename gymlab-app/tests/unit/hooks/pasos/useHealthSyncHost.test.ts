@@ -39,12 +39,12 @@ vi.mock('@/platform', () => ({
 vi.mock('@/hooks/useOnboardingStatus', () => ({
   useOnboardingStatus: () => onboardingState,
 }))
-vi.mock('@/data/healthSyncController', () => ({
-  runStartupHealthSync: runStartupSpy,
-  refreshHealthSync: refreshSpy,
-}))
-vi.mock('@/data/stepsSync', () => ({
-  resetHealthSyncSessionCaches: resetCachesSpy,
+vi.mock('@/data/steps/stepsService', () => ({
+  stepsService: {
+    runStartupHealth: runStartupSpy,
+    refreshHealth: refreshSpy,
+    resetHealthSyncSessionCaches: resetCachesSpy,
+  },
 }))
 
 import { useHealthSyncHost, shouldRunStartupSync } from '@/hooks/useHealthSyncHost'

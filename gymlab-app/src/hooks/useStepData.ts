@@ -4,20 +4,14 @@
 // F120/P1: las entradas llegan del proveedor único (useAchievementsData().stepDays).
 import { useCallback, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { stepRepo } from '@/data/repositories/facades/steps'
-import { track } from '@/lib/telemetry'
+import { stepsService } from '@/data/steps/stepsService'
 import { toLocalDateStr, weekStartKey } from '@/domain/dates'
-import {
-  DEFAULT_STEPS_GOAL,
-  calculateCalories,
-  calculateDistance,
-  getStreak,
-} from '@/domain/stepsTracker'
+import { DEFAULT_STEPS_GOAL, getStreak } from '@/domain/stepsTracker'
 import type { DailyStepsEntry, StepSource } from '@/domain/types'
 
 export const useStepData = (entries: DailyStepsEntry[]) => {
   // Meta diaria reactiva: mientras carga la query por primera vez, el default.
-  const goal = useLiveQuery(() => stepRepo.getGoal(), []) ?? DEFAULT_STEPS_GOAL
+  const goal = useLiveQuery(() => stepsService.getGoal(), []) ?? DEFAULT_STEPS_GOAL
 
   const today = useMemo(() => {
     const t = toLocalDateStr()
@@ -32,17 +26,13 @@ export const useStepData = (entries: DailyStepsEntry[]) => {
 
   const streak = useMemo(() => getStreak(entries, goal), [entries, goal])
 
-  // Registra los pasos de hoy: calcula distancia (zancada vigente) y calorías
-  // aproximadas, persiste el día y emite telemetría de la fuente.
+  // Registra los pasos de hoy vía el servicio (zancada, distancia, calorías y
+  // telemetría de la fuente viven en data/steps/stepsService).
   const recordSteps = useCallback(async (steps: number, source: StepSource = 'manual') => {
-    const strideLengthCm = await stepRepo.getStrideLengthCm()
-    const distanceKm = calculateDistance(steps, strideLengthCm)
-    const calories = calculateCalories(steps, 0)
-    await stepRepo.upsert({ localDate: toLocalDateStr(), steps, distanceKm, calories, source })
-    track('steps_recorded', { source })
+    await stepsService.recordSteps(steps, source)
   }, [])
 
-  const setGoal = useCallback((steps: number) => stepRepo.setGoal(steps), [])
+  const setGoal = useCallback((steps: number) => stepsService.setGoal(steps), [])
 
   return { today, week, streak, goal, recordSteps, setGoal }
 }

@@ -6,12 +6,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { isNative } from '@/platform'
 import {
-  connectHealthSync,
-  getHealthSyncStatus,
-  refreshHealthSync,
-  subscribeHealthSync,
+  stepsService,
   type HealthSyncStatus,
-} from '@/data/healthSyncController'
+} from '@/data/steps/stepsService'
 
 // Ritmo del refresco rápido y del backoff, ajustables en un solo lugar (p. ej. 2 000 /
 // 4 000 para probar más rápido sin tocar el resto del loop).
@@ -47,9 +44,10 @@ const startHealthFastRefresh = (): (() => void) => {
     if (stopped || !isVisible()) return
     // Encadenado: un request lento nunca acumula ticks solapados. El catch evita que
     // un rechazo del controlador quede sin manejar (R3-003).
-    void refreshHealthSync()
+    void stepsService
+      .refreshHealth()
       .catch(() => {})
-      .finally(() => schedule(nextRefreshDelay(getHealthSyncStatus())))
+      .finally(() => schedule(nextRefreshDelay(stepsService.getHealthStatus())))
   }
 
   const onVisibilityChange = () => {
@@ -62,7 +60,7 @@ const startHealthFastRefresh = (): (() => void) => {
       }
       return
     }
-    void refreshHealthSync().catch(() => {})
+    void stepsService.refreshHealth().catch(() => {})
     schedule(HEALTH_FAST_REFRESH_MS)
   }
 
@@ -83,14 +81,14 @@ export const startPageHealthFastRefresh = (): (() => void) => {
 }
 
 export const useHealthSync = () => {
-  const status = useSyncExternalStore(subscribeHealthSync, getHealthSyncStatus)
+  const status = useSyncExternalStore(stepsService.subscribeHealth, stepsService.getHealthStatus)
 
   useEffect(() => {
-    void refreshHealthSync()
+    void stepsService.refreshHealth()
   }, [])
 
   // Refresco rápido solo con la página montada; el host global cubre arranque y foreground.
   useEffect(() => startPageHealthFastRefresh(), [])
 
-  return { status, connect: connectHealthSync }
+  return { status, connect: stepsService.connectHealth }
 }

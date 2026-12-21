@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTodayStepEntry } from './useTodayStepEntry'
-import { stepRepo } from '@/data/repositories/facades/steps'
+import { stepsService } from '@/data/steps/stepsService'
 import { computeRecoveryScore } from '@/domain/recoveryScore'
 import { DEFAULT_STEPS_GOAL } from '@/domain/stepsTracker'
 import { diffLocalDays, toLocalDateStr, localDateOf } from '@/domain/dates'
@@ -19,7 +19,7 @@ export const useRecoveryScore = (
   currentStreak: number
 ) => {
   const today = useTodayStepEntry()
-  const stepsGoal = useLiveQuery(() => stepRepo.getGoal(), []) ?? DEFAULT_STEPS_GOAL
+  const stepsGoal = useLiveQuery(() => stepsService.getGoal(), []) ?? DEFAULT_STEPS_GOAL
 
   return useMemo(() => {
     if (journals.length === 0) return null

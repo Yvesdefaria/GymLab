@@ -75,10 +75,12 @@ vi.mock('@/hooks/useNotifications', () => ({
   }),
 }))
 
-vi.mock('@/data/healthSyncController', () => ({
-  subscribeHealthSync: () => () => undefined,
-  getHealthSyncStatus: () => healthState.value,
-  connectHealthSync: vi.fn(async () => undefined),
+vi.mock('@/data/steps/stepsService', () => ({
+  stepsService: {
+    subscribeHealth: () => () => undefined,
+    getHealthStatus: () => healthState.value,
+    connectHealth: vi.fn(async () => undefined),
+  },
 }))
 
 import { PermissionsSection } from '@/components/settings/PermissionsSection'

@@ -1,11 +1,7 @@
 // Puente UI → datos para la sección Permisos (Fase 160 Ola 2, S4): agrupa el estado
 // de Health Connect y las acciones de ajustes de sistema en un solo hook.
 import { useSyncExternalStore } from 'react'
-import {
-  connectHealthSync,
-  getHealthSyncStatus,
-  subscribeHealthSync,
-} from '@/data/healthSyncController'
+import { stepsService } from '@/data/steps/stepsService'
 import {
   canOpenSystemSettings,
   getBatteryExemption,
@@ -15,13 +11,13 @@ import {
   openNotificationSettings,
 } from '@/data/appSettings'
 
-export type { HealthSyncStatus } from '@/data/healthSyncController'
+export type { HealthSyncStatus } from '@/data/steps/stepsService'
 
 export const useAppPermissions = () => {
-  const healthStatus = useSyncExternalStore(subscribeHealthSync, getHealthSyncStatus)
+  const healthStatus = useSyncExternalStore(stepsService.subscribeHealth, stepsService.getHealthStatus)
   return {
     healthStatus,
-    connectHealthSync,
+    connectHealthSync: stepsService.connectHealth,
     canOpenSystemSettings,
     getBatteryExemption,
     getDeviceManufacturer,

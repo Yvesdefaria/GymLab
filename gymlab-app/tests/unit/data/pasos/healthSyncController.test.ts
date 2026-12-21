@@ -5,6 +5,8 @@
 // Mismo patrón de mocks que stepsSync.test.ts (bridge fake + spy del sync + metaRepo).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HealthBridge } from '@/data/healthBridge'
+import type { MetaRepository } from '@/data/repositories/types'
+import type { HealthSyncDeps } from '@/data/healthSyncController'
 
 // El flag nativo es mutable: algunos tests simulan web sin reimportar el mock.
 const nativeState = vi.hoisted(() => ({ value: true }))
@@ -510,5 +512,64 @@ describe('subscribeHealthSync', () => {
     syncSpy.mockResolvedValue({ status: 'error' })
     await ctrl.connectHealthSync()
     expect(seen).toEqual(['syncing', 'granted'])
+  })
+})
+
+describe('createHealthSync (puertos inyectados)', () => {
+  const makeDeps = () => {
+    const bridge = makeBridge({ checkPermission: async () => true })
+    const syncSteps = vi.fn(async () => ({ status: 'synced' as const, days: 1 }))
+    const getBridge = vi.fn(async () => bridge)
+    const meta: Pick<MetaRepository, 'getJson' | 'setJson'> = {
+      getJson: async (_key, fallback) => fallback,
+      setJson: vi.fn(async () => undefined),
+    }
+    const deps: HealthSyncDeps = {
+      isNative: () => true,
+      getBridge,
+      syncSteps,
+      meta,
+      getBackgroundStatus: async () => ({ granted: true, available: true }),
+      requestBackgroundRead: async () => ({ granted: true, available: true }),
+      getBackgroundPrompt: async () => 'ask',
+      setBackgroundPrompt: async () => undefined,
+    }
+    return { bridge, deps, getBridge, meta, syncSteps }
+  }
+
+  it('usa los puertos inyectados y no comparte estado entre instancias', async () => {
+    const { bridge, deps, syncSteps } = makeDeps()
+    const first = ctrl.createHealthSync(deps)
+    const second = ctrl.createHealthSync(deps)
+
+    await first.refresh()
+
+    expect(first.getStatus()).toBe('granted')
+    expect(second.getStatus()).toBe('idle')
+    expect(syncSteps).toHaveBeenCalledWith(bridge, 'auto')
+  })
+
+  it('reset limpia estado y listeners de una instancia', async () => {
+    const { deps } = makeDeps()
+    const instance = ctrl.createHealthSync(deps)
+    const seen: string[] = []
+    instance.subscribe((status) => seen.push(status))
+    await instance.refresh()
+    expect(seen).toEqual(['granted'])
+
+    instance.reset()
+    expect(instance.getStatus()).toBe('idle')
+    await instance.refresh()
+    expect(seen).toEqual(['granted'])
+  })
+
+  it('resetHealthSyncController devuelve el singleton por defecto a idle', async () => {
+    getBridgeSpy.mockResolvedValue(makeBridge())
+    syncSpy.mockResolvedValue({ status: 'synced' })
+    await ctrl.refreshHealthSync()
+    expect(ctrl.getHealthSyncStatus()).toBe('granted')
+
+    ctrl.resetHealthSyncController()
+    expect(ctrl.getHealthSyncStatus()).toBe('idle')
   })
 })

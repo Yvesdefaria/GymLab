@@ -10,9 +10,9 @@ import { exerciseRepo, guideRepo } from '@/data/repositories/facades/catalog'
 import { metaRepo } from '@/data/repositories/facades/meta'
 import { mealRepo } from '@/data/repositories/facades/nutrition'
 import { activeProgramRepo } from '@/data/repositories/facades/routines'
-import { stepRepo } from '@/data/repositories/facades/steps'
 import { prRepo, workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 import { ensureAchievementClaimsBootstrapped } from '@/data/achievementClaimsBootstrap'
+import { stepsService } from '@/data/steps/stepsService'
 import {
   deriveAchievementStatsCore,
   deriveAchievementStatsSteps,
@@ -117,7 +117,7 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
     () => metaRepo.getJson<Collectible[]>(COLLECTIBLES_KEY, []),
     []
   )
-  const [stepDays, stepDaysReady] = useLiveListState(() => stepRepo.getAll())
+  const [stepDays, stepDaysReady] = useLiveListState(() => stepsService.getAll())
   const [meals, mealsReady] = useLiveListState(() => mealRepo.getAll())
   const [bodyWeights, weightsReady] = useLiveListState(() => bodyWeightRepo.getAll())
   const program = useLiveQuery(() => activeProgramRepo.get(), [])

@@ -4,7 +4,7 @@
 import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '../ui/Button'
-import type { HealthSyncStatus } from '@/data/healthSyncController'
+import type { HealthSyncStatus } from '@/data/steps/stepsService'
 
 interface Props {
   status: HealthSyncStatus

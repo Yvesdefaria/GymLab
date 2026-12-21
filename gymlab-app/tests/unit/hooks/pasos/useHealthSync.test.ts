@@ -32,6 +32,15 @@ vi.mock('@/data/healthBridge', () => ({
 const syncSpy = vi.fn()
 vi.mock('@/data/stepsSync', () => ({
   syncStepsFromHealth: (...args: unknown[]) => syncSpy(...args),
+  resetHealthSyncSessionCaches: vi.fn(),
+}))
+
+vi.mock('@/data/repositories/facades/steps', () => ({
+  stepRepo: {
+    getByDate: vi.fn(async () => undefined),
+    getGoal: vi.fn(async () => 7_000),
+    getStrideLengthCm: vi.fn(async () => 70),
+  },
 }))
 
 vi.mock('@/data/repositories/facades/meta', () => ({

@@ -5,10 +5,9 @@
 import { useEffect, useRef } from 'react'
 import { isNative, onAppStateChange } from '@/platform'
 import { useOnboardingStatus } from './useOnboardingStatus'
-import { refreshHealthSync, runStartupHealthSync } from '@/data/healthSyncController'
 // F120/H2: el foreground invalida la caché de sesión (permiso/zancada pudieron
-// cambiar fuera de la app) antes de refrescar.
-import { resetHealthSyncSessionCaches } from '@/data/stepsSync'
+// cambiar fuera de la app) antes de refrescar; todo pasa por stepsService.
+import { stepsService } from '@/data/steps/stepsService'
 
 // ¿El onboarding ya quedó atrás? `done === undefined` = Dexie todavía cargando: esperar
 // para no decidir con datos parciales.
@@ -25,7 +24,7 @@ export const useHealthSyncHost = () => {
   useEffect(() => {
     if (started.current || !shouldRunStartupSync(done, workoutCount)) return
     started.current = true
-    void runStartupHealthSync()
+    void stepsService.runStartupHealth()
   }, [done, workoutCount])
 
   useEffect(() => {
@@ -34,8 +33,8 @@ export const useHealthSyncHost = () => {
     // adjunta al crearlo (el cleanup puede llegar mucho después), como useWidgetSyncHost.
     const listener = onAppStateChange(({ isActive }) => {
       if (isActive) {
-        resetHealthSyncSessionCaches()
-        void refreshHealthSync()
+        stepsService.resetHealthSyncSessionCaches()
+        void stepsService.refreshHealth()
       }
     }).catch(() => undefined)
     return () => {
