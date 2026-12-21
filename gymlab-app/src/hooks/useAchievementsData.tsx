@@ -47,9 +47,10 @@ import type {
   Workout,
   WorkoutSet,
 } from '@/domain/types'
-import { calcStreak } from '@/domain/streak'
-import { localDateOf, toLocalDateStr } from '@/domain/dates'
+import { toLocalDateStr } from '@/domain/dates'
 import { useLiveListState } from './useLiveList'
+import { derivePrIndexes } from './usePRs'
+import { streakFromWorkouts } from './useStreak'
 import {
   AchievementsReadProvider,
   type AchievementProgressContextValue,
@@ -93,15 +94,10 @@ const AchievementsDataContext = createContext<AchievementsData | null>(null)
 export const AchievementsDataProvider = ({ children }: { children: ReactNode }) => {
   const [workouts, workoutsReady] = useLiveListState(() => workoutRepo.getAll())
   const [prs, prsReady] = useLiveListState(() => prRepo.getAll())
-  // Mejor récord por ejercicio (e1RM) para listas y contadores de "marcas".
-  const bestPrs = useMemo(() => {
-    const best = new Map<number, PRRecord>()
-    for (const pr of prs) {
-      const current = best.get(pr.exerciseId)
-      if (!current || pr.estimated1RM > current.estimated1RM) best.set(pr.exerciseId, pr)
-    }
-    return [...best.values()]
-  }, [prs])
+  // Mejor récord por ejercicio (e1RM) e índices derivados, compartidos con los
+  // consumidores que antes llamaban usePRs.
+  const prIndexes = useMemo(() => derivePrIndexes(prs), [prs])
+  const { bestPrs, prMap, prByKey, prMaxWeight } = prIndexes
   // Optimización F91: completed no está indexado en Dexie, pero toCollection()
   // .filter() streamea las filas sin materializar la tabla completa antes de filtrar.
   // El querier vive en data/workoutSetRepo (F144.5): el hook no importa `db`.
@@ -170,7 +166,7 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
 
   // Racha histórica más larga, necesaria para los logros de racha.
   const streak = useMemo(
-    () => calcStreak(workouts.map(localDateOf), program?.weekdays?.length),
+    () => streakFromWorkouts(workouts, program?.weekdays?.length),
     [workouts, program]
   )
 
@@ -253,8 +249,8 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // Familias memoizadas por separado: una escritura ajena no cambia la
   // identidad del contexto que consumen los selectores estrechos.
   const trainingValue = useMemo<TrainingStatsContextValue>(
-    () => ({ workouts, prs, bestPrs, completedSets, streak }),
-    [workouts, prs, bestPrs, completedSets, streak]
+    () => ({ workouts, prs, bestPrs, prMap, prByKey, prMaxWeight, completedSets, streak }),
+    [workouts, prs, bestPrs, prMap, prByKey, prMaxWeight, completedSets, streak]
   )
   const stepsValue = useMemo<StepsContextValue>(
     () => ({ stepDays }),

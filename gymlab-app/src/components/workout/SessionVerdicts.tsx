@@ -7,6 +7,7 @@ import type { SessionVerdict } from '@/hooks/useSessionVerdicts'
 import { useSessionVerdicts } from '@/hooks/useSessionVerdicts'
 import { useSettings } from '@/hooks/useSettings'
 import { useWorkout } from '@/hooks/useWorkouts'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 
 const CHIP: Record<ProgressionVerdict, string> = {
   up: 'border-gold/40 bg-gold/10 text-gold',
@@ -66,7 +67,11 @@ export const SessionVerdictList = ({ verdicts, units }: { verdicts: SessionVerdi
 
 export const SessionVerdicts = ({ workoutId }: { workoutId: number }) => {
   const { workout, sets } = useWorkout(workoutId)
-  const { ready, verdicts } = useSessionVerdicts(workout, sets)
+  const { workouts, completedSets } = useTrainingStats()
+  const { ready, verdicts } = useSessionVerdicts(workout, sets, {
+    workouts,
+    sets: completedSets,
+  })
   const { settings } = useSettings()
   if (!ready || verdicts.length === 0) return null
   return <SessionVerdictList verdicts={verdicts} units={settings.units} />

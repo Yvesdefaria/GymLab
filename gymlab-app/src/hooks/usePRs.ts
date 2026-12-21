@@ -11,29 +11,30 @@ import type { PRRecord } from '@/domain/types'
 // - `prMap`: el mismo mejor por ejercicio, indexado por id.
 // - `prByKey`: índice `${exerciseId}:${reps}`, para el badge de PR de cada serie.
 // - `prMaxWeight`: techo de seguridad por ejercicio (mayor peso levantado).
+export const derivePrIndexes = (prs: PRRecord[]) => {
+  const best = new Map<number, PRRecord>()
+  const byKey = new Map<string, PRRecord>()
+  const maxWeight = new Map<number, number>()
+
+  for (const pr of prs) {
+    byKey.set(`${pr.exerciseId}:${pr.reps}`, pr)
+    const current = best.get(pr.exerciseId)
+    if (!current || pr.estimated1RM > current.estimated1RM) best.set(pr.exerciseId, pr)
+    maxWeight.set(pr.exerciseId, Math.max(maxWeight.get(pr.exerciseId) ?? 0, pr.weightKg))
+  }
+
+  return {
+    prs,
+    bestPrs: [...best.values()],
+    prMap: best,
+    prByKey: byKey,
+    prMaxWeight: maxWeight,
+  }
+}
+
 export const usePRs = () => {
   const prs = useLiveList(() => prRepo.getAll())
-
-  return useMemo(() => {
-    const best = new Map<number, PRRecord>()
-    const byKey = new Map<string, PRRecord>()
-    const maxWeight = new Map<number, number>()
-
-    for (const pr of prs) {
-      byKey.set(`${pr.exerciseId}:${pr.reps}`, pr)
-      const current = best.get(pr.exerciseId)
-      if (!current || pr.estimated1RM > current.estimated1RM) best.set(pr.exerciseId, pr)
-      maxWeight.set(pr.exerciseId, Math.max(maxWeight.get(pr.exerciseId) ?? 0, pr.weightKg))
-    }
-
-    return {
-      prs,
-      bestPrs: [...best.values()],
-      prMap: best,
-      prByKey: byKey,
-      prMaxWeight: maxWeight,
-    }
-  }, [prs])
+  return useMemo(() => derivePrIndexes(prs), [prs])
 }
 
 // PRs de un ejercicio concreto (F144.6): consulta indexada sin que la página

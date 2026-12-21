@@ -8,8 +8,10 @@ import { PlateauAlerts } from "@/components/home/PlateauAlerts";
 import { PastSelfView } from "@/components/home/PastSelfView";
 import { InstallBanner } from "@/components/ui/InstallBanner";
 import { useActiveWorkoutStore } from "@/store/activeWorkoutStore";
-import { useWorkouts } from "@/hooks/useWorkouts";
-import { useWorkoutSets } from "@/hooks/useWorkoutSets";
+import {
+  useCompletedSets,
+  useTrainingStats,
+} from '@/hooks/achievements/TrainingStatsContext';
 import { useExerciseCatalog } from "@/hooks/useExerciseCatalog";
 import { useBodyWeight } from "@/hooks/useBodyWeight";
 import { HeroCard } from "@/components/home/HeroCard";
@@ -52,7 +54,6 @@ import { HomeProgress } from "@/components/home/HomeProgress";
 import { HomeMiscLinks } from "@/components/home/HomeMiscLinks";
 import { HomeEmptyNote } from "@/components/home/HomeEmptyNote";
 import { useRecoveryScore } from "@/hooks/useRecoveryScore";
-import { usePRs } from "@/hooks/usePRs";
 import { buildWeeklySummary } from "@/domain/weeklySummary";
 import { deriveLevel, computeChallengeStats } from "@/domain/challenges";
 import { formatDate } from "@/lib/intl";
@@ -80,8 +81,8 @@ export const EntrenarPage = () => {
   );
   const { startRoutineDay } = useStartSession();
   const startWorkout = useActiveWorkoutStore((s) => s.startWorkout);
-  const { workouts } = useWorkouts();
-  const { sets } = useWorkoutSets();
+  const { workouts, prs } = useTrainingStats();
+  const sets = useCompletedSets();
   const { exercises: catalogExercises } = useExerciseCatalog();
   // Overlay EN del catálogo para los widgets que muestran nombres de ejercicio.
   const localizedCatalogExercises = useMemo(
@@ -134,7 +135,6 @@ export const EntrenarPage = () => {
     return entry?.items ?? [];
   }, [todayDay, daysWithItems]);
 
-  const { prs } = usePRs();
   // Racha derivada de los workouts ya cargados (una consulta menos en la home).
   const streak = useMemo(
     () => calcStreak(workouts.map(localDateOf), program?.weekdays?.length),

@@ -12,8 +12,8 @@ import { MusculosPage } from '@/pages/MusculosPage'
 vi.mock('@/hooks/useExerciseCatalog', () => ({
   useExerciseCatalog: () => ({ exercises: [seedExercises[0]], loading: false }),
 }))
-vi.mock('@/hooks/usePRs', () => ({
-  usePRs: () => ({ prMaxWeight: new Map() }),
+vi.mock('@/hooks/achievements/TrainingStatsContext', () => ({
+  useTrainingStats: () => ({ prMaxWeight: new Map() }),
 }))
 
 afterEach(cleanup)

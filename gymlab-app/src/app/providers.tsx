@@ -3,6 +3,7 @@
 // estado compartido vive en `app/seeding.tsx` (`useSeedingStatus`).
 import type { ReactNode } from 'react'
 import { SettingsProvider } from '@/hooks/SettingsProvider'
+import { ExerciseCatalogProvider } from '@/hooks/ExerciseCatalogProvider'
 import { SeedingProvider } from './seeding'
 import { registerTelemetryConsentPort } from './telemetryPort'
 
@@ -16,6 +17,8 @@ type ProvidersProps = {
 
 export const Providers = ({ children }: ProvidersProps) => (
   <SeedingProvider>
-    <SettingsProvider>{children}</SettingsProvider>
+    <SettingsProvider>
+      <ExerciseCatalogProvider>{children}</ExerciseCatalogProvider>
+    </SettingsProvider>
   </SeedingProvider>
 )

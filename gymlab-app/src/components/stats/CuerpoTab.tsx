@@ -6,7 +6,7 @@ import { useBodyWeight } from '@/hooks/useBodyWeight'
 import { useBodyMeasurements } from '@/hooks/useBodyMeasurements'
 import { useSkinfolds } from '@/hooks/useSkinfolds'
 import { useMetaValue } from '@/hooks/useMetaValue'
-import { useWorkouts } from '@/hooks/useWorkouts'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { BODY_SEX_KEY, HEIGHT_KEY } from '@/domain/profileMeta'
 import type { Sex } from '@/domain/types'
 
@@ -17,7 +17,7 @@ export const CuerpoTab = () => {
   const { entries: skinfoldEntries } = useSkinfolds()
   const heightCm = useMetaValue<number>(HEIGHT_KEY, 0)
   const sex = useMetaValue<Sex>(BODY_SEX_KEY, 'male')
-  const { workouts } = useWorkouts()
+  const { workouts } = useTrainingStats()
 
   // Paridad: el booleano global original incluye workouts para ambas pestañas.
   const hasData =

@@ -9,7 +9,7 @@ import type { Exercise } from '@/domain/types'
 import { localizeExercise } from '@/i18n/catalog'
 import type { AppLanguage } from '@/contracts/language'
 import { useExerciseCatalog } from './useExerciseCatalog'
-import { usePRs } from './usePRs'
+import { useTrainingStats } from './achievements/TrainingStatsContext'
 
 export interface MuscleExplorer {
   ready: boolean
@@ -21,7 +21,7 @@ export interface MuscleExplorer {
 
 export const useMuscleExplorer = (): MuscleExplorer => {
   const { exercises, loading } = useExerciseCatalog()
-  const { prMaxWeight } = usePRs()
+  const { prMaxWeight } = useTrainingStats()
   const { i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
 

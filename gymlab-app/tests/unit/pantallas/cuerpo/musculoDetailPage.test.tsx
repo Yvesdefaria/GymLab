@@ -12,8 +12,8 @@ import { MusculoDetailPage } from '@/pages/MusculoDetailPage'
 vi.mock('@/hooks/useExerciseCatalog', () => ({
   useExerciseCatalog: () => ({ exercises: [seedExercises[0]], loading: false }),
 }))
-vi.mock('@/hooks/usePRs', () => ({
-  usePRs: () => ({ prMaxWeight: new Map([[1, 62.5]]) }),
+vi.mock('@/hooks/achievements/TrainingStatsContext', () => ({
+  useTrainingStats: () => ({ prMaxWeight: new Map([[1, 62.5]]) }),
 }))
 vi.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({ settings: { units: 'kg' }, update: vi.fn(), loaded: true }),

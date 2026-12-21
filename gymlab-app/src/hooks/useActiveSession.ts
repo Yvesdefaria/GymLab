@@ -6,8 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { isNative } from '@/platform'
 import { registerBackHandler } from '@/lib/backHandlers'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
-import { usePRs } from '@/hooks/usePRs'
-import { useStreak } from '@/hooks/useStreak'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { useSetting, useWakeLock } from '@/hooks/useSettings'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useStartSession } from '@/hooks/useStartSession'
@@ -68,9 +67,8 @@ export const useActiveSession = (
   const startedAt = useActiveWorkoutStore((s) => s.startedAt)
   const completeExercise = useActiveWorkoutStore((s) => s.completeExercise)
   const pushUndo = useActiveWorkoutStore((s) => s.pushUndo)
-  const { prs, prMap, prByKey, prMaxWeight } = usePRs()
-  const { program, routine } = useActiveProgram()
-  const streakInfo = useStreak(program?.weekdays?.length)
+  const { prs, prMap, prByKey, prMaxWeight, streak: streakInfo } = useTrainingStats()
+  const { routine } = useActiveProgram()
   const keepScreenAwake = useSetting('keepScreenAwake')
   const confirmLeaveSession = useSetting('confirmLeaveSession')
   const restVibrate = useSetting('restVibrate')

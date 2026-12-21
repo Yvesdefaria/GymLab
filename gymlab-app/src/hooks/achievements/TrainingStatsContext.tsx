@@ -8,6 +8,9 @@ export interface TrainingStatsContextValue {
   workouts: Workout[]
   prs: PRRecord[]
   bestPrs: PRRecord[]
+  prMap: Map<number, PRRecord>
+  prByKey: Map<string, PRRecord>
+  prMaxWeight: Map<number, number>
   completedSets: WorkoutSet[]
   streak: StreakResult
 }

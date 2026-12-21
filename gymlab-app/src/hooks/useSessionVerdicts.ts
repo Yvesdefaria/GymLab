@@ -2,7 +2,6 @@
 // series y el historial, y llama al dominio. Ningún componente calcula reglas.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 import {
   judgeProgression,
   type ProgressionAttempt,
@@ -13,9 +12,11 @@ import type { AppLanguage } from '@/contracts/language'
 import type { Exercise, Workout, WorkoutSet } from '@/domain/types'
 import { localizeExercise } from '@/i18n/catalog'
 import { useExerciseCatalog } from './useExerciseCatalog'
-import { useLiveList } from './useLiveList'
 
 const HISTORY_LIMIT = 4
+
+const EMPTY_WORKOUTS: Workout[] = []
+const EMPTY_SETS: WorkoutSet[] = []
 
 export interface SessionVerdict {
   exerciseId: number
@@ -40,15 +41,22 @@ const toProgressionSets = (sets: readonly WorkoutSet[]): ProgressionSet[] =>
 const incrementFor = (exercise: Exercise | undefined) =>
   exercise && (exercise.muscleGroup === 'pierna' || exercise.muscleGroup === 'gluteo') ? 5 : 2.5
 
+export interface SessionVerdictsHistory {
+  workouts: readonly Workout[]
+  sets: readonly WorkoutSet[]
+}
+
 export const useSessionVerdicts = (
   workout: Workout | undefined,
   currentSets: readonly WorkoutSet[],
+  history?: SessionVerdictsHistory,
 ): SessionVerdictsData => {
   const { i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
   const { exercises, loading } = useExerciseCatalog()
-  const allWorkouts = useLiveList(() => workoutRepo.getAll())
-  const allSets = useLiveList(() => workoutSetRepo.getAll())
+  // El historial llega del proveedor único (07c H4): sin getAll de workouts/sets.
+  const allWorkouts = history?.workouts ?? EMPTY_WORKOUTS
+  const allSets = history?.sets ?? EMPTY_SETS
 
   const verdicts = useMemo(() => {
     if (!workout) return []

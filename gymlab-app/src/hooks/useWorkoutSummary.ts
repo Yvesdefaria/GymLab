@@ -1,7 +1,6 @@
 // Fuente única de los KPIs de entrenamiento derivados (racha, volúmenes, frecuencia, PRs).
 import { useMemo } from 'react'
-import { useWorkouts } from '@/hooks/useWorkouts'
-import { usePRs } from '@/hooks/usePRs'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { useWorkoutVolumes } from '@/hooks/useWorkoutVolumes'
 import { weeklyVolume } from '@/domain/workouts'
@@ -12,8 +11,7 @@ import { localDateOf } from '@/domain/dates'
 
 // Derivados agregados de los repos; consumido por Perfil y Estadísticas para no recalcular KPIs.
 export const useWorkoutSummary = () => {
-  const { workouts } = useWorkouts()
-  const { bestPrs } = usePRs()
+  const { workouts, bestPrs } = useTrainingStats()
   const { program } = useActiveProgram()
   const volumes = useWorkoutVolumes()
 

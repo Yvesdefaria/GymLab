@@ -1,5 +1,9 @@
 // Hook y utilidades de filtrado para el catálogo de ejercicios.
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useContext } from 'react'
+import {
+  ExerciseCatalogContext,
+  type ExerciseCatalogValue,
+} from './exerciseCatalogContext'
 import { exerciseRepo } from '@/data/repositories/facades/catalog'
 import { useLiveList } from './useLiveList'
 import { COMMON_EXERCISE_SLUGS } from '@/domain/catalog'
@@ -29,10 +33,11 @@ export const EMPTY_FILTERS: ExerciseCatalogFilters = {
   onlyCommon: false,
 }
 
-// Consulta todos los ejercicios del catálogo de forma reactiva (incluye estado de carga).
-export const useExerciseCatalog = () => {
-  const result = useLiveQuery(() => exerciseRepo.getAll(), [])
-  return { exercises: result ?? [], loading: result === undefined }
+// Catálogo compartido por el provider: mismas lecturas para todos los consumidores.
+export const useExerciseCatalog = (): ExerciseCatalogValue => {
+  const value = useContext(ExerciseCatalogContext)
+  if (!value) throw new Error('useExerciseCatalog requiere <ExerciseCatalogProvider>')
+  return value
 }
 
 // Ejercicios por ids (F144.6): el detalle de sesión y «repetir última» resuelven

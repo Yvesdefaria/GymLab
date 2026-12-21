@@ -15,7 +15,7 @@ import { useWorkout } from '@/hooks/useWorkouts'
 import { useSettings } from '@/hooks/useSettings'
 import { useSessionPhotoData } from '@/hooks/useSessionPhotoData'
 import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
-import { usePRs } from '@/hooks/usePRs'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { useWorkoutDeletion } from '@/hooks/useWorkoutDeletion'
 import { localizeExercise } from '@/i18n/catalog'
 import { applyUnits, formatUnits } from '@/domain/settings'
@@ -56,7 +56,7 @@ export const WorkoutDetail = ({ workoutId }: WorkoutDetailProps) => {
   const exerciseIds = useMemo(() => Array.from(new Set(sets.map((s) => s.exerciseId))), [sets])
   const { exercises } = useExercisesByIds(exerciseIds)
   const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
-  const { prMap } = usePRs()
+  const { prMap } = useTrainingStats()
   // Foto de la sesión: PRs derivados por ventana temporal desde la misma fuente
   // que el resumen post-guardado (sin prCount hardcodeado). Reusa el workout/sets
   // ya leídos arriba: una sola suscripción por detalle (F120/S1).

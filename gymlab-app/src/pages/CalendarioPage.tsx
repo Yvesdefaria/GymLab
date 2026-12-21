@@ -13,7 +13,7 @@ import {
   volumeByLocalDate,
 } from '@/domain/calendar'
 import { toLocalDateStr } from '@/domain/dates'
-import { useWorkouts } from '@/hooks/useWorkouts'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { useWorkoutVolumes } from '@/hooks/useWorkoutVolumes'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { localizeRoutine } from '@/i18n/catalog'
@@ -24,7 +24,7 @@ import type { AppLanguage } from '@/contracts/language'
 export const CalendarioPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
-  const { workouts } = useWorkouts()
+  const { workouts } = useTrainingStats()
   const volumes = useWorkoutVolumes()
   const { program, routine } = useActiveProgram()
 

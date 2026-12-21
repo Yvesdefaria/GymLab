@@ -10,7 +10,7 @@ import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclai
 import { OneRmExerciseSelector } from '@/components/calculators/OneRmExerciseSelector'
 import { OneRmRecordCard } from '@/components/calculators/OneRmRecordCard'
 import { oneRepMaxLabel } from '@/domain/calculators/oneRepMax'
-import { usePRs } from '@/hooks/usePRs'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
@@ -21,7 +21,7 @@ export const OneRepMaxPage = () => {
   const [peso, setPeso] = useState<number | undefined>(undefined)
   const [reps, setReps] = useState<number | undefined>(undefined)
   const [ejercicio, setEjercicio] = useState<Exercise | null>(null)
-  const { prMap } = usePRs()
+  const { prMap } = useTrainingStats()
 
   // Estimación en vivo; solo se muestra resultado con peso y reps positivos.
   const pesoNum = peso ?? 0
