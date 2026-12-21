@@ -2,7 +2,7 @@
 // Los controles dependientes se anidan bajo su fila con la misma línea fina,
 // sin caja ni fondo propio.
 import { useTranslation } from 'react-i18next'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import type { PreloadWeightMode } from '@/domain/settings'
 import type { TimeFormat } from '@/contracts/time'
 import {
@@ -16,24 +16,34 @@ import {
 
 export const SessionSection = () => {
   const { t } = useTranslation()
-  const { settings, update } = useSettings()
+  const update = useUpdateSettings()
+  const preloadLast = useSetting('preloadLast')
+  const preloadSetCount = useSetting('preloadSetCount')
+  const preloadWeightMode = useSetting('preloadWeightMode')
+  const preloadWeightValue = useSetting('preloadWeightValue')
+  const autoStartRest = useSetting('autoStartRest')
+  const restSound = useSetting('restSound')
+  const restVibrate = useSetting('restVibrate')
+  const timerFormat = useSetting('timerFormat')
+  const keepScreenAwake = useSetting('keepScreenAwake')
+  const confirmLeaveSession = useSetting('confirmLeaveSession')
 
   return (
     <section className={settingsGroupClass}>
       <SectionLabel>{t('ajustes.sesion')}</SectionLabel>
 
       <Toggle
-        checked={settings.preloadLast}
+        checked={preloadLast}
         onChange={(v) => void update({ preloadLast: v })}
         label={t('ajustes.preloadLast')}
         description={t('ajustes.preloadLastDesc')}
       />
-      {settings.preloadLast && (
+      {preloadLast && (
         <div className="border-t border-border/30 pb-1 pt-1">
           <div className={settingsRowClass}>
             <p className="text-xs text-muted">{t('ajustes.seriesPrecargarHint')}</p>
             <NumberField
-              value={settings.preloadSetCount}
+              value={preloadSetCount}
               onChange={(v) => void update({ preloadSetCount: Math.max(0, v || 0) })}
               label={t('ajustes.seriesPrecargar')}
               min={0}
@@ -45,7 +55,7 @@ export const SessionSection = () => {
             <p className="text-xs text-muted">{t('ajustes.ajustePeso')}</p>
             <div className="flex items-center justify-end gap-2">
               <Select
-                value={settings.preloadWeightMode}
+                value={preloadWeightMode}
                 onChange={(v) => void update({ preloadWeightMode: v as PreloadWeightMode })}
                 label={t('ajustes.ajustePeso')}
                 options={[
@@ -54,9 +64,9 @@ export const SessionSection = () => {
                   { value: 'plus_pct', label: t('ajustes.ajusteMasPct') },
                 ]}
               />
-              {settings.preloadWeightMode !== 'exact' && (
+              {preloadWeightMode !== 'exact' && (
                 <NumberField
-                  value={settings.preloadWeightValue}
+                  value={preloadWeightValue}
                   onChange={(v) => void update({ preloadWeightValue: Math.max(0, v || 0) })}
                   label={t('ajustes.ajustePeso')}
                   min={0}
@@ -69,18 +79,18 @@ export const SessionSection = () => {
       )}
 
       <Toggle
-        checked={settings.autoStartRest}
+        checked={autoStartRest}
         onChange={(v) => void update({ autoStartRest: v })}
         label={t('ajustes.restAuto')}
         description={t('ajustes.restAutoDesc')}
       />
       <Toggle
-        checked={settings.restSound}
+        checked={restSound}
         onChange={(v) => void update({ restSound: v })}
         label={t('ajustes.restSound')}
       />
       <Toggle
-        checked={settings.restVibrate}
+        checked={restVibrate}
         onChange={(v) => void update({ restVibrate: v })}
         label={t('ajustes.restVibrate')}
       />
@@ -91,7 +101,7 @@ export const SessionSection = () => {
           <p className="mt-0.5 text-xs text-muted">{t('ajustes.timerFormatDesc')}</p>
         </div>
         <Select
-          value={settings.timerFormat}
+          value={timerFormat}
           onChange={(v) => void update({ timerFormat: v as TimeFormat })}
           label={t('ajustes.timerFormat')}
           options={[
@@ -102,13 +112,13 @@ export const SessionSection = () => {
       </div>
 
       <Toggle
-        checked={settings.keepScreenAwake}
+        checked={keepScreenAwake}
         onChange={(v) => void update({ keepScreenAwake: v })}
         label={t('ajustes.keepAwake')}
         description={t('ajustes.keepAwakeDesc')}
       />
       <Toggle
-        checked={settings.confirmLeaveSession}
+        checked={confirmLeaveSession}
         onChange={(v) => void update({ confirmLeaveSession: v })}
         label={t('ajustes.confirmLeave')}
       />

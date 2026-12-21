@@ -2,15 +2,15 @@
 // diciendo el faltante en kg; con inventario dice qué discos y cuántos faltan por lado.
 import { useTranslation } from 'react-i18next'
 import { STANDARD_PLATES } from '@/domain/calculators/plates'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import { SectionLabel, Toggle, NumberField, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
 const MAX_PAIRS = 20
 
 export const PlatesSection = () => {
   const { t } = useTranslation()
-  const { settings, update } = useSettings()
-  const inventory = settings.plateInventory
+  const update = useUpdateSettings()
+  const inventory = useSetting('plateInventory')
   const enabled = inventory !== undefined
 
   const setPairs = (plate: number, value: number) => {

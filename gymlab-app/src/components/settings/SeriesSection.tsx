@@ -3,12 +3,18 @@
 // mejor que un grupo de doce filas seguidas.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import { SectionLabel, Toggle, NumberField, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
 export const SeriesSection = () => {
   const { t } = useTranslation()
-  const { settings, update } = useSettings()
+  const update = useUpdateSettings()
+  const showRpe = useSetting('showRpe')
+  const showRir = useSetting('showRir')
+  const warmupSets = useSetting('warmupSets')
+  const warmupPercents = useSetting('warmupPercents')
+  const showLoadSuggestion = useSetting('showLoadSuggestion')
+  const loadProgressionPct = useSetting('loadProgressionPct')
   const [warmupError, setWarmupError] = useState<string | null>(null)
 
   const setWarmupPercents = (raw: string) => {
@@ -32,14 +38,14 @@ export const SeriesSection = () => {
       <SectionLabel>{t('ajustes.series')}</SectionLabel>
 
       <Toggle
-        checked={settings.showRpe}
+        checked={showRpe}
         onChange={(v) => void update({ showRpe: v })}
         label={t('ajustes.showRpe')}
         description={t('ajustes.showRpeDesc')}
         help="rpe"
       />
       <Toggle
-        checked={settings.showRir}
+        checked={showRir}
         onChange={(v) => void update({ showRir: v })}
         label={t('ajustes.showRir')}
         description={t('ajustes.showRirDesc')}
@@ -47,12 +53,12 @@ export const SeriesSection = () => {
       />
 
       <Toggle
-        checked={settings.warmupSets}
+        checked={warmupSets}
         onChange={(v) => void update({ warmupSets: v })}
         label={t('ajustes.warmupSets')}
         description={t('ajustes.warmupSetsDesc')}
       />
-      {settings.warmupSets && (
+      {warmupSets && (
         <div className="border-t border-border/30 pb-1 pt-1">
           <div className={settingsRowClass}>
             <p className="text-xs text-muted">{t('ajustes.warmupPercents')}</p>
@@ -61,7 +67,7 @@ export const SeriesSection = () => {
               aria-label={t('ajustes.warmupPercentsAria')}
               aria-invalid={warmupError ? true : undefined}
               aria-describedby={warmupError ? 'warmup-error' : undefined}
-              defaultValue={settings.warmupPercents.join(', ')}
+              defaultValue={warmupPercents.join(', ')}
               onBlur={(e) => setWarmupPercents(e.target.value)}
               className={`h-11 w-40 border-0 border-b bg-transparent px-1 text-right text-sm tabular-nums text-fg focus:outline-none ${
                 warmupError ? 'border-danger focus:border-danger' : 'border-border/50 focus:border-cta'
@@ -77,19 +83,19 @@ export const SeriesSection = () => {
       )}
 
       <Toggle
-        checked={settings.showLoadSuggestion}
+        checked={showLoadSuggestion}
         onChange={(v) => void update({ showLoadSuggestion: v })}
         label={t('ajustes.sugerirCarga')}
         description={t('ajustes.sugerirCargaDesc')}
       />
-      {settings.showLoadSuggestion && (
+      {showLoadSuggestion && (
         <div className={`${settingsRowClass} border-t border-border/30`}>
           <div className="min-w-0">
             <p className="text-xs text-muted">{t('ajustes.progresion')}</p>
             <p className="mt-0.5 text-[0.65rem] leading-snug text-muted/70">{t('ajustes.progresionDesc')}</p>
           </div>
           <NumberField
-            value={settings.loadProgressionPct}
+            value={loadProgressionPct}
             onChange={(v) => void update({ loadProgressionPct: Math.max(0.5, Math.min(10, v || 2.5)) })}
             label={t('ajustes.progresion')}
             min={0.5}

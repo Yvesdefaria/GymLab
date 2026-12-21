@@ -8,7 +8,7 @@ import { registerBackHandler } from '@/lib/backHandlers'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { usePRs } from '@/hooks/usePRs'
 import { useStreak } from '@/hooks/useStreak'
-import { useSettings, useWakeLock } from '@/hooks/useSettings'
+import { useSetting, useWakeLock } from '@/hooks/useSettings'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useStartSession } from '@/hooks/useStartSession'
 import { useExerciseNotesMap } from '@/hooks/useExerciseNote'
@@ -71,7 +71,39 @@ export const useActiveSession = (
   const { prs, prMap, prByKey, prMaxWeight } = usePRs()
   const { program, routine } = useActiveProgram()
   const streakInfo = useStreak(program?.weekdays?.length)
-  const { settings } = useSettings()
+  const keepScreenAwake = useSetting('keepScreenAwake')
+  const confirmLeaveSession = useSetting('confirmLeaveSession')
+  const restVibrate = useSetting('restVibrate')
+  const autoStartRest = useSetting('autoStartRest')
+  const loadProgressionPct = useSetting('loadProgressionPct')
+  const showLoadSuggestionSetting = useSetting('showLoadSuggestion')
+  const unitsSetting = useSetting('units')
+  const showRpeSetting = useSetting('showRpe')
+  const showRirSetting = useSetting('showRir')
+  const settings = useMemo(
+    () => ({
+      keepScreenAwake,
+      confirmLeaveSession,
+      restVibrate,
+      autoStartRest,
+      loadProgressionPct,
+      showLoadSuggestion: showLoadSuggestionSetting,
+      units: unitsSetting,
+      showRpe: showRpeSetting,
+      showRir: showRirSetting,
+    }),
+    [
+      keepScreenAwake,
+      confirmLeaveSession,
+      restVibrate,
+      autoStartRest,
+      loadProgressionPct,
+      showLoadSuggestionSetting,
+      unitsSetting,
+      showRpeSetting,
+      showRirSetting,
+    ]
+  )
   const { startFreeExercise } = useStartSession()
   const { exercises: catalogExercises } = useExerciseCatalog()
   const categoryFor = useMemo(() => {

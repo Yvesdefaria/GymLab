@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { Moon, Sun } from 'lucide-react'
 import { useTheme, PALETTES } from '@/hooks/useTheme'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import { applyLanguage } from '@/i18n'
 import type { AppLanguage } from '@/contracts/language'
 import type { Units } from '@/domain/settings'
@@ -19,7 +19,9 @@ import {
 export const AppearanceSection = () => {
   const { t } = useTranslation()
   const { theme, setTheme, palette, setPalette } = useTheme()
-  const { settings, update } = useSettings()
+  const update = useUpdateSettings()
+  const languageSetting = useSetting('language')
+  const unitsSetting = useSetting('units')
 
   const themeOptions = [
     { value: 'night' as const, label: t('ajustes.temaNoche'), description: t('ajustes.temaNocheDesc'), icon: Moon },
@@ -93,7 +95,7 @@ export const AppearanceSection = () => {
           <p className="mt-0.5 text-xs text-muted">{t('settings.languageHint')}</p>
         </div>
         <Select
-          value={settings.language}
+          value={languageSetting}
           onChange={(v) => {
             const language = v as AppLanguage
             void update({ language })
@@ -113,7 +115,7 @@ export const AppearanceSection = () => {
           <p className="mt-0.5 text-xs text-muted">{t('ajustes.unidadesPesoDesc')}</p>
         </div>
         <Select
-          value={settings.units}
+          value={unitsSetting}
           onChange={(v) => {
             const units = v as Units
             void update({ units, measurementSystem: units === 'lb' ? 'imperial' : 'metric' })

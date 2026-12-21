@@ -28,18 +28,21 @@ vi.mock('@/hooks/useNotifications', () => ({
   }),
 }))
 
-vi.mock('@/hooks/useSettings', () => ({
-  useSettings: () => ({
-    settings: {
-      notificationsEnabled: true,
-      trainingReminderHour: 18,
-      trainingReminderMinute: 0,
-      streakReminder: false,
-      inactivityReminder: false,
-    },
-    update: vi.fn(async () => {}),
-  }),
-}))
+vi.mock('@/hooks/useSettings', () => {
+  const settings = {
+    notificationsEnabled: true,
+    trainingReminderHour: 18,
+    trainingReminderMinute: 0,
+    streakReminder: false,
+    inactivityReminder: false,
+  }
+  const update = vi.fn(async () => {})
+  return {
+    useSettings: () => ({ settings, update }),
+    useSetting: (key: keyof typeof settings) => settings[key],
+    useUpdateSettings: () => update,
+  }
+})
 
 afterEach(cleanup)
 

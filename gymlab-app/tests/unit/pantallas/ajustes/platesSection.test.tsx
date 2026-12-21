@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({ settings: state.settings, update: state.update, loaded: true }),
+  useSetting: (key: string) => state.settings[key],
+  useUpdateSettings: () => state.update,
 }))
 
 afterEach(() => {

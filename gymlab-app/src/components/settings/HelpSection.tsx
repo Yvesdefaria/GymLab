@@ -1,13 +1,14 @@
 // Ayuda (Nocturno Minimal): repetir el tour como fila con chevron y el toggle de tips.
 import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import { useTourStore } from '@/store/tourStore'
 import { SectionLabel, Toggle, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
 export const HelpSection = () => {
   const { t } = useTranslation()
-  const { settings, update } = useSettings()
+  const update = useUpdateSettings()
+  const showSectionTips = useSetting('showSectionTips')
   const startTour = useTourStore((s) => s.start)
 
   return (
@@ -22,7 +23,7 @@ export const HelpSection = () => {
         <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
       </button>
       <Toggle
-        checked={settings.showSectionTips}
+        checked={showSectionTips}
         onChange={(v) => void update({ showSectionTips: v })}
         label={t('ajustes.consejosPrimeraVez')}
         description={t('ajustes.consejosPrimeraVezDesc')}

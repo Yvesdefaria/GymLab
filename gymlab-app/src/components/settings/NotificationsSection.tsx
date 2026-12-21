@@ -1,14 +1,19 @@
 // Notificaciones (Nocturno Minimal): filas hairline, la hora como campo plano.
 import { useTranslation } from 'react-i18next'
 import { Settings } from 'lucide-react'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useSystemSettings } from '@/hooks/useSystemSettings'
 import { SectionLabel, Toggle, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
 export const NotificationsSection = () => {
   const { t } = useTranslation()
-  const { settings, update } = useSettings()
+  const update = useUpdateSettings()
+  const notificationsEnabled = useSetting('notificationsEnabled')
+  const trainingReminderHour = useSetting('trainingReminderHour')
+  const trainingReminderMinute = useSetting('trainingReminderMinute')
+  const streakReminder = useSetting('streakReminder')
+  const inactivityReminder = useSetting('inactivityReminder')
   const notif = useNotifications()
   const { canOpenSystemSettings, openNotificationSettings } = useSystemSettings()
 
@@ -16,7 +21,7 @@ export const NotificationsSection = () => {
     <section className={settingsGroupClass}>
       <SectionLabel>{t('ajustes.notificaciones')}</SectionLabel>
       <Toggle
-        checked={settings.notificationsEnabled}
+        checked={notificationsEnabled}
         onChange={async (v) => {
           if (v && notif.isSupported && notif.permission !== 'granted') {
             const granted = await notif.requestPermission()
@@ -27,7 +32,7 @@ export const NotificationsSection = () => {
         label={t('ajustes.notificacionesActivar')}
         description={t('ajustes.notificacionesActivarDesc')}
       />
-      {settings.notificationsEnabled && (
+      {notificationsEnabled && (
         <>
           {notif.permission === 'denied' && (
             <div className="pb-1">
@@ -52,7 +57,7 @@ export const NotificationsSection = () => {
             </div>
             <input
               type="time"
-              value={`${String(settings.trainingReminderHour).padStart(2, '0')}:${String(settings.trainingReminderMinute).padStart(2, '0')}`}
+              value={`${String(trainingReminderHour).padStart(2, '0')}:${String(trainingReminderMinute).padStart(2, '0')}`}
               onChange={(e) => {
                 const [h, m] = e.target.value.split(':').map(Number)
                 void update({ trainingReminderHour: h ?? 18, trainingReminderMinute: m ?? 0 })
@@ -61,13 +66,13 @@ export const NotificationsSection = () => {
             />
           </div>
           <Toggle
-            checked={settings.streakReminder}
+            checked={streakReminder}
             onChange={(v) => void update({ streakReminder: v })}
             label={t('ajustes.recordatorioRacha')}
             description={t('ajustes.recordatorioRachaDesc')}
           />
           <Toggle
-            checked={settings.inactivityReminder}
+            checked={inactivityReminder}
             onChange={(v) => void update({ inactivityReminder: v })}
             label={t('ajustes.recordatorioInactividad')}
             description={t('ajustes.recordatorioInactividadDesc')}

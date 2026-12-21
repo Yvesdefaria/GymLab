@@ -2,6 +2,7 @@
 // apenas se aplica el idioma guardado y el seed sigue en segundo plano; el
 // estado compartido vive en `app/seeding.tsx` (`useSeedingStatus`).
 import type { ReactNode } from 'react'
+import { SettingsProvider } from '@/hooks/SettingsProvider'
 import { SeedingProvider } from './seeding'
 import { registerTelemetryConsentPort } from './telemetryPort'
 
@@ -14,5 +15,7 @@ type ProvidersProps = {
 }
 
 export const Providers = ({ children }: ProvidersProps) => (
-  <SeedingProvider>{children}</SeedingProvider>
+  <SeedingProvider>
+    <SettingsProvider>{children}</SettingsProvider>
+  </SeedingProvider>
 )

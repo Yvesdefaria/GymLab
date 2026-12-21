@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { MoreHorizontal, Pause, Play, RotateCcw } from 'lucide-react'
 import { isNative, onAppResume, onAppStateChange } from '@/platform'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
-import { useSettings } from '@/hooks/useSettings'
+import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
 import { useRestAlert } from '@/hooks/useRestAlert'
 import { useRestCountdown } from '@/hooks/useRestCountdown'
 import { playBoxingBellSound, playRestWarningSound } from '@/lib/feedback'
@@ -45,7 +45,10 @@ export const RestTimer = ({
   // Repintado local de 1 Hz: el restante se deriva del deadline sin escribir el
   // store por segundo; el único set es el corte al vencer (F103/T5).
   const restRemaining = useRestCountdown(isResting, restEndsAt, restSeconds, reconcileRest)
-  const { settings, update } = useSettings()
+  const update = useUpdateSettings()
+  const restSound = useSetting('restSound')
+  const restVibrate = useSetting('restVibrate')
+  const timerFormat = useSetting('timerFormat')
   const lastWarnedRef = useRef(-1)
   const [justFinished, setJustFinished] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -115,9 +118,9 @@ export const RestTimer = ({
     }
     if (restRemaining > 0 && restRemaining <= 3 && restRemaining !== lastWarnedRef.current) {
       lastWarnedRef.current = restRemaining
-      if (settings.restSound) playRestWarningSound()
+      if (restSound) playRestWarningSound()
     }
-  }, [isResting, restRemaining, settings.restSound])
+  }, [isResting, restRemaining, restSound])
 
   // Deadline del descanso en curso: distingue el cierre natural (venció) de una
   // parada manual (pausa/reinicio) al salir del estado de descanso.
@@ -143,9 +146,9 @@ export const RestTimer = ({
     if (deadline === null || Date.now() < deadline) return
     setJustFinished(true)
     if (suppressInAppAlert()) return
-    if (settings.restSound) playBoxingBellSound()
-    haptics([200, 100, 200], { enabled: settings.restVibrate })
-  }, [isResting, settings.restSound, settings.restVibrate, suppressInAppAlert])
+    if (restSound) playBoxingBellSound()
+    haptics([200, 100, 200], { enabled: restVibrate })
+  }, [isResting, restSound, restVibrate, suppressInAppAlert])
 
   const almostDone = isResting && restRemaining > 0 && restRemaining <= 3
   // En idle el número grande es 00:00; la duración configurada vive en el label chico.
@@ -184,7 +187,7 @@ export const RestTimer = ({
                 almostDone ? 'text-danger' : isResting ? 'text-fg' : 'text-muted'
               }`}
             >
-              {formatDuration(countdown, settings.timerFormat)}
+              {formatDuration(countdown, timerFormat)}
             </span>
             <span className="text-[9px] text-muted">
               {isAuto ? t('rest.auto') : presetLabel(restSeconds)}
@@ -256,8 +259,8 @@ export const RestTimer = ({
           restSeconds={restSeconds}
           recommendationText={recommendationText}
           recommendationReason={recommendationReason}
-          restSound={settings.restSound}
-          restVibrate={settings.restVibrate}
+          restSound={restSound}
+          restVibrate={restVibrate}
           updateSettings={update}
           restAlertWarning={restAlertWarning}
           dismissWarning={dismissWarning}
