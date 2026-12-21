@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { foodRepo } from '@/data/repositories'
+import { foodRepo } from '@/data/repositories/facades/nutrition'
 import { FOOD_SEED } from '@/domain/nutrition'
 import type { FoodItem } from '@/domain/types'
 

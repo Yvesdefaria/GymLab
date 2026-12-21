@@ -4,7 +4,7 @@
 // y evita lecturas por bloque (N+1).
 import { useMemo } from 'react'
 import { useLiveList } from './useLiveList'
-import { workoutRepo, workoutSetRepo } from '@/data/repositories'
+import { workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 import { recentTopSetAverage } from '@/domain/loadRecommendation'
 import { addLocalDays, toLocalDateStr } from '@/domain/dates'
 import type { WorkoutSet } from '@/domain/types'

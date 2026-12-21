@@ -41,7 +41,7 @@ const { getByDateSpy, getGoalSpy, getStrideSpy, getLaunchUrlSpy, getPlatformSpy,
     },
   }))
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/steps', () => ({
   stepRepo: { getByDate: getByDateSpy, getGoal: getGoalSpy, getStrideLengthCm: getStrideSpy },
 }))
 vi.mock('@capacitor/core', () => ({

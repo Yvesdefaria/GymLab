@@ -14,9 +14,11 @@ const mocks = vi.hoisted(() => ({
   ]),
 }))
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/workouts', () => ({
   workoutRepo: { create: mocks.create },
   prRepo: { upsert: mocks.upsert },
+}))
+vi.mock('@/data/repositories/facades/catalog', () => ({
   exerciseRepo: { getByIds: mocks.getByIds },
 }))
 

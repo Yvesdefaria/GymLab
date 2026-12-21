@@ -2,7 +2,8 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
-import { exerciseRepo, workoutRepo, workoutSetRepo } from '@/data/repositories'
+import { exerciseRepo } from '@/data/repositories/facades/catalog'
+import { workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 
 type LastSet = { weightKg: number; reps: number }
 

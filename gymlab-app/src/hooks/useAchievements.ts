@@ -3,7 +3,8 @@
 // El modal anuncia los claims insertados (incluidas repeticiones de un logro ya
 // ganado); los contadores y chapas salen de los claims, no de meta.
 import { useEffect, useMemo, useState } from 'react'
-import { achievementClaimRepo, metaRepo } from '@/data/repositories'
+import { achievementClaimRepo } from '@/data/repositories/facades/achievements'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { getAchievement, type Achievement } from '@/domain/achievements'
 import {
   cumulativeBaseFromStats,

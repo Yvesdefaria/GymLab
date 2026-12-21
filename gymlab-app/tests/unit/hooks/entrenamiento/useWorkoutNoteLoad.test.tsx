@@ -43,7 +43,7 @@ const { getByIdSpy, updateSpy } = vi.hoisted(() => ({
   updateSpy: vi.fn(async () => undefined),
 }))
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/workouts', () => ({
   workoutRepo: { getById: getByIdSpy, update: updateSpy },
 }))
 

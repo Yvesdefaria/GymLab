@@ -1,7 +1,7 @@
 // Hooks que consultan la biblioteca de papers de fitness.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
-import { paperRepo } from '@/data/repositories'
+import { paperRepo } from '@/data/repositories/facades/catalog'
 
 // Devuelve todos los papers para listarlos en el catálogo.
 export const usePapers = () => {

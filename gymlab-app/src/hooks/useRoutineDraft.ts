@@ -4,7 +4,8 @@
 // trabajo a medias; el storage diferido agrupa las escrituras del tecleo.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { exerciseRepo, routineRepo } from '@/data/repositories'
+import { exerciseRepo } from '@/data/repositories/facades/catalog'
+import { routineRepo } from '@/data/repositories/facades/routines'
 import type { RoutineDraft } from '@/data/repositories/types'
 import type { Exercise, Level, Objective } from '@/domain/types'
 import {

@@ -1,7 +1,7 @@
 // Hook que expone el programa de entrenamiento activo y su rutina asociada.
 import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { activeProgramRepo, routineRepo } from '@/data/repositories'
+import { activeProgramRepo, routineRepo } from '@/data/repositories/facades/routines'
 
 // Lee el programa activo (persistido) y resuelve la rutina correspondiente para mostrar el plan actual.
 export const useActiveProgram = () => {

@@ -2,13 +2,19 @@ import { useSupplements } from '@/hooks/useSupplements'
 import { SupplementsPage } from './SupplementsPage'
 
 export const SupplementsRoute = () => {
-  const { supplements, supplementRepo } = useSupplements()
+  const { supplements, addSupplement, updateSupplement, deleteSupplement } = useSupplements()
   return (
     <SupplementsPage
       supplements={supplements}
-      onAdd={(s) => supplementRepo.add(s)}
-      onUpdate={(id, changes) => supplementRepo.update(id, changes)}
-      onDelete={(id) => supplementRepo.delete(id)}
+      onAdd={(s) => {
+        void addSupplement(s)
+      }}
+      onUpdate={(id, changes) => {
+        void updateSupplement(id, changes)
+      }}
+      onDelete={(id) => {
+        void deleteSupplement(id)
+      }}
     />
   )
 }

@@ -2,7 +2,7 @@
 // calculadoras y medidas: edad, altura, sexo y el último peso registrado.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
-import { bodyWeightRepo } from '@/data/repositories'
+import { bodyWeightRepo } from '@/data/repositories/facades/body'
 import { latestWeightKg } from '@/domain/bodyProfile'
 import { BODY_SEX_KEY, HEIGHT_KEY, calculatorSexFromBodySex } from '@/domain/profileMeta'
 import type { BodyWeightEntry, Sex } from '@/domain/types'

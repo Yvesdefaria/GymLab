@@ -1,7 +1,7 @@
 // Hook del avatar de perfil: lee y guarda `meta.avatarUri` (URL HTTPS o dataURL).
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback } from 'react'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { META_KEYS } from '@/domain/metaKeys'
 
 export const AVATAR_META_KEY = META_KEYS.avatarUri

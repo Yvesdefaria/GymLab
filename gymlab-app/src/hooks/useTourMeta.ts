@@ -2,7 +2,7 @@
 // TourHost y SectionTipHost (antes cada host abría 3-4 liveQueries por clave).
 import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { ONBOARDING_DONE_META_KEY } from '@/domain/onboarding'
 import {
   SECTION_TIPS_SEEN_META_KEY,

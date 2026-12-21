@@ -1,6 +1,7 @@
 // Hook que expone el estado del onboarding y los datos que lo condicionan.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { metaRepo, workoutRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
+import { workoutRepo } from '@/data/repositories/facades/workouts'
 import { ONBOARDING_DONE_META_KEY } from '@/domain/onboarding'
 
 // Lee si el onboarding se completó y cuántos workouts existen. F120/H3: el conteo

@@ -8,7 +8,7 @@ import type { Exercise } from '@/domain/types'
 
 // El módulo usa la fachada de repos en su dep por defecto: se mockea para no
 // tocar Dexie (todos los casos inyectan sus propias dependencias).
-vi.mock('@/data/repositories', () => ({ exerciseRepo: { getAll: async () => [] } }))
+vi.mock('@/data/repositories/facades/catalog', () => ({ exerciseRepo: { getAll: async () => [] } }))
 
 const { prepareCsvImport } = await import('@/data/importCsv')
 

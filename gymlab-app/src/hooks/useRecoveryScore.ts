@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTodayStepEntry } from './useTodayStepEntry'
-import { stepRepo } from '@/data/repositories'
+import { stepRepo } from '@/data/repositories/facades/steps'
 import { computeRecoveryScore } from '@/domain/recoveryScore'
 import { DEFAULT_STEPS_GOAL } from '@/domain/stepsTracker'
 import { diffLocalDays, toLocalDateStr, localDateOf } from '@/domain/dates'

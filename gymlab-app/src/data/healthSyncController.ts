@@ -9,7 +9,7 @@ import {
 } from './healthBackgroundBridge'
 import { getBackgroundPromptState, setBackgroundPromptState } from './healthBackgroundPreference'
 import { syncStepsFromHealth, type SyncMode, type SyncStatus } from './stepsSync'
-import { metaRepo } from './repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { nextBackgroundPromptAction } from '@/domain/healthBackgroundPrompt'
 import { META_KEYS } from '@/domain/metaKeys'
 

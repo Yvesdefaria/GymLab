@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { mealRepo } from '@/data/repositories'
+import { mealRepo } from '@/data/repositories/facades/nutrition'
 
 // Acciones de comidas (F144.6): la UI no importa mealRepo.
 export const useMealActions = () => {

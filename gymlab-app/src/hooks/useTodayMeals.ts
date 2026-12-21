@@ -2,7 +2,7 @@
 // (mealRepo.getByDate → donde('localDate')) en vez de barrer getAll() en
 // memoria. La página de nutrición solo muestra el día actual.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { mealRepo } from '@/data/repositories'
+import { mealRepo } from '@/data/repositories/facades/nutrition'
 import { toLocalDateStr } from '@/domain/dates'
 import type { MealEntry } from '@/domain/types'
 

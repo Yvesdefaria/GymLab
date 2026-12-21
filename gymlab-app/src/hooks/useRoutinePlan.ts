@@ -5,7 +5,7 @@
 // dos consumidores; acá vive una sola vez.
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { routineRepo } from '@/data/repositories'
+import { routineRepo } from '@/data/repositories/facades/routines'
 import {
   planRoutine,
   requiredEquipmentByRoutine,

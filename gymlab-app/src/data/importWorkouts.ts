@@ -1,7 +1,7 @@
 // Importación de sesiones CSV ya parseadas (F81): crea una sesión por fecha con
 // el id REAL en sus series, deduplica por firma de sesión y recalcula los PRs
 // afectados. La UI no toca `db`; esta capa la orquesta (patrón workoutDeletion.ts).
-import { workoutRepo, workoutSetRepo, prRepo } from '@/data/repositories'
+import { workoutRepo, workoutSetRepo, prRepo } from '@/data/repositories/facades/workouts'
 import { db } from '@/data/repositories/dexie/db'
 import { bestPRsFromSets } from '@/domain/prs'
 import type { ParsedImport } from '@/domain/importParsers'

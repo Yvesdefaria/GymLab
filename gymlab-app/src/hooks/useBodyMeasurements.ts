@@ -1,7 +1,7 @@
 // Hook que gestiona las medidas corporales registradas por día (cuello, bíceps, cintura, etc.).
 import { useCallback, useMemo } from 'react'
 import { useLiveList } from './useLiveList'
-import { bodyMeasurementRepo } from '@/data/repositories'
+import { bodyMeasurementRepo } from '@/data/repositories/facades/body'
 import { track } from '@/lib/telemetry'
 import { toLocalDateStr } from '@/domain/dates'
 import type { BodyZone } from '@/domain/types'

@@ -1,6 +1,6 @@
 // Hook que gestiona el tema claro/oscuro y la paleta de color, sincronizando CSS, localStorage y meta.
 import { useCallback, useEffect, useState } from 'react'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { META_KEYS } from '@/domain/metaKeys'
 import { STORAGE_KEYS } from '@/contracts/storage'
 

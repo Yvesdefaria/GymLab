@@ -14,7 +14,7 @@ import { useRoutineDraftStore } from '@/store/routineDraftStore'
 vi.mock('@/hooks/useRoutines', () => ({
   useRoutineSlugs: () => ({ slugs: [] }),
 }))
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/routines', () => ({
   routineRepo: {
     getBySlug: vi.fn(async () => undefined),
     getDays: vi.fn(async () => []),
@@ -22,6 +22,8 @@ vi.mock('@/data/repositories', () => ({
     updateRoutine: vi.fn(),
     createRoutine: vi.fn(),
   },
+}))
+vi.mock('@/data/repositories/facades/catalog', () => ({
   exerciseRepo: { getByIds: vi.fn(async () => []) },
 }))
 

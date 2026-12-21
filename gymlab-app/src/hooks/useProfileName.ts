@@ -1,7 +1,7 @@
 // Hook del nombre/alias del perfil: lee y guarda `meta.profileName` (texto plano).
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback } from 'react'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { PROFILE_NAME_KEY } from '@/domain/profileMeta'
 
 export const useProfileName = () => {

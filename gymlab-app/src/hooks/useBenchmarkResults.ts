@@ -1,7 +1,7 @@
 // Hook que consulta los resultados de benchmark tests de fuerza.
 import { useCallback, useMemo } from 'react'
 import { useLiveList } from './useLiveList'
-import { benchmarkRepo } from '@/data/repositories'
+import { benchmarkRepo } from '@/data/repositories/facades/catalog'
 import type { BenchmarkResult } from '@/domain/types'
 
 export const useBenchmarkResults = () => {

@@ -1,7 +1,7 @@
 // Hooks de configuración de la app y de bloqueo de pantalla durante la sesión.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { track } from '@/lib/telemetry'
 import {
   DEFAULT_SETTINGS,

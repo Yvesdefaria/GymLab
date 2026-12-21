@@ -4,7 +4,7 @@
 // F120/P1: las entradas llegan del proveedor único (useAchievementsData().stepDays).
 import { useCallback, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { stepRepo } from '@/data/repositories'
+import { stepRepo } from '@/data/repositories/facades/steps'
 import { track } from '@/lib/telemetry'
 import { toLocalDateStr, weekStartKey } from '@/domain/dates'
 import {

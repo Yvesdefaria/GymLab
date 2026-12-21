@@ -34,7 +34,7 @@ vi.mock('@/data/stepsSync', () => ({
   syncStepsFromHealth: (...args: unknown[]) => syncSpy(...args),
 }))
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/meta', () => ({
   metaRepo: {
     getJson: vi.fn(async () => ''),
     setJson: vi.fn(async () => undefined),

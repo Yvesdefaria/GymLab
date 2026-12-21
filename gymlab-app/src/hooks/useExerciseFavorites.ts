@@ -1,6 +1,6 @@
 // Hooks que gestionan favoritos y recientes de ejercicios (persistidos en la tabla meta).
 import { useCallback } from 'react'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { META_KEYS } from '@/domain/metaKeys'
 import { useLiveList } from './useLiveList'
 import { useMetaIdFavorites } from './useMetaIdFavorites'

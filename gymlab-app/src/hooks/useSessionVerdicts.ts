@@ -2,7 +2,7 @@
 // series y el historial, y llama al dominio. Ningún componente calcula reglas.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { workoutRepo, workoutSetRepo } from '@/data/repositories'
+import { workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 import {
   judgeProgression,
   type ProgressionAttempt,

@@ -80,8 +80,10 @@ vi.mock('@/hooks/useAchievementsData', async (importOriginal) => {
   return { ...actual, useAchievementsData: () => ctx.data }
 })
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/achievements', () => ({
   achievementClaimRepo: { claimIfAbsent: ctx.claimIfAbsent, getAll: ctx.getAll },
+}))
+vi.mock('@/data/repositories/facades/meta', () => ({
   metaRepo: { getJson: ctx.getJson, setJson: ctx.setJson },
 }))
 

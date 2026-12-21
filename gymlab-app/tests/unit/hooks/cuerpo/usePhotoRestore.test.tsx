@@ -29,7 +29,7 @@ vi.mock('@/lib/photoCapture', () => ({
   clearPendingPhotoAngle: mocks.clearPendingPhotoAngle,
   resizeImageToDataUrl: mocks.resizeImageToDataUrl,
 }))
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/body', () => ({
   progressPhotoRepo: { getByDate: mocks.getByDate, upsert: mocks.upsert },
 }))
 

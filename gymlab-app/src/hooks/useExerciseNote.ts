@@ -1,7 +1,7 @@
 // Hooks que leen y guardan las notas personales asociadas a un ejercicio.
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { exerciseNoteRepo } from '@/data/repositories'
+import { exerciseNoteRepo } from '@/data/repositories/facades/catalog'
 
 // Consulta la nota de un ejercicio concreto y permite actualizarla.
 export const useExerciseNote = (exerciseId: number) => {

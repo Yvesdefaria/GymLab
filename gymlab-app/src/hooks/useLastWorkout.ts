@@ -1,7 +1,7 @@
 // Hook para repetir el último workout de un día de rutina.
 import { useMemo } from 'react'
 import { useLiveList } from './useLiveList'
-import { workoutRepo, workoutSetRepo } from '@/data/repositories'
+import { workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 
 // Encuentra el último workout de un rutinaDayId y devuelve sus series.
 export const useLastWorkout = (routineDayId: number | null) => {

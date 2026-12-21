@@ -2,7 +2,7 @@
 import { useCallback, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
-import { bodyWeightRepo } from '@/data/repositories'
+import { bodyWeightRepo } from '@/data/repositories/facades/body'
 import { track } from '@/lib/telemetry'
 import { toLocalDateStr } from '@/domain/dates'
 

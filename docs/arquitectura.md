@@ -29,7 +29,7 @@ ProyectoGymLab/
         ├── contracts/          # vocabulario y políticas puras sin React/Dexie (idioma, tiempo, storage, logger, telemetría, URLs seguras)
         ├── content/            # datos estáticos puros (seed de rutinas/días)
         ├── domain/             # TypeScript puro: fechas, rachas, fatiga, PRs, volumen, calculadoras
-        ├── data/               # orquestadores, seed y repositories/ (interfaces + Dexie)
+        ├── data/               # orquestadores, seed y repositories/ (interfaces + Dexie + facades/ por feature)
         ├── platform/           # adaptador de plataforma: capacidades y wrappers de Capacitor
         ├── lib/                # utilidades de plataforma (intl, logger, telemetría…)
         ├── config/             # configuración de contacto/app
@@ -43,7 +43,7 @@ ProyectoGymLab/
 | `contracts/` | Sin React, Dexie ni UI | Vocabulario y políticas puras compartidas entre capas (`language.ts`, `time.ts`, `storage.ts`, `logger.ts`, `telemetry.ts`, `safeAssetUrl.ts`). |
 | `content/` | Datos estáticos puros | Seed de rutinas y días; lo consumen `data/seed` e `i18n` sin acoplarse a `data/`. |
 | `domain/` | Sin React, Dexie ni UI | TypeScript puro; volumen, PRs, rachas, fatiga y calculadoras (`domain/calculators/`). |
-| `data/repositories/` | Interfaces + implementación Dexie | La UI no importa `db`; hoy Dexie, mañana API/Supabase sin cambiar la UI. |
+| `data/repositories/` | Interfaces + implementación Dexie + fachadas por feature | La UI no importa `db`; hooks y orquestadores consumen `repositories/facades/<feature>` (catalog, routines, workouts, body, nutrition, steps, meta, achievements), nunca `dexie/*` ni un barrel global (retirado en la Ola 2). Hoy Dexie, mañana API/Supabase sin cambiar la UI. |
 | `platform/` | Adaptador de plataforma | Expone `isNative()`, `platformName()`, `PlatformCapabilities` y wrappers tipados de los plugins Capacitor; única vía para consultar plataforma desde UI, hooks, `lib/` y `data/`. |
 | `pages/` + `components/` | UI vía `hooks/` | Cero queries Dexie directas (hooks OK); sin lógica de negocio en presentación. |
 | `store/` | Zustand de estado de app | 5 de 6 stores persisten en localStorage (`activeWorkout`, `equipment`, `goal`, `planner`, `routineDraft`); `tourStore` es efímero y su persistencia en `meta` la escriben componentes. |
@@ -65,6 +65,7 @@ Las direcciones prohibidas se miden en `gymlab-app/scripts/architecture-audit.mj
 | `hooks/**` → `app/` | Los hooks no importan el composition root | `hooksToApp` (0) |
 | `components/**` + `pages/**` → `data/` de orquestadores/repositorios/`db`, `@capacitor/*` | UI vía `hooks/`; plataforma vía `platform/` | `uiToData` (0), `uiToCapacitor` (0); además `uiDb`/`uiRepoBypass` (0) |
 | `components/**` + `pages/**` + `hooks/**` + `lib/**` → `@capacitor/*` | Solo `platform/**` y los puentes de `data/**` importan plugins Capacitor; el resto consulta el adaptador | `capacitorOutsidePlatform` (0) |
+| fuera de `data/**` → `data/repositories/dexie/*` o `data/repositories/index.ts` | Los repositorios se consumen por las fachadas de feature; el barrel global no vuelve y nadie fuera de `data/` toca la implementación Dexie | `repositoriesDexieOutsideData` (0), `repositoriesBarrelImporters` (0) |
 | `data/**` → `store/`, `hooks/`, UI, `i18n/`, `app/` | Datos sin depender de UI/estado de app | `dataToStoreValue` (0) y regla estructural |
 | `store/**` → `data/`, `hooks/`, UI, `i18n/` | Stores de app aislados de datos | regla estructural |
 

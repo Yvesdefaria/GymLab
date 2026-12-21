@@ -8,7 +8,7 @@ import { estimate1RM } from '@/domain/prs'
 import type { PRRecord, WorkoutSet } from '@/domain/types'
 
 vi.mock('@/data/repositories/dexie/db', () => ({ db: { transaction: vi.fn() } }))
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/workouts', () => ({
   workoutRepo: { delete: vi.fn() },
   workoutSetRepo: { getByWorkout: vi.fn(), getByExercise: vi.fn(), deleteByWorkout: vi.fn() },
   sessionJournalRepo: { delete: vi.fn() },

@@ -1,7 +1,7 @@
 // Persistencia de la política del pedido de salud en background. Vive en Dexie
 // (local-first, como el resto de preferencias) y no en el plugin nativo: la decisión
 // de cuándo preguntar es de producto, no de la plataforma.
-import { metaRepo } from './repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import { META_KEYS } from '@/domain/metaKeys'
 import {
   parseBackgroundPromptState,

@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { isNative } from '@/platform'
 import { useSettings } from './useSettings'
 import { useAchievementsData } from './useAchievementsData'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import {
   getLocalNotificationsBackend,
   type LocalNotificationsBackend,

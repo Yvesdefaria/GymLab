@@ -1,6 +1,6 @@
 // Hook genérico de favoritos por ids: lee y alterna una lista de ids en la tabla meta.
 import { useCallback } from 'react'
-import { metaRepo } from '@/data/repositories'
+import { metaRepo } from '@/data/repositories/facades/meta'
 import type { MetaKey } from '@/domain/metaKeys'
 import { useLiveListState } from './useLiveList'
 

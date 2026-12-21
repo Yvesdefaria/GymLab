@@ -1,6 +1,6 @@
 // Hook y utilidades de filtrado para el catálogo de ejercicios.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { exerciseRepo } from '@/data/repositories'
+import { exerciseRepo } from '@/data/repositories/facades/catalog'
 import { useLiveList } from './useLiveList'
 import { COMMON_EXERCISE_SLUGS } from '@/domain/catalog'
 import { fits } from '@/domain/equipmentMatch'

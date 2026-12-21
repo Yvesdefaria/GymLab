@@ -18,7 +18,7 @@ vi.mock('@/hooks/useLiveList', () => ({
   },
 }))
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/body', () => ({
   progressPhotoRepo: {
     getAll: vi.fn(async () => [
       {

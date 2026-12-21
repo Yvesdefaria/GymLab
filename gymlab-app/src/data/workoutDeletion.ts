@@ -1,6 +1,6 @@
 // Borrado permanente de una sesión (F98.6): cascada atómica workout + series +
 // journal y recálculo de los PRs afectados. La UI no toca `db`; esta capa la orquesta.
-import { workoutRepo, workoutSetRepo, sessionJournalRepo, prRepo } from '@/data/repositories'
+import { workoutRepo, workoutSetRepo, sessionJournalRepo, prRepo } from '@/data/repositories/facades/workouts'
 import { db } from '@/data/repositories/dexie/db'
 import { bestPRsFromSets } from '@/domain/prs'
 import type {

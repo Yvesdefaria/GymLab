@@ -4,20 +4,14 @@
 // y /logros (y perfil/pasos) lean la misma fuente sin repetir el scan.
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import {
-  achievementClaimRepo,
-  activeProgramRepo,
-  bodyWeightRepo,
-  exerciseRepo,
-  guideRepo,
-  mealRepo,
-  metaRepo,
-  prRepo,
-  progressPhotoRepo,
-  stepRepo,
-  workoutRepo,
-  workoutSetRepo,
-} from '@/data/repositories'
+import { achievementClaimRepo } from '@/data/repositories/facades/achievements'
+import { bodyWeightRepo, progressPhotoRepo } from '@/data/repositories/facades/body'
+import { exerciseRepo, guideRepo } from '@/data/repositories/facades/catalog'
+import { metaRepo } from '@/data/repositories/facades/meta'
+import { mealRepo } from '@/data/repositories/facades/nutrition'
+import { activeProgramRepo } from '@/data/repositories/facades/routines'
+import { stepRepo } from '@/data/repositories/facades/steps'
+import { prRepo, workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 import { ensureAchievementClaimsBootstrapped } from '@/data/achievementClaimsBootstrap'
 import {
   deriveAchievementStatsCore,

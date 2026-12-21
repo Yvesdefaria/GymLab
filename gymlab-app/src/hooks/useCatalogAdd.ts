@@ -5,7 +5,7 @@
 import { useCallback, useState } from 'react'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useStartSession } from '@/hooks/useStartSession'
-import { routineRepo } from '@/data/repositories'
+import { routineRepo } from '@/data/repositories/facades/routines'
 import type { Exercise } from '@/domain/types'
 import type { RoutineItemDraft } from '@/data/repositories/types'
 

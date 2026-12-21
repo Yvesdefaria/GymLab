@@ -30,7 +30,7 @@ let testDb: Dexie
 
 // El repo de pasos lee la meta real de una Dexie mínima para que useLiveQuery
 // observe el cambio de meta igual que en la app (setGoal → tabla meta).
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/steps', () => ({
   stepRepo: {
     getByDate: async () => undefined,
     getGoal: async () => {

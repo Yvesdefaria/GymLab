@@ -1,6 +1,7 @@
 // Persistencia de una sesión de entrenamiento: crea el workout, sus series, detecta PRs
 // y devuelve el resumen de lo guardado. Orquesta repos y lógica de dominio, sin tocar UI.
-import { workoutRepo, prRepo, exerciseRepo } from '@/data/repositories'
+import { exerciseRepo } from '@/data/repositories/facades/catalog'
+import { workoutRepo, prRepo } from '@/data/repositories/facades/workouts'
 import { detectPRsFromSets } from '@/domain/prs'
 import { computeSessionStats } from '@/domain/sessionProgress'
 import { toLocalDateStr } from '@/domain/dates'

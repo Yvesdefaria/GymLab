@@ -2,8 +2,8 @@
 // (Ajustes + idioma) no se pinta nada; apenas termina se monta la shell y el
 // seed sigue en segundo plano. La UI lo lee con `useSeedingStatus()`.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { metaRepo, profileRepo } from '@/data/repositories'
-import { db, SEED_VERSION } from '@/data/repositories/dexie/db'
+import { metaRepo, profileRepo } from '@/data/repositories/facades/meta'
+import { SCHEMA_VERSION, SEED_VERSION } from '@/data/schemaInfo'
 import { META_KEYS } from '@/domain/metaKeys'
 import { SETTINGS_META_KEY, type AppSettings } from '@/domain/settings'
 import { applyLanguage } from '@/i18n'
@@ -11,18 +11,17 @@ import { logger } from '@/lib/logger'
 import { SnapshotFailedGate } from '@/components/layout/SnapshotFailedGate'
 import { downloadBackup } from '@/data/backup'
 import { ensurePreMigrationSnapshot, exportInstalledDatabase } from '@/data/migrationSnapshot'
-import { carryDeviceMeta } from '@/data/deviceMetaCarry'
-import { bootAccountId } from '@/data/activeAccount'
+import { carryDeviceMetaToActiveDb } from '@/data/accountBoot'
 import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedingStore'
 
 // Deps reales: el fast path no importa el chunk del reseeder (mismo criterio
 // que el providers bloqueante anterior).
 const defaultDeps: SeedingDeps = {
   // `db.verno` es la versión declarada por el código y no abre la base.
-  ensureSnapshot: () => ensurePreMigrationSnapshot(db.verno),
+  ensureSnapshot: () => ensurePreMigrationSnapshot(SCHEMA_VERSION),
   // Con cuenta activa, la primera apertura de su base hereda idioma, consentimiento y tema.
   carryDeviceMeta: async () => {
-    await carryDeviceMeta(bootAccountId(), db)
+    await carryDeviceMetaToActiveDb()
   },
   loadSettings: () => metaRepo.getJson<Partial<AppSettings>>(SETTINGS_META_KEY, {}),
   applyLanguage: (lang) => applyLanguage(lang),

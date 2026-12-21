@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { periodizationRepo } from '@/data/repositories'
+import { periodizationRepo } from '@/data/repositories/facades/routines'
 
 export const usePeriodization = () => {
   const plans = useLiveQuery(() => periodizationRepo.getAll(), []) ?? []

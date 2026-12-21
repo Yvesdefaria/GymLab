@@ -2,7 +2,7 @@
 // post-entreno y el panel del detalle; el guardado pasa por workoutRepo.update.
 import { useCallback, useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { workoutRepo } from '@/data/repositories'
+import { workoutRepo } from '@/data/repositories/facades/workouts'
 
 // Ventana máxima de carga antes de declararla colgada (F84/R3-2): sin tope, un
 // IndexedDB que nunca responde deja el Guardar y el lápiz muertos sin mensaje.

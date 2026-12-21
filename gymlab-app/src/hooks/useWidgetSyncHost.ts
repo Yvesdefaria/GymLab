@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { capabilities, onAppStateChange } from '@/platform'
-import { stepRepo } from '@/data/repositories'
+import { stepRepo } from '@/data/repositories/facades/steps'
 import { toLocalDateStr } from '@/domain/dates'
 import { buildWidgetSnapshot, pushWidgetSnapshot } from '@/data/widgetBridge'
 

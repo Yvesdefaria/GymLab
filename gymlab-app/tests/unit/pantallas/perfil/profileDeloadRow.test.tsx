@@ -21,8 +21,10 @@ vi.mock('@/hooks/useActiveProgram', () => ({
   }),
 }))
 vi.mock('@/hooks/useLiveList', () => ({ useLiveList: () => [] }))
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/routines', () => ({
   activeProgramRepo: { setDeload: spies.setDeload },
+}))
+vi.mock('@/data/repositories/facades/workouts', () => ({
   workoutSetRepo: { getByWorkoutIds: vi.fn(async () => []) },
 }))
 vi.mock('@/domain/deload', async (importOriginal) => {

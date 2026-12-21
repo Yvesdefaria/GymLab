@@ -31,7 +31,7 @@ vi.mock('@/data/healthBackgroundBridge', () => ({
 
 const getJsonSpy = vi.fn()
 const setJsonSpy = vi.fn()
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/meta', () => ({
   metaRepo: {
     getJson: (...args: unknown[]) => getJsonSpy(...args),
     setJson: (...args: unknown[]) => setJsonSpy(...args),

@@ -1,7 +1,7 @@
 // Hook que gestiona los registros de pliegues cutáneos para el cálculo de grasa corporal.
 import { useCallback, useMemo } from 'react'
 import { useLiveList } from './useLiveList'
-import { skinfoldRepo } from '@/data/repositories'
+import { skinfoldRepo } from '@/data/repositories/facades/body'
 import { track } from '@/lib/telemetry'
 import { toLocalDateStr } from '@/domain/dates'
 import type { Sex, SkinfoldSite } from '@/domain/types'

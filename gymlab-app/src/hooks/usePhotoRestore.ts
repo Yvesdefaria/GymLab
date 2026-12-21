@@ -6,7 +6,7 @@ import {
   getPendingPhotoAngle,
   resizeImageToDataUrl,
 } from '@/lib/photoCapture'
-import { progressPhotoRepo } from '@/data/repositories'
+import { progressPhotoRepo } from '@/data/repositories/facades/body'
 import { toLocalDateStr } from '@/domain/dates'
 
 type RestoredResult = {

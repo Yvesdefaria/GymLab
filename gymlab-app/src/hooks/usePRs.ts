@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
-import { prRepo } from '@/data/repositories'
+import { prRepo } from '@/data/repositories/facades/workouts'
 import type { PRRecord } from '@/domain/types'
 
 // Devuelve:

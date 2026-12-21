@@ -1,7 +1,7 @@
 // Hook que prepara los datos para iniciar una sesión: últimas cargas y borradores de series.
 import { useCallback } from 'react'
 import { useSettings } from './useSettings'
-import { workoutSetRepo } from '@/data/repositories'
+import { workoutSetRepo } from '@/data/repositories/facades/workouts'
 import { buildWorkoutSets, type LastSetInfo } from '@/domain/session'
 import type { ActiveSet } from '@/store/activeWorkoutStore'
 

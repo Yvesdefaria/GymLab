@@ -32,7 +32,7 @@ const getStrideSpy = vi.fn(async () => 70)
 const getJsonSpy = vi.fn<(...args: unknown[]) => Promise<string | number>>(async (..._args: unknown[]) => 0)
 const setJsonSpy = vi.fn(async (..._args: unknown[]) => undefined)
 
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/steps', () => ({
   stepRepo: {
     getRange: (...args: unknown[]) => getRangeSpy(...args),
     bulkUpsert: (...args: unknown[]) => bulkUpsertSpy(...args),
@@ -40,6 +40,8 @@ vi.mock('@/data/repositories', () => ({
     upsert: (...args: unknown[]) => upsertSpy(...args),
     getStrideLengthCm: () => getStrideSpy(),
   },
+}))
+vi.mock('@/data/repositories/facades/meta', () => ({
   metaRepo: {
     getJson: (...args: unknown[]) => getJsonSpy(...args),
     setJson: (...args: unknown[]) => setJsonSpy(...args),

@@ -156,6 +156,8 @@ const uiRepoType = [];
 const statsExternal = [];
 const uiCapacitor = [];
 const capacitorOutsidePlatform = [];
+const repositoriesBarrel = [];
+const repositoriesDexieOutsideData = [];
 const recordLayerEdges = (sourceLayer, targetLayer, from, to) => {
   if (sourceLayer === 'lib' && targetLayer === 'data') layerEdges.libToData.push({ from, to });
   if (sourceLayer === 'lib' && targetLayer === 'domain') layerEdges.libToDomain.push({ from, to });
@@ -205,6 +207,10 @@ for (const node of nodes.values()) {
       else uiRepoType.push({ from: node.rel, to: tr });
     }
     if (!node.rel.startsWith('components/stats/') && tr.startsWith('components/stats/')) statsExternal.push({ from: node.rel, to: tr });
+    if (/^data\/repositories\/index\.tsx?$/.test(tr)) repositoriesBarrel.push({ from: node.rel, to: tr });
+    if (tr.startsWith('data/repositories/dexie/') && !node.rel.startsWith('data/')) {
+      repositoriesDexieOutsideData.push({ from: node.rel, to: tr });
+    }
   }
 }
 
@@ -233,9 +239,19 @@ const PENDING_WIRING = new Set([
   'domain/legacyWindow.ts',
   'domain/sessionValidity.ts',
 ]);
+// Fase 160 T3 (07c H5): repos que quedaron sin importadores al retirar el barrel
+// global. Se conservan a decisión del owner y no se re-exportan en las fachadas.
+const KEPT_UNUSED_REPOS = new Set([
+  'data/repositories/dexie/accountCohortRepo.ts',
+  'data/repositories/dexie/socialRepo.ts',
+  'data/repositories/dexie/workoutTemplateRepo.ts',
+]);
 const unreachable = [...nodes.keys()].filter((f) => !seen.has(f)).map(rel).sort();
 const pendingWiring = unreachable.filter((f) => PENDING_WIRING.has(f.replace(/\\/g, '/')));
-const dead = unreachable.filter((f) => !PENDING_WIRING.has(f.replace(/\\/g, '/')));
+const keptUnusedRepos = unreachable.filter((f) => KEPT_UNUSED_REPOS.has(f.replace(/\\/g, '/')));
+const dead = unreachable.filter(
+  (f) => !PENDING_WIRING.has(f.replace(/\\/g, '/')) && !KEPT_UNUSED_REPOS.has(f.replace(/\\/g, '/')),
+);
 
 const uniqSorted = (items) => [...new Set(items)].sort();
 const layerFiles = (key) => uniqSorted(layerEdges[key].map((v) => v.from));
@@ -256,7 +272,10 @@ const sets = {
   uiToDataFiles: layerFiles('uiToData'),
   uiToCapacitorFiles: uniqSorted(uiCapacitor.map((v) => v.from)),
   capacitorOutsidePlatformFiles: uniqSorted(capacitorOutsidePlatform.map((v) => v.from)),
+  repositoriesBarrelImporterFiles: uniqSorted(repositoriesBarrel.map((v) => v.from)),
+  repositoriesDexieOutsideDataFiles: uniqSorted(repositoriesDexieOutsideData.map((v) => v.from)),
   deadFiles: dead,
+  keptUnusedReposFiles: keptUnusedRepos,
 };
 
 const metrics = {
@@ -276,6 +295,7 @@ const metrics = {
   uiRepoTypeBypass: sets.uiRepoTypeBypassFiles.length,
   statsExternalImporters: sets.statsExternalImporterFiles.length,
   deadFiles: sets.deadFiles.length,
+  keptUnusedRepos: sets.keptUnusedReposFiles.length,
   libToData: layerEdges.libToData.length,
   libToDomain: layerEdges.libToDomain.length,
   domainToLib: layerEdges.domainToLib.length,
@@ -284,6 +304,8 @@ const metrics = {
   uiToData: layerEdges.uiToData.length,
   uiToCapacitor: uiCapacitor.length,
   capacitorOutsidePlatform: capacitorOutsidePlatform.length,
+  repositoriesBarrelImporters: repositoriesBarrel.length,
+  repositoriesDexieOutsideData: repositoriesDexieOutsideData.length,
   fanOutOver10: [...nodes.values()].filter((n) => n.internal.length > 10).length,
   filesOver200: [...nodes.values()].filter((n) => fs.readFileSync(n.file, 'utf8').split(/\r?\n/).length > 200).length,
 };
@@ -327,6 +349,8 @@ const trackedMetrics = [
   'uiToData',
   'uiToCapacitor',
   'capacitorOutsidePlatform',
+  'repositoriesBarrelImporters',
+  'repositoriesDexieOutsideData',
 ];
 if (metrics.cycles > 0) regressions.push(`cycles=${metrics.cycles} (debe ser 0)`);
 if (metrics.domainExternalFiles.length > 0) regressions.push(`domainExternal=${metrics.domainExternalFiles.length} (debe ser 0)`);
@@ -344,10 +368,11 @@ console.log('Architecture audit (Fase 144.1)');
 console.log(`  files=${metrics.files} lines=${metrics.lines} edges=${metrics.edges} (value=${metrics.valueEdges}, type=${metrics.typeEdges})`);
 console.log(`  cycles=${metrics.cycles} domainExternal=${metrics.domainExternalFiles.length}`);
 console.log(`  data->store(value)=${metrics.dataToStoreValue} domain->hooks=${metrics.domainToHooks} domain->data=${metrics.domainToData} domain->i18n=${metrics.domainToI18n}`);
-console.log(`  ui->db=${metrics.uiDb} ui->repos=${metrics.uiRepoBypass} (type-only=${metrics.uiRepoTypeBypass}) statsExternal=${metrics.statsExternalImporters} dead=${metrics.deadFiles} pendingWiring=${pendingWiring.length} (esperan F148)`);
+console.log(`  ui->db=${metrics.uiDb} ui->repos=${metrics.uiRepoBypass} (type-only=${metrics.uiRepoTypeBypass}) statsExternal=${metrics.statsExternalImporters} dead=${metrics.deadFiles} pendingWiring=${pendingWiring.length} (esperan F148) keptUnusedRepos=${metrics.keptUnusedRepos}`);
 console.log(`  lib->data=${metrics.libToData} lib->domain=${metrics.libToDomain} domain->lib=${metrics.domainToLib} i18n->data=${metrics.i18nToData} hooks->app=${metrics.hooksToApp}`);
 console.log(`  ui->data(value)=${metrics.uiToData} (${sets.uiToDataFiles.length} files) ui->capacitor=${metrics.uiToCapacitor} (${sets.uiToCapacitorFiles.length} files)`);
 console.log(`  capacitorOutsidePlatform=${metrics.capacitorOutsidePlatform} (${sets.capacitorOutsidePlatformFiles.length} files)`);
+console.log(`  repositoriesBarrel=${metrics.repositoriesBarrelImporters} repositoriesDexieOutsideData=${metrics.repositoriesDexieOutsideData} (${sets.repositoriesDexieOutsideDataFiles.length} files)`);
 console.log(`  fanOut>10=${metrics.fanOutOver10} files>200=${metrics.filesOver200}`);
 
 if (regressions.length) {

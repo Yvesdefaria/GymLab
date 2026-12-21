@@ -9,7 +9,7 @@ import type { PRRecord, Workout, WorkoutSet } from '@/domain/types'
 import type { ParsedImport } from '@/domain/importParsers'
 
 vi.mock('@/data/repositories/dexie/db', () => ({ db: { transaction: vi.fn() } }))
-vi.mock('@/data/repositories', () => ({
+vi.mock('@/data/repositories/facades/workouts', () => ({
   workoutRepo: { getByDate: vi.fn(), create: vi.fn() },
   workoutSetRepo: { getByWorkoutIds: vi.fn(), create: vi.fn(), getByExercise: vi.fn() },
   prRepo: { upsert: vi.fn(), deleteByExercise: vi.fn() },

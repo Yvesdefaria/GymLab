@@ -1,7 +1,7 @@
 // Hook que gestiona la bitácora post-entreno (journal de sesión) por workout.
 import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { sessionJournalRepo } from '@/data/repositories'
+import { sessionJournalRepo } from '@/data/repositories/facades/workouts'
 import { track } from '@/lib/telemetry'
 import { useLiveList } from './useLiveList'
 

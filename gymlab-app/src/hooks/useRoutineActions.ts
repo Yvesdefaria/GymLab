@@ -1,7 +1,7 @@
 // Acciones de rutina para la UI (F144.6): las lecturas reactivas siguen en
 // useRoutines/useRoutineDetail; las mutaciones entran por este hook.
 import { useCallback } from 'react'
-import { routineRepo } from '@/data/repositories'
+import { routineRepo } from '@/data/repositories/facades/routines'
 
 export const useRoutineActions = () => {
   const createRoutine = useCallback((draft: Parameters<typeof routineRepo.createRoutine>[0]) => routineRepo.createRoutine(draft), [])
