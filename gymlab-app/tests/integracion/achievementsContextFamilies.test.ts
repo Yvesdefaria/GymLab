@@ -66,7 +66,8 @@ describe('familias del contexto de logros (07c H1)', () => {
   })
 
   it('los consumidores de un solo campo usan selectores de familia', () => {
-    expect(readSource('pages/EntrenarPage.tsx')).toContain('useStepDays')
+    expect(readSource('pages/entrenar/useHomeInsights.ts')).toContain('useStepDays')
+    expect(readSource('pages/entrenar/useHomeInsights.ts')).not.toContain('useAchievementsData')
     expect(readSource('pages/EntrenarPage.tsx')).not.toContain('useAchievementsData')
     expect(readSource('pages/StepsPage.tsx')).toContain('useStepDays')
     expect(readSource('pages/StepsPage.tsx')).toContain('useSavedIds')

@@ -83,14 +83,14 @@ describe('H4 — catálogo compartido y lecturas completas acotadas', () => {
       'components/settings/MuscleCoverageSection.tsx',
       'components/stats/EntrenoTab.tsx',
       'components/workout/useExercisePickerData.ts',
-      'hooks/useActiveSession.ts',
+      'hooks/activeSession/useSessionStore.ts',
       'hooks/useMuscleExplorer.ts',
       'hooks/useRoutineCoverage.ts',
       'hooks/useRoutinePlan.ts',
       'pages/CuerpoPage.tsx',
       'pages/EjercicioDetailPage.tsx',
       'pages/EjerciciosPage.tsx',
-      'pages/EntrenarPage.tsx',
+      'pages/entrenar/useHomeSummary.ts',
       'pages/ObjetivosPage.tsx',
       'pages/PerfilHistorialPage.tsx',
       'pages/PerfilPage.tsx',
@@ -116,7 +116,7 @@ describe('H4 — catálogo compartido y lecturas completas acotadas', () => {
 
   it('consumidores dentro del proveedor leen training/completedSets en vez de re-consultar', () => {
     const expectations: Array<{ file: string; forbidden: RegExp; required: string }> = [
-      { file: 'hooks/useActiveSession.ts', forbidden: /usePRs\b|useStreak\b/, required: 'useTrainingStats' },
+      { file: 'hooks/activeSession/useSessionStore.ts', forbidden: /usePRs\b|useStreak\b/, required: 'useTrainingStats' },
       { file: 'hooks/useMuscleExplorer.ts', forbidden: /usePRs\b/, required: 'useTrainingStats' },
       { file: 'hooks/useWorkoutSummary.ts', forbidden: /usePRs\b|useWorkouts\b/, required: 'useTrainingStats' },
       { file: 'hooks/useLastWorkout.ts', forbidden: /workoutRepo\.getAll/, required: 'useTrainingStats' },
@@ -126,7 +126,7 @@ describe('H4 — catálogo compartido y lecturas completas acotadas', () => {
       { file: 'components/periodization/PeriodizationSection.tsx', forbidden: /useWorkouts\b/, required: 'useTrainingStats' },
       { file: 'components/stats/CuerpoTab.tsx', forbidden: /useWorkouts\b/, required: 'useTrainingStats' },
       { file: 'pages/CalendarioPage.tsx', forbidden: /useWorkouts\b/, required: 'useTrainingStats' },
-      { file: 'pages/EntrenarPage.tsx', forbidden: /usePRs\b|useWorkouts\b|useWorkoutSets\b/, required: 'useTrainingStats' },
+      { file: 'pages/entrenar/useHomeSummary.ts', forbidden: /usePRs\b|useWorkouts\b|useWorkoutSets\b/, required: 'useTrainingStats' },
       { file: 'pages/OneRepMaxPage.tsx', forbidden: /usePRs\b/, required: 'useTrainingStats' },
     ]
 

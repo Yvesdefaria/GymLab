@@ -19,7 +19,7 @@ const readSource = (relative: string) =>
 
 describe('F136.7 — salir sin guardar descarta la sesión', () => {
   it('confirmLeaveConfirm resetea el store antes de navegar al home', () => {
-    const hook = readSource('hooks/useActiveSession.ts')
+    const hook = readSource('hooks/activeSession/useSessionActions.ts')
     expect(hook).toMatch(
       /confirmLeaveConfirm:\s*\(\)\s*=>\s*\{[\s\S]*?useActiveWorkoutStore\.getState\(\)\.reset\(\)[\s\S]*?navigate\('\/'\)/,
     )

@@ -24,42 +24,53 @@ const countOf = (source: string, pattern: RegExp): number =>
   source.match(pattern)?.length ?? 0
 
 describe('home: derivaciones compartidas (F103/T8)', () => {
-  const entrenar = readSource('pages/EntrenarPage.tsx')
+  // Fase 160 T3 (07c H8): la página se partió en hooks (pages/entrenar) y secciones
+  // (components/home); los invariantes se auditan sobre los módulos que ahora los poseen.
+  const summary = readSource('pages/entrenar/useHomeSummary.ts')
+  const insights = readSource('pages/entrenar/useHomeInsights.ts')
+  const page = readSource('pages/EntrenarPage.tsx')
+  const hero = readSource('components/home/HomeHeroSection.tsx')
+  const insightsSection = readSource('components/home/HomeInsightsSection.tsx')
   const recovery = readSource('hooks/useRecoveryScore.ts')
   const weekly = readSource('domain/weeklySummary.ts')
 
-  it('la racha se calcula UNA vez en la página y se pasa a recovery y weeklySummary', () => {
+  it('la racha se calcula UNA vez en el resumen y se pasa a recovery y weeklySummary', () => {
     // Antes: EntrenarPage + useRecoveryScore + buildWeeklySummary = 3 cálculos.
-    const total = countOf(entrenar, /calcStreak\(/g) +
+    const total = countOf(summary, /calcStreak\(/g) +
+      countOf(insights, /calcStreak\(/g) +
+      countOf(page, /calcStreak\(/g) +
       countOf(recovery, /calcStreak\(/g) +
       countOf(weekly, /calcStreak\(/g)
     expect(total).toBe(1)
 
-    expect(entrenar).toMatch(/buildWeeklySummary\(workouts, prs, streak/)
-    expect(entrenar).toMatch(/useRecoveryScore\(workouts, journals, streak\.currentStreak\)/)
+    expect(summary).toMatch(/buildWeeklySummary\(workouts, prs, streak/)
+    expect(insights).toMatch(/useRecoveryScore\(workouts, journals, streak\.currentStreak\)/)
   })
 
   it('el agrupamiento de series se calcula una vez y baja a plateau', () => {
     // Antes: detectPlateaus + buildGoalProjections = 2 groupSetsByExercise(sets).
-    expect(countOf(entrenar, /groupSetsByExercise\(sets\)/g)).toBe(1)
-    expect(entrenar).toMatch(/<PlateauAlerts[\s\S]*?setsByExercise=/)
+    expect(countOf(summary, /groupSetsByExercise\(sets\)/g) +
+      countOf(insights, /groupSetsByExercise\(sets\)/g)).toBe(1)
+    expect(insightsSection).toMatch(/<PlateauAlerts[\s\S]*?setsByExercise=/)
   })
 
   it('el volumen semanal sale de weeklySummary, sin reconstruir la serie', () => {
-    expect(entrenar).toMatch(/weeklySummary\?\.volume(?!Pct)/)
-    expect(entrenar).not.toMatch(/buildWeeklyVolumeSeries/)
+    expect(summary).toMatch(/weeklySummary\?\.volume(?!Pct)/)
+    for (const source of [summary, insights, page]) {
+      expect(source).not.toMatch(/buildWeeklyVolumeSeries/)
+    }
   })
 
   it('el set de días entrenados se reutiliza en el week strip (sin reconstruirlo)', () => {
-    expect(entrenar).toMatch(/<WeekCalendar[\s\S]*?trained=\{trainedDates\}/)
+    expect(hero).toMatch(/<WeekCalendar[\s\S]*?trained=\{trainedDates\}/)
   })
 
   it('el selector de día es la única fuente de días/items de la rutina', () => {
     // Antes: useRoutineDays (getDays ×2) + useRoutineDaysWithItems + useRoutineDay
     // (getItems+enrich del día de hoy ×2).
-    expect(entrenar).not.toMatch(/useRoutineDays\(/)
-    expect(entrenar).not.toMatch(/useRoutineDay\(/)
-    expect(countOf(entrenar, /useRoutineDaysWithItems\(/g)).toBe(1)
+    expect(summary).not.toMatch(/useRoutineDays\(/)
+    expect(summary).not.toMatch(/useRoutineDay\(/)
+    expect(countOf(summary, /useRoutineDaysWithItems\(/g)).toBe(1)
   })
 
   it('useRecoveryScore recibe la racha resuelta y no declara consultas propias', () => {
