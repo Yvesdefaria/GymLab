@@ -13,7 +13,7 @@ Implementa la Ola 3 de `docs/auditoria-2026-12/07-acoplamientos-evidencia.md` §
 - [x] T1 (S2) — worker · contexto de logros partido por familias + escritor de claims fuera de la UI · `6aba292a` (riesgo ítem 1; verify independiente PASS)
 - [x] T2 (S2) — worker · catálogo compartido y sin lecturas completas duplicadas · `8ab224ce`
 - [x] T3 (S2) — worker · `EntrenarPage` y `useActiveSession` divididos · `a6109d13` (verify independiente PASS)
-- [ ] T4 (S2, S3) — worker · presupuesto de bundle: recharts fuera de la entrada, textos EN partidos, chunks de la entrada medidos · commit propio
+- [x] T4 (S2, S3) — worker · presupuesto de bundle: recharts fuera de la entrada, textos EN partidos, chunks de la entrada medidos · `d2d3d45b`
 - [ ] T5 (S1) — verificación final (suites, e2e con servidor caliente, emulador) contra la línea base
 
 ## Log
@@ -22,3 +22,4 @@ Implementa la Ola 3 de `docs/auditoria-2026-12/07-acoplamientos-evidencia.md` §
 - **L2** (evidencia T1, 2026-12-21): vitest 368 archivos, 3139 passed | 1 skipped; tsc -b/lint/audit/build 0. Verify PASS con 2 avisos: (a) tras desmontar se hace una lectura `getAll()` extra sin escrituras; (b) el disparo de la evaluación sigue en `AchievementsHost` (misma conducta que antes; el disparo por servicio queda fuera para no cambiar comportamiento). Consumidores multi-familia (`useAchievementProgress`, `useNotifications`, `CuerpoPage`, `PerfilPage`, `PerfilHistorialPage`) siguen en la fachada `useAchievementsData`.
 - **L3** (evidencia T2): vitest 370 archivos, 3146 passed | 1 skipped; tsc -b/lint/audit/build 0. `ExerciseCatalogProvider` con una sola query; `useSessionVerdicts` recibe historial del proveedor. Restos: `src/data/importCsv.ts` conserva su `getAll()` puntual (allowlist); `usePRs`/`useStreak`/`useWorkouts` quedan como API de compatibilidad sin consumidores de app.
 - **L4** (evidencia T3): `EntrenarPage` 423→93 L, `useActiveSession` 450→157 L (fachada, mismas 47 claves). vitest 376 archivos, 3175 passed | 1 skipped; tsc -b/lint/audit/build 0; filesOver200 96→94. Verify PASS: mismas llamadas de escritura, orden y argumentos.
+- **L5** (evidencia T4): precarga de entrada 759,4 → 638,8 kB (−120,6 kB: el locale ES dejó de ir estático). `useThemeColors` 0,9 kB sin recharts; recharts en `vendor-recharts` (425,8 kB) solo en estadísticas, pasos, peso/medidas/grasa y detalle de ejercicio. Catálogo EN partido por dominio (home: labels+exercises+routines). Locale EN (114,5 kB) sigue entero y esperado antes del primer render: partirlo por namespaces tocaría `t()` tipado en 48 archivos (aplazado). `exercisesExtra` no carga en el arranque. `npm run bundle:budget` con presupuesto 660/116/435 kB. vitest 377 archivos, 3178 passed | 1 skipped.
