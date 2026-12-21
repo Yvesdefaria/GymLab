@@ -30,7 +30,9 @@ describe('F120/W1 — consumidores leen de la capa única', () => {
     expect(hook).toMatch(/useStepData = \(entries: DailyStepsEntry\[\]\)/)
 
     const page = readSource('pages/StepsPage.tsx')
-    expect(page).toContain('useAchievementsData()')
+    expect(page).toContain('useStepDays')
+    expect(page).toContain('useSavedIds')
+    expect(page).not.toContain('useAchievementsData')
     expect(page).toMatch(/useStepData\(stepDays\)/)
   })
 
@@ -71,7 +73,8 @@ describe('F120/W1 — consumidores leen de la capa única', () => {
   it('OB-1: un solo catálogo y la proyección se alimenta de completedSets', () => {
     const page = readSource('pages/ObjetivosPage.tsx')
     expect(countOf(page, /useExerciseCatalog\(/g)).toBe(1)
-    expect(page).toContain('useAchievementsData')
+    expect(page).toContain('useCompletedSets')
+    expect(page).not.toContain('useAchievementsData')
     expect(page).toMatch(/buildGoalProjections\(completedSets/)
     expect(page).toMatch(/buildGoalRows\(goals, projections, exercises\)/)
 
@@ -89,8 +92,8 @@ describe('F120/W1 — consumidores leen de la capa única', () => {
     const page = readSource('pages/PesoCorporalPage.tsx')
     expect(page).not.toMatch(/useBodyWeight\(\)/)
     expect(page).toContain('useBodyWeightMutations')
-    expect(page).toContain('useAchievementsData')
-    expect(page).toContain('bodyWeights')
+    expect(page).toContain('useBodyWeights()')
+    expect(page).not.toContain('useAchievementsData')
   })
 
   it('N1: DataHosts vive dentro del proveedor y notificaciones consume su workouts/streak', () => {

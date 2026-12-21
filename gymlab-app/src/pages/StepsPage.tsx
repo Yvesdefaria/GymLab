@@ -23,7 +23,8 @@ import { StepOptionsSheet } from '../components/steps/StepOptionsSheet'
 import { HealthSyncBanner } from '../components/steps/HealthSyncBanner'
 import { useStepData } from '@/hooks/useStepData'
 import { useHealthSync } from '@/hooks/useHealthSync'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useStepDays } from '@/hooks/achievements/StepsContext'
+import { useSavedIds } from '@/hooks/achievements/AchievementsReadProvider'
 import { useTodayHourlySteps } from '@/hooks/useTodayHourlySteps'
 import {
   currentMonthKey,
@@ -48,7 +49,8 @@ export const StepsPage = () => {
   const lang = i18n.language as AppLanguage
   // Logros de pasos unificados (F109.1): mismos ids persistidos que /logros y el
   // proveedor único de stepDays (F120/P1), sin un segundo scan de Dexie.
-  const { stepDays, savedIds: unlockedIds } = useAchievementsData()
+  const stepDays = useStepDays()
+  const unlockedIds = useSavedIds()
   const { today, week, streak, goal, recordSteps, setGoal } = useStepData(stepDays)
   const health = useHealthSync()
   const hourly = useTodayHourlySteps(health.status)

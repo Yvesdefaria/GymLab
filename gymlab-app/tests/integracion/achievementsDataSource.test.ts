@@ -49,25 +49,29 @@ describe('capa única de datos de logros', () => {
 
   it('el host global consume la capa única y conserva el debounce de 600 ms', () => {
     const hook = readSource('hooks/useAchievements.ts')
+    const writer = readSource('data/achievements/claimsWriter.ts')
 
     expect(hook).toContain("from './useAchievementsData'")
     expect(hook).not.toMatch(/useLiveQuery/)
     expect(hook).not.toMatch(/@\/data\/repositories\/dexie\/db/)
-    expect(hook).toContain('EVALUATION_DEBOUNCE_MS = 600')
+    expect(hook).toContain('evaluateAchievementClaims')
+    expect(writer).toContain('EVALUATION_DEBOUNCE_MS = 600')
     // F158/T5: la evaluación pide candidatos y persiste claims; el camino viejo
     // de escritura de meta (unlocked/counts/snapshot) ya no existe.
-    expect(hook).toContain('evaluateClaimCandidates')
-    expect(hook).toContain('claimIfAbsent')
-    expect(hook).not.toContain('evaluateAchievementPersistence')
-    expect(hook).not.toMatch(/ACHIEVEMENT_SNAPSHOT_KEY|UNLOCKED_ACHIEVEMENTS_KEY/)
+    expect(writer).toContain('evaluateClaimCandidates')
+    expect(writer).toContain('claimIfAbsent')
+    expect(writer).not.toContain('evaluateAchievementPersistence')
+    expect(writer).not.toMatch(/ACHIEVEMENT_SNAPSHOT_KEY|UNLOCKED_ACHIEVEMENTS_KEY/)
   })
 
   it('el proveedor deriva ids, contadores y chapas de los claims (F158/T5)', () => {
     const provider = readSource(PROVIDER)
+    const writer = readSource('data/achievements/claimsWriter.ts')
 
     expect(provider).toContain('achievementClaimRepo.getAll')
     expect(provider).toContain('readModelFromClaims')
-    expect(provider).toContain('ensureAchievementClaimsBootstrapped')
+    expect(provider).toContain('bootstrapAchievementClaims')
+    expect(writer).toContain('ensureAchievementClaimsBootstrapped')
     expect(provider).toContain('cycleProgressForAll')
     // Las claves legacy ya no son fuente del read model.
     expect(provider).not.toMatch(/UNLOCKED_ACHIEVEMENTS_KEY|ACHIEVEMENT_COUNTS_KEY|ACHIEVEMENT_SNAPSHOT_KEY/)
@@ -110,6 +114,8 @@ describe('capa única de datos de logros', () => {
 
     const steps = readSource('pages/StepsPage.tsx')
     expect(steps).not.toMatch(/UNLOCKED_ACHIEVEMENTS_KEY/)
-    expect(steps).toContain('useAchievementsData')
+    expect(steps).toContain('useStepDays')
+    expect(steps).toContain('useSavedIds')
+    expect(steps).not.toContain('useAchievementsData')
   })
 })

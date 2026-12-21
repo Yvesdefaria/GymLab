@@ -1,0 +1,112 @@
+// Propósito: El servicio data/achievements/claimsWriter persiste un claim (y el bootstrap legacy) sin montar AchievementsHost ni React.
+// Cubre: Fase 160 · T1 (S2-S3, 07c H1) · Ejecutar: npm test
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/data/repositories/dexie/db'
+import { achievementClaimRepo } from '@/data/repositories/facades/achievements'
+import { metaRepo } from '@/data/repositories/facades/meta'
+import {
+  bootstrapAchievementClaims,
+  evaluateAchievementClaims,
+} from '@/data/achievements/claimsWriter'
+import type { AchievementStats } from '@/domain/achievementProgress'
+import {
+  ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY,
+  ACHIEVEMENT_COUNTS_KEY,
+  UNLOCKED_ACHIEVEMENTS_KEY,
+} from '@/domain/achievementKeys'
+import type { Workout } from '@/domain/types'
+
+const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats => ({
+  workoutCount: 0,
+  completedSetCount: 0,
+  prCount: 0,
+  longestStreak: 0,
+  maxWeeklyVolume: 0,
+  longestConsistentWeekRun: 0,
+  cardioSetCount: 0,
+  uniqueExerciseCount: 0,
+  maxPrDeltaKg: 0,
+  daysSinceFirstWorkout: 0,
+  daysSinceFirstWorkoutTotal: 0,
+  guideCount: 0,
+  completedGuidesCount: 0,
+  completedChallengeCount: 0,
+  stepsTotal: 0,
+  stepsMaxDay: 0,
+  steps10kRun: 0,
+  steps7dWindow: 0,
+  stepsMonth: 0,
+  mealsRegisteredCount: 0,
+  consecutiveMealDays: 0,
+  maxDailyProteinG: 0,
+  mealDaysDistinct: 0,
+  bodyWeightCount: 0,
+  progressPhotoCount: 0,
+  longestDailyWorkoutRun: 0,
+  longestSessionMin: 0,
+  cardioTotalSeconds: 0,
+  stepsDistanceKm: 0,
+  ...overrides,
+})
+
+const workout = (id: number, localDate: string): Workout => ({
+  id,
+  startedAt: `${localDate}T10:00:00.000Z`,
+  finishedAt: `${localDate}T11:00:00.000Z`,
+  routineId: null,
+  routineDayId: null,
+  localDate,
+  notes: '',
+})
+
+beforeEach(async () => {
+  if (db.isOpen()) db.close()
+  await Dexie.delete('GymLabDB')
+  await db.open()
+})
+
+afterEach(async () => {
+  if (db.isOpen()) db.close()
+  await Dexie.delete('GymLabDB')
+})
+
+describe('claimsWriter (servicio sin UI)', () => {
+  it('persiste un claim evaluado sin montar AchievementsHost', async () => {
+    await metaRepo.setJson(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, '2026-11-01')
+
+    const outcome = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts: [workout(1, '2026-12-01')],
+      completedSets: [],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 1 }),
+      collectibles: [],
+    })
+
+    expect(outcome.achievements.map((achievement) => achievement.id)).toContain('inaugural')
+    const claims = await achievementClaimRepo.getAll()
+    expect(
+      claims.some(
+        (claim) => claim.achievementId === 'inaugural' && claim.claimKey === 'inaugural:once',
+      ),
+    ).toBe(true)
+  })
+
+  it('bootstrap legacy escribe activación y claims sin UI', async () => {
+    await metaRepo.setJson(UNLOCKED_ACHIEVEMENTS_KEY, ['inaugural'])
+    await metaRepo.setJson(ACHIEVEMENT_COUNTS_KEY, { inaugural: 1 })
+
+    const result = await bootstrapAchievementClaims('2026-12-06')
+
+    expect(result).toEqual({
+      activationLocalDate: '2026-12-06',
+      inserted: 1,
+      reusedActivation: false,
+    })
+    const claims = await achievementClaimRepo.getAll()
+    expect(claims.map((claim) => claim.claimKey)).toEqual(['inaugural:once'])
+  })
+})

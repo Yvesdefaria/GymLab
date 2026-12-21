@@ -14,7 +14,7 @@ import { WeightEvolution } from '@/components/body-log/WeightEvolution'
 import { WeightHero } from '@/components/body-log/WeightHero'
 import { WeightHistoryTimeline } from '@/components/body-log/WeightHistoryTimeline'
 import { useBodyWeightMutations } from '@/hooks/useBodyWeight'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useBodyWeights } from '@/hooks/achievements/BodyContext'
 import { useSettings } from '@/hooks/useSettings'
 import { applyUnits, formatUnits, parseWeightToKg } from '@/domain/settings'
 import { clamp } from '@/domain/numberGuard'
@@ -30,7 +30,7 @@ export const PesoCorporalPage = () => {
   const { settings } = useSettings()
   // F120/PC-2: las entradas salen de la capa única (misma query, sin doble getAll);
   // el hook de peso queda solo para las mutaciones.
-  const { bodyWeights: entries } = useAchievementsData()
+  const entries = useBodyWeights()
   const { addToday, remove } = useBodyWeightMutations()
   const [range, setRange] = useState<StatsRange>(30)
   const [value, setValue] = useState<number | undefined>(undefined)

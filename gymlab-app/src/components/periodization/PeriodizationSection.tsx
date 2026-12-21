@@ -12,7 +12,7 @@ import {
   type Mesocycle,
 } from '@/domain/periodization'
 import { usePeriodization } from '@/hooks/usePeriodization'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useCompletedSets } from '@/hooks/achievements/TrainingStatsContext'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useWorkouts } from '@/hooks/useWorkouts'
 import { PeriodizationView } from './PeriodizationView'
@@ -27,7 +27,7 @@ export const PeriodizationSection = () => {
   const { workouts } = useWorkouts()
   // F91/L3a: las series salen de la capa única (solo completadas, scan único
   // compartido, F103/T6) en vez de una lectura propia de workoutSets.
-  const { completedSets: sets } = useAchievementsData()
+  const sets = useCompletedSets()
   const { exercises } = useExerciseCatalog()
 
   const handleGenerate = async () => {

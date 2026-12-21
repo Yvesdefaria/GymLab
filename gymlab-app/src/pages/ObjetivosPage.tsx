@@ -12,7 +12,7 @@ import { GoalRow } from '@/components/goals/GoalRow'
 import { GoalSheet } from '@/components/goals/GoalSheet'
 import { ExercisePicker } from '@/components/workout/ExercisePicker'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useCompletedSets } from '@/hooks/achievements/TrainingStatsContext'
 import { useSettings } from '@/hooks/useSettings'
 import { useGoalStore } from '@/store/goalStore'
 import {
@@ -43,7 +43,7 @@ export const ObjetivosPage = () => {
     () => catalogExercises.map((e) => localizeExercise(e, lang)),
     [catalogExercises, lang]
   )
-  const { completedSets } = useAchievementsData()
+  const completedSets = useCompletedSets()
   const goals = useGoalStore((s) => s.goals)
   const setGoal = useGoalStore((s) => s.setGoal)
   const removeGoal = useGoalStore((s) => s.removeGoal)

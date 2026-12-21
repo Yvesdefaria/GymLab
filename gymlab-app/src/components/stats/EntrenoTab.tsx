@@ -7,7 +7,7 @@ import { EntrenamientoStats } from '@/components/stats/EntrenamientoStats'
 import { MuscleVolumeSection } from '@/components/frequency/MuscleVolumeSection'
 import { PushPullBalanceView } from '@/components/balance/PushPullBalanceView'
 import { useWorkoutSummary } from '@/hooks/useWorkoutSummary'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useCompletedSets } from '@/hooks/achievements/TrainingStatsContext'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useSessionJournals } from '@/hooks/useSessionJournal'
 import { useProfile } from '@/hooks/useProfile'
@@ -22,7 +22,7 @@ export const EntrenoTab = () => {
   const { workouts } = summary
   // F91/L3a: las series salen de la capa única (solo completadas, scan único
   // compartido, F103/T6) en vez de una lectura propia de workoutSets.
-  const { completedSets: sets } = useAchievementsData()
+  const sets = useCompletedSets()
   const { exercises: catalogExercises } = useExerciseCatalog()
   // Nombre localizado para las superficies de estadísticas que lo muestran.
   const exercises = useMemo(

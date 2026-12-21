@@ -2,6 +2,8 @@
 // liveQueries —incluido el scan en streaming de series completadas (F91)— y
 // deriva stats/progreso compartidos. La monta AppShell para que el host global
 // y /logros (y perfil/pasos) lean la misma fuente sin repetir el scan.
+// Fase 160 (07c H1): el fan-out se expone partido por familias (training/pasos/
+// cuerpo/lectura) para que una escritura no re-renderice consumidores ajenos.
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { achievementClaimRepo } from '@/data/repositories/facades/achievements'
@@ -11,7 +13,7 @@ import { metaRepo } from '@/data/repositories/facades/meta'
 import { mealRepo } from '@/data/repositories/facades/nutrition'
 import { activeProgramRepo } from '@/data/repositories/facades/routines'
 import { prRepo, workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
-import { ensureAchievementClaimsBootstrapped } from '@/data/achievementClaimsBootstrap'
+import { bootstrapAchievementClaims } from '@/data/achievements/claimsWriter'
 import { stepsService } from '@/data/steps/stepsService'
 import {
   deriveAchievementStatsCore,
@@ -33,7 +35,6 @@ import {
   ACHIEVEMENT_POLICY_ACTIVATION_KEY,
   COLLECTIBLES_KEY,
 } from '@/domain/achievementKeys'
-import { toLocalDateStr } from '@/domain/dates'
 import type {
   AchievementClaimRow,
   BodyWeightEntry,
@@ -47,8 +48,16 @@ import type {
   WorkoutSet,
 } from '@/domain/types'
 import { calcStreak } from '@/domain/streak'
-import { localDateOf } from '@/domain/dates'
+import { localDateOf, toLocalDateStr } from '@/domain/dates'
 import { useLiveListState } from './useLiveList'
+import {
+  AchievementsReadProvider,
+  type AchievementProgressContextValue,
+  type AchievementsReadContextValue,
+} from './achievements/AchievementsReadProvider'
+import { TrainingStatsContext, type TrainingStatsContextValue } from './achievements/TrainingStatsContext'
+import { StepsContext, type StepsContextValue } from './achievements/StepsContext'
+import { BodyContext, type BodyContextValue } from './achievements/BodyContext'
 
 const EMPTY_CYCLE_PROGRESS: Record<string, CycleProgress> = {}
 
@@ -179,11 +188,7 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // idempotente (activación + claims), así que un remontaje no duplica.
   useEffect(() => {
     if (!ready) return
-    void ensureAchievementClaimsBootstrapped({
-      claimRepo: achievementClaimRepo,
-      meta: metaRepo,
-      todayLocalDate: toLocalDateStr(),
-    }).catch(() => {
+    void bootstrapAchievementClaims().catch(() => {
       // Best-effort: el próximo arranque reintenta con la misma frontera.
     })
   }, [ready])
@@ -245,35 +250,66 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
     })
   }, [activationRaw, cumulativeBaseRaw, policyActivationRaw, workouts, completedSets, stepDays, meals, stats])
 
-  const value = useMemo<AchievementsData>(
+  // Familias memoizadas por separado: una escritura ajena no cambia la
+  // identidad del contexto que consumen los selectores estrechos.
+  const trainingValue = useMemo<TrainingStatsContextValue>(
+    () => ({ workouts, prs, bestPrs, completedSets, streak }),
+    [workouts, prs, bestPrs, completedSets, streak]
+  )
+  const stepsValue = useMemo<StepsContextValue>(
+    () => ({ stepDays }),
+    [stepDays]
+  )
+  const bodyValue = useMemo<BodyContextValue>(
     () => ({
-      ready,
-      workouts,
-      prs,
-      bestPrs,
-      completedSets,
+      bodyWeights,
+      photoCount: photoCountRaw ?? 0,
+      meals,
+      exerciseCategories,
+      exerciseMuscles,
+      guideCount,
+    }),
+    [bodyWeights, photoCountRaw, meals, exerciseCategories, exerciseMuscles, guideCount]
+  )
+  const readValue = useMemo<AchievementsReadContextValue>(
+    () => ({
       claims,
       savedIds,
       counts,
       collectibles,
       activationLocalDate: activationRaw ?? null,
-      cycleProgress,
-      stepDays,
-      meals,
-      bodyWeights,
-      photoCount: photoCountRaw ?? 0,
-      exerciseCategories,
-      exerciseMuscles,
-      guideCount,
-      streak,
-      stats,
-      progress,
     }),
-    [ready, workouts, prs, bestPrs, completedSets, claims, savedIds, counts, collectibles, activationRaw, cycleProgress, stepDays, meals, bodyWeights, photoCountRaw, exerciseCategories, exerciseMuscles, guideCount, streak, stats, progress]
+    [claims, savedIds, counts, collectibles, activationRaw]
+  )
+  const progressValue = useMemo<AchievementProgressContextValue>(
+    () => ({ progress, cycleProgress, stats }),
+    [progress, cycleProgress, stats]
+  )
+
+  const value = useMemo<AchievementsData>(
+    () => ({
+      ready,
+      ...trainingValue,
+      ...readValue,
+      ...stepsValue,
+      ...bodyValue,
+      ...progressValue,
+    }),
+    [ready, trainingValue, readValue, stepsValue, bodyValue, progressValue]
   )
 
   return (
-    <AchievementsDataContext.Provider value={value}>{children}</AchievementsDataContext.Provider>
+    <AchievementsDataContext.Provider value={value}>
+      <AchievementsReadProvider read={readValue} progress={progressValue}>
+        <TrainingStatsContext.Provider value={trainingValue}>
+          <StepsContext.Provider value={stepsValue}>
+            <BodyContext.Provider value={bodyValue}>
+              {children}
+            </BodyContext.Provider>
+          </StepsContext.Provider>
+        </TrainingStatsContext.Provider>
+      </AchievementsReadProvider>
+    </AchievementsDataContext.Provider>
   )
 }
 

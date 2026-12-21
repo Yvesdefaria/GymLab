@@ -40,7 +40,7 @@ import { buildVolumeByWorkout } from "@/domain/volume";
 import { JournalInsightCard } from "@/components/insights/JournalInsightCard";
 import { computeJournalInsight } from "@/domain/journalInsights";
 import { useSessionJournals } from "@/hooks/useSessionJournal";
-import { useAchievementsData } from "@/hooks/useAchievementsData";
+import { useStepDays } from '@/hooks/achievements/StepsContext';
 import { RecoveryScoreCard } from "@/components/home/RecoveryScoreCard";
 import { QuickTemplates } from "@/components/quick/QuickTemplates";
 import { DeloadBanner } from "@/components/deload/DeloadBanner";
@@ -147,7 +147,7 @@ export const EntrenarPage = () => {
   );
   // Señales de los retos nuevos (F109.2): pasos vivos y mapas del catálogo
   // para cardio (categoría) y volumen por grupo muscular.
-  const { stepDays } = useAchievementsData()
+  const stepDays = useStepDays()
   const exerciseMuscles = useMemo(() => {
     const map = new Map<number, MuscleGroup>();
     for (const exercise of catalogExercises) {

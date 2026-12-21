@@ -24,16 +24,16 @@ const readSource = (relative: string) =>
 describe('F91/L3a — series de /estadisticas desde la capa única', () => {
   it('EntrenoTab consume completedSets de la capa única (sin useWorkoutSets)', () => {
     const tab = readSource('components/stats/EntrenoTab.tsx')
-    expect(tab).toContain('useAchievementsData')
-    expect(tab).toContain('completedSets')
+    expect(tab).toContain('useCompletedSets')
+    expect(tab).not.toContain('useAchievementsData')
     expect(tab).not.toContain('useWorkoutSets')
     expect(tab).not.toContain('workoutSetRepo')
   })
 
   it('PeriodizationSection consume las series de la capa única (sin query propia de sets)', () => {
     const section = readSource('components/periodization/PeriodizationSection.tsx')
-    expect(section).toContain('useAchievementsData')
-    expect(section).toContain('completedSets')
+    expect(section).toContain('useCompletedSets')
+    expect(section).not.toContain('useAchievementsData')
     expect(section).not.toContain('workoutSetRepo')
   })
 })
