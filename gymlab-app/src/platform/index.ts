@@ -40,40 +40,43 @@ export interface PlatformRestoredResult {
   data?: { webPath?: string }
 }
 
-const loadApp = async () => (await import('@capacitor/app')).App
+// Se devuelve el MÓDULO, nunca el plugin: un plugin de Capacitor es un Proxy y, si una
+// función async lo devuelve, el runtime le pide `.then` y Capacitor lanza
+// «App.then() is not implemented» (regresión vista en e2e, Fase 160 Ola 2).
+const loadAppModule = () => import('@capacitor/app')
 
 export const getAppInfo = async (): Promise<PlatformAppInfo> => {
-  const info = await (await loadApp()).getInfo()
+  const info = await (await loadAppModule()).App.getInfo()
   return { version: info.version }
 }
 
 export const getLaunchUrl = async (): Promise<PlatformLaunchUrl | null> => {
-  const result = await (await loadApp()).getLaunchUrl()
+  const result = await (await loadAppModule()).App.getLaunchUrl()
   return result ?? null
 }
 
 export const onAppStateChange = async (
   cb: (state: { isActive: boolean }) => void,
 ): Promise<PlatformListenerHandle> =>
-  (await loadApp()).addListener('appStateChange', (state) => cb({ isActive: state.isActive }))
+  (await loadAppModule()).App.addListener('appStateChange', (state) => cb({ isActive: state.isActive }))
 
 export const onAppResume = async (cb: () => void): Promise<PlatformListenerHandle> =>
-  (await loadApp()).addListener('resume', cb)
+  (await loadAppModule()).App.addListener('resume', cb)
 
 export const onUrlOpen = async (
   cb: (event: { url: string }) => void,
 ): Promise<PlatformListenerHandle> =>
-  (await loadApp()).addListener('appUrlOpen', (event) => cb({ url: event.url }))
+  (await loadAppModule()).App.addListener('appUrlOpen', (event) => cb({ url: event.url }))
 
 export const onBackButton = async (
   cb: (event: { canGoBack: boolean }) => void,
 ): Promise<PlatformListenerHandle> =>
-  (await loadApp()).addListener('backButton', (event) => cb({ canGoBack: event.canGoBack }))
+  (await loadAppModule()).App.addListener('backButton', (event) => cb({ canGoBack: event.canGoBack }))
 
 export const onAppRestoredResult = async (
   cb: (result: PlatformRestoredResult) => void,
 ): Promise<PlatformListenerHandle> =>
-  (await loadApp()).addListener('appRestoredResult', (event) =>
+  (await loadAppModule()).App.addListener('appRestoredResult', (event) =>
     cb({
       pluginId: event.pluginId,
       success: event.success,
@@ -81,7 +84,7 @@ export const onAppRestoredResult = async (
     }),
   )
 
-export const exitApp = async (): Promise<void> => (await loadApp()).exitApp()
+export const exitApp = async (): Promise<void> => (await loadAppModule()).App.exitApp()
 
 export interface NativePhotoResult {
   webPath?: string
