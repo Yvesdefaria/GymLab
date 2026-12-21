@@ -1,7 +1,7 @@
 // Estado del permiso de salud en background para la sección Permisos de Ajustes:
 // consulta sin diálogo, re-chequea al volver del sistema y expone el pedido explícito.
 import { useCallback, useEffect, useState } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { capabilities } from '@/platform'
 import {
   getHealthBackgroundStatus,
   requestHealthBackgroundRead,
@@ -32,7 +32,7 @@ export const useHealthBackgroundPermission = () => {
 
   // Al volver del diálogo del sistema el permiso pudo cambiar: re-chequear.
   useEffect(() => {
-    if (Capacitor.getPlatform() !== 'android') return
+    if (!capabilities().healthBackground) return
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void refresh()
     }

@@ -1,6 +1,5 @@
 // Exportar sesión como imagen: tarjeta 1080×1080 con plantillas seleccionables,
 // modo foto con recorte cover (D2), vista previa en vivo y descarga/compartir.
-import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, Image as ImageIcon, Share2 } from 'lucide-react'
@@ -14,9 +13,9 @@ import {
   type SessionImageData,
 } from '@/domain/sessionImage'
 import { buildStatsLine } from '@/domain/sessionPhotoCard'
+import { capabilities } from '@/platform'
 import {
   capturePhoto,
-  isNativePlatform,
   readFileAsDataUrl,
   resizeImageToDataUrl,
   type PhotoSource,
@@ -142,7 +141,7 @@ export const SessionImageExport = ({ data, initialTemplate = DEFAULT_PHOTO_TEMPL
     if (!canvas) return
     const filename = `${sessionImageStem(data.date)}.png`
     const target = pickShareTarget({
-      native: Capacitor.isNativePlatform(),
+      native: capabilities().nativeShare,
       canShare: typeof navigator.canShare === 'function',
     })
 
@@ -169,7 +168,7 @@ export const SessionImageExport = ({ data, initialTemplate = DEFAULT_PHOTO_TEMPL
   }, [data.date, t])
 
   // En nativo "Descargar" no funciona (el WebView no maneja <a download>): pasa a galería.
-  const isNative = Capacitor.isNativePlatform()
+  const canSaveToGallery = capabilities().gallery
 
   // Error visible del flujo de foto: antes cualquier fallo se descartaba en silencio
   // y la cámara parecía no hacer nada (Fase 136.4).
@@ -189,7 +188,7 @@ export const SessionImageExport = ({ data, initialTemplate = DEFAULT_PHOTO_TEMPL
   }, [])
 
   const requestPhoto = useCallback(() => {
-    if (isNativePlatform()) {
+    if (capabilities().camera) {
       setSheetOpen(true)
       return
     }
@@ -339,10 +338,10 @@ export const SessionImageExport = ({ data, initialTemplate = DEFAULT_PHOTO_TEMPL
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={isNative ? handleSaveToGallery : handleDownload}
+          onClick={canSaveToGallery ? handleSaveToGallery : handleDownload}
           className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-bg-elevated/50 px-4 py-3 min-h-[44px] text-sm text-muted"
         >
-          <Download className="size-4" /> {t(isNative ? 'share.saveGallery' : 'share.download')}
+          <Download className="size-4" /> {t(canSaveToGallery ? 'share.saveGallery' : 'share.download')}
         </button>
         <button
           type="button"

@@ -3,15 +3,14 @@
 // pila de backHandlers, y si nadie consume el evento se conserva el comportamiento
 // nativo (retroceder en el historial o salir de la app). F134/T1.
 import { useEffect } from 'react'
-import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { exitApp, isNative, onBackButton } from '@/platform'
 import { runBackHandlers } from '@/lib/backHandlers'
 
 export const useHardwareBack = () => {
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
+    if (!isNative()) return
     let cancelled = false
-    const subscription = App.addListener('backButton', ({ canGoBack }) => {
+    const subscription = onBackButton(({ canGoBack }) => {
       if (cancelled) return
       // Un overlay abierto gana: cierra y se queda en la pantalla.
       if (runBackHandlers()) return
@@ -19,7 +18,7 @@ export const useHardwareBack = () => {
         window.history.back()
         return
       }
-      void App.exitApp()
+      void exitApp()
     })
     return () => {
       cancelled = true

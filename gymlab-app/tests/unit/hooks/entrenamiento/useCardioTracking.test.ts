@@ -7,7 +7,7 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 const loggerError = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/logger', () => ({ logger: { error: loggerError } }))
-vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'web' } }))
+vi.mock('@/platform', () => ({ platformName: () => 'web' }))
 
 import { useCardioTracking } from '@/hooks/useCardioTracking'
 

@@ -9,15 +9,20 @@ import { cleanup, renderHook } from '@testing-library/react'
 const { getPlatformSpy, updateSpy, addListenerSpy } = vi.hoisted(() => ({
   getPlatformSpy: vi.fn(() => 'android'),
   updateSpy: vi.fn(async (_snapshot: unknown) => undefined),
-  addListenerSpy: vi.fn(async () => ({ remove: async () => undefined })),
+  addListenerSpy: vi.fn(async (_cb: unknown) => ({ remove: async () => undefined })),
 }))
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: getPlatformSpy },
   registerPlugin: () => ({ update: updateSpy }),
 }))
-vi.mock('@capacitor/app', () => ({
-  App: { addListener: addListenerSpy },
+vi.mock('@/platform', () => ({
+  capabilities: () => ({
+    widget: getPlatformSpy() === 'android',
+    widgetDeepLink: getPlatformSpy() === 'android',
+  }),
+  platformName: () => getPlatformSpy(),
+  isNative: () => getPlatformSpy() !== 'web',
+  onAppStateChange: (cb: unknown) => addListenerSpy(cb),
 }))
 
 const DB_NAME = 'WidgetGoalPushTest'

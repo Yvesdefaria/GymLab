@@ -1,6 +1,7 @@
 // Puente web → widget nativo (F84d): empaqueta el snapshot de pasos y lo empuja al
 // plugin Android. En web/PWA es no-op: la feature existe solo en la app nativa.
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
+import { capabilities } from '@/platform'
 import { DEFAULT_STEPS_GOAL } from '@/domain/stepsTracker'
 
 export interface WidgetSnapshot {
@@ -43,7 +44,7 @@ export const buildWidgetSnapshot = (
 
 // Fire-and-forget: si el plugin falla, el widget se queda con el último snapshot.
 export const pushWidgetSnapshot = async (snapshot: WidgetSnapshot): Promise<void> => {
-  if (Capacitor.getPlatform() !== 'android') return
+  if (!capabilities().widget) return
   try {
     await GymLabWidget.update(snapshot)
   } catch (error) {

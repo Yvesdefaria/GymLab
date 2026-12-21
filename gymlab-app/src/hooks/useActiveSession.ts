@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Capacitor } from '@capacitor/core'
+import { isNative } from '@/platform'
 import { registerBackHandler } from '@/lib/backHandlers'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { usePRs } from '@/hooks/usePRs'
@@ -137,7 +137,7 @@ export const useActiveSession = (
   }, [hasActiveSession, confirmLeave, settings.confirmLeaveSession])
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
+    if (!isNative()) return
     return registerBackHandler(() => {
       const guard = backGuardRef.current
       // Con el sheet abierto, no navegar: forzar una decisión explícita.

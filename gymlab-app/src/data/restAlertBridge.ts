@@ -3,7 +3,7 @@
 // (permisos/exactitud) es pura (domain/restAlert.ts); aquí solo se ejecuta el
 // efecto. En web devuelve un backend nulo: el aviso en segundo plano no está
 // prometido, la web se queda con el valor correcto al volver (ReconcileRest).
-import { Capacitor } from '@capacitor/core'
+import { isNative } from '@/platform'
 import {
   REST_NOTIFICATION_ID,
   planRestAlert,
@@ -81,6 +81,6 @@ export const createRestAlertBridge = (backend: RestAlertBackend, isNative: boole
 // alerta de descanso y los recordatorios comparten el mismo, así no hay dos sistemas
 // ni dos lugares pidiendo permisos.
 export const getRestAlertBridge = async (): Promise<RestAlertBridge> => {
-  if (!Capacitor.isNativePlatform()) return createRestAlertBridge(NULL_BACKEND, false)
+  if (!isNative()) return createRestAlertBridge(NULL_BACKEND, false)
   return createRestAlertBridge(await getLocalNotificationsBackend(), true)
 }

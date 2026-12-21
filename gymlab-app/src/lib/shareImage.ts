@@ -1,8 +1,7 @@
 // Compartir la tarjeta de sesión (PNG) en web y nativo.
 // El WebView de Android no expone navigator.share, así que en nativo el PNG se escribe
 // al cache (ya expuesto por el FileProvider de la app) y se abre el chooser del sistema.
-import { Directory, Filesystem } from '@capacitor/filesystem'
-import { Share } from '@capacitor/share'
+import { shareFiles, writeCacheFile } from '@/platform'
 
 export type ShareTarget = 'native' | 'web' | 'download'
 
@@ -40,12 +39,8 @@ export const shareCanvasNative = async (
   dialogTitle: string
 ): Promise<void> => {
   const base64 = canvas.toDataURL('image/png').split(',')[1]
-  const { uri } = await Filesystem.writeFile({
-    path: filename,
-    data: base64,
-    directory: Directory.Cache,
-  })
-  await Share.share({ files: [uri], dialogTitle, title: dialogTitle })
+  const { uri } = await writeCacheFile({ path: filename, data: base64 })
+  await shareFiles({ files: [uri], dialogTitle, title: dialogTitle })
 }
 
 // Web: Web Share API con archivos. `false` = sin soporte, el caller decide (descarga).

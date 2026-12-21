@@ -155,6 +155,7 @@ const uiRepo = [];
 const uiRepoType = [];
 const statsExternal = [];
 const uiCapacitor = [];
+const capacitorOutsidePlatform = [];
 const recordLayerEdges = (sourceLayer, targetLayer, from, to) => {
   if (sourceLayer === 'lib' && targetLayer === 'data') layerEdges.libToData.push({ from, to });
   if (sourceLayer === 'lib' && targetLayer === 'domain') layerEdges.libToDomain.push({ from, to });
@@ -167,6 +168,13 @@ for (const node of nodes.values()) {
   for (const pkg of node.external) {
     if (['components', 'pages'].includes(sourceLayer) && pkg.startsWith('@capacitor/')) {
       uiCapacitor.push({ from: node.rel, to: pkg });
+    }
+    if (
+      pkg.startsWith('@capacitor/') &&
+      !node.rel.startsWith('platform/') &&
+      !node.rel.startsWith('data/')
+    ) {
+      capacitorOutsidePlatform.push({ from: node.rel, to: pkg });
     }
   }
   for (const target of node.value) {
@@ -247,6 +255,7 @@ const sets = {
   hooksToAppFiles: layerFiles('hooksToApp'),
   uiToDataFiles: layerFiles('uiToData'),
   uiToCapacitorFiles: uniqSorted(uiCapacitor.map((v) => v.from)),
+  capacitorOutsidePlatformFiles: uniqSorted(capacitorOutsidePlatform.map((v) => v.from)),
   deadFiles: dead,
 };
 
@@ -274,6 +283,7 @@ const metrics = {
   hooksToApp: layerEdges.hooksToApp.length,
   uiToData: layerEdges.uiToData.length,
   uiToCapacitor: uiCapacitor.length,
+  capacitorOutsidePlatform: capacitorOutsidePlatform.length,
   fanOutOver10: [...nodes.values()].filter((n) => n.internal.length > 10).length,
   filesOver200: [...nodes.values()].filter((n) => fs.readFileSync(n.file, 'utf8').split(/\r?\n/).length > 200).length,
 };
@@ -316,6 +326,7 @@ const trackedMetrics = [
   'hooksToApp',
   'uiToData',
   'uiToCapacitor',
+  'capacitorOutsidePlatform',
 ];
 if (metrics.cycles > 0) regressions.push(`cycles=${metrics.cycles} (debe ser 0)`);
 if (metrics.domainExternalFiles.length > 0) regressions.push(`domainExternal=${metrics.domainExternalFiles.length} (debe ser 0)`);
@@ -336,6 +347,7 @@ console.log(`  data->store(value)=${metrics.dataToStoreValue} domain->hooks=${me
 console.log(`  ui->db=${metrics.uiDb} ui->repos=${metrics.uiRepoBypass} (type-only=${metrics.uiRepoTypeBypass}) statsExternal=${metrics.statsExternalImporters} dead=${metrics.deadFiles} pendingWiring=${pendingWiring.length} (esperan F148)`);
 console.log(`  lib->data=${metrics.libToData} lib->domain=${metrics.libToDomain} domain->lib=${metrics.domainToLib} i18n->data=${metrics.i18nToData} hooks->app=${metrics.hooksToApp}`);
 console.log(`  ui->data(value)=${metrics.uiToData} (${sets.uiToDataFiles.length} files) ui->capacitor=${metrics.uiToCapacitor} (${sets.uiToCapacitorFiles.length} files)`);
+console.log(`  capacitorOutsidePlatform=${metrics.capacitorOutsidePlatform} (${sets.capacitorOutsidePlatformFiles.length} files)`);
 console.log(`  fanOut>10=${metrics.fanOutOver10} files>200=${metrics.filesOver200}`);
 
 if (regressions.length) {

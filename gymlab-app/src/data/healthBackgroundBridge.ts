@@ -1,6 +1,7 @@
 // Puente al permiso de lectura de salud en background (F84d-followup): Health Connect
 // lo exige para que el worker nativo pueda leer pasos con la app cerrada. Solo Android.
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
+import { capabilities } from '@/platform'
 
 export interface HealthBackgroundResult {
   granted: boolean
@@ -24,7 +25,7 @@ const UNAVAILABLE: HealthBackgroundResult = { granted: false, available: false }
 
 // Estado sin diálogo: la UI lo consulta al abrir Ajustes y al volver del sistema.
 export const getHealthBackgroundStatus = async (): Promise<HealthBackgroundResult> => {
-  if (Capacitor.getPlatform() !== 'android') return UNAVAILABLE
+  if (!capabilities().healthBackground) return UNAVAILABLE
   try {
     const result = await getPlugin().getBackgroundReadStatus()
     return { granted: Boolean(result?.granted), available: Boolean(result?.available) }
@@ -35,7 +36,7 @@ export const getHealthBackgroundStatus = async (): Promise<HealthBackgroundResul
 
 // Pedido explícito (siempre puede repetirse; un "cancelar" ya no es permanente).
 export const requestHealthBackgroundRead = async (): Promise<HealthBackgroundResult> => {
-  if (Capacitor.getPlatform() !== 'android') return UNAVAILABLE
+  if (!capabilities().healthBackground) return UNAVAILABLE
   try {
     const result = await getPlugin().requestBackgroundRead()
     return { granted: Boolean(result?.granted), available: Boolean(result?.available) }

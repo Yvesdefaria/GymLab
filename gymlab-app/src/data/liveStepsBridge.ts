@@ -1,7 +1,8 @@
 // Puente del widget en vivo (F135.5): estado y acciones del plugin Android
 // GymLabLiveSteps (getStatus/requestPermission/enable/disable/clearData). En web/iOS la feature
 // no existe: el puente responde «no disponible» sin tocar el plugin.
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
+import { capabilities } from '@/platform'
 
 export interface LiveStepsStatus {
   /** Android con el plugin nativo presente; fuera de Android siempre false. */
@@ -78,7 +79,7 @@ const toStatus = (raw: LiveStepsNativeResult | undefined | null): LiveStepsStatu
 const call = async (
   method: 'getStatus' | 'requestPermission' | 'enable' | 'disable' | 'clearData',
 ): Promise<LiveStepsStatus> => {
-  if (Capacitor.getPlatform() !== 'android') return LIVE_STEPS_UNAVAILABLE
+  if (!capabilities().liveSteps) return LIVE_STEPS_UNAVAILABLE
   try {
     return toStatus(await getPlugin()[method]())
   } catch {
@@ -105,7 +106,7 @@ const toPermissionState = (raw: string | undefined): LiveStepsPermissionState =>
 }
 
 export const getLiveStepsPermissionState = async (): Promise<LiveStepsPermissionState> => {
-  if (Capacitor.getPlatform() !== 'android') return 'unavailable'
+  if (!capabilities().liveSteps) return 'unavailable'
   try {
     const raw = await getPlugin().getPermissionState()
     return toPermissionState(raw?.state)
@@ -130,7 +131,7 @@ export const clearLiveStepsData = (): Promise<LiveStepsStatus> => call('clearDat
 // nativo guarda es|en (cualquier otro valor queda en español) y refresca la
 // notificación en curso; fire-and-forget, si no hay plugin la app sigue igual.
 export const setLiveStepsLanguage = async (lang: string): Promise<void> => {
-  if (Capacitor.getPlatform() !== 'android') return
+  if (!capabilities().liveSteps) return
   try {
     await getPlugin().setLanguage({ lang })
   } catch {

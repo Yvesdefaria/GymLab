@@ -29,15 +29,11 @@ const {
   },
 }))
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => nativeState.value },
-}))
-vi.mock('@capacitor/app', () => ({
-  App: {
-    addListener: (event: string, cb: unknown) => {
-      addListenerCalls.push({ event, cb })
-      return addListenerImplRef.current(event, cb)
-    },
+vi.mock('@/platform', () => ({
+  isNative: () => nativeState.value,
+  onAppStateChange: (cb: unknown) => {
+    addListenerCalls.push({ event: 'appStateChange', cb })
+    return addListenerImplRef.current('appStateChange', cb)
   },
 }))
 vi.mock('@/hooks/useOnboardingStatus', () => ({

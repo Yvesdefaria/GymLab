@@ -28,8 +28,9 @@ const { getPlatformSpy, openAppDetailsSettingsSpy, bridge } = vi.hoisted(() => (
   },
 }))
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: getPlatformSpy },
+vi.mock('@/platform', () => ({
+  capabilities: () => ({ liveSteps: getPlatformSpy() === 'android' }),
+  platformName: () => getPlatformSpy(),
 }))
 
 vi.mock('@/data/appSettings', () => ({

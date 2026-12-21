@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
+vi.mock('@/platform', () => ({ isNative: () => false }))
 import { RestTimerOptions } from '@/components/workout/RestTimerOptions'
 
 afterEach(cleanup)
@@ -19,7 +20,6 @@ const baseProps = {
   restVibrate: false,
   updateSettings: vi.fn(),
   restAlertWarning: null,
-  isNativePlatform: false,
   dismissWarning: vi.fn(),
   isResting: false,
   onSelectMode: vi.fn(),

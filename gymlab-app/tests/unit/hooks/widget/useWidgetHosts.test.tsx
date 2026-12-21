@@ -44,18 +44,25 @@ const { getByDateSpy, getGoalSpy, getStrideSpy, getLaunchUrlSpy, getPlatformSpy,
 vi.mock('@/data/repositories', () => ({
   stepRepo: { getByDate: getByDateSpy, getGoal: getGoalSpy, getStrideLengthCm: getStrideSpy },
 }))
-vi.mock('@capacitor/app', () => ({
-  App: {
-    addListener: (event: string, cb: unknown) => {
-      addListenerCalls.push({ event, cb })
-      return addListenerImplRef.current(event, cb)
-    },
-    getLaunchUrl: getLaunchUrlSpy,
-  },
-}))
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: getPlatformSpy },
   registerPlugin: () => ({ update: widgetUpdateSpy }),
+}))
+vi.mock('@/platform', () => ({
+  capabilities: () => {
+    const android = getPlatformSpy() === 'android'
+    return { widget: android, widgetDeepLink: android }
+  },
+  platformName: () => getPlatformSpy(),
+  isNative: () => getPlatformSpy() !== 'web',
+  onAppStateChange: (cb: unknown) => {
+    addListenerCalls.push({ event: 'appStateChange', cb })
+    return addListenerImplRef.current('appStateChange', cb)
+  },
+  onUrlOpen: (cb: unknown) => {
+    addListenerCalls.push({ event: 'appUrlOpen', cb })
+    return addListenerImplRef.current('appUrlOpen', cb)
+  },
+  getLaunchUrl: getLaunchUrlSpy,
 }))
 
 import { toLocalDateStr } from '@/domain/dates'

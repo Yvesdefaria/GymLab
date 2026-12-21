@@ -3,8 +3,7 @@
 // navigator.vibrate; donde no hay API soportada es un no-op silencioso.
 //
 // El audio vive aparte (lib/feedback.ts): aquí sólo hay vibración.
-import { Capacitor } from '@capacitor/core'
-import { Haptics } from '@capacitor/haptics'
+import { capabilities, vibrateNative } from '@/platform'
 
 // Destino puro de una petición de vibración.
 export type HapticsTarget = 'native' | 'web' | 'noop'
@@ -50,7 +49,7 @@ export interface HapticsBackend {
 const executeNative = (pattern: number | number[]): void => {
   const vibrateMs = splitVibrationPattern(pattern)
   // Haptics no acepta un patrón: se emiten pulsos secuenciales (sin prometer ritmo).
-  void Promise.all(vibrateMs.map((duration) => Haptics.vibrate({ duration })))
+  void Promise.all(vibrateMs.map((duration) => vibrateNative(duration)))
 }
 
 const executeWeb = (pattern: number | number[]): void => {
@@ -85,7 +84,7 @@ export const haptics = (
   const backend = injectedBackend ?? REAL_BACKEND
   // Con backend inyectado se fuerza el despacho web: la decisión de la
   // plataforma no es fiable fuera del WebView de Capacitor.
-  const platform = injectedBackend ? 'web' : Capacitor.isNativePlatform() ? 'native' : 'web'
+  const platform = injectedBackend ? 'web' : capabilities().haptics ? 'native' : 'web'
   // Un backend inyectado implica disponibilidad (los tests corren sin navigator).
   const webVibrateAvailable =
     injectedBackend !== null ||

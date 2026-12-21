@@ -6,6 +6,7 @@ import { Check, Sparkles } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { RestAlertNotice } from '@/components/workout/RestAlertNotice'
+import { isNative } from '@/platform'
 import type { RestMode } from '@/domain/restSelection'
 
 const PRESETS = [30, 60, 90, 120, 180]
@@ -22,7 +23,6 @@ type RestTimerOptionsProps = {
   restVibrate: boolean
   updateSettings: (patch: { restSound?: boolean; restVibrate?: boolean }) => void
   restAlertWarning: RestAlertWarning
-  isNativePlatform: boolean
   dismissWarning: () => void
   isResting: boolean
   onSelectMode: (mode: RestMode) => void
@@ -40,7 +40,6 @@ export const RestTimerOptions = ({
   restVibrate,
   updateSettings,
   restAlertWarning,
-  isNativePlatform,
   dismissWarning,
   isResting,
   onSelectMode,
@@ -49,6 +48,7 @@ export const RestTimerOptions = ({
   presetLabel,
 }: RestTimerOptionsProps) => {
   const { t } = useTranslation()
+  const nativeAlerts = isNative()
   return (
     <BottomSheet title={t('workout.descanso')} subtitle={t('rest.sheetSubtitle')} onClose={onClose}>
       <button
@@ -141,7 +141,7 @@ export const RestTimerOptions = ({
         <div className="mt-2">
           <RestAlertNotice
             warning={restAlertWarning}
-            isNative={isNativePlatform}
+            isNative={nativeAlerts}
             onDismiss={dismissWarning}
           />
         </div>

@@ -16,11 +16,11 @@ import { ProgressPhotosHero } from '@/components/photos/ProgressPhotosHero'
 import { ProgressPhotosTimeline } from '@/components/photos/ProgressPhotosTimeline'
 import { countPhotoAngles, sortPhotosByDateDesc } from '@/domain/bodyProgress'
 import { toLocalDateStr } from '@/domain/dates'
+import { capabilities } from '@/platform'
 import { savePhotosToGallery } from '@/lib/saveToGallery'
 import {
   capturePhoto,
   clearPendingPhotoAngle,
-  isNativePlatform,
   readFileAsDataUrl,
   resizeImageToDataUrl,
   setPendingPhotoAngle,
@@ -81,7 +81,7 @@ export const ProgressPhotosPage = ({ photos, onAdd, onDelete }: ProgressPhotosPa
   }
 
   const handleAngleClick = (angle: PhotoAngle) => {
-    if (isNativePlatform()) {
+    if (capabilities().camera) {
       setSheetAngle(angle)
       return
     }

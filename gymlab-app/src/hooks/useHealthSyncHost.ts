@@ -3,8 +3,7 @@
 // diálogos (modo auto). Separado de useHealthSync (página) para que /pasos solo muestre
 // estado y la app tenga una única vía de arranque.
 import { useEffect, useRef } from 'react'
-import { Capacitor } from '@capacitor/core'
-import { App } from '@capacitor/app'
+import { isNative, onAppStateChange } from '@/platform'
 import { useOnboardingStatus } from './useOnboardingStatus'
 import { refreshHealthSync, runStartupHealthSync } from '@/data/healthSyncController'
 // F120/H2: el foreground invalida la caché de sesión (permiso/zancada pudieron
@@ -30,10 +29,10 @@ export const useHealthSyncHost = () => {
   }, [done, workoutCount])
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
+    if (!isNative()) return
     // Un registro que rechaza no debe escapar como unhandled rejection: el catch se
     // adjunta al crearlo (el cleanup puede llegar mucho después), como useWidgetSyncHost.
-    const listener = App.addListener('appStateChange', ({ isActive }) => {
+    const listener = onAppStateChange(({ isActive }) => {
       if (isActive) {
         resetHealthSyncSessionCaches()
         void refreshHealthSync()

@@ -3,9 +3,8 @@
 // Auto con recomendación, presets, sonido/vibración, pausa, reset y detener.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
 import { MoreHorizontal, Pause, Play, RotateCcw } from 'lucide-react'
+import { isNative, onAppResume, onAppStateChange } from '@/platform'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useSettings } from '@/hooks/useSettings'
 import { useRestAlert } from '@/hooks/useRestAlert'
@@ -57,7 +56,6 @@ export const RestTimer = ({
     warning: restAlertWarning,
     dismissWarning,
     suppressInAppAlert,
-    isNative: isNativePlatform,
   } = useRestAlert({
     title: t('notifications.restDone.title'),
     body: t('notifications.restDone.body'),
@@ -94,12 +92,12 @@ export const RestTimer = ({
       if (document.visibilityState === 'visible') reconcileNow()
     }
     document.addEventListener('visibilitychange', onVisibility)
-    const nativeHandlers = Capacitor.isNativePlatform()
+    const nativeHandlers = isNative()
       ? [
-          App.addListener('appStateChange', ({ isActive }) => {
+          onAppStateChange(({ isActive }) => {
             if (isActive) reconcileNow()
           }),
-          App.addListener('resume', reconcileNow),
+          onAppResume(reconcileNow),
         ]
       : []
     reconcileNow()
@@ -262,7 +260,6 @@ export const RestTimer = ({
           restVibrate={settings.restVibrate}
           updateSettings={update}
           restAlertWarning={restAlertWarning}
-          isNativePlatform={isNativePlatform}
           dismissWarning={dismissWarning}
           isResting={isResting}
           onSelectMode={selectMode}

@@ -1,6 +1,6 @@
 // Recupera la foto si Android mató la app con la cámara abierta (appRestoredResult).
 import { useEffect } from 'react'
-import { App } from '@capacitor/app'
+import { onAppRestoredResult } from '@/platform'
 import {
   clearPendingPhotoAngle,
   getPendingPhotoAngle,
@@ -17,7 +17,7 @@ type RestoredResult = {
 
 export const usePhotoRestore = () => {
   useEffect(() => {
-    const listener = App.addListener('appRestoredResult', (result) => {
+    const listener = onAppRestoredResult((result) => {
       void (async () => {
         const data = result as unknown as RestoredResult
         const angle = getPendingPhotoAngle()

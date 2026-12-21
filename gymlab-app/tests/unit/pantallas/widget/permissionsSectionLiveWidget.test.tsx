@@ -35,12 +35,17 @@ const { platform, settingsPlugin, live, backgroundState, healthState } = vi.hois
 })
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: {
-    getPlatform: () => platform.value,
-    isNativePlatform: () => platform.value !== 'web',
-  },
   registerPlugin: () => settingsPlugin,
 }))
+
+vi.mock('@/platform', async () => {
+  const { capabilitiesFor } = await import('@/platform/capabilities')
+  return {
+    capabilities: () => capabilitiesFor(platform.value as 'android' | 'ios' | 'web'),
+    isNative: () => platform.value !== 'web',
+    platformName: () => platform.value,
+  }
+})
 
 vi.mock('@/hooks/useLiveSteps', () => ({
   useLiveSteps: () => ({

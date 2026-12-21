@@ -20,8 +20,9 @@ const mocks = vi.hoisted(() => ({
   upsert: vi.fn(),
 }))
 
-vi.mock('@capacitor/app', () => ({
-  App: { addListener: mocks.addListener },
+vi.mock('@/platform', () => ({
+  onAppRestoredResult: (cb: (result: unknown) => void) =>
+    mocks.addListener('appRestoredResult', cb),
 }))
 vi.mock('@/lib/photoCapture', () => ({
   getPendingPhotoAngle: mocks.getPendingPhotoAngle,

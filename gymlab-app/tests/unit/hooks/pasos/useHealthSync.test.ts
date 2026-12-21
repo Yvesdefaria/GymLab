@@ -18,8 +18,8 @@ const realSetTimeout = globalThis.setTimeout.bind(globalThis)
 
 // El flag nativo es mutable: un test simula web sin reimportar el mock.
 const nativeState = vi.hoisted(() => ({ value: true }))
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => nativeState.value },
+vi.mock('@/platform', () => ({
+  isNative: () => nativeState.value,
 }))
 
 // Dependencias del controlador real (Dexie, plugin de salud) mockeadas con el mismo

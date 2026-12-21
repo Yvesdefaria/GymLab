@@ -1,7 +1,7 @@
 // F103/T7: el service worker solo aporta en web (PWA). En la app nativa los
 // assets ya son locales, así que el precache solo ocupa espacio y el SW sigue
 // siendo la causa raíz de las pantallas negras por HTML viejo (ver vite.config).
-import { Capacitor } from '@capacitor/core'
+import { isNative as platformIsNative } from '@/platform'
 import { logger } from '@/lib/logger'
 
 type ServiceWorkerRegistrationLike = { update: () => Promise<unknown> }
@@ -108,7 +108,7 @@ export const startUpdateChecks = (
 
 // Inyectable en tests para no resolver el módulo virtual fuera del build.
 export const registerServiceWorker = async (
-  isNative: () => boolean = () => Capacitor.isNativePlatform(),
+  isNative: () => boolean = () => platformIsNative(),
   loadRegister: LoadRegisterSW = () => import('virtual:pwa-register'),
   clearLegacy: ClearLegacy = clearLegacyServiceWorker,
   startChecks: StartUpdateChecks = startUpdateChecks,

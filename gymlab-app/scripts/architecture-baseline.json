@@ -2,10 +2,10 @@
   "version": 1,
   "generatedAt": "2026-12-21",
   "metrics": {
-    "files": 765,
-    "lines": 79499,
-    "edges": 2896,
-    "valueEdges": 2292,
+    "files": 767,
+    "lines": 79751,
+    "edges": 2931,
+    "valueEdges": 2327,
     "typeEdges": 604,
     "cycles": 0,
     "domainExternalFiles": [],
@@ -24,7 +24,8 @@
     "i18nToData": 0,
     "hooksToApp": 0,
     "uiToData": 0,
-    "uiToCapacitor": 6,
+    "uiToCapacitor": 0,
+    "capacitorOutsidePlatform": 0,
     "fanOutOver10": 63,
     "filesOver200": 95
   },
@@ -45,13 +46,8 @@
     "i18nToDataFiles": [],
     "hooksToAppFiles": [],
     "uiToDataFiles": [],
-    "uiToCapacitorFiles": [
-      "components/session/SessionImageExport.tsx",
-      "components/settings/PermissionsSection.tsx",
-      "components/workout/RestTimer.tsx",
-      "pages/AjustesPage.tsx",
-      "pages/StepsPage.tsx"
-    ],
+    "uiToCapacitorFiles": [],
+    "capacitorOutsidePlatformFiles": [],
     "deadFiles": []
   }
 }

@@ -1,6 +1,5 @@
 // Captura de fotos: plugin Camera en nativo (cámara/galería) y fallback a input file en web.
-import { Capacitor } from '@capacitor/core'
-import { Camera } from '@capacitor/camera'
+import { chooseFromGallery, convertFileSrc, isNative, takePhoto } from '@/platform'
 import { STORAGE_KEYS } from '@/contracts/storage'
 
 export type PhotoSource = 'camera' | 'gallery'
@@ -10,7 +9,7 @@ export type PhotoAngle = 'frontUri' | 'sideUri' | 'backUri'
 const CANCEL_CODES = ['OS-PLUG-CAMR-0006', 'OS-PLUG-CAMR-0013', 'OS-PLUG-CAMR-0020']
 export const PENDING_PHOTO_ANGLE_STORAGE_KEY = STORAGE_KEYS.pendingPhotoAngle
 
-export const isNativePlatform = (): boolean => Capacitor.isNativePlatform()
+export const isNativePlatform = (): boolean => isNative()
 
 // Cancelación = código conocido o mensaje con "cancel" (case-insensitive).
 export const isCaptureCancel = (err: unknown): boolean => {
@@ -25,7 +24,7 @@ export const isCaptureCancel = (err: unknown): boolean => {
 const pickPhotoSrc = (photo: { webPath?: string; path?: string } | undefined): string | null => {
   if (!photo) return null
   if (photo.webPath) return photo.webPath
-  return photo.path ? Capacitor.convertFileSrc(photo.path) : null
+  return photo.path ? convertFileSrc(photo.path) : null
 }
 
 // Abre cámara o galería nativas y devuelve el webPath de la foto.
@@ -33,9 +32,9 @@ const pickPhotoSrc = (photo: { webPath?: string; path?: string } | undefined): s
 export const capturePhoto = async (source: PhotoSource): Promise<string | null> => {
   try {
     if (source === 'camera') {
-      return pickPhotoSrc(await Camera.takePhoto({ quality: 90 }))
+      return pickPhotoSrc(await takePhoto({ quality: 90 }))
     }
-    const { results } = await Camera.chooseFromGallery({ quality: 90 })
+    const results = await chooseFromGallery({ quality: 90 })
     return pickPhotoSrc(results[0])
   } catch (err) {
     if (isCaptureCancel(err)) return null

@@ -8,7 +8,7 @@
 // Por eso no se intenta notificar en web: el backend nulo es un no-op explícito, sin pedir
 // permisos ni tocar el plugin. (Antes había un segundo sistema con `new Notification()`
 // para los recordatorios: en la app real nunca disparaba.)
-import { Capacitor } from '@capacitor/core'
+import { isNative, platformName } from '@/platform'
 import type { AlertPermission, ExactAlarmSetting } from '@/domain/restAlert'
 import { logger } from '@/lib/logger'
 
@@ -40,7 +40,7 @@ const createNativeBackend = async (): Promise<LocalNotificationsBackend> => {
     requestPermission: async () => (await LocalNotifications.requestPermissions()).display,
     checkExactAlarm: async () => {
       // Solo Android 12+ expone el ajuste; en iOS/Android antiguos no aplica.
-      if (Capacitor.getPlatform() !== 'android') return 'unknown'
+      if (platformName() !== 'android') return 'unknown'
       try {
         const { exact_alarm } = await LocalNotifications.checkExactNotificationSetting()
         return exact_alarm === 'granted' || exact_alarm === 'denied' ? exact_alarm : 'unknown'
@@ -81,7 +81,7 @@ export const NULL_BACKEND: LocalNotificationsBackend = {
 
 // Fábrica de producción: nativo con el plugin real, web como no-op seguro.
 export const getLocalNotificationsBackend = async (): Promise<LocalNotificationsBackend> => {
-  if (!Capacitor.isNativePlatform()) return NULL_BACKEND
+  if (!isNative()) return NULL_BACKEND
   try {
     return await createNativeBackend()
   } catch (error) {

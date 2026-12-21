@@ -3,9 +3,9 @@
 // zona de peligro al final. Sin tarjetas: una línea superior por grupo.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { App } from '@capacitor/app'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { getAppInfo } from '@/platform'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
 import { AppearanceSection } from '@/components/settings/AppearanceSection'
@@ -35,7 +35,7 @@ export const AjustesPage = () => {
 
   useEffect(() => {
     let alive = true
-    App.getInfo()
+    getAppInfo()
       .then((info) => {
         if (alive) setVersion(info.version || WEB_VERSION)
       })

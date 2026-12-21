@@ -2,8 +2,7 @@
 // los datos de hoy o la meta, y al volver a primer plano. Una sola vía de envío.
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { App as CapacitorApp } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { capabilities, onAppStateChange } from '@/platform'
 import { stepRepo } from '@/data/repositories'
 import { toLocalDateStr } from '@/domain/dates'
 import { buildWidgetSnapshot, pushWidgetSnapshot } from '@/data/widgetBridge'
@@ -28,8 +27,8 @@ export const useWidgetSyncHost = (): void => {
   // Al volver a la app: re-empuja (cubre el cambio de día con la app en background).
   useEffect(() => {
     if (goal === undefined || strideCm === undefined) return
-    if (Capacitor.getPlatform() !== 'android') return
-    const listener = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+    if (!capabilities().widget) return
+    const listener = onAppStateChange(({ isActive }) => {
       if (!isActive) return
       const today = toLocalDateStr()
       // Fire-and-forget sin unhandled (84d.followups c): el fresh read traga su rechazo.

@@ -12,7 +12,7 @@
 // cerrada — que es justo para lo que sirve un recordatorio.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Capacitor } from '@capacitor/core'
+import { isNative } from '@/platform'
 import { useSettings } from './useSettings'
 import { useAchievementsData } from './useAchievementsData'
 import { metaRepo } from '@/data/repositories'
@@ -62,7 +62,7 @@ export const useNotifications = () => {
   return {
     permission,
     // «Soportado» = app nativa: en web el sistema es un no-op explícito.
-    isSupported: Capacitor.isNativePlatform(),
+    isSupported: isNative(),
     requestPermission,
     refreshPermission,
   }
@@ -124,7 +124,7 @@ export const useNotificationScheduling = () => {
       const backend = await getLocalNotificationsBackend()
       await syncTrainingReminder(backend, {
         enabled: settings.notificationsEnabled,
-        isNative: Capacitor.isNativePlatform(),
+        isNative: isNative(),
         id: NOTIFICATION_IDS.training_reminder,
         title: t('notifications.trainingReminder.title'),
         body: t('notifications.trainingReminder.body'),

@@ -1,7 +1,7 @@
 // Controlador global del sync de pasos de salud (F108): estado único compartido por
 // AppShell y /pasos, un solo pedido de permiso al arrancar y refresh sin diálogo.
 // Sin React a propósito: los hooks se suscriben a este singleton de módulo.
-import { Capacitor } from '@capacitor/core'
+import { isNative } from '@/platform'
 import { getHealthBridge, type HealthBridge } from './healthBridge'
 import {
   getHealthBackgroundStatus,
@@ -125,7 +125,7 @@ export const connectHealthSync = async (): Promise<void> => {
 // Arranque «usable» (onboarding ya fuera): consulta sin diálogo innecesario y pide una
 // única vez. El flag NO se persiste si el pedido falló, para reintentar el próximo inicio.
 export const runStartupHealthSync = async (): Promise<void> => {
-  if (!Capacitor.isNativePlatform()) {
+  if (!isNative()) {
     setStatus('unavailable')
     return
   }

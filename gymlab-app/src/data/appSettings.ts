@@ -1,7 +1,8 @@
 // Puente a los ajustes del sistema: con el permiso de notificaciones denegado la app
 // ya no puede volver a pedirlo, así que el usuario tiene que rehabilitarlo en Ajustes.
 // Nativo-only: en web/PWA no hay ajustes del sistema que abrir.
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
+import { capabilities } from '@/platform'
 import { logger } from '@/lib/logger'
 
 export interface GymLabSettingsPlugin {
@@ -19,7 +20,7 @@ export interface GymLabSettingsPlugin {
 const GymLabSettings = registerPlugin<GymLabSettingsPlugin>('GymLabSettings')
 
 // Solo Android por ahora: iOS requiere su proyecto Xcode y build en Mac (follow-up en PLAN).
-export const canOpenSystemSettings = (): boolean => Capacitor.getPlatform() === 'android'
+export const canOpenSystemSettings = (): boolean => capabilities().systemSettings
 
 export const openNotificationSettings = async (): Promise<boolean> => {
   if (!canOpenSystemSettings()) return false

@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/Button'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { ALLOWED_MIME, isSafeAvatarUri, MAX_FILE_BYTES } from '@/lib/avatar'
 import { PhotoSourceSheet } from '@/components/photos/PhotoSourceSheet'
+import { capabilities } from '@/platform'
 import {
   capturePhoto,
-  isNativePlatform,
   resizeImageToDataUrl,
   type PhotoSource,
 } from '@/lib/photoCapture'
@@ -123,7 +123,7 @@ export const AvatarPicker = ({
           variant="outline"
           size="md"
           className="w-full"
-          onClick={() => (isNativePlatform() ? setSheetOpen(true) : fileRef.current?.click())}
+          onClick={() => (capabilities().camera ? setSheetOpen(true) : fileRef.current?.click())}
         >
           <Camera className="size-5" aria-hidden />
           {t('perfil.avatarSubirFoto')}

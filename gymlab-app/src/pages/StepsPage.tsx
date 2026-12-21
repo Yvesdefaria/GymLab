@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MoreHorizontal } from 'lucide-react'
-import { Capacitor } from '@capacitor/core'
+import { capabilities } from '@/platform'
 import { AppHeader } from '../components/layout/AppHeader'
 import { StepHero } from '../components/steps/StepHero'
 import { StepWeekStrip } from '../components/steps/StepWeekStrip'
@@ -115,7 +115,7 @@ export const StepsPage = () => {
           available={hourly.available}
           source={today?.source}
           healthConnected={health.status === 'granted'}
-          canConnect={Capacitor.isNativePlatform()}
+          canConnect={capabilities().health}
           onConnect={() => void health.connect()}
         />
         <StepWeekChart week={week} goal={goal} />

@@ -2,7 +2,7 @@
 // deadline del descanso y expone el aviso no bloqueante de permisos/exactitud.
 // En web el puente es un no-op: no se promete alerta en segundo plano.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { isNative } from '@/platform'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { getRestAlertBridge } from '@/data/restAlertBridge'
 import {
@@ -65,6 +65,6 @@ export const useRestAlert = ({ title, body }: RestAlertMessages) => {
     warning,
     dismissWarning,
     suppressInAppAlert,
-    isNative: Capacitor.isNativePlatform(),
+    isNative: isNative(),
   }
 }

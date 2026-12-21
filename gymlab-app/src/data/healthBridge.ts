@@ -1,7 +1,8 @@
 // Puente hacia el ecosistema de salud (F84c): impl nativa vía capacitor-health
-// (HealthKit iOS / Health Connect Android) bajo Capacitor.isNativePlatform();
+// (HealthKit iOS / Health Connect Android) bajo el adaptador de plataforma;
 // en web devuelve un bridge nulo para que la app siga siendo local-first.
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
+import { isNative, platformName } from '@/platform'
 import { toLocalDateStr } from '@/domain/dates'
 
 export interface HealthDaySample {
@@ -140,7 +141,7 @@ const createNativeBridge = async (): Promise<HealthBridge> => {
     fetchStepsByHour: async (localDate) => {
       // Android: agregación nativa propia. El plugin de salud rechaza `bucket: 'hour'`
       // («Unsupported bucket») y el hook lo confundía con falta de permiso (136.3).
-      if (Capacitor.getPlatform?.() === 'android') {
+      if (platformName() === 'android') {
         // El gráfico es «hoy por hora»: otra fecha no tiene lectura nativa.
         if (localDate !== toLocalDateStr()) return new Array<number>(24).fill(0)
         const { available, hours } = await getHourlyPlugin().readStepsByHour()
@@ -170,4 +171,4 @@ const createNullBridge = (): HealthBridge => ({
 })
 
 export const getHealthBridge = async (): Promise<HealthBridge> =>
-  Capacitor.isNativePlatform() ? createNativeBridge() : createNullBridge()
+  isNative() ? createNativeBridge() : createNullBridge()

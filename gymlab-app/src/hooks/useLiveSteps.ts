@@ -2,7 +2,7 @@
 // lo re-consulta al volver a la app y expone activar/desactivar. La política —pedir el
 // permiso de actividad física solo si falta— vive acá, no en el plugin.
 import { useCallback, useEffect, useState } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { capabilities } from '@/platform'
 import { openAppDetailsSettings } from '@/data/appSettings'
 import {
   LIVE_STEPS_UNAVAILABLE,
@@ -28,7 +28,7 @@ export const useLiveSteps = () => {
 
   // Al volver del diálogo del sistema o de Ajustes el estado pudo cambiar: re-chequear.
   useEffect(() => {
-    if (Capacitor.getPlatform() !== 'android') return
+    if (!capabilities().liveSteps) return
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void refresh()
     }

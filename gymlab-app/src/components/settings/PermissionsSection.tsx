@@ -4,8 +4,8 @@
 // en la capa de datos.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Capacitor } from '@capacitor/core'
 import { Check, Settings } from 'lucide-react'
+import { capabilities, isNative } from '@/platform'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useHealthBackgroundPermission } from '@/hooks/useHealthBackgroundPermission'
 import { useLiveSteps } from '@/hooks/useLiveSteps'
@@ -43,7 +43,7 @@ export const PermissionsSection = () => {
   const background = useHealthBackgroundPermission()
   const notif = useNotifications()
   const live = useLiveSteps()
-  const isAndroid = Capacitor.getPlatform() === 'android'
+  const isAndroid = capabilities().systemSettings
   const [manufacturer, setManufacturer] = useState('')
   // undefined = todavía no se leyó (no se muestra nada, evita el parpadeo); null = no se
   // pudo leer (web, plugin ausente o error): se avisa igual.
@@ -83,7 +83,7 @@ export const PermissionsSection = () => {
   }, [isAndroid, getBatteryExemption])
 
   // Permisos del sistema: no aplican en web/PWA.
-  if (!Capacitor.isNativePlatform()) return null
+  if (!isNative()) return null
 
   const healthCopy =
     healthStatus === 'granted'

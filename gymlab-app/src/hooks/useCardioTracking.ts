@@ -4,7 +4,7 @@
 // distancia, duración y ritmo, calculando calorías con los METs del ejercicio.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { platformName } from '@/platform'
 import { calcCalories, calcPace, calcSpeed, isGpsModeAvailable } from '@/domain/cardio'
 import { logger } from '@/lib/logger'
 
@@ -32,7 +32,7 @@ interface UseCardioTrackingOptions {
 const hasGeolocation = (): boolean => 'geolocation' in navigator
 
 // GPS solo en web; en nativo no hay permiso de ubicación.
-const gpsAvailable = (): boolean => isGpsModeAvailable(Capacitor.getPlatform(), hasGeolocation())
+const gpsAvailable = (): boolean => isGpsModeAvailable(platformName(), hasGeolocation())
 
 // Detecta si DeviceMotion está disponible.
 const hasDeviceMotion = (): boolean => 'DeviceMotionEvent' in window

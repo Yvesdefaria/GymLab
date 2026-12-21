@@ -4,7 +4,7 @@
 // F108 (refresco en vivo): mientras /pasos está visible se re-consulta cada pocos segundos
 // para que el contador no quede congelado con la app abierta.
 import { useEffect, useSyncExternalStore } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { isNative } from '@/platform'
 import {
   connectHealthSync,
   getHealthSyncStatus,
@@ -78,7 +78,7 @@ const startHealthFastRefresh = (): (() => void) => {
 
 // En web no hay Health Connect: el contador se alimenta a mano, así que no arranca el loop.
 export const startPageHealthFastRefresh = (): (() => void) => {
-  if (!Capacitor.isNativePlatform()) return () => {}
+  if (!isNative()) return () => {}
   return startHealthFastRefresh()
 }
 
