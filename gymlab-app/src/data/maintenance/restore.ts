@@ -1,3 +1,4 @@
+// Fase 160 Ola 2: orquestación movida a data/maintenance (07a D5).
 // Motor de identidad, Task 4: restaurar una copia eligiendo el modo (F150.2 Q6/Q7, C5).
 // - «Sobrescribir»: antes guarda dentro de la app una copia de los datos actuales (Ajustes ›
 //   Datos › «Copia previa a restaurar»); si esa copia falla, no se sobrescribe nada.
@@ -5,10 +6,13 @@
 //   registros ajenos, gana lo más reciente). Una copia sin uid solo puede sobrescribir.
 import { MERGED_TABLES, type Row, type TableRows } from '@/domain/identityMerge'
 import { SYNCABLE_TABLES } from '@/domain/syncableTables'
-import { db } from './repositories/dexie/db'
-import { exportBackup, importBackup, type BackupFile } from './backup'
-import { saveRestoreCopy } from './migrationSnapshot'
-import { applyIdentityMerge } from './identityMergeApply'
+import { applyIdentityMerge } from '@/data/identityMergeApply'
+import { dexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
+import type { MaintenancePort } from './port'
+import { exportBackup } from './exportBackup'
+import { importBackup } from './importBackup'
+import type { BackupFile } from './backupFormat'
+import { saveRestoreCopy } from './snapshot'
 
 export type RestoreMode = 'overwrite' | 'add'
 
@@ -30,14 +34,17 @@ export const canAddBackup = (backup: BackupFile): boolean =>
     }),
   )
 
-export const addBackup = async (backup: BackupFile): Promise<AddResult> => {
+export const addBackup = async (
+  backup: BackupFile,
+  port: MaintenancePort = dexieMaintenance,
+): Promise<AddResult> => {
   if (!canAddBackup(backup)) return { status: 'needs-overwrite' }
   const source: TableRows = {}
   for (const table of MERGED_TABLES) {
     const rows = backup.tables[table]
     if (Array.isArray(rows)) source[table] = rows as Row[]
   }
-  const outcome = await applyIdentityMerge(db, source)
+  const outcome = await applyIdentityMerge(port, source)
   if (outcome.status === 'blocked') return { status: 'blocked' }
   let inserted = 0
   let updated = 0

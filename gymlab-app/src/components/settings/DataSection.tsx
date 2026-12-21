@@ -5,24 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, Download, Upload, Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { RestoreModeSheet } from './RestoreModeSheet'
-import { canAddBackup, restoreBackup, type RestoreMode } from '@/data/restoreBackup'
-import {
-  exportBackup,
-  downloadBackup,
-  parseBackup,
-  type BackupFile,
-} from '@/data/backup'
-import { importParsedWorkouts } from '@/data/importWorkouts'
-import { prepareCsvImport } from '@/data/importCsv'
+import { useDataMaintenance, type RestoreMode, type BackupFile } from '@/hooks/useDataMaintenance'
 import { useSeedingStatus } from '@/app/seeding'
 import { SectionLabel, settingsGroupClass, settingsRowClass } from './SettingsUI'
 import { PreMigrationSnapshotRow } from './PreMigrationSnapshotRow'
-import {
-  latestRestoreCopyMeta,
-  latestSnapshotMeta,
-  loadRestoreCopyBackupFile,
-  loadSnapshotBackupFile,
-} from '@/data/migrationSnapshot'
 import { track } from '@/lib/telemetry'
 
 const disclosureRowClass = `${settingsRowClass} w-full text-left`
@@ -30,6 +16,19 @@ const disclosureRowClass = `${settingsRowClass} w-full text-left`
 export const DataSection = () => {
   const { t } = useTranslation()
   const { prepare } = useSeedingStatus()
+  const {
+    canAddBackup,
+    restoreBackup,
+    exportBackup,
+    downloadBackup,
+    parseBackup,
+    importParsedWorkouts,
+    prepareCsvImport,
+    latestRestoreCopyMeta,
+    latestSnapshotMeta,
+    loadRestoreCopyBackupFile,
+    loadSnapshotBackupFile,
+  } = useDataMaintenance()
   const [showBackup, setShowBackup] = useState(false)
   const [backupMessage, setBackupMessage] = useState<string | null>(null)
   const [backupBusy, setBackupBusy] = useState(false)

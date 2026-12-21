@@ -29,9 +29,9 @@ const bridge = vi.hoisted(() => ({
 }))
 vi.mock('@/data/liveStepsBridge', () => bridge)
 
-import type { FactoryResetDeps } from '@/data/factoryReset'
+import type { FactoryResetDeps } from '@/data/maintenance/reset'
 
-const { performFactoryReset } = await import('@/data/factoryReset')
+const { performFactoryReset } = await import('@/data/maintenance/reset')
 
 const makeHarness = () => {
   const events: string[] = []

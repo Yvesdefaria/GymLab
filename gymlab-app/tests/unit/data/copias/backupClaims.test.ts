@@ -1,4 +1,4 @@
-// Propósito: Backup de claims de logros (F158/T4): el archivo nuevo restaura sus claims, el viejo (sin tabla) rearma los legacy desde su meta, y merge une por clave natural sin pisar identidad local ni chocar con los índices únicos.
+// Propósito: Backup de claims de logros (F158/T4): el archivo nuevo restaura sus claims y el viejo (sin tabla) rearma los legacy desde su meta.
 // Cubre: F158/T4
 // Backup de claims de logros (F158/T4): el archivo nuevo restaura sus claims,
 // el viejo (sin tabla) rearma los legacy desde su meta, y merge une por clave
@@ -114,59 +114,6 @@ describe('importBackup + claims (F158/T4)', () => {
 
     expect(imported).toBe(1)
     expect(await claimKeys()).toEqual([])
-  })
-
-  it('merge une los claims por clave natural sin pisar la identidad local ni chocar con los índices', async () => {
-    await db.achievementClaims.add(claimRow('volumen-semanal:legacy:1', 1))
-    const backup = backupWith({
-      achievementClaims: [
-        // Mismo claimKey con otro id/uid: es el mismo logro de otro dispositivo.
-        claimRow('volumen-semanal:legacy:1', 7, { uid: 'remote-uid' }),
-        claimRow('diez-mil-dia:day:2026-12-01', 8, { uid: 'remote-uid-2' }),
-        // Fila sin clave natural (archivo manipulado): no es un claim.
-        { id: 9, uid: 'sin-clave', achievementId: 'x', cycleKey: 'c' },
-      ],
-    })
-
-    expect(await importBackup(backup, { mode: 'merge' })).toBe(1)
-
-    const rows = await db.achievementClaims.toArray()
-    expect(rows).toHaveLength(2)
-    expect(rows.find((row) => row.claimKey === 'volumen-semanal:legacy:1')?.uid).toBe(
-      'uid-volumen-semanal:legacy:1',
-    )
-    // El claim nuevo conserva su ciclo/fecha, pero toma identidad local: el uid
-    // del otro dispositivo no se copia (chocaría con el índice único `&uid`).
-    const merged = rows.find((row) => row.claimKey === 'diez-mil-dia:day:2026-12-01')
-    expect(merged?.earnedLocalDate).toBe('2026-01-02')
-    expect(merged?.uid).not.toBe('remote-uid-2')
-    expect(merged?.uid.length).toBeGreaterThan(0)
-
-    // Segundo merge idéntico: nada nuevo.
-    expect(await importBackup(backup, { mode: 'merge' })).toBe(0)
-    expect(await db.achievementClaims.count()).toBe(2)
-  })
-
-  it('merge con backup viejo rearma los legacy del backup y conserva la activación existente', async () => {
-    await db.achievementClaims.add(claimRow('diez-mil-dia:day:2026-12-05', 1))
-    await db.meta.put({ key: ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, value: JSON.stringify('2026-01-01') })
-
-    await importBackup(
-      backupWith({ meta: legacyMeta(['volumen-semanal'], { 'volumen-semanal': 2 }) }),
-      { mode: 'merge' },
-    )
-
-    expect(await claimKeys()).toEqual([
-      'diez-mil-dia:day:2026-12-05',
-      'volumen-semanal:legacy:1',
-      'volumen-semanal:legacy:2',
-    ])
-    expect(await metaJson<string>(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY)).toBe('2026-01-01')
-    const legacy = await db.achievementClaims
-      .where('claimKey')
-      .startsWith('volumen-semanal:legacy:')
-      .toArray()
-    expect(legacy.every((row) => row.earnedLocalDate === '2026-01-01')).toBe(true)
   })
 
   it('un meta legacy corrupto no aborta el import ni inventa claims', async () => {

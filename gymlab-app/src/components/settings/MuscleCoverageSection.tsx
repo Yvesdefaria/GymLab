@@ -4,13 +4,14 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
-import { musclesOf } from '@/data/exerciseMuscles'
+import { useExerciseMuscles } from '@/hooks/useExerciseMuscles'
 import { isStretchExercise } from '@/domain/muscleMap'
 import { muscleCoverage } from '@/domain/muscleMap'
 import { SectionLabel, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
 export const MuscleCoverageSection = () => {
   const { t } = useTranslation()
+  const { musclesOf } = useExerciseMuscles()
   const { exercises } = useExerciseCatalog()
   const coverage = useMemo(
     () =>
@@ -19,7 +20,7 @@ export const MuscleCoverageSection = () => {
           .filter((exercise) => !isStretchExercise(exercise))
           .map((exercise) => musclesOf(exercise).source),
       ),
-    [exercises],
+    [exercises, musclesOf],
   )
 
   return (

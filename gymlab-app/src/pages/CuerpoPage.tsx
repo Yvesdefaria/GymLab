@@ -12,12 +12,12 @@ import { CuerpoSelected } from '@/components/body/CuerpoSelected'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useAchievementsData } from '@/hooks/useAchievementsData'
 import { useMetaValue } from '@/hooks/useMetaValue'
+import { useExerciseMuscles } from '@/hooks/useExerciseMuscles'
 import { BODY_SEX_KEY } from '@/domain/profileMeta'
 import { fatigueByMuscle, groupLevelsFromMuscles, lastTrainedByMuscle, muscleFatigueLevelOf } from '@/domain/muscleFatigue'
 import { fatigueCounts } from '@/domain/bodyProgress'
 import { MUSCLE_GROUPS } from '@/domain/catalog'
 import { MUSCLE_SLUGS, type MuscleSlug } from '@/domain/muscleMap'
-import { musclesForWorkoutExercise } from '@/data/exerciseMuscles'
 import { urlEnum, useUrlState } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
 import type { FatigueLevel, MuscleGroup, Sex } from '@/domain/types'
@@ -39,6 +39,7 @@ export const CuerpoPage = () => {
   // Restaura el scroll al volver de un detalle (F134/T4).
   useScrollRestoration()
 
+  const { musclesForWorkoutExercise } = useExerciseMuscles()
   const { exercises } = useExerciseCatalog()
   // Silueta acorde al sexo del perfil; sin dato, la masculina (igual que el default del producto).
   const bodySex = useMetaValue<Sex | null>(BODY_SEX_KEY, null)
@@ -56,7 +57,7 @@ export const CuerpoPage = () => {
         const exercise = exercisesById.get(exerciseId)
         return exercise ? musclesForWorkoutExercise(workout.muscleSnapshot, exercise) : {}
       }),
-    [completedSets, workoutsById, exercisesById],
+    [completedSets, workoutsById, exercisesById, musclesForWorkoutExercise],
   )
   const slugLevels = useMemo(() => {
     const levels: Partial<Record<MuscleSlug, FatigueLevel>> = {}

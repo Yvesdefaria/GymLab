@@ -16,7 +16,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useSessionPhotoData } from '@/hooks/useSessionPhotoData'
 import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
 import { usePRs } from '@/hooks/usePRs'
-import { deleteWorkoutSession } from '@/data/workoutDeletion'
+import { useWorkoutDeletion } from '@/hooks/useWorkoutDeletion'
 import { localizeExercise } from '@/i18n/catalog'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { workoutDurationMin } from '@/domain/workouts'
@@ -35,6 +35,7 @@ export const WorkoutDetail = ({ workoutId }: WorkoutDetailProps) => {
   const lang = i18n.language as AppLanguage
   const navigate = useNavigate()
   const { settings } = useSettings()
+  const { deleteWorkoutSession } = useWorkoutDeletion()
   const { workout, sets } = useWorkout(workoutId)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)

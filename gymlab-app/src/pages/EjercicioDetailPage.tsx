@@ -11,7 +11,7 @@ import { UndoToast } from '@/components/ui/UndoToast'
 import { ExerciseMedia } from '@/components/exercise/ExerciseMedia'
 import { ExercisePrCard } from '@/components/exercise/ExercisePrCard'
 import { ExerciseMuscleCard } from '@/components/exercise/ExerciseMuscleCard'
-import { musclesOf } from '@/data/exerciseMuscles'
+import { useExerciseMuscles } from '@/hooks/useExerciseMuscles'
 import { isStretchExercise } from '@/domain/muscleMap'
 import { ExerciseTechniqueCard } from '@/components/exercise/ExerciseTechniqueCard'
 import { ExerciseNoteCard } from '@/components/exercise/ExerciseNoteCard'
@@ -49,6 +49,7 @@ export const EjercicioDetailPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
   const { slug } = useParams()
+  const { musclesOf } = useExerciseMuscles()
   const { record } = useExerciseRecents()
 
   const { exercise, lastSets, exerciseSets, workouts } = useExerciseDetail(slug)

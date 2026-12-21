@@ -51,15 +51,6 @@ describe('updatedAt al escribir', () => {
     expect((await db.table('mealEntries').get(1))?.updatedAt).toBe(OLD)
   })
 
-  it('restaurar (merge) sobre una fila existente conserva el updatedAt del backup', async () => {
-    await db.table('workouts').add({ id: 1, startedAt: OLD, localDate: '2025-01-01', notes: 'a' })
-    await importBackup(
-      file({ workouts: [{ id: 1, startedAt: OLD, localDate: '2025-01-01', notes: 'b', uid: 'w1', updatedAt: OLD }] }),
-      { mode: 'merge' },
-    )
-    expect(await db.table('workouts').get(1)).toMatchObject({ notes: 'b', updatedAt: OLD })
-  })
-
   it('una fila restaurada sin updatedAt recibe la hora actual', async () => {
     await importBackup(file({ mealEntries: [{ id: 1, localDate: '2025-01-01', mealType: 'lunch' }] }))
     expect(isRecent((await db.table('mealEntries').get(1))?.updatedAt)).toBe(true)

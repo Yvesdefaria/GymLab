@@ -7,6 +7,7 @@ import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { applyMigrations } from '@/data/repositories/dexie/migrations'
 import { installSyncHooks, markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 import { applyIdentityMerge } from '@/data/identityMergeApply'
+import { createDexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import type { Row } from '@/domain/identityMerge'
 import { SUPPLEMENT_SEED } from '@/domain/supplements'
 import type { SupplementEntry } from '@/domain/types'
@@ -64,7 +65,7 @@ describe('aplicar «Añadir» con suplementos seed', () => {
       updatedAt: OLD,
     }
 
-    const result = await applyIdentityMerge(target, {
+    const result = await applyIdentityMerge(createDexieMaintenance(target), {
       supplements: asRows([...seeded('src'), custom]),
     })
 
@@ -90,7 +91,7 @@ describe('aplicar «Añadir» con suplementos seed', () => {
     const source = seeded('src', NEW)
     source[0] = { ...source[0], lastCheckedAt: NEW }
 
-    const result = await applyIdentityMerge(target, { supplements: asRows([source[0]]) })
+    const result = await applyIdentityMerge(createDexieMaintenance(target), { supplements: asRows([source[0]]) })
 
     expect(result).toMatchObject({ status: 'merged' })
     const rows = (await target.table('supplements').orderBy('id').toArray()) as SupplementEntry[]

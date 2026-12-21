@@ -2,26 +2,14 @@
 // Salud (Health Connect), lectura en segundo plano del widget, widget en vivo y
 // notificaciones. Las filas solo muestran estado y acciones; la decisión de pedir vive
 // en la capa de datos.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Capacitor } from '@capacitor/core'
 import { Check, Settings } from 'lucide-react'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useHealthBackgroundPermission } from '@/hooks/useHealthBackgroundPermission'
 import { useLiveSteps } from '@/hooks/useLiveSteps'
-import {
-  connectHealthSync,
-  getHealthSyncStatus,
-  subscribeHealthSync,
-} from '@/data/healthSyncController'
-import {
-  canOpenSystemSettings,
-  getBatteryExemption,
-  getDeviceManufacturer,
-  needsBatteryHelp,
-  openAppDetailsSettings,
-  openNotificationSettings,
-} from '@/data/appSettings'
+import { useAppPermissions } from '@/hooks/useAppPermissions'
 import type { I18nKey } from '@/i18n'
 import { SectionLabel, Toggle, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
@@ -42,7 +30,16 @@ const LIVE_WIDGET_COPY = {
 
 export const PermissionsSection = () => {
   const { t } = useTranslation()
-  const healthStatus = useSyncExternalStore(subscribeHealthSync, getHealthSyncStatus)
+  const {
+    healthStatus,
+    connectHealthSync,
+    canOpenSystemSettings,
+    getBatteryExemption,
+    getDeviceManufacturer,
+    needsBatteryHelp,
+    openAppDetailsSettings,
+    openNotificationSettings,
+  } = useAppPermissions()
   const background = useHealthBackgroundPermission()
   const notif = useNotifications()
   const live = useLiveSteps()
@@ -62,7 +59,7 @@ export const PermissionsSection = () => {
     return () => {
       cancelled = true
     }
-  }, [isAndroid])
+  }, [isAndroid, getDeviceManufacturer])
 
   // Cierre pre-push T9 (S9): si la app ya está exenta no hace falta el aviso; se vuelve
   // a leer al regresar de los ajustes del sistema.
@@ -83,7 +80,7 @@ export const PermissionsSection = () => {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [isAndroid])
+  }, [isAndroid, getBatteryExemption])
 
   // Permisos del sistema: no aplican en web/PWA.
   if (!Capacitor.isNativePlatform()) return null

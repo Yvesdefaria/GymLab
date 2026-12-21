@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import type { BackupFile } from '@/data/backup'
 import {
-  loadSnapshotBackupFile,
-  snapshotToBackupFile,
+  useSnapshotMaintenance,
+  type BackupFile,
   type MigrationSnapshot,
   type SnapshotMeta,
-} from '@/data/migrationSnapshot'
+} from '@/hooks/useSnapshotMaintenance'
 
 type SnapshotWithTables = SnapshotMeta & { tables?: Record<string, unknown[]> }
 
@@ -24,7 +23,11 @@ type PreMigrationSnapshotRowProps = {
   descKey?: 'ajustes.preMigrationSnapshotDesc' | 'ajustes.restoreCopyDesc'
 }
 
-const defaultLoadFile = async (snapshot: SnapshotWithTables): Promise<BackupFile> =>
+const defaultLoadFile = async (
+  snapshot: SnapshotWithTables,
+  loadSnapshotBackupFile: (snapshot: SnapshotMeta) => Promise<BackupFile>,
+  snapshotToBackupFile: (snapshot: MigrationSnapshot) => BackupFile,
+): Promise<BackupFile> =>
   snapshot.tables
     ? snapshotToBackupFile(snapshot as MigrationSnapshot)
     : loadSnapshotBackupFile(snapshot)
@@ -37,6 +40,7 @@ export const PreMigrationSnapshotRow = ({
   descKey = 'ajustes.preMigrationSnapshotDesc',
 }: PreMigrationSnapshotRowProps) => {
   const { t, i18n } = useTranslation()
+  const { loadSnapshotBackupFile, snapshotToBackupFile } = useSnapshotMaintenance()
   const [snapshot, setSnapshot] = useState<SnapshotWithTables | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -63,7 +67,8 @@ export const PreMigrationSnapshotRow = ({
     setBusy(true)
     setFailed(false)
     try {
-      const file = await (loadFile ?? defaultLoadFile)(snapshot)
+      const file = await (loadFile ?? ((target: SnapshotWithTables) =>
+        defaultLoadFile(target, loadSnapshotBackupFile, snapshotToBackupFile)))(snapshot)
       await download(file)
     } catch {
       setFailed(true)

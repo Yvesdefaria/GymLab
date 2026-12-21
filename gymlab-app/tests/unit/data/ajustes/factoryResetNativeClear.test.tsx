@@ -9,7 +9,7 @@ const memory = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k), clear: () => memory.clear() })
 const bridge = vi.hoisted(() => ({ clearLiveStepsData: vi.fn() }))
 vi.mock('@/data/liveStepsBridge', () => bridge)
-const { performFactoryReset } = await import('@/data/factoryReset')
+const { performFactoryReset } = await import('@/data/maintenance/reset')
 describe('F135 S7 reset', () => {
   it('does not wipe/reload before the native clear resolves', async () => {
     let done!: () => void

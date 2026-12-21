@@ -37,7 +37,7 @@ vi.mock('@/data/localNotificationsBackend', async (importOriginal) => ({
   getLocalNotificationsBackend: notificationsBackend.getBackend,
 }))
 
-import type { FactoryResetDeps } from '@/data/factoryReset'
+import type { FactoryResetDeps } from '@/data/maintenance/reset'
 
 const { db } = await import('@/data/repositories/dexie/db')
 const {
@@ -46,7 +46,7 @@ const {
   RESET_LOCAL_STORAGE_KEYS,
   RESET_NOTIFICATION_IDS,
   RESET_SESSION_STORAGE_KEYS,
-} = await import('@/data/factoryReset')
+} = await import('@/data/maintenance/reset')
 
 // Fase 160 T6: dueños de cada clave de storage. Cada uno exporta su constante (derivada de
 // STORAGE_KEYS); el reset se compara contra estas constantes y no contra literales copiados

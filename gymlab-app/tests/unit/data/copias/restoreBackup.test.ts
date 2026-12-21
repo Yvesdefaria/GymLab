@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/data/repositories/dexie/db'
 import { markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 import { ALL_TABLES, type BackupFile } from '@/data/backup'
-import { addBackup, canAddBackup, defaultRestoreDeps, restoreBackup } from '@/data/restoreBackup'
+import { addBackup, canAddBackup, defaultRestoreDeps, restoreBackup } from '@/data/maintenance/restore'
 
 const OLD = '2026-01-01T00:00:00.000Z'
 

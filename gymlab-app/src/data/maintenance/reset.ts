@@ -1,16 +1,19 @@
+// Fase 160 Ola 2: orquestación movida a data/maintenance (07a D5).
 // Reset de fábrica (F112, 112.1): devuelve la app a estado de instalación limpia.
 // El orden importa (D4): notificaciones → widget en vivo → Dexie → copias previas → stores en memoria → storage → reload.
 // Dependencias inyectables (patrón workoutDeletion): los tests las sustituyen por dobles.
-import { db } from '@/data/repositories/dexie/db'
+import type { TableName } from '@/domain/tableRegistry'
 import { NOTIFICATION_IDS } from '@/domain/notifications'
 import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
 import {
   RESET_LOCAL_STORAGE_KEYS,
   RESET_SESSION_STORAGE_KEYS,
 } from '@/contracts/storage'
-import { clearLiveStepsData } from './liveStepsBridge'
-import { getLocalNotificationsBackend } from './localNotificationsBackend'
-import { deleteAllSnapshots } from './migrationSnapshot'
+import { dexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
+import { clearLiveStepsData } from '@/data/liveStepsBridge'
+import { getLocalNotificationsBackend } from '@/data/localNotificationsBackend'
+import type { MaintenancePort, MaintenanceTx } from './port'
+import { deleteAllSnapshots } from './snapshot'
 
 // Notificaciones del OS que el reset cancela: descanso (9601) + recordatorios (9602–9604).
 export const RESET_NOTIFICATION_IDS: readonly number[] = [
@@ -55,34 +58,58 @@ const bestEffort = (step: () => void): void => {
   }
 }
 
-export const defaultDeps: FactoryResetDataDeps = {
-  cancelNotifications: async (ids) => {
-    // Best-effort total (R3-NOTIFY-BACKEND): si el backend no se puede adquirir
-    // (o un cancel falla), el reset no se aborta — mismo criterio que clearStorage.
-    try {
-      const backend = await getLocalNotificationsBackend()
-      await Promise.allSettled(ids.map((id) => backend.cancel(id)))
-    } catch {
-      // sin backend no hay notificaciones que cancelar.
-    }
-  },
-  // Una única transacción rw sobre TODAS las tablas reales de Dexie.
-  transaction: (scope) => db.transaction('rw', db.tables, scope),
-  getTables: () => db.tables.map((table) => ({ name: table.name, clear: () => table.clear() })),
-  deleteBackups: () => deleteAllSnapshots(),
-  clearStorage: () => {
-    // Best-effort (R3-CLEAR-STORAGE-RELOAD): con la DB ya wipeada, un storage que lanza
-    // no puede bloquear el reload del paso 5 — quedar a mitad de camino es peor que
-    // terminar con alguna clave sin limpiar.
-    bestEffort(() => {
-      for (const key of RESET_LOCAL_STORAGE_KEYS) window.localStorage.removeItem(key)
-    })
-    bestEffort(() => {
-      for (const key of RESET_SESSION_STORAGE_KEYS) window.sessionStorage.removeItem(key)
-    })
-  },
-  reload: () => window.location.replace('/'),
+export const createFactoryResetDefaultDeps = (
+  port: MaintenancePort,
+): FactoryResetDataDeps => {
+  let currentTx: MaintenanceTx | undefined
+  let currentTables: readonly TableName[] = []
+  return {
+    cancelNotifications: async (ids) => {
+      // Best-effort total (R3-NOTIFY-BACKEND): si el backend no se puede adquirir
+      // (o un cancel falla), el reset no se aborta — mismo criterio que clearStorage.
+      try {
+        const backend = await getLocalNotificationsBackend()
+        await Promise.allSettled(ids.map((id) => backend.cancel(id)))
+      } catch {
+        // sin backend no hay notificaciones que cancelar.
+      }
+    },
+    // Una única transacción rw sobre TODAS las tablas reales de Dexie.
+    transaction: async (scope) => {
+      const tables = port.tables
+      await port.write(tables, async (tx) => {
+        currentTx = tx
+        currentTables = tables
+        try {
+          await scope()
+        } finally {
+          currentTx = undefined
+          currentTables = []
+        }
+      })
+    },
+    getTables: () => {
+      const tx = currentTx
+      if (!tx) return []
+      return currentTables.map((name) => ({ name, clear: () => tx.table(name).clear() }))
+    },
+    deleteBackups: () => deleteAllSnapshots(),
+    clearStorage: () => {
+      // Best-effort (R3-CLEAR-STORAGE-RELOAD): con la DB ya wipeada, un storage que lanza
+      // no puede bloquear el reload del paso 5 — quedar a mitad de camino es peor que
+      // terminar con alguna clave sin limpiar.
+      bestEffort(() => {
+        for (const key of RESET_LOCAL_STORAGE_KEYS) window.localStorage.removeItem(key)
+      })
+      bestEffort(() => {
+        for (const key of RESET_SESSION_STORAGE_KEYS) window.sessionStorage.removeItem(key)
+      })
+    },
+    reload: () => window.location.replace('/'),
+  }
 }
+
+export const defaultDeps: FactoryResetDataDeps = createFactoryResetDefaultDeps(dexieMaintenance)
 
 // Ejecuta el wipe completo en el orden congelado. Un fallo de la transacción se
 // propaga sin tocar nada más: los stores en memoria se resetean recién DESPUÉS

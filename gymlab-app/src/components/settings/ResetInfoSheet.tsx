@@ -6,7 +6,7 @@ import { AlertTriangle, Download, X } from 'lucide-react'
 import type { I18nKey } from '@/i18n'
 import { Button } from '@/components/ui/Button'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
-import { downloadBackup, exportBackup } from '@/data/backup'
+import { useDataMaintenance } from '@/hooks/useDataMaintenance'
 import { track } from '@/lib/telemetry'
 
 const RESET_ITEM_KEYS: readonly I18nKey[] = [
@@ -28,6 +28,7 @@ interface ResetInfoSheetProps {
 
 export const ResetInfoSheet = ({ hasActiveSession, onContinue, onClose }: ResetInfoSheetProps) => {
   const { t } = useTranslation()
+  const { downloadBackup, exportBackup } = useDataMaintenance()
   const [backupBusy, setBackupBusy] = useState(false)
   const [backupError, setBackupError] = useState(false)
   useOverlayDismiss(onClose)

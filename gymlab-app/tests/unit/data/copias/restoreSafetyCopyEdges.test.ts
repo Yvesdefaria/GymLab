@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, expect, it } from 'vitest'
 import { importBackup, parseBackup, type BackupFile } from '@/data/backup'
-import { defaultRestoreDeps, restoreBackup } from '@/data/restoreBackup'
+import { defaultRestoreDeps, restoreBackup } from '@/data/maintenance/restore'
 import { db } from '@/data/repositories/dexie/db'
 import {
   APP_DB_NAME,

@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-20",
+  "generatedAt": "2026-12-21",
   "metrics": {
-    "files": 750,
-    "lines": 79248,
-    "edges": 2860,
-    "valueEdges": 2272,
-    "typeEdges": 588,
+    "files": 765,
+    "lines": 79499,
+    "edges": 2896,
+    "valueEdges": 2292,
+    "typeEdges": 604,
     "cycles": 0,
     "domainExternalFiles": [],
     "dataToStoreValue": 0,
@@ -23,10 +23,10 @@
     "domainToLib": 0,
     "i18nToData": 0,
     "hooksToApp": 0,
-    "uiToData": 15,
+    "uiToData": 0,
     "uiToCapacitor": 6,
-    "fanOutOver10": 64,
-    "filesOver200": 96
+    "fanOutOver10": 63,
+    "filesOver200": 95
   },
   "sets": {
     "dataToStoreValueFiles": [],
@@ -44,18 +44,7 @@
     "domainToLibFiles": [],
     "i18nToDataFiles": [],
     "hooksToAppFiles": [],
-    "uiToDataFiles": [
-      "components/settings/DataSection.tsx",
-      "components/settings/MuscleCoverageSection.tsx",
-      "components/settings/NotificationsSection.tsx",
-      "components/settings/PermissionsSection.tsx",
-      "components/settings/PreMigrationSnapshotRow.tsx",
-      "components/settings/ResetInfoSheet.tsx",
-      "components/workout/WorkoutDetail.tsx",
-      "pages/CuerpoPage.tsx",
-      "pages/EjercicioDetailPage.tsx",
-      "pages/PlanificadorPage.tsx"
-    ],
+    "uiToDataFiles": [],
     "uiToCapacitorFiles": [
       "components/session/SessionImageExport.tsx",
       "components/settings/PermissionsSection.tsx",

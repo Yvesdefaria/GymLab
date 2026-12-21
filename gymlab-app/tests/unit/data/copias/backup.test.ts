@@ -198,12 +198,6 @@ describe('backup (F112 §6)', () => {
     expect(dbMock.state.cleared).toContain('foods')
   })
 
-  it('importBackup merge: agrega sin borrar las tablas actuales', async () => {
-    await importBackup(backupWith({ foods: [{ id: 7 }] }), { mode: 'merge' })
-    expect(dbMock.state.cleared).not.toContain('foods')
-    expect(dbMock.state.added['foods']).toEqual([{ id: 7 }])
-  })
-
   // El consentimiento es una decisión actual del usuario, no un dato portable:
   // restaurar un backup no debe otorgarlo ni revocarlo.
   it('importBackup no otorga telemetría desde el archivo', async () => {

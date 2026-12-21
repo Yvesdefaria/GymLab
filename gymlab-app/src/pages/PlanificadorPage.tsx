@@ -13,7 +13,6 @@ import { Chip } from '@/components/ui/Chip'
 import { EquipmentFilter } from '@/components/equipment/EquipmentFilter'
 import { PlanCoverageNote } from '@/components/routines/PlanCoverageNote'
 import { PlanPreview } from '@/components/routines/PlanPreview'
-import { planToRoutineDraft } from '@/data/routinePersistence'
 import { useMetaActions } from '@/hooks/useMetaActions'
 import { useRoutinePersistence } from '@/hooks/useRoutinePersistence'
 import { usePlanNaming } from '@/hooks/usePlanNaming'
@@ -98,7 +97,7 @@ export const PlanificadorPage = () => {
   const equipment = useEquipmentStore((s) => s.selected)
   const naming = usePlanNaming()
   const { getJson } = useMetaActions()
-  const { persistPlan } = useRoutinePersistence()
+  const { persistPlan, planToRoutineDraft } = useRoutinePersistence()
 
   const [step, setStep] = useState(0)
   // Configuración persistida (F134/T2): el wizard recuerda las respuestas entre visitas.

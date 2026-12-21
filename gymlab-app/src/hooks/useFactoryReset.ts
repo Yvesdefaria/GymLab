@@ -1,7 +1,7 @@
 // Hook delgado del reset de fábrica (112.1): expone busy/error y dispara el wipe.
 import { useCallback, useState } from 'react'
 import { resetAllStores } from '@/store/resetStores'
-import { defaultDeps, performFactoryReset } from '@/data/factoryReset'
+import { defaultDeps, performFactoryReset } from '@/data/maintenance/reset'
 
 export const useFactoryReset = () => {
   const [busy, setBusy] = useState(false)

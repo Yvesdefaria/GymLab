@@ -9,9 +9,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { applyMigrations } from '@/data/repositories/dexie/migrations'
 import { installSyncHooks, markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
-import { applyIdentityMerge, readMergeSource } from '@/data/identityMergeApply'
+import { applyIdentityMerge as applyMerge, readMergeSource } from '@/data/identityMergeApply'
+import { createDexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import { EXCLUDED_TABLES, MERGED_TABLES, type TableRows } from '@/domain/identityMerge'
 import { ALL_TABLES } from '@/data/backup'
+
+const applyIdentityMerge = (
+  target: GymLabDB,
+  source: TableRows,
+  options?: { afterTableWritten?: (table: string) => void },
+) => applyMerge(createDexieMaintenance(target), source, options)
 
 const OLD = '2026-01-01T00:00:00.000Z'
 const opened: GymLabDB[] = []
@@ -131,7 +138,7 @@ describe('applyIdentityMerge', () => {
     await anon.table('workouts').add(workout(1, 'w-src'))
     await anon.table('workoutSets').add(set(1, 's-src', 1, 100))
     const target = await openDb('merge-target')
-    const result = await applyIdentityMerge(target, await readMergeSource(anon))
+    const result = await applyIdentityMerge(target, await readMergeSource(createDexieMaintenance(anon)))
     expect(result).toMatchObject({ status: 'merged' })
     expect(await target.table('workoutSets').count()).toBe(1)
     expect(await anon.table('workouts').count()).toBe(1)

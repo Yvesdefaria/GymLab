@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { Settings } from 'lucide-react'
 import { useSettings } from '@/hooks/useSettings'
 import { useNotifications } from '@/hooks/useNotifications'
-import { canOpenSystemSettings, openNotificationSettings } from '@/data/appSettings'
+import { useSystemSettings } from '@/hooks/useSystemSettings'
 import { SectionLabel, Toggle, settingsGroupClass, settingsRowClass } from './SettingsUI'
 
 export const NotificationsSection = () => {
   const { t } = useTranslation()
   const { settings, update } = useSettings()
   const notif = useNotifications()
+  const { canOpenSystemSettings, openNotificationSettings } = useSystemSettings()
 
   return (
     <section className={settingsGroupClass}>

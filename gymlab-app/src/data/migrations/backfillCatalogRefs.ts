@@ -2,14 +2,18 @@
 // una rutina del catálogo (C2). La usan la migración v23 y la restauración de copias
 // anteriores a v23. Nunca pisa un valor existente; un id que no está en el catálogo se
 // deja sin slug y se cuenta.
-import type { Table } from 'dexie'
 import { isSeededRoutineId } from '@/domain/catalogRefs'
 
+export interface CatalogRefTable {
+  toArray(): Promise<unknown[]>
+  update(key: unknown, changes: Record<string, unknown>): Promise<unknown>
+}
+
 export interface CatalogRefTables {
-  routines: Table
-  routineDays: Table
-  workouts: Table
-  activeProgram: Table
+  routines: CatalogRefTable
+  routineDays: CatalogRefTable
+  workouts: CatalogRefTable
+  activeProgram: CatalogRefTable
 }
 
 export const backfillCatalogRefs = async (t: CatalogRefTables): Promise<Record<string, number>> => {

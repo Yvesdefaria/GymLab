@@ -44,14 +44,6 @@ describe('restore (e): bordes', () => {
     expect((await db.table('sessionJournals').get(1))?.updatedAt).toBe(OLD)
   })
 
-  it('merge con el mismo updatedAt y contenido distinto lo conserva', async () => {
-    await importBackup(file({ workouts: [{ id: 1, localDate: '2025-01-01', notes: 'a', uid: 'w1', updatedAt: OLD }] }))
-    await importBackup(file({ workouts: [{ id: 1, localDate: '2025-01-01', notes: 'b', uid: 'w1', updatedAt: OLD }] }), {
-      mode: 'merge',
-    })
-    expect(await db.table('workouts').get(1)).toMatchObject({ notes: 'b', updatedAt: OLD })
-  })
-
   it('replace conserva el updatedAt de achievementClaims', async () => {
     await importBackup(file({ achievementClaims: [{ claimKey: 'k1', achievementId: 'a1', uid: 'c1', updatedAt: OLD }] }))
     expect((await db.table('achievementClaims').get(1))?.updatedAt).toBe(OLD)
