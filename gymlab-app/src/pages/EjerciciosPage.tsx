@@ -26,7 +26,8 @@ import {
   filterExercises,
 } from '@/hooks/useExerciseCatalog'
 import type { ExerciseCatalogFilters } from '@/hooks/useExerciseCatalog'
-import { localizeExercise, localizeMuscleGroup, localizeEquipmentList, localizeCategory } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
+import { localizeMuscleGroup, localizeEquipmentList, localizeCategory } from '@/i18n/catalog/labels'
 import { alphabetRowKeyAt, shouldShowStickyIndex, sortAndGroupExercises } from '@/domain/exerciseIndex'
 import type { ExerciseSection } from '@/domain/exerciseIndex'
 import { prefersReducedMotion } from '@/lib/animations'

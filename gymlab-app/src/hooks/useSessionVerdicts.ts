@@ -10,7 +10,7 @@ import {
 } from '@/domain/progression'
 import type { AppLanguage } from '@/contracts/language'
 import type { Exercise, Workout, WorkoutSet } from '@/domain/types'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 import { useExerciseCatalog } from './useExerciseCatalog'
 
 const HISTORY_LIMIT = 4

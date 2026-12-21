@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, Star } from 'lucide-react'
 import type { AppLanguage } from '@/contracts/language'
 import type { Routine } from '@/domain/types'
-import { localizeLevel, localizeObjective, localizeRoutine } from '@/i18n/catalog'
+import { localizeLevel, localizeObjective } from '@/i18n/catalog/labels'
+import { localizeRoutine } from '@/i18n/catalog/routines'
 import { routineCover } from './routineMeta'
 
 export const RoutineCard = memo(({

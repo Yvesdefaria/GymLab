@@ -7,7 +7,7 @@ import type { PlanNaming } from '@/domain/routineResolution'
 import type { AppLanguage } from '@/contracts/language'
 import type { Objective } from '@/domain/types'
 import type { I18nKey } from '@/i18n'
-import { localizeRoutineDay } from '@/i18n/catalog'
+import { localizeRoutineDay } from '@/i18n/catalog/routines'
 
 // Índice 0 sin uso: el día 1 es la posición 1 (paridad con `dayNumber`).
 const DAY_KEYS: readonly (I18nKey | undefined)[] = [

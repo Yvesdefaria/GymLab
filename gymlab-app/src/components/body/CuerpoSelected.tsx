@@ -3,7 +3,7 @@
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { localizeMuscleGroup } from '@/i18n/catalog/en'
+import { localizeMuscleGroup } from '@/i18n/catalog/labels'
 import { FATIGUE_LABEL_KEYS } from './fatigueLabels'
 import type { AppLanguage } from '@/contracts/language'
 import type { Exercise, FatigueLevel, MuscleGroup } from '@/domain/types'

@@ -15,7 +15,8 @@ import {
   reorderDays as reorderDaysList,
   type RoutineDraftDay,
 } from '@/domain/routines'
-import { localizeExercise, localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
+import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog/routines'
 import type { AppLanguage } from '@/contracts/language'
 import { useRoutineSlugs } from '@/hooks/useRoutines'
 import {

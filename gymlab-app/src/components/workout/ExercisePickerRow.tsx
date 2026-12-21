@@ -6,7 +6,8 @@ import { Plus, Star } from 'lucide-react'
 import { MuscleGroupIcon } from '@/components/exercises/MuscleGroupIcon'
 import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
-import { localizeCategory, localizeEquipmentList, localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeCategory, localizeEquipmentList, localizeMuscleGroup } from '@/i18n/catalog/labels'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 
 export const ExercisePickerRow = memo(
   ({

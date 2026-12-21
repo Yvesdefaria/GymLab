@@ -5,7 +5,8 @@ import { ExternalLink } from 'lucide-react'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
 import { usePaperBySlug } from '@/hooks/usePapers'
-import { localizePaper, localizePaperTopic } from '@/i18n/catalog'
+import { localizePaper } from '@/i18n/catalog/papers'
+import { localizePaperTopic } from '@/i18n/catalog/labels'
 import type { AppLanguage } from '@/contracts/language'
 
 export const PaperDetailPage = () => {

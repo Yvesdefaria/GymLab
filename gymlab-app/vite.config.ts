@@ -24,6 +24,8 @@ export default defineConfig({
     // La suite completa corre en paralelo y algunos renders de páginas superan los 5 s
     // bajo carga (p. ej. profilePages). En aislamiento tardan ~2 s; 20 s evita falsos rojos.
     testTimeout: 20_000,
+    // El locale ES es lazy en producción; los tests de UI lo necesitan completo al renderizar.
+    setupFiles: ['./tests/helpers/i18nTestSetup.ts'],
   },
   plugins: [
     react(),
@@ -168,6 +170,13 @@ export default defineConfig({
             { name: 'vendor-router', test: /node_modules[\\/]react-router[\\/]/ },
             { name: 'vendor-dexie', test: /node_modules[\\/](dexie|dexie-react-hooks)[\\/]/ },
             { name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+            // use-sync-external-store lo comparten react-i18next (entrada) y Recharts:
+            // chunk propio para que la entrada no arrastre el vendor de Recharts.
+            { name: 'vendor-use-sync', test: /node_modules[\\/]use-sync-external-store[\\/]/ },
+            // Recharts y sus deps en un chunk propio.
+            { name: 'vendor-recharts', test: /node_modules[\\/](recharts|victory-vendor|react-smooth|recharts-scale|d3-[^\\/]+|react-redux|@reduxjs|redux|redux-thunk|immer|reselect|decimal\.js-light|es-toolkit|eventemitter3|tiny-invariant|clsx)[\\/]/ },
+            // useThemeColors no comparte chunk con los wrappers de Recharts ni con la librería.
+            { name: 'theme-colors', test: /[\\/]src[\\/]hooks[\\/]useThemeColors\.ts$/ },
           ],
         },
       },

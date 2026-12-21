@@ -30,7 +30,7 @@ import { useAvatar } from '@/hooks/useAvatar'
 import { isSafeAvatarUri } from '@/lib/avatar'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
 import { usePeriodization } from '@/hooks/usePeriodization'
-import { localizeRoutine } from '@/i18n/catalog'
+import { localizeRoutine } from '@/i18n/catalog/routines'
 import type { AppLanguage } from '@/contracts/language'
 import { calculateTotalWeeks, getCurrentWeek, type PeriodizationPlan } from '@/domain/periodization'
 

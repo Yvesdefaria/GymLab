@@ -8,7 +8,7 @@ import { useExercisesByIds } from '@/hooks/useExerciseCatalog'
 import { useLastWorkout } from '@/hooks/useLastWorkout'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { buildRepeatItems } from '@/domain/workoutRepeat'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 import type { AppLanguage } from '@/contracts/language'
 
 interface RepeatLastButtonProps {

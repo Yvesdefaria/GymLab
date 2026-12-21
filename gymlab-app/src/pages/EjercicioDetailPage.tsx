@@ -33,7 +33,8 @@ import { formatDate, formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 import type { Units } from '@/domain/settings'
 import type { ExerciseStep } from '@/domain/types'
-import { localizeCategory, localizeExerciseDetail, localizeEquipmentList, localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeCategory, localizeEquipmentList, localizeMuscleGroup } from '@/i18n/catalog/labels'
+import { localizeExerciseDetail } from '@/i18n/catalog/exerciseDetail'
 
 // Pasos vacíos compartidos: el efecto de stagger del bloque de técnica compara identidad.
 const EMPTY_STEPS: ExerciseStep[] = []

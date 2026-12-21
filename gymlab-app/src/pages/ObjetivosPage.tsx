@@ -22,7 +22,7 @@ import {
   pickFeaturedGoal,
 } from '@/domain/goalProjection'
 import { applyUnits, parseWeightToKg } from '@/domain/settings'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 import type { AppLanguage } from '@/contracts/language'
 
 interface Draft {

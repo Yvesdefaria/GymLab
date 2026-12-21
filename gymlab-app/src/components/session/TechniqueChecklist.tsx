@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { X, AlertCircle } from 'lucide-react'
 import { getTechniqueChecklist, type TechniqueChecklist as TCData } from '@/domain/techniqueData'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
-import { localizeExerciseDetail } from '@/i18n/catalog/en'
+import { localizeExerciseDetail } from '@/i18n/catalog/exerciseDetail'
 import type { ExerciseStep } from '@/domain/types'
 
 interface TechniqueChecklistProps {

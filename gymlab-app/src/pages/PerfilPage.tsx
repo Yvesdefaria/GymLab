@@ -27,7 +27,7 @@ import { buildVolumeByWorkout } from '@/domain/volume'
 import { firstWorkoutDate, profileSections } from '@/domain/profile'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 
 export const PerfilPage = () => {
   const { t, i18n } = useTranslation()

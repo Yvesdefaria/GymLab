@@ -27,7 +27,7 @@ import { RoutineDayPanel } from '@/components/routines/RoutineDayPanel'
 import { RoutineFollowCard } from '@/components/routines/RoutineFollowCard'
 import { RepeatLastButton } from '@/components/routines/RepeatLastButton'
 import { estimateWorkoutMinutes } from '@/domain/calendar'
-import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
+import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog/routines'
 import type { AppLanguage } from '@/contracts/language'
 
 // Día seleccionado en la URL (F134/T3): sobrevive a abrir un ejercicio y volver.

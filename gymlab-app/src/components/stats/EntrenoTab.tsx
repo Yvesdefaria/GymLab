@@ -11,7 +11,7 @@ import { useCompletedSets } from '@/hooks/achievements/TrainingStatsContext'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useSessionJournals } from '@/hooks/useSessionJournal'
 import { useProfile } from '@/hooks/useProfile'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 import type { AppLanguage } from '@/contracts/language'
 import type { MuscleGroup } from '@/domain/types'
 

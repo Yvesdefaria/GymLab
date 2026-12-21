@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, X } from 'lucide-react'
 import { useRoutineDays, useRoutines } from '@/hooks/useRoutines'
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
-import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog'
+import { localizeRoutine, localizeRoutineDay } from '@/i18n/catalog/routines'
 import type { AppLanguage } from '@/contracts/language'
 
 interface RoutineDestinationSheetProps {

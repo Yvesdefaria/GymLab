@@ -11,7 +11,7 @@ import { useDataColors } from '@/hooks/useDataColors'
 import { muscleColor } from '@/components/charts/muscleColors'
 import { CHART_HEIGHTS } from '@/domain/chartTokens'
 import { formatVolume } from '@/domain/volume'
-import { localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeMuscleGroup } from '@/i18n/catalog/labels'
 import type { MuscleVolume } from '@/domain/trainingStats'
 import type { AppLanguage } from '@/contracts/language'
 

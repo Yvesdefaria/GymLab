@@ -13,7 +13,7 @@ import { muscleColor } from '@/components/charts/muscleColors'
 import { axisTick, mobileBarGap } from '@/components/charts/chartStyle'
 import { CHART_HEIGHTS, Y_AXIS_WIDTH } from '@/domain/chartTokens'
 import { formatVolume } from '@/domain/volume'
-import { localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeMuscleGroup } from '@/i18n/catalog/labels'
 import type { MuscleVolume } from '@/domain/trainingStats'
 import type { AppLanguage } from '@/contracts/language'
 

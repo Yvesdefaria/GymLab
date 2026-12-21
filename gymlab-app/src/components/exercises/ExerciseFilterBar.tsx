@@ -6,7 +6,7 @@ import { MuscleGroupIcon } from '@/components/exercises/MuscleGroupIcon'
 import type { ExerciseCatalogFilters } from '@/hooks/useExerciseCatalog'
 import type { MuscleGroup } from '@/domain/types'
 import type { AppLanguage } from '@/contracts/language'
-import { localizeCategory, localizeMuscleGroup, localizeMuscleZone, localizeEquipment } from '@/i18n/catalog'
+import { localizeCategory, localizeMuscleGroup, localizeMuscleZone, localizeEquipment } from '@/i18n/catalog/labels'
 import { HScroll } from '@/components/ui/HScroll'
 import { Chip } from '@/components/ui/Chip'
 

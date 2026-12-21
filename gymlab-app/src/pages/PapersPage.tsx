@@ -10,7 +10,8 @@ import { Chip } from '@/components/ui/Chip'
 import { usePapers } from '@/hooks/usePapers'
 import { urlEnum, useUrlState } from '@/hooks/useUrlState'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
-import { localizePaper, localizePaperTopic } from '@/i18n/catalog'
+import { localizePaper } from '@/i18n/catalog/papers'
+import { localizePaperTopic } from '@/i18n/catalog/labels'
 import type { AppLanguage } from '@/contracts/language'
 
 // Temas disponibles para el filtro por chips.

@@ -12,7 +12,7 @@ import { applyUnits, formatUnits } from '@/domain/settings'
 import type { Exercise } from '@/domain/types'
 import { useMuscleExplorer } from '@/hooks/useMuscleExplorer'
 import { useSettings } from '@/hooks/useSettings'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 
 export const MusculoDetailPage = () => {
   const { t, i18n } = useTranslation()

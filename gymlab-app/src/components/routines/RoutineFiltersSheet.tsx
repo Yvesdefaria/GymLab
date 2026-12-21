@@ -7,7 +7,7 @@ import { FilterChips } from '@/components/ui/FilterChips'
 import { LEVELS } from '@/domain/catalog'
 import type { AppLanguage } from '@/contracts/language'
 import type { Level, Objective } from '@/domain/types'
-import { localizeLevel } from '@/i18n/catalog'
+import { localizeLevel } from '@/i18n/catalog/labels'
 
 export type RoutineTypeFilter = 'todas' | 'sesion' | 'programa'
 

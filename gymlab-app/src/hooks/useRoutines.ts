@@ -8,7 +8,8 @@ import { useLiveList } from './useLiveList'
 import { selectableDays } from '@/domain/routines'
 import type { RoutineDay, RoutineItem, MuscleGroup } from '@/domain/types'
 import type { AppLanguage } from '@/contracts/language'
-import { localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
+import { localizeMuscleGroup } from '@/i18n/catalog/labels'
 
 // Item de rutina enriquecido con el nombre y slug del ejercicio para mostrarlo en la UI.
 export type RoutineItemWithNames = RoutineItem & {

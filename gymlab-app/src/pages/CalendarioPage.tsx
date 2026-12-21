@@ -16,7 +16,7 @@ import { toLocalDateStr } from '@/domain/dates'
 import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { useWorkoutVolumes } from '@/hooks/useWorkoutVolumes'
 import { useActiveProgram } from '@/hooks/useActiveProgram'
-import { localizeRoutine } from '@/i18n/catalog'
+import { localizeRoutine } from '@/i18n/catalog/routines'
 import { formatDate } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 

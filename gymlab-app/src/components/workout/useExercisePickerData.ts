@@ -18,7 +18,7 @@ import {
 } from '@/domain/exerciseIndex'
 import type { AppLanguage } from '@/contracts/language'
 import type { Exercise } from '@/domain/types'
-import { localizeExercise } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
 
 export const useExercisePickerData = ({
   onInspect,

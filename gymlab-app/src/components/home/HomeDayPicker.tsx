@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { DaySelectorSheet } from "@/components/home/DaySelectorSheet"
 import { ConfirmSheet } from "@/components/ui/ConfirmSheet"
 import { EmptyDayToast } from "@/components/ui/EmptyDayToast"
-import { localizeRoutine } from "@/i18n/catalog"
+import { localizeRoutine } from '@/i18n/catalog/routines'
 import type { AppLanguage } from "@/contracts/language"
 import type { Routine, RoutineDay } from "@/domain/types"
 import type { RoutineItemWithNames } from "@/hooks/useRoutines"

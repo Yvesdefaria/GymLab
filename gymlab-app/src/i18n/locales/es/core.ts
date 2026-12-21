@@ -1,4 +1,7 @@
-﻿export const core = {
+﻿import { bootEs } from './boot'
+
+export const core = {
+  ...bootEs,
   comun: {
     sinDatos: 'Sin datos',
     sexo: 'Sexo',
@@ -323,17 +326,6 @@ backupRestoreError: 'No se pudo restaurar el backup.',
     resetError: 'No se pudo completar el reset. Inténtalo de nuevo.',
   },
 
-  snapshotGate: {
-    titulo: 'No pudimos guardar una copia de seguridad',
-    cuerpo:
-      'Antes de actualizar tus datos, GymLab guarda una copia por si algo sale mal. Esta vez no se pudo, casi siempre por falta de espacio.',
-    intactos: 'Tus datos siguen intactos.',
-    reintentar: 'Reintentar',
-    descargar: 'Descargar mis datos',
-    continuar: 'Continuar sin copia',
-    descargado: 'Ya descargaste tus datos: puedes continuar.',
-    errorDescarga: 'No se pudieron descargar los datos. Vuelve a intentarlo.',
-  },
   app: {
     loading: 'Cargando GymLab...',
   },
@@ -894,12 +886,6 @@ backupRestoreError: 'No se pudo restaurar el backup.',
       added: 'Añadido: {{label}}',
       undo: 'Deshacer',
     },
-  },
-
-  errorBoundary: {
-    titulo: 'Algo salió mal',
-    cuerpo: 'Esta pantalla no pudo cargarse. Puedes reintentar sin perder tus datos.',
-    reintentar: 'Reintentar',
   },
 
   mas: {

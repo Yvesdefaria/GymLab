@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { applyUnits, formatUnits } from '@/domain/settings'
 import { formatVolume } from '@/domain/volume'
-import { localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeMuscleGroup } from '@/i18n/catalog/labels'
 import type { Units } from '@/domain/settings'
 import type { AppLanguage } from '@/contracts/language'
 import type { MuscleGroup } from '@/domain/types'

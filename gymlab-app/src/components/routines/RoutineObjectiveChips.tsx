@@ -5,7 +5,7 @@ import { HScroll } from '@/components/ui/HScroll'
 import { OBJECTIVES } from '@/domain/catalog'
 import type { AppLanguage } from '@/contracts/language'
 import type { Objective } from '@/domain/types'
-import { localizeObjective } from '@/i18n/catalog'
+import { localizeObjective } from '@/i18n/catalog/labels'
 
 export const RoutineObjectiveChips = ({
   objective,

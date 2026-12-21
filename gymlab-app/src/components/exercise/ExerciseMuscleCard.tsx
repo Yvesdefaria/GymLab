@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { MuscleDummy } from '@/components/body/MuscleDummy'
 import type { MuscleGroup, MuscleZone } from '@/domain/types'
 import type { MuscleSlug } from '@/domain/muscleMap'
-import { localizeMuscleZone } from '@/i18n/catalog'
+import { localizeMuscleZone } from '@/i18n/catalog/labels'
 import type { AppLanguage } from '@/contracts/language'
 
 export const ExerciseMuscleCard = ({

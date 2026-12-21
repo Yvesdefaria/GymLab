@@ -22,7 +22,8 @@ import { usePlannerStore, type PlannerConfig } from '@/store/plannerStore'
 import type { RoutinePlan } from '@/domain/routineResolution'
 import { uniqueSlug } from '@/domain/routines'
 import { LEVELS, OBJECTIVES } from '@/domain/catalog'
-import { localizeExercise, localizeMuscleGroup } from '@/i18n/catalog'
+import { localizeExercise } from '@/i18n/catalog/exercises'
+import { localizeMuscleGroup } from '@/i18n/catalog/labels'
 import type { AppLanguage } from '@/contracts/language'
 import {
   ONBOARDING_ANSWERS_META_KEY,
