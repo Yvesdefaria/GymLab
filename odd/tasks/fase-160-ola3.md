@@ -10,7 +10,7 @@ Implementa la Ola 3 de `docs/auditoria-2026-12/07-acoplamientos-evidencia.md` §
 
 ## Tasks
 
-- [ ] T1 (S2) — worker · contexto de logros partido por familias + escritor de claims fuera de la UI · commit propio (riesgo ítem 1: escrituras de claims)
+- [x] T1 (S2) — worker · contexto de logros partido por familias + escritor de claims fuera de la UI · `6aba292a` (riesgo ítem 1; verify independiente PASS)
 - [ ] T2 (S2) — worker · catálogo compartido y sin lecturas completas duplicadas · commit propio
 - [ ] T3 (S2) — worker · `EntrenarPage` y `useActiveSession` divididos · commit propio
 - [ ] T4 (S2, S3) — worker · presupuesto de bundle: recharts fuera de la entrada, textos EN partidos, chunks de la entrada medidos · commit propio
@@ -19,3 +19,4 @@ Implementa la Ola 3 de `docs/auditoria-2026-12/07-acoplamientos-evidencia.md` §
 ## Log
 
 - **L1** (usuario, 2026-12-21): «ok dale» tras el cierre de la Ola 2 (propuesta: Ola 3; push y T10 quedan aparte).
+- **L2** (evidencia T1, 2026-12-21): vitest 368 archivos, 3139 passed | 1 skipped; tsc -b/lint/audit/build 0. Verify PASS con 2 avisos: (a) tras desmontar se hace una lectura `getAll()` extra sin escrituras; (b) el disparo de la evaluación sigue en `AchievementsHost` (misma conducta que antes; el disparo por servicio queda fuera para no cambiar comportamiento). Consumidores multi-familia (`useAchievementProgress`, `useNotifications`, `CuerpoPage`, `PerfilPage`, `PerfilHistorialPage`) siguen en la fachada `useAchievementsData`.
