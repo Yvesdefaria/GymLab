@@ -8,6 +8,7 @@ import { useOnboardingStatus } from './useOnboardingStatus'
 // F120/H2: el foreground invalida la caché de sesión (permiso/zancada pudieron
 // cambiar fuera de la app) antes de refrescar; todo pasa por stepsService.
 import { stepsService } from '@/data/steps/stepsService'
+import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 
 // ¿El onboarding ya quedó atrás? `done === undefined` = Dexie todavía cargando: esperar
 // para no decidir con datos parciales.
@@ -22,7 +23,7 @@ export const useHealthSyncHost = () => {
   const started = useRef(false)
 
   useEffect(() => {
-    if (started.current || !shouldRunStartupSync(done, workoutCount)) return
+    if (started.current || isUserDataReadOnly() || !shouldRunStartupSync(done, workoutCount)) return
     started.current = true
     void stepsService.runStartupHealth()
   }, [done, workoutCount])
@@ -32,7 +33,7 @@ export const useHealthSyncHost = () => {
     // Un registro que rechaza no debe escapar como unhandled rejection: el catch se
     // adjunta al crearlo (el cleanup puede llegar mucho después), como useWidgetSyncHost.
     const listener = onAppStateChange(({ isActive }) => {
-      if (isActive) {
+      if (isActive && !isUserDataReadOnly()) {
         stepsService.resetHealthSyncSessionCaches()
         void stepsService.refreshHealth()
       }

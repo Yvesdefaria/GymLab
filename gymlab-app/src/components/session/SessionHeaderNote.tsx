@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { NotebookPen } from 'lucide-react'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
+import { guardUserDataWrite } from '@/hooks/readOnlyGuard'
 
 // Suscripción al store en la hoja: cada tecla re-renderiza solo este textarea,
 // no la página ni los bloques (memoización del 91.2 intacta).
@@ -19,7 +20,9 @@ export const SessionHeaderNote = () => {
       </span>
       <textarea
         value={sessionNote}
-        onChange={(e) => setSessionNote(e.target.value)}
+        onChange={(e) => {
+          if (guardUserDataWrite()) setSessionNote(e.target.value)
+        }}
         placeholder={t('session.notaPlaceholder')}
         aria-label={t('session.notaAria')}
         rows={2}

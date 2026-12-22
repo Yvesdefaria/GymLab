@@ -7,6 +7,7 @@ import {
   resizeImageToDataUrl,
 } from '@/lib/photoCapture'
 import { progressPhotoRepo } from '@/data/repositories/facades/body'
+import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 import { toLocalDateStr } from '@/domain/dates'
 
 type RestoredResult = {
@@ -22,6 +23,7 @@ export const usePhotoRestore = () => {
         const data = result as unknown as RestoredResult
         const angle = getPendingPhotoAngle()
         if (data.pluginId !== 'Camera' || !data.success || !data.data?.webPath || !angle) return
+        if (isUserDataReadOnly()) return
         clearPendingPhotoAngle()
         try {
           const dataUrl = await resizeImageToDataUrl(data.data.webPath, 800)

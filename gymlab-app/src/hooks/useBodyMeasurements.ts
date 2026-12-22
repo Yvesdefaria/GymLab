@@ -2,6 +2,7 @@
 import { useCallback, useMemo } from 'react'
 import { useLiveList } from './useLiveList'
 import { bodyMeasurementRepo } from '@/data/repositories/facades/body'
+import { runUserDataWrite } from '@/data/readOnlyGuard'
 import { track } from '@/lib/telemetry'
 import { toLocalDateStr } from '@/domain/dates'
 import type { BodyZone } from '@/domain/types'
@@ -18,18 +19,23 @@ export const useBodyMeasurements = () => {
 
   const saveToday = useCallback(
     async (values: Partial<Record<BodyZone, number>>) => {
-      await bodyMeasurementRepo.upsert({ localDate: toLocalDateStr(), values })
-      track('measurement_logged', { type: 'body' })
+      await runUserDataWrite(undefined, async () => {
+        await bodyMeasurementRepo.upsert({ localDate: toLocalDateStr(), values })
+        track('measurement_logged', { type: 'body' })
+      })
     },
     [],
   )
 
   const saveEntry = useCallback(async (localDate: string, values: Partial<Record<BodyZone, number>>) => {
-    await bodyMeasurementRepo.upsert({ localDate, values })
-    track('measurement_logged', { type: 'body' })
+    await runUserDataWrite(undefined, async () => {
+      await bodyMeasurementRepo.upsert({ localDate, values })
+      track('measurement_logged', { type: 'body' })
+    })
   }, [])
 
-  const remove = useCallback((id: number) => bodyMeasurementRepo.delete(id), [])
+  const remove = useCallback((id: number) =>
+    runUserDataWrite(undefined, () => bodyMeasurementRepo.delete(id)), [])
 
   return { entries, today, saveToday, saveEntry, remove }
 }

@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useStartSession } from '@/hooks/useStartSession'
 import { routineRepo } from '@/data/repositories/facades/routines'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import type { Exercise } from '@/domain/types'
 import type { RoutineItemDraft } from '@/data/repositories/types'
 
@@ -33,6 +34,7 @@ export const useCatalogAdd = () => {
 
   const add = useCallback(
     async (exercise: Exercise) => {
+      if (!guardUserDataWrite()) return
       if (catalogAddDestination(startedAt) === 'session') {
         // El snapshot previo permite deshacer el alta restaurando la sesión.
         pushUndo(exercise.name, { messageKey: 'layout.undo.added' })
@@ -48,6 +50,7 @@ export const useCatalogAdd = () => {
   // (fuera de la sesión no aplica el snapshot del store, D9).
   const chooseDay = useCallback(
     async (dayId: number) => {
+      if (!guardUserDataWrite()) return
       const exercise = pending
       setPending(null)
       if (!exercise) return

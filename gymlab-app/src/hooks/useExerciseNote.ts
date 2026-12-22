@@ -2,13 +2,15 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { exerciseNoteRepo } from '@/data/repositories/facades/catalog'
+import { runUserDataWrite } from '@/data/readOnlyGuard'
 
 // Consulta la nota de un ejercicio concreto y permite actualizarla.
 export const useExerciseNote = (exerciseId: number) => {
   const note = useLiveQuery(() => exerciseNoteRepo.get(exerciseId), [exerciseId]) ?? ''
   return {
     note,
-    setNote: (value: string) => exerciseNoteRepo.set(exerciseId, value),
+    setNote: (value: string) =>
+      runUserDataWrite(undefined, () => exerciseNoteRepo.set(exerciseId, value)),
   }
 }
 

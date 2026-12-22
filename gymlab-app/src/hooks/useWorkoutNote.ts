@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { workoutRepo } from '@/data/repositories/facades/workouts'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 
 // Ventana máxima de carga antes de declararla colgada (F84/R3-2): sin tope, un
 // IndexedDB que nunca responde deja el Guardar y el lápiz muertos sin mensaje.
@@ -20,6 +21,7 @@ export const saveWorkoutNote = async (
   value: string,
 ): Promise<void> => {
   if (workoutId === null) return
+  if (!guardUserDataWrite()) return
   await update(workoutId, { notes: value.trim() })
 }
 

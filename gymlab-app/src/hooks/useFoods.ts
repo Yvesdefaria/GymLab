@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { foodRepo } from '@/data/repositories/facades/nutrition'
+import { runUserDataWrite } from '@/data/readOnlyGuard'
 import { FOOD_SEED } from '@/domain/nutrition'
 import type { FoodItem } from '@/domain/types'
 
@@ -35,7 +36,9 @@ export const useFoods = () => {
   return {
     foods: foodsWithNames,
     resolveName,
-    addCustomFood: foodRepo.add,
-    deleteCustomFood: foodRepo.delete,
+    addCustomFood: (food: Parameters<typeof foodRepo.add>[0]) =>
+      runUserDataWrite(0, () => foodRepo.add(food)),
+    deleteCustomFood: (id: number) =>
+      runUserDataWrite(undefined, () => foodRepo.delete(id)),
   }
 }

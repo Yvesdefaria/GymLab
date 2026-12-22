@@ -12,6 +12,7 @@ import {
   type QuickTemplateExercise,
 } from '@/domain/quickTemplates'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
+import { guardUserDataWrite } from '@/hooks/readOnlyGuard'
 import type { Exercise } from '@/domain/types'
 
 // Resuelve el nombre real del ejercicio desde el catálogo; fallback al label i18n.
@@ -36,6 +37,7 @@ export const QuickTemplates = ({ exercises }: { exercises: Exercise[] }) => {
   // Inicia una sesión libre con los ejercicios del template (ids reales del catálogo).
   const startTemplate = useCallback(
     (template: QuickTemplate) => {
+      if (!guardUserDataWrite()) return
       loadRoutineDay(
         template.exercises.map((exercise, index) => {
           const resolvedName = exerciseLabel(exercise, idToName, t)

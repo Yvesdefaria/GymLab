@@ -2,6 +2,7 @@
 import { useCallback } from 'react'
 import { metaRepo } from '@/data/repositories/facades/meta'
 import { META_KEYS } from '@/domain/metaKeys'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import { useLiveList } from './useLiveList'
 import { useMetaIdFavorites } from './useMetaIdFavorites'
 
@@ -18,6 +19,7 @@ export const useExerciseRecents = () => {
   // Inserta el id al inicio y elimina duplicados, recortando a MAX_RECENTS.
   const record = useCallback(
     async (exerciseId: number) => {
+      if (!guardUserDataWrite()) return
       const next = [exerciseId, ...recents.filter((id) => id !== exerciseId)].slice(0, MAX_RECENTS)
       await metaRepo.setJson(RECENT_KEY, next)
     },

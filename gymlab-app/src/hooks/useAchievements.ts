@@ -14,6 +14,7 @@ import {
   workoutTimesDigest,
 } from '@/data/achievements/claimsWriter'
 import { useAchievementsData } from './useAchievementsData'
+import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 
 export {
   mealProteinByDayDigest,
@@ -82,6 +83,7 @@ export const useClaimsWriter = () => {
     let cancelled = false
 
     const timer = window.setTimeout(() => {
+      if (isUserDataReadOnly()) return
       void evaluateAchievementClaims({
         activationLocalDate,
         workouts,

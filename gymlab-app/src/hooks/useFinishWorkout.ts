@@ -1,6 +1,7 @@
 // Hook que persiste la sesión activa del store como workout completado y la reinicia.
 import { useCallback } from 'react'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import {
   saveWorkoutSession,
   type SaveWorkoutSessionResult,
@@ -13,6 +14,7 @@ export const useFinishWorkout = (existingPRs: readonly PRRecord[]) => {
   const reset = useActiveWorkoutStore((s) => s.reset)
 
   return useCallback(async (): Promise<SaveWorkoutSessionResult | null> => {
+    if (!guardUserDataWrite()) return null
     const state = useActiveWorkoutStore.getState()
     if (state.exercises.length === 0) return null
 

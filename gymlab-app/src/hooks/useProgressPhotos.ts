@@ -1,4 +1,5 @@
 import { progressPhotoRepo } from '@/data/repositories/facades/body'
+import { runUserDataWrite } from '@/data/readOnlyGuard'
 import { sanitizeProgressPhotoEntry } from '@/domain/safeAssetUrl'
 import { useLiveList } from './useLiveList'
 import type { ProgressPhotoEntry } from '@/domain/types'
@@ -16,6 +17,7 @@ export const useProgressPhotoList = (): ProgressPhotoEntry[] =>
 // Punto de acceso a las mutaciones de fotos, sin liveQuery propia (U07: acciones, no el repo).
 export const useProgressPhotos = () => ({
   upsertPhoto: (entry: Omit<ProgressPhotoEntry, 'id' | 'createdAt'>) =>
-    progressPhotoRepo.upsert(entry),
-  deletePhoto: (id: number) => progressPhotoRepo.delete(id),
+    runUserDataWrite(0, () => progressPhotoRepo.upsert(entry)),
+  deletePhoto: (id: number) =>
+    runUserDataWrite(undefined, () => progressPhotoRepo.delete(id)),
 })

@@ -2,6 +2,7 @@
 import { useCallback } from 'react'
 import { metaRepo } from '@/data/repositories/facades/meta'
 import type { MetaKey } from '@/domain/metaKeys'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import { useLiveListState } from './useLiveList'
 
 export const useMetaIdFavorites = (key: MetaKey) => {
@@ -10,6 +11,7 @@ export const useMetaIdFavorites = (key: MetaKey) => {
   const [favorites, loaded] = useLiveListState(() => metaRepo.getJson<number[]>(key, []), [key])
   const toggle = useCallback(
     async (id: number) => {
+      if (!guardUserDataWrite()) return
       const next = favorites.includes(id)
         ? favorites.filter((i) => i !== id)
         : [...favorites, id]

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useStartSession } from '@/hooks/useStartSession'
+import { guardUserDataWrite } from '@/hooks/readOnlyGuard'
 import { resolveDayStart } from '@/domain/routines'
 import type { RoutineItemWithNames } from '@/hooks/useRoutines'
 import type { ActiveProgram, Routine, RoutineDay, RoutineItem } from '@/domain/types'
@@ -37,6 +38,7 @@ export const useHomeDayStart = ({ program, routine, daysWithItems }: HomeDayStar
   // Inicia eligiendo día cuando hay programa activo (F99.1 R1); sin programa,
   // se conserva el arranque de sesión en blanco (día libre).
   const handleStart = () => {
+    if (!guardUserDataWrite()) return
     if (program && routine) {
       setDayPickerOpen(true)
       return
@@ -55,6 +57,7 @@ export const useHomeDayStart = ({ program, routine, daysWithItems }: HomeDayStar
   // (ConfirmSheet sobre el selector, sin crear sesión).
   const handleSelectDay = async (dayId: number) => {
     if (!routine) return
+    if (!guardUserDataWrite()) return
     const resolution = resolveDayStart(dayId, itemsByDay)
     if (resolution.kind === "empty") {
       setEmptyDay(dayId)

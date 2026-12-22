@@ -123,3 +123,11 @@ export const USER_DATA_META_KEYS = keysWhere((p) => p.userDataSignal)
 const SYNCED = new Set<string>(SYNCED_META_KEYS)
 
 export const isSyncedMetaKey = (key: string): boolean => SYNCED.has(key)
+
+// F148.7 (Q2): una clave de meta es dato del usuario si viaja con la cuenta o si la
+// política la marca como señal de datos del usuario (p. ej. avatar). Las preferencias
+// del dispositivo (settings, tema, tour) no se bloquean en solo lectura.
+const USER_DATA_SIGNAL = new Set<string>(USER_DATA_META_KEYS)
+
+export const isUserDataMetaKey = (key: string): boolean =>
+  SYNCED.has(key) || USER_DATA_SIGNAL.has(key)

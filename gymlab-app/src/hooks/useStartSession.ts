@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { useSessionPreload } from '@/hooks/useSessionPreload'
 import { useExerciseRecents } from '@/hooks/useExerciseFavorites'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 
 export interface StartRoutineDayItem {
   exerciseId: number
@@ -23,6 +24,7 @@ export const useStartSession = () => {
   // Añade un ejercicio libre a la sesión activa con sus sets iniciales.
   const startFreeExercise = useCallback(
     async (exerciseId: number, exerciseName: string) => {
+      if (!guardUserDataWrite()) return
       const lastMap = await loadLastSets([exerciseId])
       const sets = buildSets(exerciseId, exerciseName, {
         targetSets: 0,
@@ -38,6 +40,7 @@ export const useStartSession = () => {
   // Carga en el store un día completo de rutina, precargando las últimas cargas de cada ejercicio.
   const startRoutineDay = useCallback(
     async (items: StartRoutineDayItem[], routineId: number, routineDayId: number) => {
+      if (!guardUserDataWrite()) return
       const lastMap = await loadLastSets(items.map((it) => it.exerciseId))
       loadRoutineDay(
         items.map((it) => ({

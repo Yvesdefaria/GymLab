@@ -14,6 +14,7 @@ import { mealRepo } from '@/data/repositories/facades/nutrition'
 import { activeProgramRepo } from '@/data/repositories/facades/routines'
 import { prRepo, workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
 import { bootstrapAchievementClaims } from '@/data/achievements/claimsWriter'
+import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 import { stepsService } from '@/data/steps/stepsService'
 import {
   deriveAchievementStatsCore,
@@ -183,7 +184,7 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // F158/T5: adopción legacy una sola vez al quedar listos los datos. Es
   // idempotente (activación + claims), así que un remontaje no duplica.
   useEffect(() => {
-    if (!ready) return
+    if (!ready || isUserDataReadOnly()) return
     void bootstrapAchievementClaims().catch(() => {
       // Best-effort: el próximo arranque reintenta con la misma frontera.
     })

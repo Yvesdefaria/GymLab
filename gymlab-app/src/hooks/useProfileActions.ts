@@ -2,9 +2,14 @@
 // las escrituras entran por este hook para no importar el repositorio.
 import { useCallback } from 'react'
 import { profileRepo } from '@/data/repositories/facades/meta'
+import { guardUserDataWrite, runUserDataWrite } from '@/data/readOnlyGuard'
 
 export const useProfileActions = () => {
-  const ensure = useCallback(() => profileRepo.ensure(), [])
-  const update = useCallback((changes: Parameters<typeof profileRepo.update>[0]) => profileRepo.update(changes), [])
+  const ensure = useCallback(() => {
+    if (!guardUserDataWrite()) return Promise.resolve(undefined as never)
+    return profileRepo.ensure()
+  }, [])
+  const update = useCallback((changes: Parameters<typeof profileRepo.update>[0]) =>
+    runUserDataWrite(undefined, () => profileRepo.update(changes)), [])
   return { ensure, update }
 }

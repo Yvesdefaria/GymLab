@@ -3,12 +3,13 @@
 // global de AppShell). `connect` es el reintento manual del banner (modo interactive).
 // F108 (refresco en vivo): mientras /pasos está visible se re-consulta cada pocos segundos
 // para que el contador no quede congelado con la app abierta.
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore, useCallback } from 'react'
 import { isNative } from '@/platform'
 import {
   stepsService,
   type HealthSyncStatus,
 } from '@/data/steps/stepsService'
+import { guardUserDataWrite, isUserDataReadOnly } from '@/data/readOnlyGuard'
 
 // Ritmo del refresco rápido y del backoff, ajustables en un solo lugar (p. ej. 2 000 /
 // 4 000 para probar más rápido sin tocar el resto del loop).
@@ -41,7 +42,7 @@ const startHealthFastRefresh = (): (() => void) => {
 
   const tick = () => {
     timer = undefined
-    if (stopped || !isVisible()) return
+    if (stopped || !isVisible() || isUserDataReadOnly()) return
     // Encadenado: un request lento nunca acumula ticks solapados. El catch evita que
     // un rechazo del controlador quede sin manejar (R3-003).
     void stepsService
@@ -60,7 +61,7 @@ const startHealthFastRefresh = (): (() => void) => {
       }
       return
     }
-    void stepsService.refreshHealth().catch(() => {})
+    if (!isUserDataReadOnly()) void stepsService.refreshHealth().catch(() => {})
     schedule(HEALTH_FAST_REFRESH_MS)
   }
 
@@ -84,11 +85,16 @@ export const useHealthSync = () => {
   const status = useSyncExternalStore(stepsService.subscribeHealth, stepsService.getHealthStatus)
 
   useEffect(() => {
-    void stepsService.refreshHealth()
+    if (!isUserDataReadOnly()) void stepsService.refreshHealth()
   }, [])
 
   // Refresco rápido solo con la página montada; el host global cubre arranque y foreground.
   useEffect(() => startPageHealthFastRefresh(), [])
 
-  return { status, connect: stepsService.connectHealth }
+  const connect = useCallback(() => {
+    if (!guardUserDataWrite()) return Promise.resolve()
+    return stepsService.connectHealth()
+  }, [])
+
+  return { status, connect }
 }

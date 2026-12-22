@@ -5,6 +5,7 @@
 import { useCallback, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { stepsService } from '@/data/steps/stepsService'
+import { runUserDataWrite } from '@/data/readOnlyGuard'
 import { toLocalDateStr, weekStartKey } from '@/domain/dates'
 import { DEFAULT_STEPS_GOAL, getStreak } from '@/domain/stepsTracker'
 import type { DailyStepsEntry, StepSource } from '@/domain/types'
@@ -29,10 +30,15 @@ export const useStepData = (entries: DailyStepsEntry[]) => {
   // Registra los pasos de hoy vía el servicio (zancada, distancia, calorías y
   // telemetría de la fuente viven en data/steps/stepsService).
   const recordSteps = useCallback(async (steps: number, source: StepSource = 'manual') => {
-    await stepsService.recordSteps(steps, source)
+    await runUserDataWrite(undefined, async () => {
+      await stepsService.recordSteps(steps, source)
+    })
   }, [])
 
-  const setGoal = useCallback((steps: number) => stepsService.setGoal(steps), [])
+  const setGoal = useCallback(
+    (steps: number) => runUserDataWrite(undefined, () => stepsService.setGoal(steps)),
+    [],
+  )
 
   return { today, week, streak, goal, recordSteps, setGoal }
 }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { exerciseRepo } from '@/data/repositories/facades/catalog'
 import { routineRepo } from '@/data/repositories/facades/routines'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import type { RoutineDraft } from '@/data/repositories/types'
 import type { Exercise, Level, Objective } from '@/domain/types'
 import {
@@ -77,6 +78,7 @@ export const useRoutineDraft = (slug?: string) => {
   // del store para no pisar cambios con una copia vieja del render.
   const patch = useCallback(
     (next: Partial<DraftValues>) => {
+      if (!guardUserDataWrite()) return
       const current = useRoutineDraftStore.getState().draft
       const base = current?.scope === scope ? current : defaultValues
       setDraft({
@@ -239,6 +241,7 @@ export const useRoutineDraft = (slug?: string) => {
 
   // Guarda o actualiza la rutina: slug único + payload y devuelve el slug final.
   const save = useCallback(async (): Promise<string | undefined> => {
+    if (!guardUserDataWrite()) return undefined
     if (!values.title.trim() || values.days.length === 0) return undefined
     setSaving(true)
     let finalSlug: string | undefined

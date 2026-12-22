@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLiveList } from './useLiveList'
 import { bodyWeightRepo } from '@/data/repositories/facades/body'
+import { runUserDataWrite } from '@/data/readOnlyGuard'
 import { track } from '@/lib/telemetry'
 import { toLocalDateStr } from '@/domain/dates'
 
@@ -10,20 +11,26 @@ import { toLocalDateStr } from '@/domain/dates'
 // entradas de la capa única (F120/PC-2, p. ej. PesoCorporalPage).
 export const useBodyWeightMutations = () => {
   const addToday = useCallback(async (weightKg: number) => {
-    await bodyWeightRepo.upsert({ localDate: toLocalDateStr(), weightKg })
-    track('weight_logged', {})
+    await runUserDataWrite(undefined, async () => {
+      await bodyWeightRepo.upsert({ localDate: toLocalDateStr(), weightKg })
+      track('weight_logged', {})
+    })
   }, [])
 
   const addEntry = useCallback(async (localDate: string, weightKg: number) => {
-    await bodyWeightRepo.upsert({ localDate, weightKg })
-    track('weight_logged', {})
+    await runUserDataWrite(undefined, async () => {
+      await bodyWeightRepo.upsert({ localDate, weightKg })
+      track('weight_logged', {})
+    })
   }, [])
 
-  const remove = useCallback((id: number) => bodyWeightRepo.delete(id), [])
+  const remove = useCallback((id: number) =>
+    runUserDataWrite(undefined, () => bodyWeightRepo.delete(id)), [])
 
   // Upsert sin telemetría (F144.6): lo usa el cierre del onboarding, que ya emite
   // su propio evento y antes llamaba bodyWeightRepo.upsert directo.
-  const upsert = useCallback((localDate: string, weightKg: number) => bodyWeightRepo.upsert({ localDate, weightKg }), [])
+  const upsert = useCallback((localDate: string, weightKg: number) =>
+    runUserDataWrite(undefined, () => bodyWeightRepo.upsert({ localDate, weightKg })), [])
 
   return { addToday, addEntry, remove, upsert }
 }

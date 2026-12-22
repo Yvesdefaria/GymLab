@@ -2,6 +2,7 @@
 import { useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { sessionJournalRepo } from '@/data/repositories/facades/workouts'
+import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import { track } from '@/lib/telemetry'
 import { useLiveList } from './useLiveList'
 
@@ -20,6 +21,7 @@ export const useSessionJournal = (workoutId: number | null) => {
       soreness: 1 | 2 | 3 | 4 | 5
     }) => {
       if (!workoutId) return
+      if (!guardUserDataWrite()) return
       await sessionJournalRepo.upsert({ workoutId, ...data })
       track('entry_saved', {})
     },
@@ -28,6 +30,7 @@ export const useSessionJournal = (workoutId: number | null) => {
 
   const remove = useCallback(() => {
     if (!workoutId) return Promise.resolve()
+    if (!guardUserDataWrite()) return Promise.resolve()
     return sessionJournalRepo.delete(workoutId)
   }, [workoutId])
 

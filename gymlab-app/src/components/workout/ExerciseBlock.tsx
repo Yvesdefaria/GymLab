@@ -14,6 +14,7 @@ import type { SessionSuggestion } from '@/domain/sessionSuggestions'
 import { TechniqueChecklist } from '@/components/session/TechniqueChecklist'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import type { ActiveSet } from '@/store/activeWorkoutStore'
+import { guardUserDataWrite } from '@/hooks/readOnlyGuard'
 import type { Units } from '@/domain/settings'
 import type { BodyWeightEntry, PRRecord } from '@/domain/types'
 import { formatWeight, formatUnits } from '@/domain/settings'
@@ -136,6 +137,7 @@ export const ExerciseBlock = memo(({
   // Handlers estables identificando cada serie por ids: el memo de SetRow depende de que
   // estas props no cambien de referencia entre renders (tarea 91.2).
   const handleCardioFinish = useCallback((data: { durationSeconds: number; distanceMeters: number }) => {
+    if (!guardUserDataWrite()) return
     const current = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     const targetSet = current?.sets[0]
     if (targetSet) {
@@ -148,26 +150,36 @@ export const ExerciseBlock = memo(({
     onCompleteExercise?.(exerciseId)
   }, [exerciseId, updateSet, onCompleteExercise])
 
-  const handleAddSet = useCallback(() => addSet(exerciseId), [addSet, exerciseId])
+  const handleAddSet = useCallback(() => {
+    if (guardUserDataWrite()) addSet(exerciseId)
+  }, [addSet, exerciseId])
 
   const handleRemoveExercise = useCallback(
-    () => (onRemoveRequest ? onRemoveRequest(exerciseId) : removeExercise(exerciseId)),
+    () => {
+      if (!guardUserDataWrite()) return
+      onRemoveRequest ? onRemoveRequest(exerciseId) : removeExercise(exerciseId)
+    },
     [onRemoveRequest, removeExercise, exerciseId]
   )
 
   const handleUpdate = useCallback(
     (setId: string, changes: Partial<Pick<ActiveSet, 'weightKg' | 'reps' | 'completed' | 'rpe' | 'rir' | 'durationSeconds' | 'distanceMeters'>>) =>
-      updateSet(exerciseId, setId, changes),
+      guardUserDataWrite() ? updateSet(exerciseId, setId, changes) : undefined,
     [updateSet, exerciseId]
   )
 
   const handleRemove = useCallback(
-    (setId: string) => (onSetRemoveRequest ? onSetRemoveRequest(exerciseId, setId) : removeSet(exerciseId, setId)),
+    (setId: string) => {
+      if (!guardUserDataWrite()) return
+      onSetRemoveRequest ? onSetRemoveRequest(exerciseId, setId) : removeSet(exerciseId, setId)
+    },
     [onSetRemoveRequest, removeSet, exerciseId]
   )
 
   const handleComplete = useCallback(
-    (setId: string, completed: boolean) => onSetCompleted?.(exerciseId, setId, completed),
+    (setId: string, completed: boolean) => {
+      if (guardUserDataWrite()) onSetCompleted?.(exerciseId, setId, completed)
+    },
     [onSetCompleted, exerciseId]
   )
 
