@@ -16,7 +16,7 @@ Implementa 148.4 de `PLAN.md` (manda el bloque «148.4 — Auth con Supabase EU�
 - [x] T1 (S2, S6) — worker · dependencia `@supabase/supabase-js` + `authRepo` Supabase detrás de `AuthRepository` + cliente perezoso (fuera de la entrada) + tests con fake · commit propio (riesgo ítems 2 y 5)
 - [x] T2 (S3, S4, S6) — worker · login por enlace de correo en la pantalla borrador, aviso de cuenta nueva, «Más» muestra la cuenta, logout · commit propio
 - [ ] T3 (S5) — decisión del dueño: plugin de almacenamiento seguro en Android; luego worker
-- [ ] T4 (S6) — verificación: verify independiente + prueba real con `admin@gymlab.dev` en web (y emulador tras T3)
+- [ ] T4 (S6) — web hecho (L7); emulador tras T3 · — verificación: verify independiente + prueba real con `admin@gymlab.dev` en web (y emulador tras T3)
 
 ## Log
 
