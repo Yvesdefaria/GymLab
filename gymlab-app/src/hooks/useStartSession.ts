@@ -24,7 +24,9 @@ export const useStartSession = () => {
   // Añade un ejercicio libre a la sesión activa con sus sets iniciales.
   const startFreeExercise = useCallback(
     async (exerciseId: number, exerciseName: string) => {
-      if (!guardUserDataWrite()) return
+      // S5: con un entreno exento activo esto suma un ejercicio a esa sesión; sin él
+      // (arrancar de cero) queda bloqueado en solo lectura.
+      if (!guardUserDataWrite('workout')) return
       const lastMap = await loadLastSets([exerciseId])
       const sets = buildSets(exerciseId, exerciseName, {
         targetSets: 0,
@@ -40,6 +42,8 @@ export const useStartSession = () => {
   // Carga en el store un día completo de rutina, precargando las últimas cargas de cada ejercicio.
   const startRoutineDay = useCallback(
     async (items: StartRoutineDayItem[], routineId: number, routineDayId: number) => {
+      // Cargar un día de rutina arranca un entreno nuevo: en solo lectura queda
+      // bloqueado incluso si hay un entreno heredado en curso (S5).
       if (!guardUserDataWrite()) return
       const lastMap = await loadLastSets(items.map((it) => it.exerciseId))
       loadRoutineDay(

@@ -14,7 +14,7 @@ import {
   workoutTimesDigest,
 } from '@/data/achievements/claimsWriter'
 import { useAchievementsData } from './useAchievementsData'
-import { isUserDataReadOnly } from '@/data/readOnlyGuard'
+import { takeWorkoutDerivedWriteAllowance } from '@/data/readOnlyGuard'
 
 export {
   mealProteinByDayDigest,
@@ -83,7 +83,9 @@ export const useClaimsWriter = () => {
     let cancelled = false
 
     const timer = window.setTimeout(() => {
-      if (isUserDataReadOnly()) return
+      // S5: en solo lectura solo corre la evaluación derivada del entreno que se
+      // guardó empezando antes del solo lectura, y solo ese pase.
+      if (!takeWorkoutDerivedWriteAllowance()) return
       void evaluateAchievementClaims({
         activationLocalDate,
         workouts,

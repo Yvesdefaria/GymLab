@@ -19,7 +19,7 @@ export const useExerciseRecents = () => {
   // Inserta el id al inicio y elimina duplicados, recortando a MAX_RECENTS.
   const record = useCallback(
     async (exerciseId: number) => {
-      if (!guardUserDataWrite()) return
+      if (!guardUserDataWrite('workout')) return
       const next = [exerciseId, ...recents.filter((id) => id !== exerciseId)].slice(0, MAX_RECENTS)
       await metaRepo.setJson(RECENT_KEY, next)
     },

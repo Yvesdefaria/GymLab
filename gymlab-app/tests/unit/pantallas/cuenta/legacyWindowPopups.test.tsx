@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Propósito: Las ventanas emergentes de los días 1/60/80/87/90/91 aparecen una sola vez cada una y la ventana 91 explica el solo lectura; el proveedor enciende la guardia de solo lectura.
-// Cubre: F148.7 S1–S2 (Q3, Q11) · Ejecutar: npx vitest run tests/unit/pantallas/cuenta/legacyWindowPopups.test.tsx
+// Propósito: Las ventanas emergentes de los días 1/60/80/87/90 aparecen una sola vez cada una y la de solo lectura se muestra una sola vez en el primer uso desde el día 91 (≥ 91) explicando el solo lectura; el proveedor enciende la guardia de solo lectura.
+// Cubre: F148.7 S1–S2, S4 (Q3, Q11, L4) · Ejecutar: npx vitest run tests/unit/pantallas/cuenta/legacyWindowPopups.test.tsx
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -132,6 +132,37 @@ describe('ventanas emergentes de la ventana legacy', () => {
     first.unmount()
 
     renderHost(stateAt(91))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('día 93: la ventana de solo lectura se muestra al primer uso ≥ 91 y no se repite', () => {
+    const first = renderHost(stateAt(93))
+    expect(screen.getByRole('dialog').textContent).toContain('SOLO LECTURA')
+    expect(screen.getByText('Tu app está en solo lectura')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Tus datos siguen aquí y puedes verlos todos. Para registrar entrenos y cambios nuevos, inicia sesión.',
+      ),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' }).getAttribute('href')).toBe(
+      '/cuenta/iniciar-sesion?reason=readOnly',
+    )
+    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    first.unmount()
+
+    renderHost(stateAt(93))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('abrir el día 91 y después el 92 muestra la ventana de solo lectura una sola vez', () => {
+    const first = renderHost(stateAt(91))
+    expect(screen.getByRole('dialog').textContent).toContain('SOLO LECTURA')
+    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    first.unmount()
+
+    renderHost(stateAt(92))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

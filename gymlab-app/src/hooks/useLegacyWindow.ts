@@ -1,9 +1,10 @@
 // F148.7: estado de la ventana legacy para el provider (única lectura de cohorte y
 // único punto que sincroniza la guardia de solo lectura con la fase calculada).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { STORAGE_KEYS } from '@/contracts/storage'
-import { setUserDataReadOnly } from '@/data/readOnlyGuard'
+import { setUserDataReadOnly, type ReadOnlyContext } from '@/data/readOnlyGuard'
 import { NO_LEGACY_WINDOW, readLegacyWindowState } from '@/data/readOnlyLegacyWindow'
+import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { toLocalDateStr } from '@/domain/dates'
 import type { LegacyWindowState } from '@/domain/legacyWindow'
 import { legacyGraceState } from '@/domain/legacyWindowGrace'
@@ -44,6 +45,9 @@ export const useLegacyWindowProvider = ({
 }: LegacyWindowProviderInput = {}): LegacyWindowValue | null => {
   const [windowState, setWindowState] = useState<LegacyWindowState | null>(state ?? null)
   const [seen, setSeen] = useState<LegacyPopupId[]>(() => readSeen())
+  // S5: la guardia decide con el inicio del entreno activo (persistido en el store)
+  // si ese entreno empezó antes del solo lectura y puede terminar.
+  const activeWorkoutStartedAt = useActiveWorkoutStore((s) => s.startedAt)
 
   useEffect(() => {
     if (state) {
@@ -79,10 +83,17 @@ export const useLegacyWindowProvider = ({
 
   // La guardia debe estar sincronizada antes de que corran los efectos de los hijos;
   // el efecto además la re-aplica tras el cleanup de StrictMode y la apaga al desmontar.
-  if (loaded) setUserDataReadOnly(isReadOnly)
+  // El contexto va por ref para que el cleanup solo corra al cambiar la fase (no al
+  // empezar/terminar un entreno, que conserva el permiso de S5 ya aplicado).
+  const readOnlyContext = useRef<ReadOnlyContext>({ readOnlyFrom: null, activeWorkoutStartedAt: null })
+  readOnlyContext.current = {
+    readOnlyFrom: windowState?.readOnlyFrom ?? null,
+    activeWorkoutStartedAt,
+  }
+  if (loaded) setUserDataReadOnly(isReadOnly, readOnlyContext.current)
   useEffect(() => {
     if (!loaded) return
-    setUserDataReadOnly(isReadOnly)
+    setUserDataReadOnly(isReadOnly, readOnlyContext.current)
     return () => setUserDataReadOnly(false)
   }, [loaded, isReadOnly])
 

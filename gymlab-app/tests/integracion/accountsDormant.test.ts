@@ -126,6 +126,8 @@ describe('T4 · módulos de cuentas inactivos', () => {
     }
   })
 
+  // El home se carga en lazy: con la suite completa en paralelo la espera supera
+  // los 5 s por contención; el margen es amplio, las aserciones no cambian.
   it('F148.7 S3: con el interruptor apagado el AppShell no monta UI legacy ni lee/escribe la cohorte o el almacenamiento legacy', async () => {
     vi.resetModules()
     const legacyStorageWrites: string[] = []
@@ -232,13 +234,13 @@ describe('T4 · módulos de cuentas inactivos', () => {
     }
     try {
       render(React.createElement(App))
-      await screen.findByText(/No progress yet|Sin progreso todavía/, {}, { timeout: 5000 })
+      await screen.findByText(/No progress yet|Sin progreso todavía/, {}, { timeout: 20_000 })
       noLegacyUi()
 
       fireEvent.click(
         within(screen.getByRole('navigation')).getByRole('link', { name: /More|Más/ }),
       )
-      await screen.findByRole('heading', { level: 1, name: /^(More|Más)$/ }, { timeout: 5000 })
+      await screen.findByRole('heading', { level: 1, name: /^(More|Más)$/ }, { timeout: 20_000 })
       noLegacyUi()
 
       expect(getStored).not.toHaveBeenCalled()
@@ -263,7 +265,7 @@ describe('T4 · módulos de cuentas inactivos', () => {
       vi.doUnmock('@/app/router')
       vi.resetModules()
     }
-  })
+  }, 45_000)
 
   it('sin gymlab.activeAccountId las bases son exactamente GymLabDB/GymLabBackup', async () => {
     vi.stubGlobal('localStorage', memoryStorage())

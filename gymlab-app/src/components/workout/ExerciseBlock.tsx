@@ -137,7 +137,7 @@ export const ExerciseBlock = memo(({
   // Handlers estables identificando cada serie por ids: el memo de SetRow depende de que
   // estas props no cambien de referencia entre renders (tarea 91.2).
   const handleCardioFinish = useCallback((data: { durationSeconds: number; distanceMeters: number }) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     const current = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     const targetSet = current?.sets[0]
     if (targetSet) {
@@ -151,12 +151,12 @@ export const ExerciseBlock = memo(({
   }, [exerciseId, updateSet, onCompleteExercise])
 
   const handleAddSet = useCallback(() => {
-    if (guardUserDataWrite()) addSet(exerciseId)
+    if (guardUserDataWrite('workout')) addSet(exerciseId)
   }, [addSet, exerciseId])
 
   const handleRemoveExercise = useCallback(
     () => {
-      if (!guardUserDataWrite()) return
+      if (!guardUserDataWrite('workout')) return
       onRemoveRequest ? onRemoveRequest(exerciseId) : removeExercise(exerciseId)
     },
     [onRemoveRequest, removeExercise, exerciseId]
@@ -164,13 +164,13 @@ export const ExerciseBlock = memo(({
 
   const handleUpdate = useCallback(
     (setId: string, changes: Partial<Pick<ActiveSet, 'weightKg' | 'reps' | 'completed' | 'rpe' | 'rir' | 'durationSeconds' | 'distanceMeters'>>) =>
-      guardUserDataWrite() ? updateSet(exerciseId, setId, changes) : undefined,
+      guardUserDataWrite('workout') ? updateSet(exerciseId, setId, changes) : undefined,
     [updateSet, exerciseId]
   )
 
   const handleRemove = useCallback(
     (setId: string) => {
-      if (!guardUserDataWrite()) return
+      if (!guardUserDataWrite('workout')) return
       onSetRemoveRequest ? onSetRemoveRequest(exerciseId, setId) : removeSet(exerciseId, setId)
     },
     [onSetRemoveRequest, removeSet, exerciseId]
@@ -178,7 +178,7 @@ export const ExerciseBlock = memo(({
 
   const handleComplete = useCallback(
     (setId: string, completed: boolean) => {
-      if (guardUserDataWrite()) onSetCompleted?.(exerciseId, setId, completed)
+      if (guardUserDataWrite('workout')) onSetCompleted?.(exerciseId, setId, completed)
     },
     [onSetCompleted, exerciseId]
   )

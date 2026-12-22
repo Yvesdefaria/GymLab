@@ -1,6 +1,7 @@
-// F148.7 (Q3/Q11): ventanas emergentes aprobadas de la ventana legacy. La cadencia es
-// pura: días 1, 60, 80, 87 y 90 mientras está abierta, y el día 91 una sola vez al
-// entrar en solo lectura. El registro de vistas es local y se guarda like-lista.
+// F148.7 (Q3/Q11/L4): ventanas emergentes aprobadas de la ventana legacy. La cadencia es
+// pura: días 1, 60, 80, 87 y 90 mientras está abierta, y la de solo lectura una sola vez
+// en el primer uso desde el día 91 (cualquier día ≥ 91). El registro de vistas es local y
+// se guarda like-lista.
 import type { LegacyWindowState } from './legacyWindow'
 
 export const LEGACY_POPUP_DAYS = [1, 60, 80, 87, 90] as const
@@ -31,7 +32,9 @@ const POPUP_IDS: readonly LegacyPopupId[] = [
 ]
 
 export const legacyPopupForWindow = (state: LegacyWindowState): LegacyPopupId | null => {
-  if (state.phase === 'readOnly') return state.day === 91 ? 'readOnlyDay91' : null
+  // S4: día ≥ 91 — la explicación sale en la primera apertura desde el día 91; la
+  // persistencia de vistas evita repetirla aunque el primer uso sea el día 93.
+  if (state.phase === 'readOnly') return state.day !== null && state.day >= 91 ? 'readOnlyDay91' : null
   if (state.phase !== 'open' || state.day === null) return null
   return BY_DAY[state.day] ?? null
 }

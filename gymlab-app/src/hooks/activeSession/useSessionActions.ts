@@ -44,7 +44,7 @@ export const useSessionActions = ({
   // sin recrearse en cada render y sin re-renderizarlos por cambios ajenos (tarea 91.2).
   const handleSetCompleted = useCallback((exerciseId: number, setId: string, completed: boolean) => {
     if (!completed) return
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     playBoxingBellSound()
     if (settings.restVibrate) haptics(60, { enabled: settings.restVibrate })
     const { exercises, restSeconds, startRest } = useActiveWorkoutStore.getState()
@@ -65,7 +65,7 @@ export const useSessionActions = ({
   // Añade un ejercicio libre a la sesión (con precarga de último peso según ajustes).
   // Registra el undo previo: el «+» del selector deja deshacer el alta (exercise-picker R3).
   const handleAddExercise = async (exerciseId: number, exerciseName: string) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     pushUndo(exerciseName, { messageKey: 'layout.undo.added' })
     await startFreeExercise(exerciseId, exerciseName)
     setShowPicker(false)
@@ -74,7 +74,7 @@ export const useSessionActions = ({
   // Elimina un ejercicio de la sesión, guardando la acción para poder deshacerla (UndoToast).
   // Lee el estado fresco del store para no capturar `exercises` (mantiene el callback estable).
   const handleRemoveExercise = useCallback((exerciseId: number) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     if (!ex) return
     pushUndo(ex.exerciseName)
@@ -83,7 +83,7 @@ export const useSessionActions = ({
 
   // Elimina una serie concreta y deja registrada la acción en el histórico de deshacer.
   const handleRemoveSet = useCallback((exerciseId: number, setId: string) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     const set = ex?.sets.find((s) => s.id === setId)
     pushUndo(
@@ -105,13 +105,13 @@ export const useSessionActions = ({
   // leen el estado fresco del store, así el memo de los bloques no se vence al teclear
   // (tareas 91.2/F98.2). Sustituyen al overlay retirado.
   const handleApplyWeight = useCallback((exerciseId: number, targetKg: number) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     pushUndo(ex ? `${ex.exerciseName} (${targetKg} kg)` : t('workout.pesoShort'))
     useActiveWorkoutStore.getState().applyWeightToRemaining(exerciseId, targetKg)
   }, [pushUndo, t])
   const handleAddWarmup = useCallback((exerciseId: number, warmupWeightKg: number) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     pushUndo(ex ? `${ex.exerciseName} (warmup)` : 'Warmup')
     useActiveWorkoutStore.getState().addWarmupSet(exerciseId, warmupWeightKg)
@@ -119,7 +119,7 @@ export const useSessionActions = ({
   // F122: la propuesta del día escribe la escalada completa (pesos en orden) sobre las
   // pendientes de trabajo; un solo undo la revierte entera.
   const handleApplyEscalada = useCallback((exerciseId: number, weightsKg: number[]) => {
-    if (!guardUserDataWrite()) return
+    if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
     pushUndo(ex ? `${ex.exerciseName} (escalada)` : 'Escalada')
     useActiveWorkoutStore.getState().applyEscalada(exerciseId, weightsKg)
@@ -140,7 +140,7 @@ export const useSessionActions = ({
     handleLeave,
     confirmLeaveConfirm: () => {
       setConfirmLeave(false)
-      if (!guardUserDataWrite()) return
+      if (!guardUserDataWrite('workout')) return
       // F136.7: la hoja promete descartar el progreso; sin este reset la sesión
       // seguía viva y la home ofrecía «Continuar entreno» con 0 series.
       useActiveWorkoutStore.getState().reset()

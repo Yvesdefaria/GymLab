@@ -21,7 +21,8 @@ export const saveWorkoutNote = async (
   value: string,
 ): Promise<void> => {
   if (workoutId === null) return
-  if (!guardUserDataWrite()) return
+  // S5: en solo lectura solo se permite la nota del workout que salió del entreno exento.
+  if (!guardUserDataWrite('workoutNote', workoutId)) return
   await update(workoutId, { notes: value.trim() })
 }
 

@@ -21,7 +21,7 @@ export const SessionHeaderNote = () => {
       <textarea
         value={sessionNote}
         onChange={(e) => {
-          if (guardUserDataWrite()) setSessionNote(e.target.value)
+          if (guardUserDataWrite('workout')) setSessionNote(e.target.value)
         }}
         placeholder={t('session.notaPlaceholder')}
         aria-label={t('session.notaAria')}
