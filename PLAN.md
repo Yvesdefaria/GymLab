@@ -477,6 +477,7 @@ Estado: «siempre encendido» funciona en el Realme del usuario con la app de pr
   - **Aceptación**: cada cuenta ve solo lo suyo y lo adoptado conserva todas sus relaciones.
 
 - [ ] **148.7 — Ventana legacy y solo lectura** · *requiere `brainstorming` + mockups del aviso*
+  - **UI hecha detrás del interruptor apagado (2026-12-22, rama `feat/f148-7-ventana-legacy`, `3943b765` guardia de solo lectura + `29752051` UI y login borrador; `odd/tasks/fase-148-7-ventana-legacy-ui.md`)**: `ACCOUNTS_UI_ENABLED = false` en `src/contracts/featureFlags.ts`; con el interruptor apagado la app es idéntica (verify independiente + e2e 63/108 = base P1). Falta para encenderlo: 148.4 (login real), fecha de corte, persistencia de la gracia y las preguntas abiertas del Log L2 de esa tarea.
   - **Regla (C15)**: la cohorte legacy usa la app sin cuenta hasta 3 meses después del corte, con recordatorios; al día 91, solo lectura con un mensaje que explique el motivo y la salida (iniciar sesión o exportar).
   - **Subtareas**: cálculo puro de la ventana en `domain/` a partir de `cohortDecidedAt` y la fecha de corte; recordatorios espaciados; modo solo lectura que bloquee escrituras sin ocultar datos; export siempre disponible.
   - **Restricciones**: nunca durante un entrenamiento (S7); el texto explica que Android no respalda los datos de la app (C12).
