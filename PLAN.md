@@ -160,7 +160,7 @@ Nada de esto rompe la app hoy: son deudas medidas al cerrar las olas (2026-12-21
 - **Cuentas (F148)**: 5 módulos sin cablear (`accountSession`, `legacyWindowClock`, `sessionClock`, `legacyWindow`, `sessionValidity`) aceptados en el guardrail como «esperan F148»; cablear o borrar cuando se decida F148.
 
 **P5 — Pendientes fuera del código (dueño).**
-- **T10 del cierre de `feat/logros-repetibles`**: prueba de batería de 24 h en el Realme (empezó 2026-12-18 12:39:55 con 38 %); reconectar el teléfono, medir y desinstalar solo `com.gymlab.app.f135test` y `com.gymlab.app.f135test.test` (`com.gymlab.app` no se toca).
+- ~~**T10 del cierre de `feat/logros-repetibles`**~~ — **hecho 2026-12-22**: el servicio del widget en vivo aguantó 3 d 11 h sin caerse, con ≈1 s de CPU por hora y ≈0,4 mAh en 6 h de batería; apps de prueba desinstaladas y `com.gymlab.app` intacta (`odd/tasks/cierre-rama-pre-push.md` L13).
 - Sentry, copia del keystore, Cloudflare (MFA y Bot Fight Mode), PostHog, declaración de servicio en primer plano en Play Console, proyecto Supabase para 148.4.
 
 ## Fase 159 — Analítica de producto (PostHog) — EN CURSO (2026-12-11)
