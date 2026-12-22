@@ -6,7 +6,7 @@ Verifica que (paso 4 del Task 8 — smoke manual automatizado):
 - `/ejercicios` muestra la fila de grupos musculares y, al tocar «Pierna»,
   aparece la 2.ª fila con las zonas Cuádriceps/Femoral/Gemelo/Abductor/Aductor.
 - Al filtrar por «Cuádriceps» el catalogo se restringe a un subconjunto exacto
-  (13 de 873) e incluye las sentadillas, extensión, prensa y zancadas.
+  (75 de 873) e incluye las sentadillas, extensión, prensa y zancadas.
 - Cambiar de grupo (p. ej. a «Pecho») limpia la zona seleccionada (sin fila de
   zonas residual inválida).
 - En la ficha de «Sentadilla con barra» aparecen los badges de zona
@@ -34,7 +34,9 @@ QUADRICEPS_CURATED = {
 }
 
 # Nº de resultados esperado al filtrar Pierna → Cuádriceps (curated + inferidos).
-QUADRICEPS_EXPECTED = 13
+# 13 originales → 75 tras ampliar la inferencia de cuádriceps a plurales/squats/lunges/
+# step-ups y similares (594f09b7 F137.1 y 5307c1c6 F138.3, cambio intencional).
+QUADRICEPS_EXPECTED = 75
 
 # Ficha en la que se verifican los badges de zona.
 ZONES_PAGE_EXERCISE = ("sentadilla-con-barra", ["Cuádriceps", "Femoral", "Glúteo mayor"])
@@ -46,16 +48,18 @@ def parse_count(body: str):
 
 
 def collect_exercise_links(page, target: int):
-    # La lista está virtualizada: hace falta hacer scroll para cargar todos los resultados.
+    # La lista está virtualizada (ventana): hace falta hacer scroll hasta el final para
+    # cargar todos los resultados. Con 75 filas la rueda en 60 pasos no llegaba al final
+    # y se cortaban las últimas letras; `scrollBy` directo sí avanza el virtualizador.
     seen = set()
-    for _ in range(60):
+    for _ in range(120):
         for h in page.locator("a[href^='/ejercicios/']").all():
             href = h.get_attribute("href")
             if href:
                 seen.add(href.removeprefix("/ejercicios/"))
         if len(seen) >= target:
             break
-        page.mouse.wheel(0, 2000)
+        page.evaluate("window.scrollBy(0, 1500)")
         page.wait_for_timeout(200)
     return seen
 

@@ -20,7 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
-from test_f158_claims import BASE, MODAL, OPEN_DB_JS, wait_app
+# Reorganización de tests (32ab7cf3): test_f158_claims.py pasó a logros/test_achievement_claims.py.
+# Se importa por su nombre de módulo: el directorio del script ya está en sys.path.
+from test_achievement_claims import BASE, MODAL, OPEN_DB_JS, wait_app
 
 # Sesiones cada 3 días en 2025: muy anteriores a la activación, así que solo
 # cuentan para las acumulativas (los ciclos de período/bloque no se pagan).

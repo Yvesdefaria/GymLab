@@ -1,5 +1,5 @@
 # Propósito: failure path local de tabs lazy en /estadisticas con reintento que recupera
-# Cubre: F120/W6 · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_lazy_tab_recovery.py
+# Cubre: F120/W6 · Ejecutar: npm run build && python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_lazy_tab_recovery.py --mode preview
 """F120/W6 (advisory F103/T8-R3): failure path local de los tabs lazy de /estadisticas.
 
 Un chunk que no resuelve (p. ej. primera visita offline) no debe depender del
@@ -13,7 +13,10 @@ IMPORTANTE — modo de ejecución: en producción, el primer fallo del chunk dis
 aparece recién con el segundo fallo. Por eso corre contra el bundle de producción:
 
     npm run build
-    python tests/e2e/scripts/with_server.py tests/e2e/test_f120w6_lazy_tab.py --port 5187 --mode preview
+    python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_lazy_tab_recovery.py --mode preview
+
+El test se niega a correr contra `vite dev` (ahí el chunk no se pide igual): en
+dev el HTML sirve `/src/main.tsx` sin empaquetar y el fallo no se reproduce.
 
 Escenarios:
 1) Con el chunk del tab abortado, el error local aparece DENTRO del panel
@@ -27,6 +30,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
+
+from scripts.seed_ready import wait_seed_ready
 
 PORT = os.environ.get("E2E_PORT", "4173")
 BASE = f"http://localhost:{PORT}"
@@ -49,6 +54,19 @@ META_JS = """async () => {
   db.close();
   return true;
 }"""
+
+
+def assert_production_build(page):
+    """Falla temprano si se está sirviendo `vite dev` en vez del build de producción."""
+    is_dev = page.evaluate(
+        """() => !!document.querySelector(
+            'script[src*="/src/main.tsx"], script[src*="/@vite/client"]'
+        )"""
+    )
+    assert not is_dev, (
+        "este test necesita el bundle de producción: correr `npm run build` y "
+        "`python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_lazy_tab_recovery.py --mode preview`"
+    )
 
 
 def main():
@@ -79,6 +97,8 @@ def main():
 
         try:
             page.goto(BASE, wait_until="networkidle")
+            assert_production_build(page)
+            wait_seed_ready(page)
             assert page.evaluate(META_JS) is True, "no se pudo marcar el onboarding"
 
             # Corta el chunk del tab Entreno mientras esté activo el aborto.

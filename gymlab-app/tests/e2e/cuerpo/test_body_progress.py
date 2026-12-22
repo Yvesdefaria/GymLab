@@ -114,10 +114,12 @@ def main():
             # --- Cuerpo ---
             page.goto(f"{BASE}/cuerpo", wait_until="networkidle")
             page.wait_for_timeout(1400)
-            assert page.locator('[data-muscle="pecho"]').count() > 0, "falta el mapa muscular"
+            # Mapa anatómico de 18 músculos (3ddb26b2): `data-muscle` usa el slug en inglés
+            # (antes era el grupo en español, p. ej. «pecho» → «chest»).
+            assert page.locator('[data-muscle="chest"]').count() > 0, "falta el mapa muscular"
             legend = page.inner_text("body").lower()
             assert "recovered" in legend or "recuperado" in legend, "falta la leyenda"
-            page.locator('[data-muscle="pecho"]').first.click()
+            page.locator('[data-muscle="chest"]').first.click()
             page.wait_for_timeout(500)
             assert page.locator('a[href^="/ejercicios/"]').count() > 0, "no hay ejercicios del músculo"
             assert page.locator('a[href="/peso-corporal"]').count() > 0, "falta el vínculo a peso"

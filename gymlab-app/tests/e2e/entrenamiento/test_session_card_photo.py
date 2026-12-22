@@ -9,6 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -33,6 +35,9 @@ SEED_JS = """async () => {
     tx.objectStore('workoutSets').put({ id: 95002, workoutId: 9501, exerciseId: 99001, setNumber: 2, weightKg: 100, reps: 5, completed: true, createdAt: '2026-08-24T09:08:00.000Z' });
     tx.objectStore('prs').put({ exerciseId: 99001, weightKg: 100, reps: 5, date: '2026-08-24T10:15:00.000Z', estimated1RM: 112.5 });
     tx.objectStore('meta').put({ key: 'onboardingDone', value: 'true' });
+    // Idioma español explícito: el default del producto es inglés (17362c61) y el
+    // test verifica los textos «Cambiar foto» / «Quitar foto» / «Descargar».
+    tx.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ language: 'es', showSectionTips: false }) });
     const ids = ['primer-paso', 'inaugural', 'primera-marca'];
     tx.objectStore('meta').put({ key: 'unlockedAchievements', value: JSON.stringify(ids) });
     tx.objectStore('meta').put({ key: 'achievementCounts', value: JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1]))) });
@@ -42,6 +47,27 @@ SEED_JS = """async () => {
   });
   return true;
 }"""
+
+
+def dismiss_achievement_modals(page):
+    """Cierra la cola del modal de logros si aparece.
+
+    F158: los claims nuevos se celebran desde `achievementClaims`; los metas legacy
+    (`unlockedAchievements`/`achievementCounts`) que siembra el test ya no silencian
+    el modal, que si no intercepta los clics del card.
+    """
+    absent = 0
+    for _ in range(30):
+        dialog = page.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]')
+        if dialog.count() == 0:
+            absent += 1
+            if absent >= 3:
+                break
+            page.wait_for_timeout(250)
+            continue
+        absent = 0
+        dialog.first.get_by_role("button").last.click(timeout=3000)
+        page.wait_for_timeout(350)
 
 
 def main():
@@ -54,9 +80,15 @@ def main():
         try:
             page.goto(BASE, wait_until="networkidle")
             page.wait_for_timeout(800)
+            wait_seed_ready(page)
             assert page.evaluate(SEED_JS) is True, "seed fallo"
             page.goto(f"{BASE}/entrenamiento/9501", wait_until="networkidle")
             page.wait_for_timeout(1200)
+            dismiss_achievement_modals(page)
+
+            # F132.2 (5855a8f9): el export vive plegado tras el botón «Compartir como imagen».
+            page.get_by_role("button", name="Compartir como imagen").click()
+            page.wait_for_timeout(500)
 
             card = page.locator("[data-photo-template]").first
             assert card.count() > 0, "no se renderizó el export de sesión"

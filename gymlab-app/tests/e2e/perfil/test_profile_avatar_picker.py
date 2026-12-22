@@ -9,18 +9,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.app_boot import boot_app
 
 
 def assert_profile(page, view_name, shot):
+    # Español explícito (el test valida labels ES del perfil/avatar) + onboarding hecho.
+    boot_app(page, "es")
     page.goto(f"{base_url()}/perfil", wait_until="networkidle")
     page.wait_for_timeout(500)
-
-    close_btn = page.get_by_role("button", name="Ya entreno aquí")
-    if close_btn.count():
-        close_btn.first.click()
-        page.wait_for_timeout(300)
-        page.goto(f"{base_url()}/perfil", wait_until="networkidle")
-        page.wait_for_timeout(300)
 
     # 1. Avatar con fallback: botón para cambiar avatar, sin imagen inicialmente.
     avatar_btn = page.get_by_role("button", name="Cambiar avatar")
@@ -56,8 +52,9 @@ def assert_profile(page, view_name, shot):
     page.wait_for_timeout(500)
     expect(page.locator("button[aria-label='Cambiar avatar'] img")).to_be_visible()
 
-    # 5. El avatar no rompe la card de usuario en tablet (la card sigue visible).
-    card = page.locator("div.panel.rounded-2xl").first
+    # 5. El avatar no rompe la fila de usuario en tablet (sin tarjeta tras el
+    # rediseño del perfil: la fila avatar+nombre sigue visible).
+    card = page.get_by_role("button", name="Cambiar avatar").locator("xpath=..")
     expect(card).to_be_visible()
 
     # 6. Editar el alias inline: por defecto «Atleta», se cambia y persiste.

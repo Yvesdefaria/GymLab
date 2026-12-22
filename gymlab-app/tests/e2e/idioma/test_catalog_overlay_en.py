@@ -3,7 +3,7 @@
 """Test Fase 45 (B3): el overlay EN del catálogo se aplica en render en las páginas
 de catálogo/detalle (ejercicios, rutinas, guías, papers), sin alterar el idioma ES.
 
-Verifica en es (defecto) y en (cambiado desde Ajustes) que: (1) los nombres de
+Verifica en es (explícito) y en (cambiado desde Ajustes) que: (1) los nombres de
 ejercicio y los labels de muscleGroup/equipment/category/objective/level se
 muestran en el idioma correcto, (2) no aparece ninguna clave i18n cruda.
 """
@@ -17,17 +17,11 @@ import sys
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
-
-
-def skip_onboarding(page, label):
-    page.goto(base_url(), wait_until="networkidle")
-    page.get_by_role("button", name=label).first.click()
-    page.wait_for_url(f"{base_url()}/")
-    page.wait_for_timeout(500)
+from scripts.app_boot import boot_app
 
 
 def switch_to_en(page):
-    skip_onboarding(page, "Ya entreno aquí")
+    boot_app(page, "es")
     page.goto(f"{base_url()}/ajustes", wait_until="networkidle")
     page.get_by_label("Idioma").select_option("en")
     page.wait_for_timeout(300)
@@ -36,11 +30,12 @@ def switch_to_en(page):
 
 def assert_no_raw_keys(page):
     assert not re.search(r"^[a-z]+\.[a-zA-Z0-9_]+$", page.inner_text("body").strip(), re.M), "clave i18n cruda"
-    assert "t('" not in page.content(), "clave t() cruda"
+    # Solo el árbol renderizado: el CSS de @font-face de dev incluye format('woff2') (falso positivo).
+    assert "t('" not in page.locator("#root").inner_html(), "clave t() cruda"
 
 
 def assert_es(page, view_name, shot):
-    skip_onboarding(page, "Ya entreno aquí")
+    boot_app(page, "es")
     assert page.evaluate("document.documentElement.lang") == "es"
 
     # Catálogo de ejercicios: nombre y labels en español.

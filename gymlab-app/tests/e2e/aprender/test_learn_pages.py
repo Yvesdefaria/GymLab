@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.seed_ready import wait_seed_ready
 
 # Onboarding hecho + idioma español: el default del producto es inglés.
 SEED_JS = """async () => {
@@ -43,6 +44,8 @@ SEED_JS = """async () => {
 
 
 def seed(page):
+    # La base se abre con el esquema ya creado (si no, `meta` no existe: carrera de IndexedDB).
+    wait_seed_ready(page)
     result = page.evaluate(SEED_JS)
     assert result is True, f"seed fallo: {result}"
     page.reload(wait_until="domcontentloaded")
@@ -166,7 +169,8 @@ def assert_calculadoras(page):
     page.fill('input[placeholder="70"]', "80")
     page.fill('input[placeholder="30"]', "30")
     page.wait_for_timeout(400)
-    assert "2,9" in page.inner_text("body"), "agua no calcula 2,9 L"
+    # 7b25a178 (H16): recarga de agua a 0.6 L/h → 80 kg × 30 ml + (30/60) × 0.6 = 2,7 L.
+    assert "2,7" in page.inner_text("body"), "agua no calcula 2,7 L"
     assert page.locator(".panel-light").count() == 0, "quedan panel-light en agua"
 
     page.goto(f"{base_url()}/calculadoras/conversor", wait_until="domcontentloaded")

@@ -17,6 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -87,16 +89,11 @@ def read_store(page):
 
 
 def boot(page):
-    """Carga la app, siembra el catálogo/ajustes y salta el onboarding si aparece."""
-    page.goto(BASE, wait_until="networkidle")
-    page.wait_for_timeout(700)
+    """Deja español explícito, seed terminado y siembra catálogo/ajustes propios."""
+    boot_app(page, "es")
     assert page.evaluate(SEED_DB_JS) is True, "seed fallo"
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(900)
-    skip_ob = page.locator("button", has_text="Ya entreno aquí")
-    if skip_ob.count() > 0:
-        skip_ob.first.click(timeout=5000)
-        page.wait_for_timeout(700)
+    # Recarga con el ejercicio sembrado; el helper preserva showRpe/showRir y fija es.
+    boot_app(page, "es")
 
 
 def wait_for_no_overlay(page, timeout_ms=6000):

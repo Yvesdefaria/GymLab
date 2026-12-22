@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -28,8 +30,23 @@ SEED_PROGRAM_JS = f"""async () => {{
   }});
   const db = await openDb();
   await new Promise((res, rej) => {{
-    const tx = db.transaction(['activeProgram', 'meta'], 'readwrite');
+    const tx = db.transaction(['activeProgram', 'workouts', 'meta'], 'readwrite');
     tx.objectStore('meta').put({{ key: 'onboardingDone', value: true }});
+    // Idioma es fijo: el default pasó a inglés (17362c61) y el switch se busca por su
+    // aria-label en español («Activar semana de deload»).
+    tx.objectStore('meta').put({{ key: 'settings', value: JSON.stringify({{ language: 'es', showSectionTips: false }}) }});
+    // 523610e3: ProfileDeloadRow exige al menos un entreno (la línea de score lo mira)
+    // además del programa activo; sin entreno la fila no se dibuja.
+    tx.objectStore('workouts').put({{
+      id: 9401,
+      startedAt: '{TODAY_STR}T10:00:00.000Z',
+      finishedAt: '{TODAY_STR}T11:00:00.000Z',
+      routineId: 1,
+      routineDayId: null,
+      localDate: '{TODAY_STR}',
+      notes: '',
+      totalVolume: 1200,
+    }});
     tx.objectStore('activeProgram').clear();
     tx.objectStore('activeProgram').put({{
       id: 1,
@@ -54,12 +71,33 @@ CLEAR_PROGRAM_JS = """async () => {
   await new Promise((res, rej) => {
     const tx = db.transaction(['activeProgram', 'meta'], 'readwrite');
     tx.objectStore('meta').put({ key: 'onboardingDone', value: true });
+    tx.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ language: 'es', showSectionTips: false }) });
     tx.objectStore('activeProgram').clear();
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
   });
   return true;
 }"""
+
+
+def dismiss_achievement_modals(page):
+    """Cierra la cola del modal de logros si aparece.
+
+    F158: el entreno sembrado desbloquea `primer-paso` como claim nuevo y se celebra;
+    el modal tapa el switch y el diálogo de logros no es parte de este test.
+    """
+    absent = 0
+    for _ in range(30):
+        dialog = page.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]')
+        if dialog.count() == 0:
+            absent += 1
+            if absent >= 3:
+                break
+            page.wait_for_timeout(250)
+            continue
+        absent = 0
+        dialog.first.get_by_role("button").last.click(timeout=3000)
+        page.wait_for_timeout(350)
 
 
 def deload_switch(page):
@@ -79,6 +117,7 @@ def main():
         try:
             # --- Caso 1: sin programa activo -> DeloadCard invisible. ---
             page.goto(BASE, wait_until="networkidle")
+            wait_seed_ready(page)
             page.evaluate(CLEAR_PROGRAM_JS)
             page.goto(f"{BASE}/perfil", wait_until="networkidle")
             page.wait_for_timeout(1000)
@@ -93,6 +132,7 @@ def main():
             page.evaluate(SEED_PROGRAM_JS)
             page.goto(f"{BASE}/perfil", wait_until="networkidle")
             page.wait_for_timeout(1000)
+            dismiss_achievement_modals(page)
             sw = deload_switch(page)
             if sw.count() == 0:
                 errors.append("BUG: el switch de deload no aparece con programa activo")
@@ -114,6 +154,7 @@ def main():
 
                 page.reload(wait_until="networkidle")
                 page.wait_for_timeout(1000)
+                dismiss_achievement_modals(page)
                 sw2 = deload_switch(page)
                 if sw2.count() == 0:
                     errors.append("BUG: el switch desaparece tras recarga")

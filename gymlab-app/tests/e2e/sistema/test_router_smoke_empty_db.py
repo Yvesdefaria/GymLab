@@ -44,6 +44,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -203,6 +205,8 @@ def main():
         try:
             # Arranque con la DB vacía: la app crea el schema y se marca el onboarding.
             page.goto(BASE, wait_until="load", timeout=60000)
+            # La base recién creada tiene que tener el esquema antes de escribir `meta`.
+            wait_seed_ready(page)
             assert page.evaluate(META_JS) is True, "no se pudo marcar el onboarding"
             print(f"OK: onboarding marcado como hecho (DB recién creada) en {BASE}")
 
@@ -264,14 +268,19 @@ def main():
                         row["notes"].append("no montó la shell (#contenido) en 30s")
                     try:
                         # Texto REAL dentro del <main>: la página lazy terminó de
-                        # renderizar y el gate del seed ya no está (F103/T3).
+                        # renderizar y el gate del seed ya no está (F103/T3). El
+                        # Loader se detecta por su icono y rol, no por el aria-label:
+                        # el label está traducido y el idioma por defecto es inglés
+                        # (el texto «Loading GymLab...» del Loader hacía pasar la espera
+                        # mientras el seed seguía corriendo y el reset siguiente lo
+                        # encontraba a mitad de camino).
                         page.wait_for_function(
                             """() => {
                                 const main = document.querySelector('#contenido');
                                 if (!main) return false;
                                 const text = (main.innerText || '').trim();
                                 return text.length > 0
-                                    && !main.querySelector('[aria-label="Cargando GymLab..."]');
+                                    && !main.querySelector('[role="status"] svg.lucide-dumbbell');
                             }""",
                             timeout=30000,
                         )

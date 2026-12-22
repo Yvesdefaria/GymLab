@@ -12,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import complete_onboarding, reload_app, wait_for_app_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -126,25 +128,20 @@ def install_rutinas_chunk_delay(page):
 
 
 def complete_wizard(page):
-    page.get_by_role("button", name=re.compile("Español|Spanish")).click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    page.get_by_role("button", name="Fuerza").click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    page.get_by_role("button", name="3", exact=True).first.click()
-    page.get_by_role("button", name="Gimnasio").click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    page.get_by_role("button", name="Hombre").click()
-    page.get_by_label("Nombre", exact=True).fill("Ana")
-    page.get_by_label("Fecha de nacimiento").fill("1996-01-15")
-    page.get_by_label("Altura en centímetros").fill("175")
-    page.get_by_label("Peso en kg").fill("80")
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    page.get_by_role("checkbox").check()
-    page.get_by_role("button", name="Empezar D1").click()
+    # Wizard real de 7 pasos en español (deja el tour pendiente como el flujo normal).
+    complete_onboarding(
+        page,
+        lang="es",
+        objective="strength",
+        days=3,
+        equipment="Gimnasio",
+        units="kg",
+        sex="male",
+        name="Ana",
+        birth_date="1996-01-15",
+        height_cm="175",
+        weight="80",
+    )
 
 
 def run_scenario_full_tour(page, errors):
@@ -317,11 +314,12 @@ def run_scenario_full_tour(page, errors):
 
 def run_scenario_skip(page, errors):
     page.goto(BASE, wait_until="load")
-    page.wait_for_timeout(800)
+    # Esperar el seed antes de escribir meta (evita competir con el reseed).
+    wait_for_app_ready(page)
     if page.evaluate(SEED_PENDING_JS) is not True:
         errors.append("skip: no se pudo sembrar el estado pendiente")
         return
-    page.reload(wait_until="load")
+    reload_app(page, lang="es")
     page.wait_for_timeout(1500)
     if page.locator(TOUR).count() == 0:
         errors.append("skip: el tour no arrancó con tourPending sembrado")

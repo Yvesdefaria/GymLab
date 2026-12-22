@@ -2,15 +2,18 @@
 # Cubre: F93 #4/#6 · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/perfil/test_profile_streak.py
 """Fase 93 #4/#6: tab Rachas del perfil expandida (racha por semanas cumplidas).
 
-Verifica que la tab /perfil > Rachas muestra: hero con racha actual/maxima en
-SEMANAS, grid de ultimos 30 dias, barra de progreso a la insignia (4/8/16
-semanas), y que persiste sin errores de consola. Se siembran 3 semanas con
-3 sesiones cada una -> racha actual = 3 semanas.
+Verifica que /perfil muestra (el rediseño del perfil eliminó el tab «Rachas» y
+llevó el hero directo a la página): racha actual/máxima en SEMANAS, tira de
+últimos 30 días con su resumen accesible, y el pie de progreso a la insignia
+(4/8/16 semanas), sin errores de consola. Se siembran 3 semanas con 3 sesiones
+cada una -> racha actual = 3 semanas.
 """
-import sys, os, datetime
+import sys, os, datetime, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
+
+from scripts.app_boot import boot_app, dismiss_achievement_modal
 
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
@@ -62,50 +65,42 @@ def main():
         page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
 
         try:
-            page.goto(BASE, wait_until="networkidle")
-            page.wait_for_timeout(800)
+            # Español explícito (el test valida copy ES: «Rachas», «Racha actual»...).
+            boot_app(page, "es")
             seed_result = page.evaluate(seed_js())
             assert seed_result is True, f"seed fallo: {seed_result}"
-            page.reload(wait_until="networkidle")
-            page.wait_for_timeout(1000)
-
-            skip_ob = page.locator("button", has_text="Ya entreno aquí")
-            if skip_ob.count() > 0:
-                skip_ob.first.click(timeout=5000)
-                page.wait_for_timeout(800)
+            boot_app(page, "es")
+            # Las sesiones sembradas desbloquean logros: cerrar su modal antes de navegar.
+            dismiss_achievement_modal(page, timeout_ms=2500, floor_ms=800)
 
             page.goto(f"{BASE}/perfil", wait_until="networkidle")
             page.wait_for_timeout(1000)
+            dismiss_achievement_modal(page, timeout_ms=1500)
 
-            tab = page.get_by_role("tab", name="Rachas")
-            if tab.count() == 0:
-                errors.append("Tab 'Rachas' no encontrada")
+            body = page.inner_text("body")
+            body_lower = body.lower()
+            # Hero: racha actual (3 semanas) y máxima (3), ahora en la propia página.
+            if not re.search(r"racha actual\s*3\s*semanas", body_lower):
+                errors.append(f"Hero de racha actual no muestra las semanas (body: {body[:300]})")
+            if not re.search(r"racha actual\s*3\s*semanas\s*3\s*máx\.", body_lower):
+                errors.append(f"Hero de racha máxima (3 máx.) no aparece (body: {body[:300]})")
+            # Tira de últimos 30 días: 30 celdas decorativas + resumen accesible «N / 30 días».
+            hero = page.locator("section").filter(has_text=re.compile(r"racha actual", re.I)).first
+            if hero.count() == 0:
+                errors.append("Hero de racha no encontrado en /perfil")
             else:
-                tab.first.click(timeout=5000)
-                page.wait_for_timeout(600)
-
-                body = page.inner_text("body")
-                body_lower = body.lower()
-                # Hero: racha actual (3 semanas) y racha máxima.
-                if "racha actual" not in body_lower or "3 semanas" not in body_lower:
-                    errors.append(f"Hero de racha actual no muestra las semanas (body: {body[:300]})")
-                if "racha máxima" not in body_lower:
-                    errors.append("Hero de racha máxima no aparece")
-                # Grid de últimos 30 días.
-                grid = page.get_by_role("img", name="Últimos 30 días")
-                if grid.count() == 0:
-                    errors.append("Grid de ultimos 30 dias no encontrado")
+                cells = hero.locator("div.grid > span").count()
+                if cells != 30:
+                    errors.append(f"La tira de 30 dias deberia tener 30 celdas, tiene {cells}")
                 else:
-                    cells = grid.first.locator("span").count()
-                    if cells != 30:
-                        errors.append(f"Grid deberia tener 30 celdas, tiene {cells}")
-                    else:
-                        print("OK: grid de 30 dias presente")
-                # Barra de progreso a la insignia (racha 3 -> hito 4 semanas).
-                if "insignia" in body or "A 1 semana" in body or "A 1 semana" in body:
-                    print("OK: barra de progreso a la insignia presente")
-                else:
-                    errors.append("Barra de progreso a la insignia no encontrada")
+                    print("OK: tira de 30 dias presente")
+                if not re.search(r"\d+\s*/\s*30\s*días", hero.inner_text().lower()):
+                    errors.append("Falta el resumen accesible «N / 30 días» del hero")
+            # Pie de progreso a la insignia (racha 3 -> hito 4 semanas).
+            if "insignia" in body_lower and "a 1 semana" in body_lower:
+                print("OK: progreso a la insignia presente")
+            else:
+                errors.append("Progreso a la insignia no encontrado")
 
         except Exception as e:
             errors.append(f"Exception: {e}")

@@ -39,7 +39,15 @@ Los comandos npm corren **dentro de `gymlab-app/`**:
 
 - ⚠️ **Nunca uses `npx tsc --noEmit` como evidencia de typecheck**: `tsconfig.json` tiene `files: []` + `references`, no chequea ningún archivo y da falso verde (caso 2026-09-17: 6 `TS2345` con `--noEmit` OK).
 - Antes de commitear: `npm run build`, `npm test` y `npm run lint` según el alcance; sin regresiones.
-- E2E: biblioteca Python de Playwright, patrón `python tests/e2e/scripts/with_server.py tests/e2e/<funcionalidad>/test_<comportamiento>.py [--port 5220]` (el script ignora `E2E_PORT`; navegadores con `python -m playwright install chromium`). El CLI Node `playwright-cli` **no** es parte del workflow de tests.
+- **Verificación proporcional al riesgo** (no correr todo por defecto; sí todo cuando el caso lo amerita):
+
+  | Nivel | Cuándo | Qué corre |
+  |---|---|---|
+  | Bajo | docs, textos, estilos, un componente sin lógica compartida | tests de la funcionalidad + `npx tsc -b` + `npm run lint` |
+  | Medio | lógica de una funcionalidad, hooks/repos de un área | lo anterior + `npm test` + `npm run build` + e2e de la carpeta tocada + **smoke** |
+  | Alto | datos guardados/migraciones/copias, seguridad, código compartido por varias áreas, router/`vite.config.ts`, nativo, antes de un merge a `main` | todo: `npm test`, build, lint, audit, `npm run bundle:budget`, e2e **completo**, verificador independiente y emulador si toca nativo o rutas (§9) |
+
+- E2E: biblioteca Python de Playwright. Uno: `python tests/e2e/scripts/with_server.py tests/e2e/<funcionalidad>/test_<comportamiento>.py [--port 5220] [--mode preview]`. Varios con un solo servidor caliente: `python tests/e2e/scripts/run_suite.py smoke|all|<carpeta>` (smoke = `tests/e2e/smoke.txt`; los tests con `--mode preview` en la cabecera corren contra el build, hacer `npm run build` antes). Estado inicial común en `tests/e2e/scripts/app_boot.py` (`boot_app(page, lang)`: idioma explícito, onboarding hecho, sembrado listo) y `seed_ready.py`. Navegadores con `python -m playwright install chromium`; el CLI Node `playwright-cli` **no** es parte del workflow de tests.
 - CI (`.github/workflows/ci.yml`): push/PR a `main` con cambios en `gymlab-app/**` → lint, tests, build y un e2e de migración Dexie v15→v18.
 - Tests JVM Android: `gymlab-app/android/app/src/test/...` (Gradle). Si tocas algo nativo o rutas, prueba en emulador (§9).
 - Verificación detallada en [docs/arquitectura.md](docs/arquitectura.md).

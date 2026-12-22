@@ -1,6 +1,9 @@
 # Propósito: charts accesibles con role=img y aria-label en /estadisticas y /perfil
 # Cubre: U2 · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/ui/test_chart_accessibility.py
-"""Test U2: charts accesibles (role="img" + aria-label) en /estadisticas y /perfil.
+"""Test U2: charts accesibles (role="img" + aria-label) en /estadisticas.
+
+El rediseño del perfil eliminó los charts de /perfil (ahora hero de racha y
+secciones hairline); la verificación de charts accesibles vive en /estadisticas.
 
 El contexto de Playwright arranca sin datos; se siembra una DB mínima en
 IndexedDB (workouts, series, peso, medidas, pliegues y altura) para que los
@@ -19,6 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.app_boot import boot_app
+from scripts.app_boot import dismiss_achievement_modal as dismiss_achievements_boot
 
 SEED_JS = """
 async () => {
@@ -103,11 +108,12 @@ def dismiss_achievement_modal(page, timeout_ms=1500):
 
 
 def assert_chart(page, view_name, shot):
-    # El context arranca en base_url: espera al seed del catálogo antes de sembrar datos.
-    page.goto(base_url(), wait_until="networkidle")
+    # Español explícito (labels ES de los charts) y seed terminado antes de sembrar datos.
+    boot_app(page, "es")
     page.evaluate(SEED_JS)
-    page.wait_for_timeout(500)
-    dismiss_achievement_modal(page)
+    # Recarga con los datos sembrados (y el metas/onboarding fijado por el helper).
+    boot_app(page, "es")
+    dismiss_achievements_boot(page, timeout_ms=2500, floor_ms=800)
 
     # /estadisticas — pestaña Entrenamiento: VolumeChart (barra) accesible.
     page.goto(f"{base_url()}/estadisticas", wait_until="networkidle")
@@ -120,11 +126,6 @@ def assert_chart(page, view_name, shot):
     expect(page.get_by_role("img", name="Evolución del peso corporal")).to_be_visible()
     expect(page.get_by_role("img", name="Evolución del índice de masa corporal")).to_be_visible()
 
-    # /perfil — pestaña Resumen: VolumeChart accesible.
-    page.goto(f"{base_url()}/perfil", wait_until="networkidle")
-    dismiss_achievement_modal(page)
-    expect(page.get_by_role("img", name="Volumen de entrenamiento por semana")).to_be_visible()
-
     page.screenshot(path=shot, full_page=False)
 
 
@@ -133,7 +134,7 @@ def main():
     if errors:
         print("FALLO:", *errors, sep="\n  ")
         return 1
-    print("U2 PASSED — charts accesibles (role=img + aria-label) en 375x812 y 768x1024")
+    print("U2 PASSED — charts accesibles (role=img + aria-label) en /estadisticas (375x812 y 768x1024)")
     return 0
 
 

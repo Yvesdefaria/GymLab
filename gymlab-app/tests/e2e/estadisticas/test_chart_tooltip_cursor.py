@@ -8,18 +8,21 @@ El fix lo elimina (cursor={false}) y en su lugar marca la barra activa con un
 borde sutil (clase `.recharts-active-bar`).
 
 El test siembra entrenos y pasos por IndexedDB (mismo patrón que test_f90) y
-recorre los bar charts de las tres rutas afectadas —/estadisticas (4), /perfil
-(1) y /pasos (1)—: click en la primera barra visible de cada uno y verificación
-de que no aparece el cursor y sí la barra activa. Los area/line charts no se
-tocan: su cursor es una línea vertical y no forma parte del bug.
+recorre los bar charts de las rutas afectadas —/estadisticas (4) y /pasos (1)—:
+click en la primera barra visible de cada uno y verificación de que no aparece
+el cursor y sí la barra activa. /perfil ya no pinta VolumeChart: el rediseño del
+perfil (`523610e3`) lo movió a /estadisticas (EntrenamientoStats). Los
+area/line charts no se tocan: su cursor es una línea vertical y no forma parte
+del bug.
 """
 import os
 import sys
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
+
+from scripts.seed_ready import wait_seed_ready
 
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
@@ -96,38 +99,6 @@ SEED_DATA_JS = """async () => {
 }"""
 
 
-def wait_for_seed_version(page, timeout_ms=120_000):
-    """Espera a que el reseed de la app persista `seedVersion`.
-
-    `wait_for_function` con una función `async` devuelve una Promise (siempre
-    truthy), así que no sirve como señal; se evalúa en un bucle síncrono.
-    """
-    script = """async () => {
-        try {
-            const db = await new Promise((res, rej) => {
-                const r = indexedDB.open('GymLabDB');
-                r.onsuccess = () => res(r.result);
-                r.onerror = () => rej(r.error);
-            });
-            if (!db.objectStoreNames.contains('meta')) return null;
-            const row = await new Promise((res, rej) => {
-                const r = db.transaction('meta', 'readonly').objectStore('meta').get('seedVersion');
-                r.onsuccess = () => res(r.result);
-                r.onerror = () => rej(r.error);
-            });
-            return row?.value ?? null;
-        } catch {
-            return null;
-        }
-    }"""
-    deadline = time.time() + timeout_ms / 1000
-    while time.time() < deadline:
-        if page.evaluate(script) == '23':
-            return
-        page.wait_for_timeout(150)
-    raise AssertionError("seedVersion no persistió")
-
-
 def boot(page):
     """Arranca la app, siembra la DB y recarga con los datos listos.
 
@@ -154,10 +125,11 @@ def boot(page):
         timeout=120000,
     )
     # El seed de la app corre en background y hace `exercises.clear()`: si
-    # sembramos antes de que persista `seedVersion`, el catálogo custom (901-903)
-    # se borra y los charts sets-dependientes quedan vacíos. Esperar la versión
-    # actual es la señal determinista de que el reseed terminó.
-    wait_for_seed_version(page)
+    # sembramos antes de que el seed termine, el catálogo custom (901-903) se
+    # borra y los charts sets-dependientes quedan vacíos. `wait_seed_ready`
+    # espera `meta.seedVersion == SEED_VERSION` (leído de la fuente: el '23'
+    # hardcodeado quedó viejo cuando SEED_VERSION pasó a '34').
+    wait_seed_ready(page)
     assert page.evaluate(SEED_DATA_JS) is True, "seed fallo"
     page.reload(wait_until="domcontentloaded", timeout=120000)
     page.wait_for_selector("#root > *", timeout=120000)
@@ -284,13 +256,10 @@ def main():
             page.wait_for_timeout(800)
             check_bar_charts(page, "/estadisticas", errors, expected_min=4)
 
-            # /perfil (tab Resumen por defecto): VolumeChart.
-            page.goto(f"{BASE}/perfil", wait_until="domcontentloaded", timeout=120000)
-            page.wait_for_selector(".recharts-bar-rectangle", timeout=30000)
-            page.wait_for_timeout(600)
-            check_bar_charts(page, "/perfil", errors, expected_min=1)
+            # /perfil ya no tiene VolumeChart: `523610e3` (rediseño del perfil con héroe
+            # de racha y secciones hairline) lo dejó solo en /estadisticas.
 
-            # /pasos: StepWeekChart.
+            # /pasos: StepWeekChart (y StepYearChart según los días con pasos).
             page.goto(f"{BASE}/pasos", wait_until="domcontentloaded", timeout=120000)
             page.wait_for_selector(".recharts-bar-rectangle", timeout=30000)
             page.wait_for_timeout(600)

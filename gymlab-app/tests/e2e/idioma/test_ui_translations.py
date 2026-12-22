@@ -3,9 +3,10 @@
 """Test Fase 45 (B2): la UI renderiza con claves t() en es y en, sin claves
 crudas visibles ni textos en el idioma equivocado.
 
-Verifica que tras saltar el onboarding: (1) el home y la tabbar muestran el
-texto en es por defecto, (2) al cambiar a en cambian al inglés al instante,
-(3) no aparece ninguna clave i18n cruda (patron `algo.algo` no traducido).
+Verifica con idioma explícito por caso (el default del producto es inglés):
+(1) en es el home y la tabbar muestran el texto en español, (2) al cambiar a en
+en Ajustes cambian al inglés al instante, (3) no aparece ninguna clave i18n
+cruda (patron `algo.algo` no traducido).
 """
 
 import sys, os
@@ -17,16 +18,13 @@ import sys
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.app_boot import boot_app
 
 
 def assert_es(page, view_name, shot):
-    page.goto(base_url(), wait_until="networkidle")
+    # Idioma explícito: es. Deja onboarding/tour/tips resueltos y el seed listo.
+    boot_app(page, "es")
     assert page.evaluate("document.documentElement.lang") == "es"
-
-    # Salta el onboarding y queda en el home (Entrenar).
-    page.get_by_role("button", name="Ya entreno aquí").first.click()
-    page.wait_for_url(f"{base_url()}/")
-    page.wait_for_timeout(500)
 
     # Tabbar en español.
     expect(page.get_by_role("link", name="Entrenar", exact=True)).to_be_visible()
@@ -35,16 +33,15 @@ def assert_es(page, view_name, shot):
 
     # Ninguna clave cruda visible (patron `ns.clave` en pantalla).
     assert not re.search(r"^[a-z]+\.[a-zA-Z0-9_]+$", page.inner_text("body").strip(), re.M), "clave i18n cruda en es"
-    assert "t('" not in page.content(), "clave t() cruda en es"
+    # Solo el árbol renderizado: el CSS de @font-face de dev incluye format('woff2') (falso positivo).
+    assert "t('" not in page.locator("#root").inner_html(), "clave t() cruda en es"
 
     page.screenshot(path=shot, full_page=False)
 
 
 def assert_en(page, view_name, shot):
-    page.goto(base_url(), wait_until="networkidle")
-    page.get_by_role("button", name="Ya entreno aquí").first.click()
-    page.wait_for_url(f"{base_url()}/")
-    page.wait_for_timeout(500)
+    # Parte de es (estado conocido) y cambia a en desde Ajustes.
+    boot_app(page, "es")
     page.goto(f"{base_url()}/ajustes", wait_until="networkidle")
 
     page.get_by_label("Idioma").select_option("en")
@@ -59,7 +56,7 @@ def assert_en(page, view_name, shot):
 
     # Ninguna clave cruda en en, y el texto de Ajustes ya es inglés.
     assert not re.search(r"^[a-z]+\.[a-zA-Z0-9_]+$", page.inner_text("body").strip(), re.M), "clave i18n cruda en en"
-    assert "t('" not in page.content(), "clave t() cruda en en"
+    assert "t('" not in page.locator("#root").inner_html(), "clave t() cruda en en"
 
     page.screenshot(path=shot, full_page=False)
 

@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -239,6 +241,8 @@ def main():
         try:
             # ---------- Escenario A: G5 — la escalada escribe objetivos absolutos ----------
             page.goto(BASE, wait_until="load")
+            # Espera el seed de la app antes de tocar IndexedDB (si no, `meta` no existe).
+            wait_seed_ready(page)
             assert page.evaluate(seed_history(EVIDENCE_SESSIONS)) is True, "seed de evidencia falló"
             block = open_session(page, session_storage([
                 set_row("s1", 80, completed=True), set_row("s2", 0), set_row("s3", 0),

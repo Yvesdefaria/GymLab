@@ -23,19 +23,21 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
 # Catálogo unificado F109: 16 de entreno + 8 de pasos + 12 familias nuevas.
 CATALOG_SIZE = 36
 
-# Desbloqueos que produce SEED_HISTORY_JS con la derivación real de stats:
-# paso, inaugural, marca, delta de PR, primeros-pasos, diez-mil-dia,
-# racha-7-dias, cincuenta-mil-semana, pasos-50km, las 2 de familia (nutrición
-# y peso) y primer-reto (el PR sembrado completa `pr-1` desde que la fechas ISO
-# de PR se normalizan — 109.prsInPeriod). Fijar el número hace exacta la
-# aserción (un 0/36 o un conteo inflado ya no pasan).
-SEED_UNLOCKED = 12
+# Desbloqueos que produce SEED_HISTORY_JS con los claims (F158): los logros
+# `:once`/de primera vez se reclaman (primer-paso, inaugural, primer-reto,
+# primera-marca, primeros-pasos, nutricion-primera, cuerpo-primer-peso); las
+# medidas acumulativas/de política toman el historial sembrado como base al
+# activar (achievementCumulativeBase), así que no se reclaman retroactivamente.
+# Fijar el número hace exacta la aserción (un 0/36 o un conteo inflado no pasan).
+SEED_UNLOCKED = 7
 
 # useAchievements evalúa con 600 ms de debounce: el primer ítem de la cola no
 # puede existir antes de este piso.
@@ -142,17 +144,14 @@ SEED_RETOS_JS = """async () => {
 
 
 def boot(page, seed_js):
-    """Carga la app, siembra IndexedDB y salta el onboarding si aparece."""
-    page.goto(BASE, wait_until="networkidle")
-    page.wait_for_timeout(800)
+    """Deja español explícito y seed terminado, siembra IndexedDB y recarga.
+
+    Los labels de medallas y el botón «¡Genial!» del modal se validan en español.
+    """
+    boot_app(page, "es")
     seed = page.evaluate(seed_js)
     assert seed is True, f"seed fallo: {seed}"
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(1000)
-    skip_ob = page.locator("button", has_text="Ya entreno aquí")
-    if skip_ob.count() > 0:
-        skip_ob.first.click(timeout=5000)
-        page.wait_for_timeout(800)
+    boot_app(page, "es")
 
 
 def dismiss_achievement_modal(page, timeout_ms=4000, max_items=50):
@@ -248,22 +247,25 @@ def check_logros(page, errors):
     if page.get_by_text("Logros de pasos", exact=True).count() > 0:
         errors.append("logros: aparece el bloque aparte «Logros de pasos»")
 
+    # diez-mil-dia es acumulativa: el historial de pasos es base al activar (F158),
+    # así que queda bloqueada y su barra mide el ciclo actual (0/10000).
     diez = page.locator('[data-achievement="diez-mil-dia"]').first
     if diez.count() == 0:
         errors.append("logros: no se renderiza la medalla diez-mil-dia")
     else:
         label = diez.get_attribute("aria-label") or ""
-        if "chapa desbloqueada" not in label:
-            errors.append(f"logros: diez-mil-dia no figura desbloqueada: {label}")
+        if "chapa bloqueada" not in label:
+            errors.append(f"logros: diez-mil-dia no figura bloqueada: {label}")
     bar = page.locator('[data-progress="diez-mil-dia"]').first
     if bar.count() == 0:
         errors.append("logros: diez-mil-dia sin barra de progreso")
-    elif (bar.get_attribute("aria-valuenow"), bar.get_attribute("aria-valuemax")) != ("10000", "10000"):
+    elif (bar.get_attribute("aria-valuenow"), bar.get_attribute("aria-valuemax")) != ("0", "10000"):
         errors.append(
-            "logros: barra diez-mil-dia != 10000/10000: "
+            "logros: barra diez-mil-dia != 0/10000: "
             f"{bar.get_attribute('aria-valuenow')}/{bar.get_attribute('aria-valuemax')}"
         )
 
+    # nutricion-semana también es de política: base capturada, ciclo actual 0/7.
     nutri = page.locator('[data-achievement="nutricion-semana"]').first
     if nutri.count() == 0:
         errors.append("logros: no se renderiza la medalla nueva nutricion-semana")
@@ -279,9 +281,9 @@ def check_logros(page, errors):
             errors.append(
                 f"logros: barra nutricion-semana max != 7: {nbar.get_attribute('aria-valuemax')}"
             )
-        if nbar.get_attribute("aria-valuenow") != "3":
+        if nbar.get_attribute("aria-valuenow") != "0":
             errors.append(
-                f"logros: barra nutricion-semana now != 3 (3 días sembrados): "
+                f"logros: barra nutricion-semana now != 0 (días previos al activar): "
                 f"{nbar.get_attribute('aria-valuenow')}"
             )
 
@@ -301,13 +303,15 @@ def check_pasos(page, errors):
     if section.count() != 1:
         errors.append(f"pasos: sección de logros no única ({section.count()})")
     section.wait_for()
-    medal = section.locator('[data-achievement="diez-mil-dia"]').first
+    # El medallón de pasos desbloqueado por los claims `:once` es primeros-pasos
+    # (diez-mil-dia acumulativa queda como base y no se reclama, F158).
+    medal = section.locator('[data-achievement="primeros-pasos"]').first
     if medal.count() == 0:
-        errors.append("pasos: falta el medallón de diez-mil-dia")
+        errors.append("pasos: falta el medallón de primeros-pasos")
     else:
         label = medal.get_attribute("aria-label") or ""
         if "chapa desbloqueada" not in label:
-            errors.append(f"pasos: medallón diez-mil-dia sin estado desbloqueado: {label}")
+            errors.append(f"pasos: medallón primeros-pasos sin estado desbloqueado: {label}")
 
     section.scroll_into_view_if_needed()
     page.wait_for_timeout(500)

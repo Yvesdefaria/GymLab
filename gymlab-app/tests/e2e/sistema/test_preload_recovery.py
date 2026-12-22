@@ -1,5 +1,5 @@
 # Propósito: recuperación cuando un chunk lazy no carga tras un index.html viejo del SW
-# Cubre: F103/PWA · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_preload_recovery.py
+# Cubre: F103/PWA · Ejecutar: npm run build && python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_preload_recovery.py --mode preview
 """Regresión: si un chunk lazy no carga, la app se RECUPERA en vez de quedar en negro.
 
 Contexto: el service worker (PWA) puede quedar sirviendo un index.html VIEJO que apunta a
@@ -15,7 +15,10 @@ import no pasa por el helper de preload, así que `vite:preloadError` NO se emit
 correrlo contra el bundle de producción:
 
     npm run build
-    python tests/e2e/scripts/with_server.py tests/e2e/test_preload_recovery.py --mode preview
+    python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_preload_recovery.py --mode preview
+
+El test se niega a correr contra `vite dev` (ahí `vite:preloadError` no se emite y
+el HTML sirve `/src/main.tsx` sin empaquetar).
 
 Escenarios:
 1) Al fallar un chunk lazy, la app RECARGA y vuelve a renderizar (no queda en negro).
@@ -28,6 +31,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
+
+from scripts.seed_ready import wait_seed_ready
 
 PORT = os.environ.get("E2E_PORT", "4173")
 BASE = f"http://localhost:{PORT}"
@@ -49,6 +54,19 @@ META_JS = """async () => {
   db.close();
   return true;
 }"""
+
+
+def assert_production_build(page):
+    """Falla temprano si se está sirviendo `vite dev` en vez del build de producción."""
+    is_dev = page.evaluate(
+        """() => !!document.querySelector(
+            'script[src*="/src/main.tsx"], script[src*="/@vite/client"]'
+        )"""
+    )
+    assert not is_dev, (
+        "este test necesita el bundle de producción: correr `npm run build` y "
+        "`python tests/e2e/scripts/with_server.py tests/e2e/sistema/test_preload_recovery.py --mode preview`"
+    )
 
 
 def main():
@@ -86,6 +104,8 @@ def main():
 
         try:
             page.goto(BASE, wait_until="networkidle")
+            assert_production_build(page)
+            wait_seed_ready(page)
             assert page.evaluate(META_JS) is True, "no se pudo marcar el onboarding"
             page.goto(f"{BASE}/mas", wait_until="networkidle")
             page.wait_for_timeout(1000)

@@ -20,6 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -81,6 +83,8 @@ def main():
 
         try:
             page.goto(BASE, wait_until="load")
+            # La base tiene que existir con su esquema antes de escribir `meta` (carrera IDB).
+            wait_seed_ready(page)
             page.evaluate(META_JS)
             page.evaluate(f"localStorage.removeItem('{EQUIPMENT_KEY}')")
 

@@ -1,0 +1,12 @@
+# Smoke e2e: arranque, rutas, sesión, datos e idioma. Rutas relativas a tests/e2e/.
+# Correr: python tests/e2e/scripts/run_suite.py smoke   (desde gymlab-app/)
+sistema/test_router_smoke_empty_db.py      # todas las rutas montan con base vacía
+onboarding/test_onboarding_data.py         # primer arranque y onboarding
+entrenamiento/test_exercise_picker_flow.py # empezar sesión y añadir ejercicio
+entrenamiento/test_session_notes.py        # sesión activa: notas y guardado
+copias/test_csv_import_strong.py           # importar datos
+copias/test_factory_reset.py               # reset de fábrica
+idioma/test_ui_translations.py             # ES/EN
+logros/test_achievement_modal.py           # logros (claims)
+ui/test_tab_nav.py                         # navegación por pestañas
+cuerpo/test_body_progress.py               # cuerpo / peso

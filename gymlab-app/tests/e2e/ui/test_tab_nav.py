@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.app_boot import boot_app, dismiss_achievement_modal
 
 
 # Siembra un workout con sets para que Estadisticas y Perfil tengan datos.
@@ -58,13 +59,15 @@ async () => {
 def assert_tabs(page, view_name, shot_prefix):
     """Verifica las 3 paginas con TabNav."""
 
-    # --- Sembrar datos (onboarding + workout) ---
+    # --- Sembrar datos (onboarding + workout) con el seed ya terminado ---
+    # Español explícito (labels ES de tabs/perfil) y tips/tour descartados.
+    boot_app(page, "es")
     seed_result = page.evaluate(SEED_JS)
     assert seed_result is True, f"seed fallo: {seed_result}"
-
-    # Recargar para que useOnboardingStatus lea el meta sembrado.
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(500)
+    # Recargar para que las live queries lean el meta/datos sembrados.
+    boot_app(page, "es")
+    # El entreno sembrado desbloquea logros: cerrar su cola antes de interactuar.
+    dismiss_achievement_modal(page, timeout_ms=2500, floor_ms=800)
 
     # ==============================
     # ESTADISTICAS - 2 tabs
@@ -98,37 +101,12 @@ def assert_tabs(page, view_name, shot_prefix):
     page.screenshot(path=f"{shot_prefix}-estadisticas.png", full_page=False)
 
     # ==============================
-    # PERFIL - 3 tabs (Resumen, Historial, Rachas)
+    # PERFIL: el rediseño (hero de racha + secciones hairline) eliminó el TabNav;
+    # el componente se sigue validando en Estadísticas y Rutinas.
     # ==============================
     page.goto(f"{base_url()}/perfil", wait_until="networkidle")
     page.wait_for_timeout(600)
-
-    tablist = page.get_by_role("tablist", name="Secciones del perfil")
-    expect(tablist).to_be_visible()
-    tabs = tablist.get_by_role("tab")
-    assert tabs.count() == 3, f"esperaba 3 tabs, hay {tabs.count()} ({view_name})"
-
-    tab_resumen = tabs.nth(0)
-    tab_historial = tabs.nth(1)
-    tab_rachas = tabs.nth(2)
-    expect(tab_resumen).to_have_attribute("aria-selected", "true")
-
-    for i in range(3):
-        box = tabs.nth(i).bounding_box()
-        assert box is not None, f"tab {i} sin bounding box ({view_name})"
-        assert box["height"] >= 44, f"tab {i} <44px: {box['height']} ({view_name})"
-
-    tab_historial.click()
-    page.wait_for_timeout(500)
-    expect(tab_historial).to_have_attribute("aria-selected", "true")
-
-    tab_rachas.click()
-    page.wait_for_timeout(500)
-    expect(tab_rachas).to_have_attribute("aria-selected", "true")
-
-    rachas_panel = page.get_by_role("tabpanel").first
-    expect(rachas_panel).to_contain_text("Racha actual", timeout=5000)
-    expect(rachas_panel).to_contain_text("Racha máxima", timeout=5000)
+    assert page.get_by_role("tablist").count() == 0, f"perfil ya no usa TabNav ({view_name})"
 
     page.screenshot(path=f"{shot_prefix}-perfil.png", full_page=False)
 
@@ -161,10 +139,11 @@ def assert_tabs(page, view_name, shot_prefix):
     # RUTINAS CON MUCHOS DIAS - scroll horizontal del tablist
     # (regresion F43: los tabs de dias eran inalcanzables en pantallas
     # estrechas porque el arrastre solo arrancaba en huecos no interactivos).
-    # Solo en viewport <=375px: ahi PPL-6D desborda el tablist.
+    # Solo en viewport <=375px: una rutina de 6 días con labels largos
+    # (Definición 6 días) desborda el tablist; PPL-6D ya no (labels cortos).
     # ==============================
     if page.viewport_size and page.viewport_size["width"] <= 375:
-        page.goto(f"{base_url()}/rutinas/ppl-6d-pierna-doble", wait_until="networkidle")
+        page.goto(f"{base_url()}/rutinas/definicion-6-dias", wait_until="networkidle")
         page.wait_for_timeout(600)
 
         tablist_metrics = page.evaluate(
@@ -176,21 +155,26 @@ def assert_tabs(page, view_name, shot_prefix):
         )
         assert tablist_metrics is not None, f"tablist de dias no encontrado ({view_name})"
         assert tablist_metrics["maxScroll"] > 0, (
-            f"esperaba overflow horizontal en PPL-6D, maxScroll={tablist_metrics['maxScroll']} ({view_name})"
+            f"esperaba overflow horizontal en Definición 6 días, maxScroll={tablist_metrics['maxScroll']} ({view_name})"
         )
 
         day_tabs = page.get_by_role("tablist", name="Días de la rutina").get_by_role("tab")
         assert day_tabs.count() == 6, f"esperaba 6 day tabs, hay {day_tabs.count()} ({view_name})"
 
-        # Arrastre desde el CENTRO del ultimo tab (es un boton): debe desplazar el tablist.
+        # Arrastre desde la zona visible del tablist (sobre un tab botón): debe
+        # desplazar el tablist. El último tab arranca fuera del viewport, así que el
+        # gesto empieza dentro del área visible y se repite hasta el final del scroll.
         last = day_tabs.nth(5)
-        bbox = last.bounding_box()
-        assert bbox is not None, f"ultimo tab sin bounding box ({view_name})"
-        page.mouse.move(bbox["x"] + bbox["width"] / 2, bbox["y"] + bbox["height"] / 2)
-        page.mouse.down()
-        page.mouse.move(bbox["x"] - 60, bbox["y"] + bbox["height"] / 2, steps=8)
-        page.mouse.up()
-        page.wait_for_timeout(300)
+        tl_box = page.get_by_role("tablist", name="Días de la rutina").bounding_box()
+        assert tl_box is not None, f"tablist sin bounding box ({view_name})"
+        start_x = tl_box["x"] + tl_box["width"] - 30
+        start_y = tl_box["y"] + tl_box["height"] / 2
+        for _ in range(3):
+            page.mouse.move(start_x, start_y)
+            page.mouse.down()
+            page.mouse.move(start_x - 100, start_y, steps=8)
+            page.mouse.up()
+            page.wait_for_timeout(250)
 
         moved = page.evaluate(
             """() => {
@@ -202,7 +186,6 @@ def assert_tabs(page, view_name, shot_prefix):
 
         # El ultimo tab debe quedar dentro del area visible (ya no recortado).
         last_box = last.bounding_box()
-        tl_box = page.get_by_role("tablist", name="Días de la rutina").bounding_box()
         assert last_box and tl_box, f"bounding boxes faltantes ({view_name})"
         assert last_box["x"] + last_box["width"] <= tl_box["x"] + tl_box["width"] + 1, (
             f"ultimo tab sigue recortado tras el arrastre ({view_name})"

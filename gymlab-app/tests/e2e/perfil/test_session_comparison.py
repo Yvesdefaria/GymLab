@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -58,6 +60,9 @@ SEED_JS = """async () => {
     tx.objectStore('prs').put({ exerciseId: 30, weightKg: 80, reps: 5, date: '2026-09-15T11:00:00.000Z', estimated1RM: 90 });
 
     tx.objectStore('meta').put({ key: 'onboardingDone', value: 'true' });
+    // Idioma es fijo: el default pasó a inglés (17362c61) y las barras musculares
+    // muestran «Anterior»/«Posterior».
+    tx.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ language: 'es', showSectionTips: false }) });
     const ids = ['primer-paso', 'inaugural', 'racha-4', 'racha-8', 'primera-marca', 'volumen-semanal', 'sesiones-50', 'consistencia-4s', 'primera-cardio', 'ejercicios-100', 'racha-16', 'pr-10kg', 'guias-completas', 'sesiones-500', 'primer-ano'];
     tx.objectStore('meta').put({ key: 'unlockedAchievements', value: JSON.stringify(ids) });
     tx.objectStore('meta').put({ key: 'achievementCounts', value: JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1]))) });
@@ -81,6 +86,7 @@ EMPTY_SEED_JS = """async () => {
     tx.objectStore('workouts').put({ id: 2, startedAt: '2026-09-08T10:00:00.000Z', finishedAt: '2026-09-08T11:00:00.000Z', routineId: 5, routineDayId: null, localDate: '2026-09-08', notes: '', totalVolume: 0 });
     tx.objectStore('routines').put({ id: 5, slug: 'fuerza-a', title: 'Fuerza A', objective: 'strength', level: 'beginner', description: '' });
     tx.objectStore('meta').put({ key: 'onboardingDone', value: 'true' });
+    tx.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ language: 'es', showSectionTips: false }) });
     const ids = ['primer-paso', 'inaugural', 'racha-4', 'racha-8', 'primera-marca', 'volumen-semanal', 'sesiones-50', 'consistencia-4s', 'primera-cardio', 'ejercicios-100', 'racha-16', 'pr-10kg', 'guias-completas', 'sesiones-500', 'primer-ano'];
     tx.objectStore('meta').put({ key: 'unlockedAchievements', value: JSON.stringify(ids) });
     tx.objectStore('meta').put({ key: 'achievementCounts', value: JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1]))) });
@@ -96,6 +102,7 @@ def boot(page, seed_js):
     """Carga la app, siembra IndexedDB y salta el onboarding si aparece."""
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_timeout(800)
+    wait_seed_ready(page)
     seed = page.evaluate(seed_js)
     assert seed is True, f"seed fallo: {seed}"
     page.reload(wait_until="networkidle")
@@ -112,9 +119,10 @@ def boot(page, seed_js):
 
 
 def open_historial(page):
-    page.goto(f"{BASE}/perfil", wait_until="networkidle")
+    # 523610e3: el perfil dejó de tener tabs (Resumen/Historial) y la comparativa vive
+    # en la subruta /perfil/historial.
+    page.goto(f"{BASE}/perfil/historial", wait_until="networkidle")
     page.wait_for_timeout(1000)
-    page.locator('[data-tab="historial"]').click()
     page.wait_for_selector('[data-testid="session-comparison"]', state="visible", timeout=10000)
     page.wait_for_timeout(500)
 

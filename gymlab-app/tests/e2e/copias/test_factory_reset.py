@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import SEED_VERSION, boot_app, dismiss_achievement_modal
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -116,15 +118,16 @@ def dismiss_overlays(page, timeout_ms=6000):
 
 
 def boot(page):
-    page.goto(BASE, wait_until="networkidle")
-    page.wait_for_timeout(700)
+    # Estado conocido en español (el test valida el copy ES de la zona de peligro).
+    boot_app(page, "es")
     assert page.evaluate(SEED_APP_JS) is True, "seed app fallo"
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(900)
     assert page.evaluate(SEED_USER_JS) is True, "seed de usuario fallo"
+    # Recarga con los datos sembrados; el helper preserva units/showRpe/showRir y fija es.
+    boot_app(page, "es")
     page.goto(f"{BASE}/ajustes", wait_until="networkidle")
     page.wait_for_timeout(1000)
     dismiss_overlays(page)
+    dismiss_achievement_modal(page, timeout_ms=2500, floor_ms=700)
 
 
 def main():
@@ -183,16 +186,17 @@ def main():
             page.wait_for_url(f"{BASE}/", timeout=15000)
             page.wait_for_selector('div[role="dialog"]', state="visible", timeout=30000)
             dialog_text = page.locator('div[role="dialog"]').first.inner_text().lower()
-            if "idioma" not in dialog_text:
+            # Tras el reset el idioma vuelve al default del producto (en): aceptar ambos.
+            if not any(label in dialog_text for label in ("language", "idioma")):
                 errors.append("R4: el overlay visible no parece el onboarding")
 
             state = None
             for _ in range(60):
                 state = page.evaluate(READ_FRESH_STATE_JS)
-                if state["seedVersion"] == "23":
+                if state["seedVersion"] == SEED_VERSION:
                     break
                 page.wait_for_timeout(500)
-            if state is None or state["seedVersion"] != "23":
+            if state is None or state["seedVersion"] != SEED_VERSION:
                 errors.append(f"R4: el catálogo no se re-sembró ({state})")
             elif state["workouts"] != 0 or state["unlocked"] is not None or state["onboardingDone"] is not None:
                 errors.append(f"R4: quedó estado de usuario tras el reset ({state})")

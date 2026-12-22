@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.seed_ready import wait_seed_ready
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -40,7 +42,9 @@ SEED_JS = """async () => {
   await new Promise((res, rej) => {
     const tx = db.transaction(['exercises', 'meta'], 'readwrite');
     tx.objectStore('exercises').put({ id: 999, slug: 'sentadilla-f98-memo', name: 'Sentadilla F98 Memo', muscleGroup: 'pierna', equipment: ['barra'], instructions: '', category: 'strength' });
-    tx.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ showRpe: true, showRir: true }) });
+    // Idioma es explícito: el default pasó a inglés (17362c61) y el test busca el input
+    // por su aria-label en español («Peso en kg»).
+    tx.objectStore('meta').put({ key: 'settings', value: JSON.stringify({ showRpe: true, showRir: true, language: 'es' }) });
     tx.objectStore('meta').put({ key: 'onboardingDone', value: 'true' });
     tx.objectStore('meta').put({ key: 'unlockedAchievements', value: '["primera-marca"]' });
     tx.oncomplete = () => res();
@@ -99,6 +103,7 @@ def main():
         try:
             page.goto(BASE, wait_until="networkidle")
             page.wait_for_timeout(700)
+            wait_seed_ready(page)
             assert page.evaluate(SEED_JS) is True, "seed fallo"
             # CPU 4x antes de la hydratación de la sesión, como en el método F91.6.
             cdp = context.new_cdp_session(page)

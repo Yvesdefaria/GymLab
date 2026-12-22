@@ -15,6 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -32,8 +34,9 @@ def check_articulo(page, section_ids, label, errors):
     if details.count() == 0:
         errors.append(f"{label}: falta el TOC desplegable (details)")
     else:
+        # innerText aplica text-transform: uppercase del estilo eyebrow.
         summary = details.first.locator("summary").inner_text()
-        if "Índice" not in summary:
+        if "índice" not in summary.lower():
             errors.append(f"{label}: el summary del TOC no es «Índice...»")
 
     toc_links = page.locator("details ol a")
@@ -77,8 +80,8 @@ def main():
 
         try:
             # --- Onboarding: cross-links legales navegan a sus rutas ---
-            page.goto(BASE, wait_until="networkidle")
-            page.wait_for_timeout(1500)
+            # Idioma español explícito y onboarding abierto (el wizard se prueba acá).
+            boot_app(page, "es", onboarding=False)
 
             priv = page.locator('a[href="/privacidad"]')
             if priv.count() > 0:

@@ -18,6 +18,8 @@ from urllib.parse import unquote
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -43,13 +45,8 @@ def main():
         page.on("request", lambda r: mailtos.append(r.url) if r.url.startswith("mailto:") else None)
 
         try:
-            page.goto(BASE, wait_until="networkidle")
-            page.wait_for_timeout(1500)
-
-            skip_ob = page.locator("button", has_text="Ya entreno aquí")
-            if skip_ob.count() > 0:
-                skip_ob.first.click(timeout=5000)
-                page.wait_for_timeout(800)
+            # Idioma español explícito (el test valida el copy ES), onboarding y seed listos.
+            boot_app(page, "es")
 
             # --- Ajustes: sección de reporte visible ---
             page.goto(f"{BASE}/ajustes", wait_until="networkidle")

@@ -7,11 +7,19 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.seed_locale import seed_spanish
+from scripts.seed_ready import wait_seed_ready
 
 
 def assert_detail(page, view_name, shot):
     page.goto(base_url(), wait_until="networkidle")
     page.wait_for_timeout(500)
+
+    # La base tiene que existir con su esquema antes de escribir meta (carrera IDB).
+    wait_seed_ready(page)
+    # Idioma es explícito: el default pasó a inglés (17362c61) y el test verifica los
+    # títulos de sección en español («Posición inicial», «Ideas clave»).
+    seed_spanish(page)
 
     close_btn = page.get_by_role("button", name="Ya entreno aquí")
     if close_btn.count():
@@ -22,12 +30,13 @@ def assert_detail(page, view_name, shot):
     page.goto(f"{base_url()}/guias/tecnica-sentadilla", wait_until="networkidle")
     page.wait_for_timeout(800)
 
-    # Las 4 secciones se apilan dentro del artículo (sin tarjetas `panel`),
-    # con h2 (tipografía diferenciada).
+    # 4 secciones de la guía + el bloque «Ideas clave» (keyPoints) que el rediseño
+    # 5957a581 agregó dentro del artículo como una sección más con h2.
     sections = page.locator("article section h2")
-    assert sections.count() == 4, f"esperaba 4 secciones, hay {sections.count()}"
+    assert sections.count() == 5, f"esperaba 5 secciones (4 + Ideas clave), hay {sections.count()}"
     titles = [s.inner_text() for s in sections.all()]
     assert "Posición inicial" in titles and "Errores comunes" in titles
+    assert "Ideas clave" in titles, f"falta el bloque de ideas clave: {titles}"
 
     # Contenido en párrafo + bullets con viñeta.
     assert page.locator("article section p.text-fg").count() >= 4

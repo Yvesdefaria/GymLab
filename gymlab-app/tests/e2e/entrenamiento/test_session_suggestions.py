@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 
@@ -155,9 +157,13 @@ def main():
                 localStorage.setItem('gymLab-activeWorkout', {json.dumps(active_workout_storage())});
               }}
             """)
+            # Estado conocido (español explícito + seed terminado) antes de sembrar datos.
             page.goto(BASE, wait_until="networkidle")
+            boot_app(page, "es")
             seed_result = page.evaluate(SEED_DB_JS)
             assert seed_result is True, f"seed fallo: {seed_result}"
+            # Recarga con los datos sembrados; el helper preserva el español y fija es/tips.
+            boot_app(page, "es")
             page.goto(f"{BASE}/entrenamiento/active", wait_until="networkidle")
             page.wait_for_timeout(1500)
             assert wait_for_no_overlay(page), "un modal persistente bloquea la pantalla tras la carga"
@@ -167,8 +173,9 @@ def main():
             # 1) Chip de calentamiento DENTRO del bloque de Sentadilla.
             sentadilla_block = page.locator('[data-testid="exercise-block"]', has_text="Sentadilla")
             warmup_chip = sentadilla_block.locator("button", has_text="Añadir set de calentamiento")
-            if "Empiezas al 80% de tu máximo" not in body:
-                errors.append("No aparece la sugerencia de calentamiento (Empiezas al 80%...)")
+            # El e1RM se deriva de peso × reps (80×5 = 90): 80 es el 89 % del máximo.
+            if "Empiezas al 89% de tu máximo" not in body:
+                errors.append("No aparece la sugerencia de calentamiento (Empiezas al 89%...)")
             elif warmup_chip.count() == 0:
                 errors.append("El chip de calentamiento no está dentro del bloque de Sentadilla")
             else:

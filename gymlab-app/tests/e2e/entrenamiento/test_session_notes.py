@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 STORAGE_KEY = "gymLab-activeWorkout"
@@ -40,15 +42,10 @@ SEED_ACTIVE_JS = """async () => {
 
 
 def boot(page):
-    page.goto(BASE, wait_until="networkidle")
-    page.wait_for_timeout(800)
+    # Español explícito (el test valida copy/aria-labels ES) + seed terminado.
+    boot_app(page, "es")
     assert page.evaluate(SEED_ACTIVE_JS) is True, "seed fallo"
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(1000)
-    skip_ob = page.locator("button", has_text="Ya entreno aquí")
-    if skip_ob.count() > 0:
-        skip_ob.first.click(timeout=5000)
-        page.wait_for_timeout(800)
+    boot_app(page, "es")
 
 
 def stored_note(page):

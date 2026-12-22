@@ -8,6 +8,7 @@ Casos:
  2. Viewport 320x568: el popover queda dentro del viewport.
  3. Perfil (/perfil) con programa sembrado: tip de deload interpolado (10%) y
     el switch de deload sigue funcionando (el hit-area 44px no lo roba).
+ 5. Tips de RPE/RIR en Ajustes y columnas/inputs RPE/RIR en la sesión activa.
 """
 import os
 import sys
@@ -15,6 +16,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
+
+from scripts.app_boot import boot_app, reload_app
 
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
@@ -122,15 +125,8 @@ SEED_STATS_JS = """async () => {
 
 
 def boot(page):
-    page.goto(BASE, wait_until="networkidle")
-    page.wait_for_timeout(700)
-    assert page.evaluate(SEED_APP_JS) is True, "seed app failed"
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(900)
-    skip = page.locator("button", has_text="Ya entreno aquí")
-    if skip.count() > 0:
-        skip.first.click(timeout=5000)
-        page.wait_for_timeout(600)
+    # Español explícito (los tips y labels se validan en ES) + onboarding/tour/tips hechos.
+    boot_app(page, "es")
 
 
 def open_tip(page, label):
@@ -205,8 +201,7 @@ def run_stats_tips(page, errors):
 def run_deload_tip(page, errors):
     """Caso 3: tip migrado con interpolación + switch intacto."""
     assert page.evaluate(SEED_PROGRAM_JS) is True, "seed program failed"
-    page.reload(wait_until="networkidle")
-    page.wait_for_timeout(900)
+    reload_app(page, lang="es")
     page.goto(f"{BASE}/perfil", wait_until="networkidle")
     page.wait_for_timeout(600)
 
@@ -222,7 +217,7 @@ def run_deload_tip(page, errors):
 
 
 def run_rpe_rir_tips(page, errors):
-    """Caso 5: tips de RPE/RIR en Ajustes y en la cabecera de la sesión activa."""
+    """Caso 5: tips de RPE/RIR en Ajustes y controles RPE/RIR en la sesión activa."""
     # Ajustes: los toggles tienen «?».
     page.goto(f"{BASE}/ajustes", wait_until="networkidle")
     page.wait_for_timeout(700)
@@ -233,7 +228,8 @@ def run_rpe_rir_tips(page, errors):
     assert "reserva" in dialog.inner_text(), dialog.inner_text()
     page.keyboard.press("Escape")
 
-    # Sesión activa: cabecera de columnas con «?» (con RPE/RIR activados por seed).
+    # Sesión activa: con RPE/RIR activados se muestran las columnas y sus inputs
+    # (la cabecera de la sesión ya no monta InfoTips; el «?» vive en Ajustes).
     assert page.evaluate(SEED_SESSION_JS) is True, "seed session failed"
     page.goto(BASE, wait_until="networkidle")
     page.wait_for_timeout(900)
@@ -251,12 +247,8 @@ def run_rpe_rir_tips(page, errors):
         skip_warm.first.click(timeout=5000)
         page.wait_for_timeout(500)
 
-    _, dialog = open_tip(page, "Qué es el RPE")
-    assert "esfuerzo" in dialog.inner_text().lower(), dialog.inner_text()
-    page.keyboard.press("Escape")
-    _, dialog = open_tip(page, "Qué es el RIR")
-    assert "reserva" in dialog.inner_text().lower(), dialog.inner_text()
-    page.keyboard.press("Escape")
+    assert page.locator('input[aria-label="RPE de la serie"]').count() > 0, "faltan inputs RPE en la sesión"
+    assert page.locator('input[aria-label="RIR de la serie"]').count() > 0, "faltan inputs RIR en la sesión"
 
 
 def main():

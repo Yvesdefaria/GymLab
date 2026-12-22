@@ -4,12 +4,14 @@
 «¡Genial!» en thumb-zone, persistencia (se muestra una vez) y accesibilidad
 del diálogo en 375x812 y 768x1024."""
 
-import sys, os, json, re
+import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.seed_locale import seed_spanish
+from scripts.seed_ready import wait_seed_ready
 
 
 SEED_JS = """
@@ -71,6 +73,12 @@ async () => {
 def assert_achievements(page, view_name, shot):
     page.wait_for_timeout(400)
 
+    # La base tiene que existir con su esquema antes de escribir meta (carrera IDB).
+    wait_seed_ready(page)
+    # Idioma es explícito: el default del producto pasó a inglés (17362c61) y el test
+    # verifica textos en español («¡Genial!», «1 de 4», «Primer paso»).
+    seed_spanish(page)
+
     close_btn = page.get_by_role("button", name="Ya entreno aquí")
     if close_btn.count():
         close_btn.first.click()
@@ -88,10 +96,11 @@ def assert_achievements(page, view_name, shot):
     expect(dialog).to_have_attribute("aria-modal", "true")
 
     # Total de la cola: «N de M» en data-queue-progress; con un solo ítem no aparece.
+    # El bloque tiene `text-transform: uppercase` (se pinta «1 DE 4»), de ahí el IGNORECASE.
     progress = dialog.locator("[data-queue-progress]")
     total = 1
     if progress.count() > 0:
-        match = re.search(r"de (\d+)", progress.first.inner_text())
+        match = re.search(r"de (\d+)", progress.first.inner_text(), re.IGNORECASE)
         assert match, f"cola sin total legible: {progress.first.inner_text()!r}"
         total = int(match.group(1))
 
@@ -124,19 +133,27 @@ def assert_achievements(page, view_name, shot):
     assert "Primer paso" in seen, f"falta 'Primer paso' en la cola: {seen}"
     assert "Primera marca" in seen, f"falta 'Primera marca' en la cola: {seen}"
 
-    # 5. Persistencia: IDs guardados en meta → tras recargar NO reaparece.
-    ids = page.evaluate(
+    # 5. Persistencia (F158): los logros viven como claims durables en
+    #    `achievementClaims` (`<logro>:once` para los no repetibles); el meta legacy
+    #    `unlockedAchievements` ya no lo escribe la app.
+    claim_keys = page.evaluate(
         """async () => {
-          const { db } = await import('/src/data/repositories/dexie/db.ts')
-          const row = await db.meta.get('unlockedAchievements')
-          return row ? row.value : null
+          const db = await new Promise((res, rej) => {
+            const r = indexedDB.open('GymLabDB');
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+          });
+          const rows = await new Promise((res, rej) => {
+            const q = db.transaction('achievementClaims', 'readonly').objectStore('achievementClaims').getAll();
+            q.onsuccess = () => res(q.result);
+            q.onerror = () => rej(q.error);
+          });
+          db.close();
+          return rows.map((r) => r.claimKey);
         }"""
     )
-    assert ids is not None, "meta.unlockedAchievements no persistido"
-    if isinstance(ids, str):
-        ids = json.loads(ids)
     for ach in ["primer-paso", "primera-marca"]:
-        assert ach in ids, f"falta id en meta: {ach}"
+        assert f"{ach}:once" in claim_keys, f"falta claim {ach}:once: {claim_keys}"
 
     page.reload(wait_until="networkidle")
     page.wait_for_timeout(800)

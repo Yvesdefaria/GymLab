@@ -45,7 +45,8 @@ def main():
             # Idioma espa?ol + onboarding hecho (el default del producto es ingl?s).
             seed_spanish(page)
 
-            # --- Agua: 70 + 30 vacíos; 80 kg -> 2,9 L ---
+            # --- Agua: 70 + 30 vacíos; 80 kg + 30 min -> 2,7 L ---
+            # 7b25a178 (H16): recarga de agua a 0.6 L/h → 80 × 30 ml + (30/60) × 0.6 = 2,7 L.
             page.goto(f"{BASE}/calculadoras/agua", wait_until="networkidle")
             page.wait_for_timeout(900)
             for ph in ("70", "30"):
@@ -60,10 +61,10 @@ def main():
             page.fill('input[placeholder="30"]', "30")
             page.wait_for_timeout(400)
             body = page.inner_text("body")
-            if "2,9" not in body:
-                errors.append(f"agua: '2,9' L (80kg+30min) no visible")
+            if "2,7" not in body:
+                errors.append(f"agua: '2,7' L (80kg+30min) no visible")
             else:
-                print("OK: agua calcula 2,9 L con 80 kg + 30 min")
+                print("OK: agua calcula 2,7 L con 80 kg + 30 min")
 
             # --- IMC: peso+altura vacíos; 80kg / 175cm calcula sin error ---
             page.goto(f"{BASE}/calculadoras/imc", wait_until="networkidle")

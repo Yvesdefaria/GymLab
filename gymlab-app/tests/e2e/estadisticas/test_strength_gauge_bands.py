@@ -48,6 +48,9 @@ SEED_DATA_JS = """async () => {
   await new Promise((res, rej) => {
     const tx = db.transaction(['meta', 'benchmarkResults'], 'readwrite');
     tx.objectStore('meta').put({ key: 'onboardingDone', value: true });
+    // b9595af9 (H13): el gauge y el percentil exigen sexo explícito; sin `bodySex` no se
+    // pinta el gauge. Los umbrales esperados [80, 120, 160, 205] son la tabla masculina.
+    tx.objectStore('meta').put({ key: 'bodySex', value: JSON.stringify('male') });
     tx.objectStore('meta').put({
       key: 'unlockedAchievements',
       value: JSON.stringify([

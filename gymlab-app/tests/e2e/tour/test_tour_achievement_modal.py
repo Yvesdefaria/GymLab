@@ -8,7 +8,6 @@ Dos `aria-modal` a la vez se roban el foco y el velo del logro tapa la app que
 el tour está señalando. Regla: mientras el tour está abierto el logro espera;
 al cerrar el tour, se celebra.
 """
-import json
 import os
 import re
 import sys
@@ -52,8 +51,9 @@ def complete_wizard_to_summary(page):
     page.wait_for_timeout(400)
 
 
-def read_meta(page):
-    raw = page.evaluate(
+def read_claim_keys(page):
+    """Claves de claim durables (F158): la app ya no escribe el meta `unlockedAchievements`."""
+    return page.evaluate(
         """async () => {
           const db = await new Promise((res, rej) => {
             const r = indexedDB.open('GymLabDB');
@@ -61,21 +61,14 @@ def read_meta(page):
             r.onerror = () => rej(r.error);
           });
           const rows = await new Promise((res, rej) => {
-            const q = db.transaction('meta', 'readonly').objectStore('meta').getAll();
+            const q = db.transaction('achievementClaims', 'readonly').objectStore('achievementClaims').getAll();
             q.onsuccess = () => res(q.result);
             q.onerror = () => rej(q.error);
           });
-          return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+          db.close();
+          return rows.map((r) => r.claimKey);
         }"""
     )
-    out = {}
-    for key in ("unlockedAchievements", "onboardingDone", "tourPending", "tourDone"):
-        if key in raw:
-            try:
-                out[key] = json.loads(raw[key])
-            except (TypeError, ValueError):
-                out[key] = raw[key]
-    return out
 
 
 def main():
@@ -101,10 +94,12 @@ def main():
                 errors.append("el tour dejó de estar visible con el logro desbloqueado")
             if page.locator(ACH).count() != 0:
                 errors.append("el modal de logros se montó durante el tour")
-            meta = read_meta(page)
-            if "cuerpo-primer-peso" not in (meta.get("unlockedAchievements") or []):
+            # F158: el logro se persiste como claim durable (`cuerpo-primer-peso:once`), no
+            # en el meta legacy `unlockedAchievements` (que la app ya no escribe).
+            claim_keys = read_claim_keys(page)
+            if "cuerpo-primer-peso:once" not in claim_keys:
                 errors.append(
-                    f"el logro del escenario no se persistió: {meta.get('unlockedAchievements')!r}"
+                    f"el logro del escenario no se persistió como claim: {claim_keys!r}"
                 )
 
             page.get_by_role("button", name="Saltar tour").click()

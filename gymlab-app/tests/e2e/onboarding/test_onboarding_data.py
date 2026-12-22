@@ -24,6 +24,7 @@ import sys
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import run_views, base_url
+from scripts.app_boot import complete_onboarding as run_onboarding_wizard, dismiss_achievement_modal
 
 READ_DB_JS = """
 async (tables) => {
@@ -61,35 +62,22 @@ def dismiss_overlays(page):
 
 
 def complete_onboarding(page):
-    # Paso 1 — Idioma.
-    page.get_by_role("button", name=re.compile("Español|Spanish")).click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    # Paso 2 — Objetivo.
-    page.get_by_role("button", name="Fuerza").click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    # Paso 3 — Semana (3 dias, gimnasio; duracion/cardio quedan en su default).
-    page.get_by_role("button", name="3", exact=True).first.click()
-    page.get_by_role("button", name="Gimnasio").click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    # Paso 4 — Perfil en libras (A5): 165 lb -> 74.84 kg.
-    page.get_by_role("button", name="Libras (lb)").click()
-    page.get_by_role("button", name="Hombre").click()
-    page.get_by_label("Nombre", exact=True).fill("Ana")
-    page.get_by_label("Fecha de nacimiento").fill("1996-01-15")
-    page.get_by_label("Altura en centímetros").fill("175")
-    page.get_by_label("Peso en lb").fill("165")
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(300)
-    # Paso 5 — Resumen: acepta terminos y arranca con la rutina sugerida.
-    page.get_by_role("checkbox").check()
-    start = page.get_by_role("button", name="Empezar D1")
-    expect(start).to_be_enabled()
-    start.click()
-    page.wait_for_url(f"{base_url()}/")
-    page.wait_for_timeout(600)
+    # Wizard de 7 pasos: español, fuerza, 3 días, gimnasio y perfil en libras
+    # (165 lb -> 74.84 kg). El helper conduce el wizard real sin copiar labels.
+    run_onboarding_wizard(
+        page,
+        lang="es",
+        objective="strength",
+        days=3,
+        equipment="Gimnasio",
+        units="lb",
+        sex="male",
+        name="Ana",
+        birth_date="1996-01-15",
+        height_cm="175",
+        weight="165",
+    )
+    page.wait_for_timeout(400)
 
 
 def skip_onboarding(page):
@@ -136,12 +124,14 @@ def assert_complete(page):
 
     # Planificador precargado con las respuestas del onboarding: nivel -> objetivo -> días.
     page.goto(f"{base_url()}/rutinas/planificador", wait_until="load")
-    expect(page.locator("button.border-accent", has_text="Principiante")).to_be_visible()
+    # El peso del onboarding desbloquea «Autoconocimiento»: cerrar su modal.
+    dismiss_achievement_modal(page, timeout_ms=3000)
+    expect(page.get_by_role("button", name="Principiante", exact=True)).to_have_attribute("aria-current", "true")
     page.get_by_role("button", name="Principiante", exact=True).click()
-    expect(page.locator("button.border-accent", has_text="Fuerza")).to_be_visible()
+    expect(page.get_by_role("button", name="Fuerza", exact=True)).to_have_attribute("aria-current", "true")
     page.get_by_role("button", name="Fuerza", exact=True).click()
-    expect(page.locator("button.border-accent", has_text="3 días")).to_be_visible()
-    expect(page.locator("button.border-cta", has_text="60 min")).to_be_visible()
+    expect(page.get_by_role("button", name="3 días", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("button", name="60 min", exact=True)).to_have_attribute("aria-pressed", "true")
 
 
 def assert_skip(page):

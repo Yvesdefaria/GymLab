@@ -7,6 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
+from scripts.app_boot import boot_app
+
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 SHOT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "shots")
@@ -55,9 +57,8 @@ def main():
 
         try:
             # ── 1. Predefined routine detail: "Editar esta rutina" visible ──
-            page.goto(BASE, wait_until="networkidle")
-            page.evaluate(SEED_JS)
-            dismiss_overlays(page)
+            # Español explícito + seed terminado + onboarding/tour/tips hechos.
+            boot_app(page, "es")
             page.goto(f"{BASE}/rutinas/ppl-volumen", wait_until="networkidle")
             page.wait_for_timeout(800)
             dismiss_overlays(page)
@@ -161,7 +162,8 @@ def main():
 
             # ── 6. Day order persists after save-reload: reopen builder ──
             if clone_slug:
-                edit_btn = page.get_by_text("Editar").first
+                # El detalle ahora usa un botón-icono con aria-label «Editar».
+                edit_btn = page.get_by_role("button", name="Editar", exact=True).first
                 if edit_btn.count() > 0:
                     edit_btn.click()
                     page.wait_for_url("**/editar*", timeout=8000)

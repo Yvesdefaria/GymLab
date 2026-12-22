@@ -39,9 +39,9 @@ SEED_JS = """async () => {
     meta.put({ key: 'unlockedAchievements', value: JSON.stringify(['primer-paso']) });
     meta.put({ key: 'achievementCounts', value: JSON.stringify({ 'primer-paso': 3 }) });
     meta.put({ key: 'achievementSnapshot', value: JSON.stringify(['primer-paso']) });
-    meta.put({ key: 'collectibles', value: JSON.stringify([
-      { achievementId: 'primer-paso', variantId: 'radiant' },
-    ]) });
+    // F158 (0d0760e3): las variantes se derivan de los claims (count 3 → polished +
+    // radiant, la vigente es radiant); el meta legacy `collectibles` ya no hace falta
+    // y sembrar solo `radiant` desordenaba la unión legacy+claims (mostraba Pulida).
     tx.objectStore('exercises').put({
       id: 999, slug: 'sentadilla-e2e', name: 'Sentadilla E2E',
       muscleGroup: 'pierna', equipment: ['barra'], instructions: '', category: 'strength',
@@ -88,7 +88,8 @@ def assert_logros(page):
 
     body = page.inner_text("body")
     assert "1/36" in body, "contador 1/36 no visible"
-    assert "×3" in body, "contador ×3 no visible"
+    # El ×N ya no va en la chapa de la vitrina (F132.4/9bac9175: la medalla no pinta
+    # número); el contador de repeticiones se verifica en el detalle (data-times-earned).
     assert "35 pendientes" in body, "resumen de pendientes ausente o con plural roto"
 
     general = page.locator('[data-progress="general"]').first
@@ -121,6 +122,9 @@ def assert_logros(page):
     expect(dialog).to_contain_text("Completaste tu primera serie")
     expect(dialog).to_contain_text("Condición")
     expect(dialog).to_contain_text("Radiante")
+    # F158/F132.4: el contador ×3 (3 claims legacy de primer-paso) vive en el detalle.
+    expect(dialog.locator('[data-times-earned="3"]')).to_be_visible()
+    expect(dialog).to_contain_text("conseguido 3 veces")
     # La barra del tile sigue siendo la única con data-progress (sin duplicar).
     assert page.locator('[data-progress="primer-paso"]').count() == 1, "barra duplicada en el sheet"
 

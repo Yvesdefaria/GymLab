@@ -31,6 +31,7 @@ import sys
 from playwright.sync_api import expect
 
 from scripts.e2e_utils import base_url
+from scripts.app_boot import complete_onboarding as run_onboarding_wizard, dismiss_achievement_modal
 
 # Umbrales (ms). Generosos pero detectores de regresión.
 THRESHOLDS = {
@@ -119,33 +120,27 @@ def setup_observers(page):
 def complete_onboarding(page):
     """Completa el onboarding para tener la app sembrada (sin wizard)."""
     page.goto(base_url(), wait_until="networkidle")
-    page.get_by_role("button", name=re.compile("Español|Spanish")).click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(250)
-    page.get_by_role("button", name="Fuerza").click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(250)
-    page.get_by_role("button", name="3", exact=True).first.click()
-    page.get_by_role("button", name="Gimnasio").click()
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(250)
-    page.get_by_role("button", name="Kg").first.click()
-    page.get_by_role("button", name="Hombre").click()
-    page.get_by_label("Nombre", exact=True).fill("Ana")
-    page.get_by_label("Fecha de nacimiento").fill("1996-01-15")
-    page.get_by_label("Altura en centímetros").fill("175")
-    page.get_by_label("Peso en kg").fill("80")
-    page.get_by_role("button", name="Continuar").click()
-    page.wait_for_timeout(250)
-    page.get_by_role("checkbox").check()
-    page.get_by_role("button", name="Empezar D1").click()
-    page.wait_for_url(f"{base_url()}/")
+    run_onboarding_wizard(
+        page,
+        lang="es",
+        objective="strength",
+        days=3,
+        equipment="Gimnasio",
+        units="kg",
+        sex="male",
+        name="Ana",
+        birth_date="1996-01-15",
+        height_cm="175",
+        weight="80",
+    )
     page.wait_for_timeout(500)
     expect(page.locator("#contenido")).not_to_contain_text("Entrenar con un plan")
     expect(page.get_by_role("navigation")).to_be_visible()
     # El tour auto-arrancado y el modal de logro taparían la navegación medida:
-    # se descartan acá.
+    # se descartan acá. El logro del peso sembrado se evalúa con debounce (~600 ms),
+    # así que se espera el piso antes de cerrar la cola.
     dismiss_overlays(page)
+    dismiss_achievement_modal(page, timeout_ms=3000, floor_ms=800)
 
 
 def measure_cold_load(page):
@@ -176,31 +171,22 @@ def wait_content_ready(page):
 
 def nav_to(page, route):
     """Navega a la ruta por la UI (TabBar o hub Más) midiendo solo la transición destino."""
+    nav = page.get_by_role("navigation")
     if route not in TAB_TARGETS:
         # Rutas no-tab: pre-navega al hub sin medir (el t0 empieza en el click destino).
-        page.get_by_role("link", name="Más", exact=True).click()
+        # Scope a la TabBar: páginas internas tienen su propio BackLink «Más».
+        nav.get_by_role("link", name="Más", exact=True).click(force=True)
         wait_content_ready(page)
     t0 = page.evaluate("() => performance.now()")
     if route in TAB_TARGETS:
-        page.get_by_role("link", name=TAB_TARGETS[route], exact=True).click(force=True)
+        nav.get_by_role("link", name=TAB_TARGETS[route], exact=True).click(force=True)
     else:
-        page.get_by_role("link", name=route_targets(route), exact=True).click(force=True)
+        # Entrada del hub Más: se ubica por href porque el nombre accesible incluye
+        # la descripción y, en /perfil, el nombre y plan del usuario.
+        page.locator(f'main a[href="{route}"]').first.click(force=True)
     wait_content_ready(page)
     elapsed = page.evaluate("(t0) => performance.now() - t0", t0)
     return elapsed
-
-
-def route_targets(route):
-    """Label de la entrada del hub Más para rutas no tab."""
-    targets = {
-        "/perfil": "Perfil e historial",
-        "/ejercicios": "Biblioteca de ejercicios",
-        "/guias": "Guías",
-        "/calculadoras": "Calculadoras",
-        "/cuerpo": "Cuerpo y fatiga",
-        "/calendario": "Calendario",
-    }
-    return targets[route]
 
 
 def measure_spa_nav(page, route):

@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
 
-from scripts.seed_locale import seed_spanish
+from scripts.app_boot import boot_app, dismiss_achievement_modal
 
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
@@ -46,7 +46,7 @@ SEED_JS = f"""async () => {{
       weightKg: 85,
       reps: 5,
       date: '{PR_DATE}T12:00:00.000Z',
-      estimated1RM: 100,
+      // El e1RM no se persiste: se deriva de peso × reps (Brzycki 85×5 = 95,6).
     }});
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
@@ -65,8 +65,8 @@ def main():
         page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
 
         try:
-            page.goto(BASE, wait_until="networkidle")
-            page.wait_for_timeout(800)
+            # Estado conocido: seed terminado, español explícito, onboarding/tour/tips hechos.
+            boot_app(page, "es")
             ex_id = page.evaluate(SEED_JS)
             assert ex_id is not True and ex_id != "NO_EXERCISES", f"seed fallo: {ex_id}"
 
@@ -90,16 +90,10 @@ def main():
             )
             assert isinstance(ex_name, str) and ex_name, f"no se pudo leer el nombre del ejercicio: {ex_name}"
 
-            page.reload(wait_until="networkidle")
-            page.wait_for_timeout(1000)
-
-            skip_ob = page.locator("button", has_text="Ya entreno aquí")
-            if skip_ob.count() > 0:
-                skip_ob.first.click(timeout=5000)
-                page.wait_for_timeout(800)
-
-            # Idioma espa?ol + onboarding hecho (el default del producto es ingl?s).
-            seed_spanish(page)
+            # Recarga con el PR sembrado y el estado inicial fijado (español incluido).
+            boot_app(page, "es")
+            # El PR sembrado desbloquea «primera-marca»: su modal tapa los clics.
+            dismiss_achievement_modal(page, timeout_ms=2500, floor_ms=800)
 
             page.goto(f"{BASE}/calculadoras/1rm", wait_until="networkidle")
             page.wait_for_timeout(1000)
@@ -141,19 +135,19 @@ def main():
                     b2 = body_low()
                     if "tu récord" not in b2:
                         errors.append("1rm: tarjeta 'Tu récord' no visible tras elegir ejercicio")
-                    if "100 kg" not in b2:
-                        errors.append("1rm: e1RM del récord (100 kg) no visible")
+                    if "95.6 kg" not in b2:
+                        errors.append("1rm: e1RM derivado del récord (95.6 kg) no visible")
                     if "85 kg × 5 reps" not in b2:
                         errors.append("1rm: origen del récord (85 kg × 5 reps) no visible")
-                    if "a 10 kg del récord" not in b2:
-                        errors.append("1rm: esperaba 'A 10 kg del récord' con 80×5 (90 < 100)")
+                    if "a 5.6 kg del récord" not in b2:
+                        errors.append("1rm: esperaba 'A 5.6 kg del récord' con 80×5 (90 < 95.6)")
 
-                    # --- 95 × 5 -> Brzycki 106.9, SUPERA el récord (100) por 6.9 kg ---
+                    # --- 95 × 5 -> Brzycki 106.9, SUPERA el récord (95.6) por 11.3 kg ---
                     page.fill('input[placeholder="80"]', "95")
                     page.wait_for_timeout(400)
                     b3 = body_low()
-                    if "¡superado!" not in b3 or "+6.9 kg" not in b3:
-                        errors.append("1rm: esperaba '¡Superado! Nuevo 1RM: +6.9 kg' con 95×5 (106.9 > 100)")
+                    if "¡superado!" not in b3 or "+11.3 kg" not in b3:
+                        errors.append("1rm: esperaba '¡Superado! Nuevo 1RM: +11.3 kg' con 95×5 (106.9 > 95.6)")
 
                     page.screenshot(path=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "shots", "f93-t11-b-one-rm-record.png"), full_page=False)
 

@@ -1,5 +1,5 @@
 # Propósito: /suplementos no cae al sembrar con la tabla vacía (escritura fuera de liveQuery)
-# Cubre: F103/PWA · Ejecutar: python tests/e2e/scripts/with_server.py tests/e2e/nutricion/test_supplements_seed.py
+# Cubre: F103/PWA · Ejecutar: npm run build && python tests/e2e/scripts/with_server.py tests/e2e/nutricion/test_supplements_seed.py --mode preview
 """Regresión: /suplementos no debe tumbar la app al sembrar (bug de liveQuery).
 
 Contexto del bug: `useSupplements` llamaba a `ensureSeeded()` (que ESCRIBE) DENTRO
@@ -14,7 +14,7 @@ sirve dexie como ESM sin empaquetar y el zone-tracking de Dexie no marca el cont
 readonly). Hay que correrlo contra el bundle de producción:
 
     npm run build
-    python tests/e2e/scripts/with_server.py tests/e2e/test_supplements_seed.py --mode preview
+    python tests/e2e/scripts/with_server.py tests/e2e/nutricion/test_supplements_seed.py --mode preview
 
 Escenarios:
 1) Con la tabla `supplements` vacía, /suplementos renderiza (el árbol de React NO se
@@ -30,6 +30,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from playwright.sync_api import sync_playwright
+
+from scripts.seed_ready import wait_seed_ready
 
 PORT = os.environ.get("E2E_PORT", "4173")
 BASE = f"http://localhost:{PORT}"
@@ -104,6 +106,7 @@ def main():
         try:
             # Arranca la app una vez para que Dexie cree el schema completo.
             page.goto(BASE, wait_until="networkidle")
+            wait_seed_ready(page)
             assert page.evaluate(META_JS) is True, "no se pudo marcar el onboarding"
             assert page.evaluate(EMPTY_SUPPLEMENTS_JS) is True, "no se pudo vaciar supplements"
 
@@ -136,7 +139,10 @@ def main():
             else:
                 print(f"OK: el seed dejó {count} filas en supplements")
 
-            if "Creatina" not in body:
+            # El default del idioma pasó a inglés (17362c61) y los nombres de suplementos
+            # se localizan («Creatina monohidratada» / «Creatine monohydrate»): se acepta
+            # cualquier idioma buscando la raíz del nombre.
+            if "creatin" not in body.lower():
                 errors.append("la lista no muestra los suplementos sembrados en pantalla")
             else:
                 print("OK: los suplementos sembrados se ven en la lista")
