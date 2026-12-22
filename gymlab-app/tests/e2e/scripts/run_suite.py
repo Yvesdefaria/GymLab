@@ -76,13 +76,17 @@ def run_group(files, port, mode):
     try:
         warm(port)
         results = []
-        env = {**os.environ, "E2E_PORT": str(port)}
+        env = {**os.environ, "E2E_PORT": str(port), "PYTHONIOENCODING": "utf-8"}
         for path in files:
             start = time.time()
-            code = subprocess.call([sys.executable, path], env=env,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            run = subprocess.run([sys.executable, path], env=env, capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace")
+            code = run.returncode
             results.append((path, "ok" if code == 0 else f"exit {code}", time.time() - start))
             print(f"{'OK  ' if code == 0 else 'FAIL'} {time.time() - start:6.1f}s {os.path.relpath(path, E2E_DIR)}", flush=True)
+            if code != 0:
+                tail = (run.stdout + run.stderr).strip().splitlines()[-12:]
+                print("\n".join(f"      | {line}" for line in tail), flush=True)
         return results
     finally:
         stop_dev_server(proc)
