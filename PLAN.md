@@ -551,7 +551,7 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 
 ### Tareas
 
-- [ ] **149.1 — Gate de arranque**: con sesión local válida, la app abre sin red y usa la base de la cuenta (C1). Sin sesión: cohorte `new` → login; cohorte `legacy` → app normal (148.3).
+- [ ] **149.1 — Gate de arranque**: con sesión local válida, la app abre sin red y usa la base de la cuenta (C1). Sin sesión: cohorte `new` → login; cohorte `legacy` → app normal (148.3). **Precisión del usuario (2026-12-22, `odd/tasks/fase-148-4-login-supabase.md` L9b)**: cerrar sesión → solo la pantalla de login (sin entrar a la app) para toda cuenta nueva **y para la legacy que ya vinculó sus datos (148.6)**; solo la legacy sin vincular conserva la app durante su ventana de gracia (148.7). Con sesión: modo sin conexión y sincronización al volver la red (F150).
   - **Cableado de 148.3**: en el primer arranque del release F148, llamar `accountCohortRepo.decideOnce(new Date(), <versión de la app>)` **después** de abrir Dexie y antes de decidir qué pantalla mostrar.
   - **Red de seguridad obligatoria**: en cada arranque sin sesión, recalcular `hasUserData(await accountCohortRepo.snapshot())`; si da `true`, **nunca** mostrar un login bloqueante aunque la cohorte guardada diga `new`. Test explícito de ese caso.
   - **Tests**: arranque sin red con sesión válida, con sesión vencida y sin sesión; cada cohorte ve lo que corresponde.
