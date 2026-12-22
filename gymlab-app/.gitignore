@@ -42,3 +42,6 @@ fake-data.json
 *.njsproj
 *.sln
 *.sw?
+
+# Capturas que escriben algunos e2e en la raíz de la app
+/f[0-9]*-mobile-*.png
