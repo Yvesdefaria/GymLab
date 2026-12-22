@@ -21,6 +21,7 @@ export const STORAGE_KEYS = {
   debug: 'gymlab.debug',
   deviceMetaCarriedPrefix: 'gymlab.deviceMetaCarried.',
   legacyPopupsSeen: 'gymlab.legacyPopupsSeen',
+  devAccountsUi: 'gymlab.dev.accountsUi',
 } as const
 
 export type StorageKey = keyof typeof STORAGE_KEYS
@@ -54,6 +55,8 @@ export const STORAGE_KEY_POLICY = {
   deviceMetaCarriedPrefix: { area: 'local', onReset: false },
   // F148.7: ventanas emergentes de la ventana legacy ya vistas (se limpia en reset).
   legacyPopupsSeen: { area: 'local', onReset: true },
+  // F148.4 T2: override local de desarrollo del interruptor de cuentas; nunca en prod.
+  devAccountsUi: { area: 'local', onReset: false },
 } as const satisfies Record<StorageKey, StorageKeyPolicy>
 
 const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]

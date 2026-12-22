@@ -46,6 +46,7 @@ const KNOWN_STORAGE_VALUES = [
   'gymlab.debug',
   'gymlab.deviceMetaCarried.',
   'gymlab.legacyPopupsSeen',
+  'gymlab.dev.accountsUi',
 ]
 
 // Posiciones donde una clave de storage es una clave de storage: acceso directo,
@@ -83,7 +84,7 @@ describe('claves de storage', () => {
     expect(storageKeyLiteralsOutsideRegistry()).toEqual([])
   })
 
-  it('el registro STORAGE_KEYS conserva las 15 claves y valores de hoy', () => {
+  it('el registro STORAGE_KEYS conserva las claves y valores registrados', () => {
     expect(Object.values(STORAGE_KEYS)).toEqual(KNOWN_STORAGE_VALUES)
     expect(Object.keys(STORAGE_KEY_POLICY).sort()).toEqual(Object.keys(STORAGE_KEYS).sort())
   })

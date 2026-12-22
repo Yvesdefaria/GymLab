@@ -9,7 +9,12 @@ import type { AuthSession } from '@/domain/auth'
 
 const A = '3f1c2b9a-7d4e-4a6b-9c1d-2e3f4a5b6c7d'
 const B = '11111111-2222-4333-8444-555555555555'
-const session = (userId: string): AuthSession => ({ userId, email: 'yo@ejemplo.com', expiresAt: '2027-01-01T00:00:00.000Z' })
+const session = (userId: string): AuthSession => ({
+  userId,
+  email: 'yo@ejemplo.com',
+  expiresAt: '2027-01-01T00:00:00.000Z',
+  method: 'email',
+})
 
 const deps = (current: string | null) => {
   const written: (string | null)[] = []

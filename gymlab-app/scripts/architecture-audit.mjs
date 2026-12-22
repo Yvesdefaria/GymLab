@@ -233,14 +233,13 @@ while (queue.length) {
 // todavía nada importa. Esperan F148/F149; se aceptan explícitamente y no cuentan como
 // código muerto. Al cablearlos, salen de esta lista.
 const PENDING_WIRING = new Set([
-  'data/accountSession.ts',
   'data/legacyWindowClock.ts',
   'data/sessionClock.ts',
   'domain/legacyWindow.ts',
   'domain/sessionValidity.ts',
-  // F148.4 T1: cliente Supabase; lo cablea la UI de login (T2) detrás del interruptor.
-  'data/repositories/authRepo.ts',
 ]);
+// F148.4 T2: `data/accountSession.ts` y `data/repositories/authRepo.ts` ya están
+// cableados detrás del interruptor (AuthProvider lazy) y salen de esta lista.
 // Fase 160 T3 (07c H5): repos que quedaron sin importadores al retirar el barrel
 // global. Se conservan a decisión del owner y no se re-exportan en las fachadas.
 const KEPT_UNUSED_REPOS = new Set([

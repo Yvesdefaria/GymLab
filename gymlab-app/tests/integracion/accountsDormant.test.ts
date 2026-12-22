@@ -14,14 +14,14 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../sr
 const stripComments = (source: string): string =>
   source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
-const importSpecifiers = (source: string): string[] => {
+// Solo imports estáticos: los dinámicos (`import()` lazy) quedan fuera del grafo de
+// arranque, que es lo que no debe cargarse con el interruptor apagado.
+const staticImportSpecifiers = (source: string): string[] => {
   const text = stripComments(source)
   const specs: string[] = []
   const stat = /\b(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]/g
   let match: RegExpExecArray | null
   while ((match = stat.exec(text))) specs.push(match[1])
-  const dyn = /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
-  while ((match = dyn.exec(text))) specs.push(match[1])
   return specs
 }
 
@@ -46,7 +46,7 @@ const resolveImport = (fromFile: string, spec: string): string | null => {
   return null
 }
 
-const reachableFromMain = (): Set<string> => {
+const staticallyReachableFromMain = (): Set<string> => {
   const main = path.join(SRC, 'main.tsx')
   const seen = new Set<string>()
   const queue = [main]
@@ -56,7 +56,7 @@ const reachableFromMain = (): Set<string> => {
     seen.add(file)
     if (!/\.(ts|tsx|js|jsx)$/.test(file)) continue
     const text = readFileSync(file, 'utf8')
-    for (const spec of importSpecifiers(text)) {
+    for (const spec of staticImportSpecifiers(text)) {
       const resolved = resolveImport(file, spec)
       if (resolved && !seen.has(resolved)) queue.push(resolved)
     }
@@ -68,11 +68,15 @@ const reachableFromMain = (): Set<string> => {
   )
 }
 
-const DORMANT_MODULES = [
-  // Sigue sin cablear hasta 148.4 (el login/cambio de cuenta).
+// F148.4 T2: auth y accountSession quedaron cableados detrás del interruptor (provider
+// lazy). Siguen fuera del grafo estático de arranque; con el interruptor apagado no se
+// cargan (lo prueba el test de runtime de abajo).
+const LAZY_AUTH_MODULES = [
   'data/accountSession.ts',
-  // F148.4 T1: el repo de auth existe pero nada lo importa con el interruptor apagado.
   'data/repositories/authRepo.ts',
+  'hooks/AuthProvider.tsx',
+  'hooks/authContext.ts',
+  'components/account/AuthGate.tsx',
 ] as const
 
 // F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no
@@ -105,17 +109,17 @@ afterEach(async () => {
 })
 
 describe('T4 · módulos de cuentas inactivos', () => {
-  it('ninguno de los módulos de cuentas no cableados es alcanzable desde src/main.tsx (aviso F148)', () => {
-    for (const relative of DORMANT_MODULES) {
+  it('auth y accountSession no entran al grafo estático de arranque: solo cuelgan de imports lazy', () => {
+    for (const relative of LAZY_AUTH_MODULES) {
       expect(existsSync(path.join(SRC, relative)), `falta ${relative}`).toBe(true)
     }
-    const reachable = reachableFromMain()
+    const reachable = staticallyReachableFromMain()
     // El recorrido encontró la app real (no un parser vacío).
     expect(reachable.size).toBeGreaterThan(40)
-    const offenders = DORMANT_MODULES.filter((relative) => reachable.has(relative))
+    const offenders = LAZY_AUTH_MODULES.filter((relative) => reachable.has(relative))
     expect(
       offenders,
-      `F148: módulo de cuentas no cableado alcanzable desde src/main.tsx: ${offenders.join(', ')}`,
+      `F148: módulo de auth en el grafo estático de arranque: ${offenders.join(', ')}`,
     ).toEqual([])
   })
 
@@ -123,6 +127,8 @@ describe('T4 · módulos de cuentas inactivos', () => {
     const flags = stripComments(readFileSync(path.join(SRC, 'contracts/featureFlags.ts'), 'utf8'))
     expect(flags).toMatch(/export const ACCOUNTS_UI_ENABLED = false\b/)
     expect(flags).not.toMatch(/import\.meta\.env\.(VITE_|)[A-Z0-9_]*ACCOUNT/i)
+    // El override de desarrollo está guardado por import.meta.env.DEV (ver featureFlags.test).
+    expect(flags).toMatch(/import\.meta\.env\.DEV/)
     for (const relative of WIRED_LEGACY_MODULES) {
       expect(existsSync(path.join(SRC, relative)), `falta ${relative}`).toBe(true)
     }

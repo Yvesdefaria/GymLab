@@ -2,7 +2,13 @@
 // El SDK se carga recién en el primer uso (import dinámico): con el interruptor apagado
 // no está en la entrada ni se descarga. Hacia afuera solo viaja AuthSession, nunca tokens.
 import type { Session as SupabaseSession, SupabaseClient, SupportedStorage } from '@supabase/supabase-js'
-import { AuthError, isValidEmail, normalizeEmail, type AuthSession } from '@/domain/auth'
+import {
+  AuthError,
+  isValidEmail,
+  normalizeEmail,
+  type AuthProvider,
+  type AuthSession,
+} from '@/domain/auth'
 import type { AuthRepository } from './types'
 
 export interface AuthRepoEnv {
@@ -53,11 +59,42 @@ const statusOf = (error: unknown): number | undefined => {
   return typeof status === 'number' ? status : undefined
 }
 
+const codeOf = (error: unknown): string => {
+  if (typeof error !== 'object' || error === null) return ''
+  const e = error as { code?: unknown; error_code?: unknown }
+  if (typeof e.code === 'string') return e.code
+  return typeof e.error_code === 'string' ? e.error_code : ''
+}
+
+const messageOf = (error: unknown): string => {
+  if (typeof error !== 'object' || error === null) return ''
+  const message = (error as { message?: unknown }).message
+  return typeof message === 'string' ? message : ''
+}
+
+const RATE_LIMIT_CODES = new Set([
+  'over_email_send_rate_limit',
+  'over_request_rate_limit',
+  'over_sms_send_rate_limit',
+])
+const INVALID_EMAIL_CODES = new Set(['email_address_invalid'])
+// Con shouldCreateUser:false, GoTrue avisa que el correo no tiene cuenta con
+// user_not_found u otp_disabled («Signups not allowed for otp»). `signup_disabled`
+// (registro cerrado en todo el proyecto) NO es «cuenta nueva»: va como error genérico.
+const UNKNOWN_USER_CODES = new Set(['user_not_found', 'otp_disabled'])
+const UNKNOWN_USER_MESSAGE = /user not found|signups? not allowed for otp/i
+
 // Traduce errores del SDK a códigos propios sin arrastrar mensajes crudos (podrían
 // incluir correo u otros datos) hacia afuera.
 export const mapAuthError = (error: unknown): AuthError => {
   if (error instanceof AuthError) return error
+  const code = codeOf(error)
   const status = statusOf(error)
+  if (RATE_LIMIT_CODES.has(code) || status === 429) return new AuthError('rate-limit')
+  if (INVALID_EMAIL_CODES.has(code)) return new AuthError('invalid-email')
+  if (UNKNOWN_USER_CODES.has(code) || UNKNOWN_USER_MESSAGE.test(messageOf(error))) {
+    return new AuthError('user-not-found')
+  }
   if (status === undefined) {
     const name =
       typeof error === 'object' && error !== null
@@ -71,7 +108,12 @@ export const mapAuthError = (error: unknown): AuthError => {
   return new AuthError('unknown')
 }
 
-// Única conversión hacia afuera: solo id, correo y vencimiento (sin access/refresh token).
+const methodOf = (session: SupabaseSession): AuthProvider => {
+  const metadata = session.user.app_metadata as { provider?: unknown } | undefined
+  return metadata?.provider === 'google' ? 'google' : 'email'
+}
+
+// Única conversión hacia afuera: solo id, correo, vencimiento y método (sin tokens).
 const toAuthSession = (session: SupabaseSession): AuthSession => {
   const expiresAt =
     session.expires_at ?? Math.floor(Date.now() / 1000) + (session.expires_in ?? 0)
@@ -79,6 +121,7 @@ const toAuthSession = (session: SupabaseSession): AuthSession => {
     userId: session.user.id,
     email: session.user.email ?? null,
     expiresAt: new Date(expiresAt * 1000).toISOString(),
+    method: methodOf(session),
   }
 }
 

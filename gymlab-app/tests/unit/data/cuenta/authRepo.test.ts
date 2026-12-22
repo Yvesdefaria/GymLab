@@ -143,8 +143,9 @@ describe('authRepo Supabase', () => {
       userId: UUID_A,
       email: EMAIL,
       expiresAt: '2030-01-01T00:00:00.000Z',
+      method: 'email',
     })
-    expect(Object.keys(session!).sort()).toEqual(['email', 'expiresAt', 'userId'])
+    expect(Object.keys(session!).sort()).toEqual(['email', 'expiresAt', 'method', 'userId'])
     const serialized = JSON.stringify(session)
     expect(serialized).not.toContain(ACCESS_SECRET)
     expect(serialized).not.toContain(REFRESH_SECRET)
@@ -195,6 +196,44 @@ describe('authRepo Supabase', () => {
     })
   })
 
+  it('mapea rate-limit, correo inválido y usuario inexistente a códigos propios', async () => {
+    setEnv()
+    const auth = makeAuthApi({
+      signInWithOtp: vi
+        .fn()
+        .mockResolvedValueOnce({ data: null, error: { status: 429, code: 'over_email_send_rate_limit' } })
+        .mockResolvedValueOnce({ data: null, error: { status: 400, code: 'email_address_invalid' } })
+        .mockResolvedValueOnce({ data: null, error: { status: 400, code: 'user_not_found' } })
+        .mockResolvedValueOnce({ data: null, error: { status: 422, code: 'otp_disabled' } }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+
+    await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ code: 'rate-limit' })
+    await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ code: 'invalid-email' })
+    await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ code: 'user-not-found' })
+    await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ code: 'user-not-found' })
+  })
+
+  it('mapea el método google desde app_metadata de la sesión', async () => {
+    setEnv()
+    const auth = makeAuthApi({
+      getSession: vi.fn().mockResolvedValue({
+        data: {
+          session: supaSession({
+            user: { id: UUID_A, email: EMAIL, app_metadata: { provider: 'google' } },
+          }),
+        },
+        error: null,
+      }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+    await expect(repo.getSession()).resolves.toMatchObject({ method: 'google' })
+  })
+
   it('sendMagicLink rechaza un correo inválido sin crear el cliente ni llamar al SDK', async () => {
     setEnv()
     const createSupabaseAuthRepository = await loadFactory()
@@ -207,7 +246,7 @@ describe('authRepo Supabase', () => {
     expect(createClientMock).not.toHaveBeenCalled()
   })
 
-  it('sendMagicLink y signOut propagan errores tipados del SDK', async () => {
+  it('sendMagicLink y signOut propagan errores tipados del SDK (rate limit y servidor)', async () => {
     setEnv()
     const auth = makeAuthApi({
       signInWithOtp: vi.fn().mockResolvedValue({ data: null, error: { status: 429 } }),
@@ -217,7 +256,7 @@ describe('authRepo Supabase', () => {
     const createSupabaseAuthRepository = await loadFactory()
     const repo = createSupabaseAuthRepository()
 
-    await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ name: 'AuthError', code: 'server' })
+    await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ name: 'AuthError', code: 'rate-limit' })
     await expect(repo.signOut()).rejects.toMatchObject({ name: 'AuthError', code: 'server' })
   })
 
@@ -255,7 +294,12 @@ describe('authRepo Supabase', () => {
 
     callback!('SIGNED_IN', supaSession())
     const mapped = listener.mock.calls[0][0] as Record<string, unknown>
-    expect(mapped).toEqual({ userId: UUID_A, email: EMAIL, expiresAt: '2030-01-01T00:00:00.000Z' })
+    expect(mapped).toEqual({
+      userId: UUID_A,
+      email: EMAIL,
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      method: 'email',
+    })
     expect(JSON.stringify(mapped)).not.toContain(ACCESS_SECRET)
     expect(JSON.stringify(mapped)).not.toContain(REFRESH_SECRET)
 

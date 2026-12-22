@@ -1,23 +1,25 @@
-// F148.7 (Q7): pantalla única de iniciar sesión con motivo opcional (borrador hasta 148.4).
-// Los proveedores quedan deshabilitados como placeholder; exportar mis datos ya funciona
-// y no saca del solo lectura (Q9).
+// F148.7 (Q7) + F148.4 T2: pantalla única de iniciar sesión con motivo opcional.
+// El flujo real (enlace por correo, aviso de cuenta nueva, cooldown) vive en LoginFlow;
+// exportar mis datos sigue disponible y no saca del solo lectura (Q9).
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { BackLink } from '@/components/ui/BackLink'
+import { LoginFlow } from '@/components/account/LoginFlow'
 import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { useExportMyData } from '@/hooks/useExportMyData'
-
-const providerButtonClass =
-  'flex min-h-[48px] w-full items-center justify-center rounded-xl border border-border bg-bg-elevated px-4 text-sm font-medium text-fg disabled:opacity-50'
+import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 
 export const LegacyLoginPage = () => {
   const { t } = useTranslation()
   const [params] = useSearchParams()
   const location = useLocation()
   const { exportMyData } = useExportMyData()
+  const hasActiveWorkout = useActiveWorkoutStore((s) => s.startedAt !== null)
 
   if (!accountsUiEnabled()) return <Navigate to="/" replace />
+  // S7: el login nunca se muestra durante un entreno activo.
+  if (hasActiveWorkout) return <Navigate to="/entrenamiento/active" replace />
 
   const stateReason = (location.state as { reason?: string } | null)?.reason
   const reason = params.get('reason') ?? stateReason
@@ -36,17 +38,7 @@ export const LegacyLoginPage = () => {
             {t('legacy.login.reasonReadOnly')}
           </p>
         )}
-        <div className="mt-4 space-y-3">
-          <button type="button" disabled className={providerButtonClass}>
-            {t('legacy.login.google')}
-          </button>
-          <button type="button" disabled className={providerButtonClass}>
-            {t('legacy.login.apple')}
-          </button>
-          <button type="button" disabled className={providerButtonClass}>
-            {t('legacy.login.email')}
-          </button>
-        </div>
+        <LoginFlow />
         <button
           type="button"
           onClick={() => void exportMyData().catch(() => {})}

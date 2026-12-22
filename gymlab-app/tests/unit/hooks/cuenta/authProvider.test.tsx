@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+// Propósito: El provider de auth carga el cliente al arrancar (canje PKCE), conecta onSessionChange con accountSession.applySession, captura el throw not-configured sin romper la app y al cerrar sesión vuelve a la base anónima.
+// Cubre: F148.4 T2 (S3, S4, S6, A3, A4) · Ejecutar: npx vitest run tests/unit/hooks/cuenta/authProvider.test.tsx
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '@/hooks/AuthProvider'
+import { useAuth } from '@/hooks/authContext'
+import { AuthError } from '@/domain/auth'
+import { makeFakeAuthRepo, SESSION_A } from '../../../helpers/cuenta/fakeAuthRepo'
+
+const wrapperFor = (repo: ReturnType<typeof makeFakeAuthRepo>['repo'], apply = vi.fn()) => {
+  const Wrapper = ({ children }: { children: React.ReactNode }) => (
+    <AuthProvider repo={repo} apply={apply}>
+      {children}
+    </AuthProvider>
+  )
+  return { Wrapper, apply }
+}
+
+describe('AuthProvider (F148.4 T2)', () => {
+  it('al montar carga el cliente (getSession) y suscribe onSessionChange para canjear el enlace PKCE', async () => {
+    const { repo } = makeFakeAuthRepo()
+    const { Wrapper } = wrapperFor(repo)
+    renderHook(() => useAuth(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(repo.getSession).toHaveBeenCalledTimes(1))
+    expect(repo.onSessionChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('una sesión nueva se aplica a la base activa y una misma cuenta no se vuelve a aplicar', async () => {
+    const { repo, emit } = makeFakeAuthRepo()
+    const apply = vi.fn()
+    const { Wrapper } = wrapperFor(repo, apply)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+    await waitFor(() => expect(repo.getSession).toHaveBeenCalled())
+    apply.mockClear()
+
+    act(() => emit(SESSION_A))
+    expect(apply).toHaveBeenCalledTimes(1)
+    expect(apply).toHaveBeenLastCalledWith(SESSION_A)
+    expect(result.current.session).toEqual(SESSION_A)
+
+    act(() => emit({ ...SESSION_A, expiresAt: '2031-01-01T00:00:00.000Z' }))
+    expect(apply).toHaveBeenCalledTimes(1)
+
+    act(() => emit(null))
+    expect(apply).toHaveBeenLastCalledWith(null)
+    expect(result.current.session).toBeNull()
+  })
+
+  it('si onSessionChange lanza not-configured no rompe: deja la UI de login deshabilitada', async () => {
+    const { repo } = makeFakeAuthRepo({
+      onSessionChange: vi.fn(() => {
+        throw new AuthError('not-configured')
+      }),
+    })
+    const { Wrapper } = wrapperFor(repo)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.configured).toBe(false))
+    expect(repo.getSession).not.toHaveBeenCalled()
+  })
+
+  it('si getSession responde not-configured tampoco rompe el arranque', async () => {
+    const { repo } = makeFakeAuthRepo({
+      getSession: vi.fn(async () => {
+        throw new AuthError('not-configured')
+      }),
+    })
+    const { Wrapper } = wrapperFor(repo)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.configured).toBe(false))
+  })
+
+  it('un error de red al arrancar no deshabilita el login (se puede reintentar)', async () => {
+    const { repo } = makeFakeAuthRepo({
+      getSession: vi.fn(async () => {
+        throw new AuthError('network')
+      }),
+    })
+    const { Wrapper } = wrapperFor(repo)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(repo.getSession).toHaveBeenCalled())
+    expect(result.current.configured).toBe(true)
+  })
+
+  it('signOut vuelve a la sesión nula y aplica la base anónima aunque el proveedor no emita el evento', async () => {
+    const { repo, emit } = makeFakeAuthRepo()
+    const apply = vi.fn()
+    const { Wrapper } = wrapperFor(repo, apply)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+    await waitFor(() => expect(repo.getSession).toHaveBeenCalled())
+    act(() => emit(SESSION_A))
+    expect(apply).toHaveBeenLastCalledWith(SESSION_A)
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+    expect(repo.signOut).toHaveBeenCalledTimes(1)
+    expect(apply).toHaveBeenLastCalledWith(null)
+    expect(result.current.session).toBeNull()
+  })
+})

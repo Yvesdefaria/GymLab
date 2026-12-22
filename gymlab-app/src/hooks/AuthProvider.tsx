@@ -1,0 +1,103 @@
+// F148.4 T2 (S3, S4, S6, A3, A4): provider de auth detrás del interruptor. Al montar
+// carga el cliente (canjea el ?code= PKCE del enlace por correo), suscribe
+// onSessionChange y aplica la sesión a la base activa. Sin configuración no rompe:
+// deshabilita el login y la app sigue funcionando con la base local.
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { applySession } from '@/data/accountSession'
+import { authRepo } from '@/data/repositories/authRepo'
+import type { AuthRepository } from '@/data/repositories/types'
+import { AuthError, type AuthSession, type SendMagicLinkOptions } from '@/domain/auth'
+import { AuthContext, type AuthContextValue } from './authContext'
+
+export interface AuthProviderProps {
+  children: ReactNode
+  repo?: AuthRepository
+  apply?: (session: AuthSession | null) => unknown
+}
+
+export const AuthProvider = ({
+  children,
+  repo = authRepo,
+  apply = applySession,
+}: AuthProviderProps) => {
+  const [session, setSession] = useState<AuthSession | null>(null)
+  const [configured, setConfigured] = useState(true)
+  // Evita aplicar dos veces la misma sesión (onSessionChange + getSession inicial):
+  // applySession recargaría de nuevo si el id todavía no se leyó en este arranque.
+  const lastApplied = useRef<string | null | undefined>(undefined)
+
+  const deliver = useCallback(
+    (next: AuthSession | null) => {
+      setSession(next)
+      const key = next?.userId.toLowerCase() ?? null
+      if (lastApplied.current === key) return
+      lastApplied.current = key
+      try {
+        apply(next)
+      } catch {
+        // Id inválido en una sesión corrupta: applySession lanza antes de recargar y la
+        // base activa no cambia.
+      }
+    },
+    [apply],
+  )
+
+  useEffect(() => {
+    let active = true
+    const onSession = (next: AuthSession | null) => {
+      if (active) deliver(next)
+    }
+    let unsubscribe: (() => void) | null = null
+    try {
+      unsubscribe = repo.onSessionChange(onSession)
+    } catch {
+      // A4: sin variables de entorno el repo lanza not-configured al suscribirse;
+      // cualquier otro fallo al suscribirse también deja el login deshabilitado.
+      setConfigured(false)
+      return () => {
+        active = false
+      }
+    }
+    // A3: cargar el cliente al arrancar canjea el código PKCE del enlace por correo.
+    void repo
+      .getSession()
+      .then((current) => {
+        if (!active) return
+        setConfigured(true)
+        deliver(current)
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        if (error instanceof AuthError && error.code === 'not-configured') setConfigured(false)
+        else setConfigured(true)
+      })
+    return () => {
+      active = false
+      unsubscribe?.()
+    }
+  }, [repo, deliver])
+
+  const sendMagicLink = useCallback(
+    (email: string, options?: SendMagicLinkOptions) => repo.sendMagicLink(email, options),
+    [repo],
+  )
+  const signInWithGoogle = useCallback(() => repo.signInWithGoogle(), [repo])
+  const signOut = useCallback(async () => {
+    await repo.signOut()
+    // Fallback si el proveedor no emitió SIGNED_OUT: vuelve a la base anónima.
+    deliver(null)
+  }, [repo, deliver])
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ session, configured, sendMagicLink, signInWithGoogle, signOut }),
+    [session, configured, sendMagicLink, signInWithGoogle, signOut],
+  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}

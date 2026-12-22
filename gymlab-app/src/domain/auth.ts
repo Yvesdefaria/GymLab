@@ -11,14 +11,26 @@ export interface AuthSession {
   email: string | null
   // Vencimiento del acceso actual (ISO). Los tokens nunca salen del repositorio.
   expiresAt: string
+  // Método con el que se inició sesión (S3: «Más» muestra correo y método).
+  method: AuthProvider
 }
 
-export type AuthErrorCode = 'network' | 'cancelled' | 'invalid-email' | 'server' | 'not-configured' | 'unknown'
+export type AuthErrorCode =
+  | 'network'
+  | 'cancelled'
+  | 'invalid-email'
+  | 'rate-limit'
+  | 'user-not-found'
+  | 'server'
+  | 'not-configured'
+  | 'unknown'
 
 const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
   network: 'Sin conexión',
   cancelled: 'Inicio de sesión cancelado',
   'invalid-email': 'Correo inválido',
+  'rate-limit': 'Demasiados intentos',
+  'user-not-found': 'La cuenta no existe',
   server: 'Error del servidor de cuentas',
   'not-configured': 'Las cuentas no están configuradas en esta compilación',
   unknown: 'No se pudo completar el inicio de sesión',
@@ -40,6 +52,10 @@ export interface SendMagicLinkOptions {
   // false evita crear una cuenta nueva (S3: T2 avisa antes de seguir).
   createIfMissing?: boolean
 }
+
+// F148.4 T2: espera mínima entre envíos del enlace para respetar el rate limit de
+// Supabase (por defecto 1 correo cada 60 s).
+export const MAGIC_LINK_COOLDOWN_SECONDS = 60
 
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
 

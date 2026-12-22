@@ -1,0 +1,21 @@
+// F148.4 T2: contrato de auth para la UI. El provider (hooks/AuthProvider) es el único
+// que habla con data/repositories/authRepo; la UI solo consume este contexto.
+import { createContext, useContext } from 'react'
+import type { AuthSession, SendMagicLinkOptions } from '@/domain/auth'
+
+export interface AuthContextValue {
+  session: AuthSession | null
+  // false cuando Supabase no está configurado en esta compilación (A4).
+  configured: boolean
+  sendMagicLink: (email: string, options?: SendMagicLinkOptions) => Promise<void>
+  signInWithGoogle: () => Promise<void>
+  signOut: () => Promise<void>
+}
+
+export const AuthContext = createContext<AuthContextValue | null>(null)
+
+export const useAuth = (): AuthContextValue => {
+  const value = useContext(AuthContext)
+  if (!value) throw new Error('useAuth requiere <AuthProvider>')
+  return value
+}

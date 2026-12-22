@@ -21,6 +21,12 @@ const LegacyWindowGate = lazy(() =>
   import('./components/legacy/LegacyWindowGate').then((m) => ({ default: m.LegacyWindowGate })),
 )
 
+// F148.4 T2: el provider de auth (y authRepo) también vive en un chunk diferido; con
+// el interruptor apagado no se descarga ni se monta nada de cuentas.
+const AuthGate = lazy(() =>
+  import('./components/account/AuthGate').then((m) => ({ default: m.AuthGate })),
+)
+
 // Compone el árbol de la aplicación.
 const App = () => {
   // Scroll por arrastre activo en toda la UI móvil.
@@ -30,9 +36,11 @@ const App = () => {
       <DataHooks />
       {accountsUiEnabled() ? (
         <Suspense fallback={null}>
-          <LegacyWindowGate>
-            <AppRouter />
-          </LegacyWindowGate>
+          <AuthGate>
+            <LegacyWindowGate>
+              <AppRouter />
+            </LegacyWindowGate>
+          </AuthGate>
         </Suspense>
       ) : (
         <AppRouter />

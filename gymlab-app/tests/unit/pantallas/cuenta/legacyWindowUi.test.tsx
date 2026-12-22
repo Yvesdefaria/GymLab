@@ -9,9 +9,11 @@ import { LegacyWindowContext, type LegacyWindowValue } from '@/hooks/legacyWindo
 import { LegacyHomeLine } from '@/components/legacy/LegacyHomeLine'
 import { LegacyMoreNotice } from '@/components/legacy/LegacyMoreNotice'
 import { LegacyLoginPage } from '@/pages/LegacyLoginPage'
+import { AuthProvider } from '@/hooks/AuthProvider'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { setAccountsUiEnabledForTests } from '@/contracts/featureFlags'
 import type { LegacyWindowState } from '@/domain/legacyWindow'
+import { makeFakeAuthRepo } from '../../../helpers/cuenta/fakeAuthRepo'
 
 const exportMyData = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/hooks/useExportMyData', () => ({
@@ -143,27 +145,32 @@ describe('aviso fijo de Más', () => {
   })
 })
 
-describe('pantalla de iniciar sesión con motivo (borrador hasta 148.4)', () => {
-  const renderLogin = (entry = '/cuenta/iniciar-sesion') =>
-    render(
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/cuenta/iniciar-sesion" element={<LegacyLoginPage />} />
-          <Route path="/" element={<div>home</div>} />
-        </Routes>
-      </MemoryRouter>,
+describe('pantalla de iniciar sesión con motivo (F148.4 T2)', () => {
+  const renderLogin = (entry = '/cuenta/iniciar-sesion') => {
+    const { repo } = makeFakeAuthRepo()
+    return render(
+      <AuthProvider repo={repo} apply={() => 'unchanged'}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/cuenta/iniciar-sesion" element={<LegacyLoginPage />} />
+            <Route path="/" element={<div>home</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
     )
+  }
 
-  it('con motivo de solo lectura muestra el aviso, botones deshabilitados y exportar', () => {
+  it('con motivo de solo lectura muestra el aviso, proveedores deshabilitados, correo y exportar', () => {
     setAccountsUiEnabledForTests(true)
     renderLogin('/cuenta/iniciar-sesion?reason=readOnly')
     expect(
       screen.getByText('Tu app está en solo lectura: inicia sesión para seguir registrando.'),
     ).toBeTruthy()
-    for (const name of ['Google', 'Apple', 'Continuar con correo']) {
+    for (const name of ['Google', 'Apple']) {
       const button = screen.getByRole('button', { name })
       expect((button as HTMLButtonElement).disabled, name).toBe(true)
     }
+    expect(screen.getByLabelText('Correo electrónico')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar mis datos' }))
     expect(exportMyData).toHaveBeenCalledTimes(1)
   })
