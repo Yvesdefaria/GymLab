@@ -157,6 +157,7 @@ Nada de esto rompe la app hoy: son deudas medidas al cerrar las olas (2026-12-21
 - **160.C**: duplicados referenciados de `public/` (los no referenciados ya están en `Desktop/limpiezaproyecto`).
 - **160.D**: fuente única de versión (hoy `package.json`, `build.gradle` y otros), iOS (reparar o suspender), docs operativos obsoletos (`MULTIPLATAFORMA.md`, `REQUISITOS-SO.md`, guías viejas), Site map/TabBar de este PLAN.
 - **160.F**: completo (ver arriba).
+- **Cuentas, avisos de la verificación pre-merge** (`odd/tasks/verificacion-cuentas-pre-merge.md` L7): (a) el deduplicado por día de v23 borra la fila perdedora y solo queda en la copia previa (restaurarla vuelve a deduplicar; `meta.migrationV23Dropped` no se muestra en la UI) — en bases reales no debería haber duplicados porque la app escribe con upsert por día; si apareciera algún caso, guardar las filas descartadas completas y avisar; (b) si la v23 falla al arrancar, el error reintentable no ofrece descargar la copia previa; (c) el resembrado regenera `uid` de rutinas sembradas (revisar antes de F150); (d) `accountsDormantBuild.test.ts` se salta sin `dist/` (correr tras `npm run build`).
 - **Cuentas (F148)**: 5 módulos sin cablear (`accountSession`, `legacyWindowClock`, `sessionClock`, `legacyWindow`, `sessionValidity`) aceptados en el guardrail como «esperan F148»; cablear o borrar cuando se decida F148.
 
 **P5 — Pendientes fuera del código (dueño).**

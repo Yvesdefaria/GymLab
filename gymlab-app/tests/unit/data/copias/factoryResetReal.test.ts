@@ -1,0 +1,102 @@
+// Propósito: T3 (S2/S3) — el reset de fábrica sobre la base real borra las 30 tablas, la base GymLabBackup (copias previas y copia previa a restaurar) y las claves de storage prometidas, sin tocar las claves que sobreviven y sin dejar pasos a medias.
+// Cubre: verificacion-cuentas-pre-merge T3 (S2, S3) · Ejecutar: npx vitest run tests/unit/data/copias/factoryResetReal.test.ts
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ALL_TABLES, exportBackup } from '@/data/backup'
+import {
+  createFactoryResetDefaultDeps,
+  performFactoryReset,
+  RESET_LOCAL_STORAGE_KEYS,
+  RESET_SESSION_STORAGE_KEYS,
+} from '@/data/maintenance/reset'
+import { saveRestoreCopy } from '@/data/migrationSnapshot'
+import { db } from '@/data/repositories/dexie/db'
+import { dexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
+import { populatedTables, seedTables } from '../../../helpers/copias/backupFixture'
+
+const memoryStorage = () => {
+  const values = new Map<string, string>()
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
+  }
+}
+
+const reset = async () => {
+  if (db.isOpen()) db.close()
+  await Dexie.delete('GymLabDB')
+  await Dexie.delete('GymLabBackup')
+}
+
+afterEach(async () => {
+  vi.unstubAllGlobals()
+  await reset()
+})
+
+describe('T3 · reset de fábrica real', () => {
+  it('borra las 30 tablas, GymLabBackup y las claves prometidas; conserva las que sobreviven', async () => {
+    const local = memoryStorage()
+    const session = memoryStorage()
+    const survivors = [
+      'gymlab.activeAccountId',
+      'gymlab.debug',
+      'gymlab.sessionClockHighest',
+      'gymlab.deviceMetaCarried.abc',
+      'otra-clave-ajena',
+    ]
+    local.setItem('gymlab.activeAccountId', '3f1c2b9a-7d4e-4a6b-9c1d-2e3f4a5b6c7d')
+    for (const key of survivors.slice(1)) local.setItem(key, 'sobrevive')
+    for (const key of RESET_LOCAL_STORAGE_KEYS) local.setItem(key, 'se-borra')
+    for (const key of RESET_SESSION_STORAGE_KEYS) session.setItem(key, 'se-borra')
+
+    vi.stubGlobal('localStorage', local)
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('window', {
+      localStorage: local,
+      sessionStorage: session,
+      location: { replace: vi.fn() },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+
+    await db.open()
+    await seedTables(db, populatedTables())
+    await saveRestoreCopy(await exportBackup())
+    expect(await Dexie.exists('GymLabBackup')).toBe(true)
+    for (const table of ALL_TABLES) {
+      expect(await db.table(table).count(), `semilla ${table}`).toBeGreaterThan(0)
+    }
+
+    const calls: string[] = []
+    const base = createFactoryResetDefaultDeps(dexieMaintenance)
+    await performFactoryReset({
+      ...base,
+      cancelNotifications: async (ids) => {
+        calls.push(`notifications:${ids.join(',')}`)
+      },
+      resetStores: () => calls.push('stores'),
+      clearStorage: () => {
+        calls.push('storage')
+        base.clearStorage()
+      },
+      reload: () => calls.push('reload'),
+    })
+
+    // 1) Las 30 tablas reales quedaron vacías.
+    expect(db.tables.map((table) => table.name).sort()).toEqual([...ALL_TABLES].sort())
+    for (const table of ALL_TABLES) {
+      expect(await db.table(table).count(), `quedó algo en ${table}`).toBe(0)
+    }
+    // 2) La base de copias (snapshots + restoreCopies) se borró entera.
+    expect(await Dexie.exists('GymLabBackup')).toBe(false)
+    // 3) Storage: se fueron las claves prometidas y quedaron las que sobreviven.
+    for (const key of RESET_LOCAL_STORAGE_KEYS) expect(local.getItem(key), key).toBeNull()
+    for (const key of RESET_SESSION_STORAGE_KEYS) expect(session.getItem(key), key).toBeNull()
+    expect(local.getItem('gymlab.activeAccountId')).toBe('3f1c2b9a-7d4e-4a6b-9c1d-2e3f4a5b6c7d')
+    for (const key of survivors.slice(1)) expect(local.getItem(key), key).toBe('sobrevive')
+    // 4) Orden y pasos finales completos.
+    expect(calls).toEqual(['notifications:9601,9602,9603,9604', 'stores', 'storage', 'reload'])
+  })
+})
