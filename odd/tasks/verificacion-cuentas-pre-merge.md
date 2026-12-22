@@ -10,7 +10,7 @@ Antes del merge de las ramas apiladas (`feat/logros-repetibles` → `chore/sanea
 
 ## Tasks
 
-- [ ] T1 (S1, S2) — explore · mapa de lo de cuentas que entra en `main`: diff `origin/main..refactor/fase-160-ola3`, puntos de entrada de v23/copias/cohorte, módulos de cuentas alcanzables o no, tests existentes, rango del review (e)
+- [x] T1 (S1, S2) — explore (L3) · mapa de lo de cuentas que entra en `main`: diff `origin/main..refactor/fase-160-ola3`, puntos de entrada de v23/copias/cohorte, módulos de cuentas alcanzables o no, tests existentes, rango del review (e)
 - [ ] T2 (S2, S3) — verify · migración v23 sin pérdida: bases de versiones viejas (todas las versiones de esquema publicadas en `main`) → v23, conteos y contenido por tabla iguales, `uid` en cada fila, idempotencia, fallo a mitad
 - [ ] T3 (S2, S3) — verify · copias `GymLabBackup` y restauración: copia previa a la actualización, restaurar y «Añadir copia», reset de fábrica
 - [ ] T4 (S2) — verify · cohorte y módulos de cuentas inactivos: ninguna UI ni red de cuentas alcanzable en el build; sin Supabase en el bundle; cohorte correcta en nueva/legacy
@@ -22,3 +22,4 @@ Antes del merge de las ramas apiladas (`feat/logros-repetibles` → `chore/sanea
 
 - **L1** (usuario, 2026-12-22): «para poder hacer push y merge a main debemos terminar el apartado de cuentas y verificar que su funcionamiento es correcto, es importante en un paso tan importante, vamos con eso».
 - **L2** (usuario, 2026-12-22): alcance «Verificar a fondo lo de cuentas que se publica (recomendada)».
+- **L3** (mapa T1, 2026-12-22): `origin/main`=`f4095276` con esquema **v22**; la rama llega a **v24** (`migrations.ts:524-576`: v23 = `uid`/`updatedAt` en 10 tablas, deduplicado por día con `meta.migrationV23Dropped`, `backfillCatalogRefs`; v24 = `&localDate` en peso/medidas/pliegues). Arranque: `ensurePreMigrationSnapshot` en `GymLabBackup` antes de abrir Dexie; si falla, solo `SnapshotFailedGate`. Cohorte (`accountCohortRepo`) **no se usa** en `src/`. Los 5 módulos de cuentas no se importan desde `src/`; sin Supabase, red ni UI de cuentas; `activeAccount`/`accountDb`/`deviceMetaCarry` sí se alcanzan pero sin cuenta son no-op (`GymLabDB`). Review (e): hallazgo R3-001 (CRITICAL, causalidad desconocida) en `syncHooks.ts:47-51`: al restaurar, `updating` no sella `updatedAt`; la ruta citada (merge por id) ya no existe (rama `merge` retirada en Ola 2; «Añadir» exige `uid`), duda residual en `identityMergeApply` con fila con `uid` y sin `updatedAt`. Huecos: cadenas de versiones v1–v16, v18, v19, v21 → v24 sin test; fallo dentro de la v23; v22 con fotos/claims; e2e de actualización real.
