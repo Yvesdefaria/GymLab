@@ -141,8 +141,9 @@ export const MonthCalendar = ({
       </div>
 
       <div data-testid="cal-week" className="mt-2 grid grid-cols-7 gap-1 text-center">
-        {monthLetters.map((letter) => (
-          <span key={letter} className="text-[8px] font-semibold uppercase tracking-[0.12em] text-muted">
+        {monthLetters.map((letter, index) => (
+          // La posición es la identidad: en inglés las letras se repiten (T/S).
+          <span key={index} className="text-[8px] font-semibold uppercase tracking-[0.12em] text-muted">
             {letter}
           </span>
         ))}
