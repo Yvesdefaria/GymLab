@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, Outlet } from 'react-router-dom'
 import { useSeedingStatus } from '@/app/seeding'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { useSettings } from '@/hooks/useSettings'
 import { useNotificationScheduling } from '@/hooks/useNotifications'
 import { useHealthSyncHost } from '@/hooks/useHealthSyncHost'
@@ -20,6 +21,12 @@ import { SeedingGate } from './SeedingGate'
 import { DeferredMount } from './DeferredMount'
 import { TourHost } from '@/components/tour/TourHost'
 import { SectionTipHost } from '@/components/tour/SectionTipHost'
+
+// F148.7: el host de la ventana legacy (popups + aviso bloqueado) vive en un chunk
+// diferido y solo se monta con el interruptor encendido.
+const LegacyWindowHost = lazy(() =>
+  import('@/components/legacy/LegacyWindowHost').then((m) => ({ default: m.LegacyWindowHost })),
+)
 
 const Onboarding = lazy(() =>
   import('@/components/onboarding/Onboarding').then((m) => ({ default: m.Onboarding }))
@@ -117,6 +124,11 @@ export const AppShell = () => {
           </Suspense>
           <TourHost />
           <SectionTipHost />
+          {accountsUiEnabled() && (
+            <Suspense fallback={null}>
+              <LegacyWindowHost />
+            </Suspense>
+          )}
         </>
       )}
     </div>

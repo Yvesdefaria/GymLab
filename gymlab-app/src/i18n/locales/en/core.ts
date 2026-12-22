@@ -1258,6 +1258,54 @@ historial: 'History',
     languageHint: 'Language of the interface and the catalogues.',
   },
 
+  legacy: {
+    home: {
+      open: '{{n}} days left to save your data to your account',
+      readOnly: 'Read-only: sign in to keep logging',
+      grace: 'We couldn’t reach the accounts server. You have {{n}} more days to sign in',
+    },
+    cta: {
+      login: 'Sign in',
+      retry: 'Try again',
+      exportData: 'Export my data',
+      later: 'Not now',
+      remindLater: 'Remind me later',
+    },
+    more: {
+      title: 'Save your data to your account',
+      body: 'You have {{n}} of 90 days left to use GymLab without an account. When you sign in, your workouts and progress are safe and synced.',
+    },
+    day1: {
+      label: 'NEW',
+      title: 'GymLab now has accounts',
+      body1: 'Your data is still on this phone. To avoid losing it if you change phones or the app is deleted, save it to an account.',
+      body2Before: 'You have ',
+      body2Bold: '90 days',
+      body2After: ' to do it. After that, the app will be read-only until you sign in.',
+    },
+    countdown: {
+      label: '{{n}} DAYS LEFT',
+      body: 'In {{n}} days the app will switch to read-only: you’ll be able to view your data, but not log new workouts until you sign in.',
+    },
+    day90: {
+      label: 'LAST DAY',
+      title: 'Tomorrow the app switches to read-only',
+      body: 'Sign in today to keep logging without interruptions. Your data is not deleted.',
+    },
+    day91: {
+      label: 'READ-ONLY',
+      title: 'Your app is read-only',
+      body: 'Your data is still here and you can view all of it. To log new workouts and changes, sign in.',
+    },
+    login: {
+      title: 'Sign in',
+      reasonReadOnly: 'Your app is read-only: sign in to keep logging.',
+      google: 'Google',
+      apple: 'Apple',
+      email: 'Continue with email',
+    },
+  },
+
 
 }
 

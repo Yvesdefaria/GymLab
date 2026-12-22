@@ -1,6 +1,8 @@
 // Componente raíz: providers, enrutador y hooks globales de UI.
+import { Suspense, lazy } from 'react'
 import { AppRouter } from './app/router'
 import { Providers } from './app/providers'
+import { accountsUiEnabled } from './contracts/featureFlags'
 import { useGlobalDragScroll } from './hooks/useGlobalDragScroll'
 import { usePhotoRestore } from './hooks/usePhotoRestore'
 
@@ -13,6 +15,12 @@ const DataHooks = () => {
   return null
 }
 
+// F148.7: la cadena de la ventana legacy se carga con import dinámico solo con el
+// interruptor encendido; apagado el árbol es exactamente el de siempre y el entry no crece.
+const LegacyWindowGate = lazy(() =>
+  import('./components/legacy/LegacyWindowGate').then((m) => ({ default: m.LegacyWindowGate })),
+)
+
 // Compone el árbol de la aplicación.
 const App = () => {
   // Scroll por arrastre activo en toda la UI móvil.
@@ -20,7 +28,15 @@ const App = () => {
   return (
     <Providers>
       <DataHooks />
-      <AppRouter />
+      {accountsUiEnabled() ? (
+        <Suspense fallback={null}>
+          <LegacyWindowGate>
+            <AppRouter />
+          </LegacyWindowGate>
+        </Suspense>
+      ) : (
+        <AppRouter />
+      )}
     </Providers>
   )
 }

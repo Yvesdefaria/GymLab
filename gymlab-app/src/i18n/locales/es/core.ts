@@ -1244,6 +1244,58 @@ historial: 'Historial',
     languageHint: 'Idioma de la interfaz y de los catálogos.',
   },
 
+  legacy: {
+    home: {
+      open: 'Quedan {{n}} días para guardar tus datos en tu cuenta',
+      readOnly: 'Solo lectura: inicia sesión para seguir registrando',
+      grace:
+        'No pudimos conectar con el servidor de cuentas. Tienes {{n}} días más para iniciar sesión',
+    },
+    cta: {
+      login: 'Iniciar sesión',
+      retry: 'Reintentar',
+      exportData: 'Exportar mis datos',
+      later: 'Ahora no',
+      remindLater: 'Recordármelo más tarde',
+    },
+    more: {
+      title: 'Guarda tus datos en tu cuenta',
+      body: 'Te quedan {{n}} de 90 días para usar GymLab sin cuenta. Al iniciar sesión, tus entrenos y tu progreso quedan a salvo y se sincronizan.',
+    },
+    day1: {
+      label: 'NOVEDAD',
+      title: 'Ahora GymLab tiene cuentas',
+      body1:
+        'Tus datos siguen en este teléfono. Para no perderlos si cambias de móvil o se borra la app, guárdalos en una cuenta.',
+      body2Before: 'Tienes ',
+      body2Bold: '90 días',
+      body2After:
+        ' para hacerlo. Después, la app quedará en solo lectura hasta que inicies sesión.',
+    },
+    countdown: {
+      label: 'QUEDAN {{n}} DÍAS',
+      body: 'En {{n}} días la app pasará a solo lectura: podrás ver tus datos, pero no registrar entrenos nuevos hasta iniciar sesión.',
+    },
+    day90: {
+      label: 'ÚLTIMO DÍA',
+      title: 'Mañana la app pasa a solo lectura',
+      body: 'Inicia sesión hoy para seguir registrando sin interrupciones. Tus datos no se borran.',
+    },
+    day91: {
+      label: 'SOLO LECTURA',
+      title: 'Tu app está en solo lectura',
+      body:
+        'Tus datos siguen aquí y puedes verlos todos. Para registrar entrenos y cambios nuevos, inicia sesión.',
+    },
+    login: {
+      title: 'Iniciar sesión',
+      reasonReadOnly: 'Tu app está en solo lectura: inicia sesión para seguir registrando.',
+      google: 'Google',
+      apple: 'Apple',
+      email: 'Continuar con correo',
+    },
+  },
+
 }
 
 

@@ -1,0 +1,118 @@
+// F148.7: estado de la ventana legacy para el provider (única lectura de cohorte y
+// único punto que sincroniza la guardia de solo lectura con la fase calculada).
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { STORAGE_KEYS } from '@/contracts/storage'
+import { setUserDataReadOnly } from '@/data/readOnlyGuard'
+import { NO_LEGACY_WINDOW, readLegacyWindowState } from '@/data/readOnlyLegacyWindow'
+import { toLocalDateStr } from '@/domain/dates'
+import type { LegacyWindowState } from '@/domain/legacyWindow'
+import { legacyGraceState } from '@/domain/legacyWindowGrace'
+import {
+  legacyPopupForWindow,
+  markLegacyPopupSeen,
+  parseSeenLegacyPopups,
+  type LegacyPopupId,
+} from '@/domain/legacyWindowNotices'
+import type { LegacyWindowValue } from './legacyWindowContext'
+
+export interface LegacyWindowProviderInput {
+  state?: LegacyWindowState
+  graceFirstFailureLocalDate?: string | null
+  onRetry?: () => void
+}
+
+const readSeen = (): LegacyPopupId[] => {
+  try {
+    return parseSeenLegacyPopups(localStorage.getItem(STORAGE_KEYS.legacyPopupsSeen))
+  } catch {
+    return []
+  }
+}
+
+const writeSeen = (seen: readonly LegacyPopupId[]): void => {
+  try {
+    localStorage.setItem(STORAGE_KEYS.legacyPopupsSeen, JSON.stringify(seen))
+  } catch {
+    // Storage bloqueado: la ventana se recuerda en memoria durante esta sesión.
+  }
+}
+
+export const useLegacyWindowProvider = ({
+  state,
+  graceFirstFailureLocalDate = null,
+  onRetry,
+}: LegacyWindowProviderInput = {}): LegacyWindowValue | null => {
+  const [windowState, setWindowState] = useState<LegacyWindowState | null>(state ?? null)
+  const [seen, setSeen] = useState<LegacyPopupId[]>(() => readSeen())
+
+  useEffect(() => {
+    if (state) {
+      setWindowState(state)
+      return
+    }
+    let cancelled = false
+    void readLegacyWindowState()
+      .then((next) => {
+        if (!cancelled) setWindowState(next)
+      })
+      .catch(() => {
+        if (!cancelled) setWindowState(NO_LEGACY_WINDOW)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [state])
+
+  const loaded = windowState !== null
+  const grace = useMemo(
+    () =>
+      loaded && windowState
+        ? legacyGraceState({
+            window: windowState,
+            firstFailureLocalDate: graceFirstFailureLocalDate,
+            todayLocalDate: toLocalDateStr(),
+          })
+        : null,
+    [loaded, windowState, graceFirstFailureLocalDate],
+  )
+  const isReadOnly = loaded && windowState.phase === 'readOnly' && grace === null
+
+  // La guardia debe estar sincronizada antes de que corran los efectos de los hijos;
+  // el efecto además la re-aplica tras el cleanup de StrictMode y la apaga al desmontar.
+  if (loaded) setUserDataReadOnly(isReadOnly)
+  useEffect(() => {
+    if (!loaded) return
+    setUserDataReadOnly(isReadOnly)
+    return () => setUserDataReadOnly(false)
+  }, [loaded, isReadOnly])
+
+  const popup = useMemo(() => {
+    if (!loaded || !windowState || grace) return null
+    const due = legacyPopupForWindow(windowState)
+    return due && !seen.includes(due) ? due : null
+  }, [loaded, windowState, grace, seen])
+
+  const dismissPopup = useCallback(() => {
+    if (!popup) return
+    setSeen((current) => {
+      const next = markLegacyPopupSeen(current, popup)
+      writeSeen(next)
+      return next
+    })
+  }, [popup])
+
+  const retryGrace = useCallback(() => {
+    onRetry?.()
+  }, [onRetry])
+
+  if (!loaded || !windowState) return null
+  return {
+    loaded: true,
+    window: windowState,
+    isReadOnly,
+    graceDaysLeft: grace?.daysLeft ?? null,
+    popup,
+    dismissPopup,
+    retryGrace,
+  }
+}

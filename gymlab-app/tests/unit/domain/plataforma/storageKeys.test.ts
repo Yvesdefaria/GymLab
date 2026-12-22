@@ -29,7 +29,7 @@ const sourceFiles = (): { rel: string; lines: string[] }[] =>
     lines: stripComments(readFileSync(file, 'utf8')).split('\n'),
   }))
 
-// Oráculo independiente de las claves persistidas hoy (13 claves + 1 prefijo).
+// Oráculo independiente de las claves persistidas hoy (15 claves + 1 prefijo).
 const KNOWN_STORAGE_VALUES = [
   'gymLab-activeWorkout',
   'gymlab-goals',
@@ -45,6 +45,7 @@ const KNOWN_STORAGE_VALUES = [
   'gymlab.sessionClockHighest',
   'gymlab.debug',
   'gymlab.deviceMetaCarried.',
+  'gymlab.legacyPopupsSeen',
 ]
 
 // Posiciones donde una clave de storage es una clave de storage: acceso directo,
@@ -82,7 +83,7 @@ describe('claves de storage', () => {
     expect(storageKeyLiteralsOutsideRegistry()).toEqual([])
   })
 
-  it('el registro STORAGE_KEYS conserva las 14 claves y valores de hoy', () => {
+  it('el registro STORAGE_KEYS conserva las 15 claves y valores de hoy', () => {
     expect(Object.values(STORAGE_KEYS)).toEqual(KNOWN_STORAGE_VALUES)
     expect(Object.keys(STORAGE_KEY_POLICY).sort()).toEqual(Object.keys(STORAGE_KEYS).sort())
   })

@@ -1,6 +1,8 @@
 // Página home «Entrenar» (/): orquesta héroe, semana, progreso, insights y pie del
 // home; las derivaciones viven en pages/entrenar/ y las secciones en components/home/ (Fase 160 T3, 07c H8).
 import { HomeHeroSection } from "@/components/home/HomeHeroSection"
+import { LegacyHomeLine } from "@/components/legacy/LegacyHomeLine"
+import { accountsUiEnabled } from "@/contracts/featureFlags"
 import { HomeProgressSection } from "@/components/home/HomeProgressSection"
 import { HomeInsightsSection } from "@/components/home/HomeInsightsSection"
 import { HomeFooterLinks } from "@/components/home/HomeFooterLinks"
@@ -40,6 +42,8 @@ export const EntrenarPage = () => {
         trainedDates={summary.trainedDates}
         routineDaysCount={summary.routine?.daysCount ?? 0}
       />
+
+      {accountsUiEnabled() && <LegacyHomeLine />}
 
       <div className="px-4">
         <HomeProgressSection

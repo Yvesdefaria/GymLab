@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 /// <reference types="node" />
-// Propósito: T4 (S2) — módulos de cuentas dormidos: ninguno es alcanzable desde src/main.tsx; sin cuenta o con id malformado las bases son GymLabDB/GymLabBackup y deviceMetaCarry es no-op.
-// Cubre: verificacion-cuentas-pre-merge T4 (S2) · Ejecutar: npx vitest run tests/integracion/accountsDormant.test.ts
+// Propósito: T4 (S2) + F148.7 S3 — lo no cableado sigue dormido; la UI legacy está tras un interruptor apagado y con el interruptor apagado no monta nada ni escribe meta de cuentas.
+// Cubre: verificacion-cuentas-pre-merge T4 (S2), F148.7 S1–S3 · Ejecutar: npx vitest run tests/integracion/accountsDormant.test.ts
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { existsSync, readFileSync, statSync } from 'node:fs'
@@ -8,7 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const SRC = fileURLToPath(new URL('../../src', import.meta.url))
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src')
 
 const stripComments = (source: string): string =>
   source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
@@ -68,12 +69,21 @@ const reachableFromMain = (): Set<string> => {
 }
 
 const DORMANT_MODULES = [
+  // Sigue sin cablear hasta 148.4 (el login/cambio de cuenta).
   'data/accountSession.ts',
+] as const
+
+// F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no
+// es «no importado» sino «interruptor en falso + nada montado/escrito al arrancar».
+const WIRED_LEGACY_MODULES = [
   'data/legacyWindowClock.ts',
   'data/sessionClock.ts',
-  'domain/legacyWindow.ts',
-  'domain/sessionValidity.ts',
   'data/repositories/dexie/accountCohortRepo.ts',
+  'data/readOnlyLegacyWindow.ts',
+  'domain/legacyWindow.ts',
+  'domain/legacyWindowGrace.ts',
+  'domain/legacyWindowNotices.ts',
+  'domain/sessionValidity.ts',
 ] as const
 
 const memoryStorage = (value?: string) => {
@@ -93,7 +103,7 @@ afterEach(async () => {
 })
 
 describe('T4 · módulos de cuentas inactivos', () => {
-  it('ninguno de los módulos dormidos es alcanzable desde src/main.tsx (aviso F148)', () => {
+  it('ninguno de los módulos de cuentas no cableados es alcanzable desde src/main.tsx (aviso F148)', () => {
     for (const relative of DORMANT_MODULES) {
       expect(existsSync(path.join(SRC, relative)), `falta ${relative}`).toBe(true)
     }
@@ -103,8 +113,156 @@ describe('T4 · módulos de cuentas inactivos', () => {
     const offenders = DORMANT_MODULES.filter((relative) => reachable.has(relative))
     expect(
       offenders,
-      `F148: módulo de cuentas alcanzable desde src/main.tsx; el login/cuentas no se publica todavía (verificacion-cuentas-pre-merge T4): ${offenders.join(', ')}`,
+      `F148: módulo de cuentas no cableado alcanzable desde src/main.tsx: ${offenders.join(', ')}`,
     ).toEqual([])
+  })
+
+  it('F148.7 S3: el interruptor de la UI legacy está apagado en la fuente y no depende de variables de entorno', () => {
+    const flags = stripComments(readFileSync(path.join(SRC, 'contracts/featureFlags.ts'), 'utf8'))
+    expect(flags).toMatch(/export const ACCOUNTS_UI_ENABLED = false\b/)
+    expect(flags).not.toMatch(/import\.meta\.env\.(VITE_|)[A-Z0-9_]*ACCOUNT/i)
+    for (const relative of WIRED_LEGACY_MODULES) {
+      expect(existsSync(path.join(SRC, relative)), `falta ${relative}`).toBe(true)
+    }
+  })
+
+  it('F148.7 S3: con el interruptor apagado el AppShell no monta UI legacy ni lee/escribe la cohorte o el almacenamiento legacy', async () => {
+    vi.resetModules()
+    const legacyStorageWrites: string[] = []
+    const values = new Map<string, string>()
+    const memory = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key.includes('legacy')) legacyStorageWrites.push(key)
+        values.set(key, value)
+      },
+      removeItem: (key: string) => void values.delete(key),
+      clear: () => values.clear(),
+      key: (index: number) => [...values.keys()][index] ?? null,
+      get length() {
+        return values.size
+      },
+    }
+    vi.stubGlobal('localStorage', memory)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    )
+    window.localStorage.clear()
+
+    const fixture = {
+      app: 'GymLab',
+      version: 1,
+      exportedAt: 'x',
+      tables: {},
+    }
+    vi.doMock('@/data/migrationSnapshot', () => ({
+      APP_DB_NAME: 'GymLabDB',
+      BACKUP_DB_NAME: 'GymLabBackup',
+      MAX_SNAPSHOTS: 2,
+      ensurePreMigrationSnapshot: async () => 'none',
+      listSnapshots: async () => [],
+      latestSnapshot: async () => null,
+      exportInstalledDatabase: async () => fixture,
+      snapshotToBackupFile: () => fixture,
+    }))
+    vi.doMock('@/data/seed/reseeder', () => ({ ensureSeeded: async () => {} }))
+    vi.doMock('@/hooks/usePhotoRestore', () => ({ usePhotoRestore: () => {} }))
+    vi.doMock('@/components/onboarding/Onboarding', () => ({ Onboarding: () => null }))
+    vi.doMock('@/app/router', async () => {
+      const React = await import('react')
+      const { MemoryRouter, Routes, Route } = await import('react-router-dom')
+      const { AppShell } = await import('@/components/layout/AppShell')
+      const EntrenarPage = React.lazy(() =>
+        import('@/pages/EntrenarPage').then((m) => ({ default: m.EntrenarPage })),
+      )
+      const MasPage = React.lazy(() =>
+        import('@/pages/MasPage').then((m) => ({ default: m.MasPage })),
+      )
+      return {
+        AppRouter: () =>
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(
+                Route,
+                { element: React.createElement(AppShell) },
+                React.createElement(Route, {
+                  index: true,
+                  element: React.createElement(EntrenarPage),
+                }),
+                React.createElement(Route, {
+                  path: 'mas',
+                  element: React.createElement(MasPage),
+                }),
+              ),
+            ),
+          ),
+      }
+    })
+
+    const { db } = await import('@/data/repositories/dexie/db')
+    const { accountCohortRepo } = await import('@/data/repositories/dexie/accountCohortRepo')
+    const getStored = vi.spyOn(accountCohortRepo, 'getStored')
+    const decideOnce = vi.spyOn(accountCohortRepo, 'decideOnce')
+    const metaPut = vi.spyOn(db.meta, 'put')
+
+    const React = await import('react')
+    const { render, screen, cleanup, fireEvent, within } = await import('@testing-library/react')
+    const { default: App } = await import('@/App')
+    const noLegacyUi = () => {
+      expect(screen.queryByText(/Guarda tus datos en tu cuenta/i)).toBeNull()
+      expect(screen.queryByText(/Save your data to your account/i)).toBeNull()
+      expect(screen.queryByText(/Quedan \d+ días/i)).toBeNull()
+      expect(screen.queryByText(/days left to save your data/i)).toBeNull()
+      expect(screen.queryByText(/solo lectura/i)).toBeNull()
+      expect(screen.queryByText(/read-only/i)).toBeNull()
+    }
+    try {
+      render(React.createElement(App))
+      await screen.findByText(/No progress yet|Sin progreso todavía/, {}, { timeout: 5000 })
+      noLegacyUi()
+
+      fireEvent.click(
+        within(screen.getByRole('navigation')).getByRole('link', { name: /More|Más/ }),
+      )
+      await screen.findByRole('heading', { level: 1, name: /^(More|Más)$/ }, { timeout: 5000 })
+      noLegacyUi()
+
+      expect(getStored).not.toHaveBeenCalled()
+      expect(decideOnce).not.toHaveBeenCalled()
+      const cohortWrites = metaPut.mock.calls
+        .map(([row]) => row.key)
+        .filter((key) => key === 'accountCohort')
+      expect(cohortWrites).toEqual([])
+      expect(legacyStorageWrites).toEqual([])
+    } finally {
+      cleanup()
+      metaPut.mockRestore()
+      getStored.mockRestore()
+      decideOnce.mockRestore()
+      vi.restoreAllMocks()
+      if (db.isOpen()) db.close()
+      await Dexie.delete('GymLabDB')
+      vi.doUnmock('@/data/migrationSnapshot')
+      vi.doUnmock('@/data/seed/reseeder')
+      vi.doUnmock('@/hooks/usePhotoRestore')
+      vi.doUnmock('@/components/onboarding/Onboarding')
+      vi.doUnmock('@/app/router')
+      vi.resetModules()
+    }
   })
 
   it('sin gymlab.activeAccountId las bases son exactamente GymLabDB/GymLabBackup', async () => {

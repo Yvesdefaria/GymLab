@@ -25,6 +25,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { AppHeader } from '../components/layout/AppHeader'
+import { LegacyMoreNotice } from '../components/legacy/LegacyMoreNotice'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { useProfileName } from '@/hooks/useProfileName'
 import { useAvatar } from '@/hooks/useAvatar'
 import { isSafeAvatarUri } from '@/lib/avatar'
@@ -190,6 +192,7 @@ export const MasPage = () => {
     <div>
       <AppHeader kicker={t('mas.cuenta')} title={t('mas.titulo')} />
       <div className="p-4">
+        {accountsUiEnabled() && <LegacyMoreNotice />}
         <Link
           to="/perfil"
           className="flex min-h-[76px] items-center gap-3 border-b border-border/40 pb-4"

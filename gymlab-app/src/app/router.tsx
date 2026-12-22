@@ -54,6 +54,9 @@ const TerminosPage = lazy(() => import('../pages/TerminosPage').then((m) => ({ d
 const PrivacidadPage = lazy(() => import('../pages/PrivacidadPage').then((m) => ({ default: m.PrivacidadPage })))
 const ObjetivosPage = lazy(() => import('../pages/ObjetivosPage').then((m) => ({ default: m.ObjetivosPage })))
 const StepsPage = lazy(() => import('../pages/StepsPage').then((m) => ({ default: m.StepsPage })))
+const LegacyLoginPage = lazy(() =>
+  import('../pages/LegacyLoginPage').then((m) => ({ default: m.LegacyLoginPage })),
+)
 
 // Tabla de rutas principal; el AppShell es el layout común de todas las páginas.
 const LoadingFallback = () => (
@@ -83,6 +86,7 @@ export const AppRouter = () => {
             <Route path="papers" element={<PapersPage />} />
             <Route path="papers/:slug" element={<PaperDetailPage />} />
             <Route path="mas" element={<MasPage />} />
+            <Route path="cuenta/iniciar-sesion" element={<LegacyLoginPage />} />
             <Route path="pasos" element={<StepsPage />} />
             <Route path="ajustes" element={<AjustesPage />} />
             <Route path="wearables" element={<WearableSyncView />} />

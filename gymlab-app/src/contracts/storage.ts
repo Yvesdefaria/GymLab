@@ -20,6 +20,7 @@ export const STORAGE_KEYS = {
   sessionClockHighest: 'gymlab.sessionClockHighest',
   debug: 'gymlab.debug',
   deviceMetaCarriedPrefix: 'gymlab.deviceMetaCarried.',
+  legacyPopupsSeen: 'gymlab.legacyPopupsSeen',
 } as const
 
 export type StorageKey = keyof typeof STORAGE_KEYS
@@ -51,6 +52,8 @@ export const STORAGE_KEY_POLICY = {
   debug: { area: 'local', onReset: false },
   // Marca por cuenta del traslado de preferencias anónimas→cuenta (debe sobrevivir).
   deviceMetaCarriedPrefix: { area: 'local', onReset: false },
+  // F148.7: ventanas emergentes de la ventana legacy ya vistas (se limpia en reset).
+  legacyPopupsSeen: { area: 'local', onReset: true },
 } as const satisfies Record<StorageKey, StorageKeyPolicy>
 
 const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]
