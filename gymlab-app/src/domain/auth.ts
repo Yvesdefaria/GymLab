@@ -13,7 +13,33 @@ export interface AuthSession {
   expiresAt: string
 }
 
-export type AuthErrorCode = 'network' | 'cancelled' | 'invalid-email' | 'server' | 'unknown'
+export type AuthErrorCode = 'network' | 'cancelled' | 'invalid-email' | 'server' | 'not-configured' | 'unknown'
+
+const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
+  network: 'Sin conexión',
+  cancelled: 'Inicio de sesión cancelado',
+  'invalid-email': 'Correo inválido',
+  server: 'Error del servidor de cuentas',
+  'not-configured': 'Las cuentas no están configuradas en esta compilación',
+  unknown: 'No se pudo completar el inicio de sesión',
+}
+
+// Error tipado de autenticación: el mensaje es genérico a propósito para que nunca
+// incluya tokens, correos ni detalles crudos del proveedor.
+export class AuthError extends Error {
+  readonly code: AuthErrorCode
+
+  constructor(code: AuthErrorCode) {
+    super(AUTH_ERROR_MESSAGES[code])
+    this.name = 'AuthError'
+    this.code = code
+  }
+}
+
+export interface SendMagicLinkOptions {
+  // false evita crear una cuenta nueva (S3: T2 avisa antes de seguir).
+  createIfMissing?: boolean
+}
 
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
 

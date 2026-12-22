@@ -1,6 +1,6 @@
 /// <reference types="node" />
-// Propósito: T4 (S2) — tras npm run build, el bundle de dist/ no contiene un cliente de Supabase (host, SDK @supabase), /auth/v1 ni gotrue (cuentas dormidas hasta F148).
-// Cubre: verificacion-cuentas-pre-merge T4 (S2) · Ejecutar: npm run build && npx vitest run tests/integracion/accountsDormantBuild.test.ts
+// Propósito: T1 (S2, S6 · L2) — tras npm run build, dist/index.html, el chunk de entrada y los modulepreload no contienen el cliente de Supabase (host del proyecto ni SDK @supabase), /auth/v1 ni gotrue; solo un chunk diferido (lazy) puede contenerlos (cuentas dormidas con el interruptor apagado).
+// Cubre: F148.4 T1 (S2, S6, L2) · Ejecutar: npm run build && npx vitest run tests/integracion/accountsDormantBuild.test.ts
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,29 +19,70 @@ const walk = (dir: string): string[] =>
 const buildFiles = (): string[] =>
   existsSync(DIST) ? walk(DIST).filter((file) => TEXT_EXT.test(file)) : []
 
-const hitsFor = (token: string): string[] => {
-  const files = buildFiles()
-  expect(files.length, 'dist/ no tiene archivos de build; corre npm run build').toBeGreaterThan(0)
-  return files
-    .filter((file) => readFileSync(file, 'utf8').toLowerCase().includes(token))
-    .map((file) => path.relative(DIST, file).replace(/\\/g, '/'))
+const rel = (file: string): string => path.relative(DIST, file).replace(/\\/g, '/')
+
+// F148.4 T1 (L2): el SDK puede vivir en un chunk diferido; la entrada, el HTML y la
+// precarga (modulepreload) no deben traerlo. Se leen las mismas referencias que el
+// navegador carga al abrir la app.
+const entryAndPreloadFiles = (): { html: string; files: string[] } => {
+  const htmlPath = path.join(DIST, 'index.html')
+  expect(existsSync(htmlPath), 'dist/ no tiene index.html; corre npm run build').toBe(true)
+  const html = readFileSync(htmlPath, 'utf8')
+  const refs = [
+    ...[...html.matchAll(/<script[^>]+type="module"[^>]+src="([^"]+)"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/<link[^>]+rel="modulepreload"[^>]+href="([^"]+\.js)"/g)].map((m) => m[1]),
+  ]
+  const files = [...new Set(refs)]
+    .map((ref) => path.join(DIST, ref.replace(/^\.?\//, '')))
+    .filter((file) => existsSync(file))
+  expect(files.length, 'index.html no declara entry ni modulepreload').toBeGreaterThan(0)
+  return { html, files }
 }
 
-describe.runIf(existsSync(DIST))('T4 · bundle sin Supabase', () => {
-  it('dist/ no contiene /auth/v1 ni gotrue', () => {
-    const hits = ['/auth/v1', 'gotrue'].flatMap((token) =>
-      hitsFor(token).map((file) => `${file} → ${token}`),
-    )
-    expect(hits, `F148: el bundle publicado no debe traer auth de Supabase: ${hits.join('; ')}`).toEqual([])
+const hitsIn = (files: string[], tokens: string[]): string[] =>
+  tokens.flatMap((token) =>
+    files
+      .filter((file) => readFileSync(file, 'utf8').toLowerCase().includes(token))
+      .map((file) => `${rel(file)} → ${token}`),
+  )
+
+describe.runIf(existsSync(DIST))('F148.4 T1 · bundle sin Supabase en entrada ni precarga', () => {
+  it('index.html, el chunk de entrada y los modulepreload no contienen un cliente de Supabase (host ni SDK)', () => {
+    const { html, files } = entryAndPreloadFiles()
+    const tokens = ['supabase.co', '@supabase/', 'supabase-js']
+    const htmlHits = tokens
+      .filter((token) => html.toLowerCase().includes(token))
+      .map((token) => `index.html → ${token}`)
+    const hits = [...htmlHits, ...hitsIn(files, tokens)]
+    expect(
+      hits,
+      `F148: la entrada/precarga publicada no debe traer un cliente de Supabase (solo se permite en chunks diferidos): ${hits.join('; ')}`,
+    ).toEqual([])
+  })
+
+  it('index.html, la entrada y los modulepreload no contienen /auth/v1 ni gotrue (solo permitidos en el chunk diferido del SDK)', () => {
+    const { html, files } = entryAndPreloadFiles()
+    const tokens = ['/auth/v1', 'gotrue']
+    const htmlHits = tokens
+      .filter((token) => html.toLowerCase().includes(token))
+      .map((token) => `index.html → ${token}`)
+    const hits = [...htmlHits, ...hitsIn(files, tokens)]
+    expect(
+      hits,
+      `F148: la entrada/precarga publicada no debe traer auth de Supabase (solo se permite en chunks diferidos): ${hits.join('; ')}`,
+    ).toEqual([])
   })
 
   // El SDK de Sentry (@sentry/react) trae su integración de terceros `supabaseIntegration`
-  // (`auto.db.supabase`) en un chunk diferido: no es un cliente de GymLab. Se prohíben las
-  // marcas de un cliente real (host del proyecto y SDK `@supabase/*`).
-  it('dist/ no contiene un cliente de Supabase (host ni SDK @supabase)', () => {
-    const hits = ['supabase.co', '@supabase/', 'supabase-js'].flatMap((token) =>
-      hitsFor(token).map((file) => `${file} → ${token}`),
+  // (`auto.db.supabase`) en un chunk diferido: no es un cliente de GymLab. El contrato
+  // ahora admite marcas de Supabase dentro de chunks diferidos (como el del SDK lazy de
+  // authRepo), pero nunca en index.html, el entry ni los modulepreload.
+  it('el build tiene chunks diferidos además de la entrada (donde puede vivir el SDK lazy)', () => {
+    const { files } = entryAndPreloadFiles()
+    const entrySet = new Set(files.map((file) => path.resolve(file)))
+    const lazy = buildFiles().filter(
+      (file) => /\.m?js$/i.test(file) && !entrySet.has(path.resolve(file)),
     )
-    expect(hits, `F148: el bundle publicado no debe traer un cliente de Supabase: ${hits.join('; ')}`).toEqual([])
+    expect(lazy.length).toBeGreaterThan(0)
   })
 })

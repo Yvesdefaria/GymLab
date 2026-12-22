@@ -33,7 +33,7 @@ import type {
   MetaRow,
 } from '@/domain/types'
 import type { AchievementClaimCandidate } from '@/domain/achievementClaims'
-import type { AuthSession } from '@/domain/auth'
+import type { AuthSession, SendMagicLinkOptions } from '@/domain/auth'
 import type { MetaKey } from '@/domain/metaKeys'
 import type { RoutineDraft, RoutineDayDraft, RoutineItemDraft } from '@/domain/routineDraftPayload'
 
@@ -288,14 +288,16 @@ export interface AchievementClaimRepository {
   clear(): Promise<void>
 }
 
-// F148.4: autenticación. La implementación real (Supabase EU) se agrega cuando exista el
-// proyecto; la UI y el cambio de cuenta (data/accountSession) dependen solo de esta interfaz.
+// F148.4: autenticación. La implementación real (Supabase EU) vive en ./authRepo; la UI
+// y el cambio de cuenta (data/accountSession) dependen solo de esta interfaz.
 // Los tokens nunca salen de la implementación: hacia afuera solo viaja AuthSession.
 export interface AuthRepository {
   getSession(): Promise<AuthSession | null>
-  signInWithGoogle(): Promise<AuthSession>
+  // Google redirige al proveedor; la sesión llega después por onSessionChange.
+  signInWithGoogle(): Promise<void>
   // Envía el enlace de inicio de sesión; la sesión llega después por onSessionChange.
-  sendMagicLink(email: string): Promise<void>
+  // createIfMissing:false evita crear una cuenta nueva (S3, T2 avisa antes).
+  sendMagicLink(email: string, options?: SendMagicLinkOptions): Promise<void>
   signOut(): Promise<void>
   onSessionChange(listener: (session: AuthSession | null) => void): () => void
 }

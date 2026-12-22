@@ -71,6 +71,8 @@ const reachableFromMain = (): Set<string> => {
 const DORMANT_MODULES = [
   // Sigue sin cablear hasta 148.4 (el login/cambio de cuenta).
   'data/accountSession.ts',
+  // F148.4 T1: el repo de auth existe pero nada lo importa con el interruptor apagado.
+  'data/repositories/authRepo.ts',
 ] as const
 
 // F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no
@@ -161,6 +163,18 @@ describe('T4 · módulos de cuentas inactivos', () => {
     )
     window.localStorage.clear()
 
+    // F148.4 T1: con el interruptor apagado ni el repo de auth ni el SDK de Supabase se cargan al arrancar.
+    let authRepoLoaded = false
+    let supabaseSdkLoaded = false
+    vi.doMock('@/data/repositories/authRepo', () => {
+      authRepoLoaded = true
+      return { authRepo: {}, createSupabaseAuthRepository: () => ({}) }
+    })
+    vi.doMock('@supabase/supabase-js', () => {
+      supabaseSdkLoaded = true
+      return { createClient: () => ({}) }
+    })
+
     const fixture = {
       app: 'GymLab',
       version: 1,
@@ -245,6 +259,8 @@ describe('T4 · módulos de cuentas inactivos', () => {
 
       expect(getStored).not.toHaveBeenCalled()
       expect(decideOnce).not.toHaveBeenCalled()
+      expect(authRepoLoaded).toBe(false)
+      expect(supabaseSdkLoaded).toBe(false)
       const cohortWrites = metaPut.mock.calls
         .map(([row]) => row.key)
         .filter((key) => key === 'accountCohort')
@@ -263,6 +279,8 @@ describe('T4 · módulos de cuentas inactivos', () => {
       vi.doUnmock('@/hooks/usePhotoRestore')
       vi.doUnmock('@/components/onboarding/Onboarding')
       vi.doUnmock('@/app/router')
+      vi.doUnmock('@/data/repositories/authRepo')
+      vi.doUnmock('@supabase/supabase-js')
       vi.resetModules()
     }
   }, 45_000)

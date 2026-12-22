@@ -238,6 +238,8 @@ const PENDING_WIRING = new Set([
   'data/sessionClock.ts',
   'domain/legacyWindow.ts',
   'domain/sessionValidity.ts',
+  // F148.4 T1: cliente Supabase; lo cablea la UI de login (T2) detrás del interruptor.
+  'data/repositories/authRepo.ts',
 ]);
 // Fase 160 T3 (07c H5): repos que quedaron sin importadores al retirar el barrel
 // global. Se conservan a decisión del owner y no se re-exportan en las fachadas.
