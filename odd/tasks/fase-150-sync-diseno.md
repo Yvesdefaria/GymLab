@@ -13,7 +13,11 @@ Primera etapa de la sincronización: diseñar las tablas de Supabase, las reglas
 
 - [x] T1 (S1–S4) — worker · spec de diseño `docs/specs/2026-12-22-sync-supabase-design.md`: tablas, RLS, cola, conflictos (C7), borrados (tombstones), fotos fuera, cuotas del plan gratis; preguntas abiertas
 - [x] T2 (S1) — parent · mostrar el diagrama (ERD + secuencia) al dueño y cerrar las decisiones abiertas
-- [ ] T3+ — implementación por unidades (se definen tras T2)
+- [ ] U1 (S2–S4) — worker · SQL del servidor (`supabase/migrations`, `supabase/tests` pgTAP) probado en Supabase local con Docker · commit propio (alto: seguridad)
+- [ ] U2 (S4) — worker · base local v25: singletons con `updatedAt`, `periodization.activeUid`, suplementos `seed:<nombre>`, `recordIdentity` compartido · commit propio (alto: datos guardados)
+- [ ] U3 — outbox, tombstones y cursores locales (v26)
+- [ ] U4 — push · U5 — pull y aplicar · U6 — disparadores y estado en Ajustes · U7 — primera subida · U8 — uso, purga, cuota y avisos · U9 — prueba de dos dispositivos
+- [ ] Aplicar U1 al proyecto real (requiere `npx supabase login` del dueño)
 
 ## Log
 
