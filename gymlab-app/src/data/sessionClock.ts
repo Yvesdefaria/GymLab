@@ -38,8 +38,10 @@ const writeHighest = (storage: ClockStorage | undefined, value: Date): void => {
 }
 
 // Observa la hora actual, la contrasta con la más alta guardada y persiste la mayor.
-export const observeNow = (now: Date = new Date()): Date => {
-  const storage = defaultStorage()
+export const observeNow = (
+  now: Date = new Date(),
+  storage: ClockStorage | undefined = defaultStorage(),
+): Date => {
   const highest = monotonicNow(now, readHighest(storage))
   writeHighest(storage, highest)
   return highest

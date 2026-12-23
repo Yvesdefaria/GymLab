@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { AppHeader } from '../components/layout/AppHeader'
 import { LegacyMoreNotice } from '../components/legacy/LegacyMoreNotice'
+import { SessionMoreNotice } from '../components/account/SessionMoreNotice'
 import { MasAccountSection } from '../components/account/MasAccountSection'
 import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { useProfileName } from '@/hooks/useProfileName'
@@ -196,6 +197,7 @@ export const MasPage = () => {
         {accountsUiEnabled() && (
           <>
             <LegacyMoreNotice />
+            <SessionMoreNotice />
             <MasAccountSection />
           </>
         )}

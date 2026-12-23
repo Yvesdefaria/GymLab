@@ -2,6 +2,7 @@
 // home; las derivaciones viven en pages/entrenar/ y las secciones en components/home/ (Fase 160 T3, 07c H8).
 import { HomeHeroSection } from "@/components/home/HomeHeroSection"
 import { LegacyHomeLine } from "@/components/legacy/LegacyHomeLine"
+import { SessionHomeLine } from "@/components/account/SessionHomeLine"
 import { accountsUiEnabled } from "@/contracts/featureFlags"
 import { HomeProgressSection } from "@/components/home/HomeProgressSection"
 import { HomeInsightsSection } from "@/components/home/HomeInsightsSection"
@@ -43,6 +44,7 @@ export const EntrenarPage = () => {
         routineDaysCount={summary.routine?.daysCount ?? 0}
       />
 
+      {accountsUiEnabled() && <SessionHomeLine />}
       {accountsUiEnabled() && <LegacyHomeLine />}
 
       <div className="px-4">

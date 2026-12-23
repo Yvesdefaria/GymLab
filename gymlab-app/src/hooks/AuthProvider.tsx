@@ -12,8 +12,16 @@ import {
 } from 'react'
 import { applySession } from '@/data/accountSession'
 import { authRepo } from '@/data/repositories/authRepo'
-import type { AuthRepository } from '@/data/repositories/types'
-import { AuthError, type AuthSession, type SendMagicLinkOptions } from '@/domain/auth'
+import {
+  clearSessionValidated,
+  type RevalidatingAuthRepository,
+} from '@/data/sessionRevalidation'
+import {
+  AuthError,
+  type AuthSession,
+  type SendMagicLinkOptions,
+  type SessionRevalidationResult,
+} from '@/domain/auth'
 import { AuthContext, type AuthContextValue } from './authContext'
 
 // A4: acepta tanto la instancia de AuthError como un error con el mismo código
@@ -27,7 +35,7 @@ const isNotConfiguredError = (error: unknown): boolean =>
 
 export interface AuthProviderProps {
   children: ReactNode
-  repo?: AuthRepository
+  repo?: RevalidatingAuthRepository
   apply?: (session: AuthSession | null) => unknown
 }
 
@@ -128,8 +136,16 @@ export const AuthProvider = ({
   const signInWithGoogle = useCallback(() => repo.signInWithGoogle(), [repo])
   const signOut = useCallback(async () => {
     await repo.signOut()
+    // F149.2: la marca de validación se borra al cerrar sesión de esa cuenta.
+    if (session) clearSessionValidated(session.userId)
     // Fallback si el proveedor no emitió SIGNED_OUT: vuelve a la base anónima.
     deliver(null)
+  }, [repo, session, deliver])
+  const revalidateSession = useCallback(async (): Promise<SessionRevalidationResult> => {
+    const result = await repo.revalidateSession()
+    // Error definitivo de sesión: mismo flujo de cierre de sesión que un SIGNED_OUT.
+    if (result.status === 'signed-out') deliver(null)
+    return result
   }, [repo, deliver])
 
   const value = useMemo<AuthContextValue>(
@@ -142,8 +158,19 @@ export const AuthProvider = ({
       verifyEmailCode,
       signInWithGoogle,
       signOut,
+      revalidateSession,
     }),
-    [session, booted, configured, linkError, sendMagicLink, verifyEmailCode, signInWithGoogle, signOut],
+    [
+      session,
+      booted,
+      configured,
+      linkError,
+      sendMagicLink,
+      verifyEmailCode,
+      signInWithGoogle,
+      signOut,
+      revalidateSession,
+    ],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -88,6 +88,7 @@ const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: stri
   { key: 'legacyPopupsSeen', value: STORAGE_KEYS.legacyPopupsSeen, owner: 'hooks/useLegacyWindow.ts' },
   { key: 'devAccountsUi', value: STORAGE_KEYS.devAccountsUi, owner: 'contracts/featureFlags.ts' },
   { key: 'legacyLinked', value: LEGACY_LINKED_STORAGE_KEY, owner: 'data/bootGateLinked.ts' },
+  { key: 'sessionValidatedPrefix', value: STORAGE_KEYS.sessionValidatedPrefix, owner: 'data/sessionRevalidation.ts' },
 ]
 
 // Las 30 tablas del schema Dexie. El orden replica la declaración de
@@ -301,6 +302,7 @@ describe('performFactoryReset', () => {
       'gymlab.dev.accountsUi',
       'gymlab.deviceMetaCarried.',
       'gymlab.sessionClockHighest',
+      'gymlab.sessionValidated.',
     ])
     const allReset = new Set<string>([...RESET_LOCAL_STORAGE_KEYS, ...RESET_SESSION_STORAGE_KEYS])
     for (const value of notReset) expect(allReset.has(value), value).toBe(false)

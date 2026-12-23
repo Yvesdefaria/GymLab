@@ -23,6 +23,9 @@ export const STORAGE_KEYS = {
   legacyPopupsSeen: 'gymlab.legacyPopupsSeen',
   devAccountsUi: 'gymlab.dev.accountsUi',
   legacyLinked: 'gymlab.legacyLinked',
+  // F149.2: última validación online de la sesión por cuenta (prefijo + id); vive en
+  // el dispositivo, fuera de Dexie, y se borra al cerrar sesión de esa cuenta.
+  sessionValidatedPrefix: 'gymlab.sessionValidated.',
 } as const
 
 export type StorageKey = keyof typeof STORAGE_KEYS
@@ -61,6 +64,8 @@ export const STORAGE_KEY_POLICY = {
   // F149.1: una legacy ya vinculó su cuenta (lo escribe 148.6); el reset vuelve a
   // decidir la cohorte desde cero, así que la marca tampoco sobrevive.
   legacyLinked: { area: 'local', onReset: true },
+  // F149.2: estado de autenticación del dispositivo por cuenta, no es dato del usuario.
+  sessionValidatedPrefix: { area: 'local', onReset: false },
 } as const satisfies Record<StorageKey, StorageKeyPolicy>
 
 const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]

@@ -1329,6 +1329,21 @@ historial: 'Historial',
     },
   },
 
+  // F149.2: aviso y solo lectura cuando la sesión de cuenta vence sin red (30 días).
+  cuenta: {
+    session: {
+      warning_one: 'Conéctate a internet en el próximo día para mantener tu sesión',
+      warning_other: 'Conéctate a internet en los próximos {{count}} días para mantener tu sesión',
+      blockedDuringWorkout: 'Solo lectura: esa acción no está disponible hasta reconectar tu sesión',
+      expired:
+        'Tu sesión venció: la app está en solo lectura. Tus datos están a salvo y puedes exportarlos. Conéctate a internet y pulsa «Reconectar» para seguir registrando.',
+      homeExpired: 'Tu sesión necesita reconectarse',
+      reconnect: 'Reconectar',
+      reconnecting: 'Reconectando…',
+      expiredOffline: 'No pudimos conectar. Inténtalo cuando tengas internet.',
+    },
+  },
+
 }
 
 

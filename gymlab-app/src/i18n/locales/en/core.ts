@@ -1339,6 +1339,19 @@ historial: 'History',
     },
   },
 
-
+  // F149.2: notice and read-only when an account session expires offline (30 days).
+  cuenta: {
+    session: {
+      warning_one: 'Connect to the internet in the next day to keep your session',
+      warning_other: 'Connect to the internet in the next {{count}} days to keep your session',
+      blockedDuringWorkout: 'Read-only: that action isn’t available until you reconnect your session',
+      expired:
+        'Your session expired: the app is read-only. Your data is safe and you can export it. Connect to the internet and tap Reconnect to keep logging.',
+      homeExpired: 'Your session needs to reconnect',
+      reconnect: 'Reconnect',
+      reconnecting: 'Reconnecting…',
+      expiredOffline: 'Couldn’t connect. Try again when you have internet.',
+    },
+  },
 }
 

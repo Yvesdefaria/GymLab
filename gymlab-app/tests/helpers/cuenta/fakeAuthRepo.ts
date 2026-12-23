@@ -1,17 +1,21 @@
 // Fake de AuthRepository para tests de la UI/hook de cuentas (F148.4 T2): sin Supabase.
 import { vi } from 'vitest'
-import type { AuthRepository } from '@/data/repositories/types'
+import type { RevalidatingAuthRepository } from '@/data/sessionRevalidation'
 import type { AuthSession } from '@/domain/auth'
 
-export const makeFakeAuthRepo = (overrides: Partial<AuthRepository> = {}) => {
+export const makeFakeAuthRepo = (overrides: Partial<RevalidatingAuthRepository> = {}) => {
   const listeners = new Set<(session: AuthSession | null) => void>()
   const linkErrorListeners = new Set<() => void>()
-  const repo: AuthRepository = {
+  const repo: RevalidatingAuthRepository = {
     getSession: vi.fn(async () => null),
     signInWithGoogle: vi.fn(async () => {}),
     sendMagicLink: vi.fn(async () => {}),
     verifyEmailCode: vi.fn(async () => SESSION_A),
     signOut: vi.fn(async () => {}),
+    revalidateSession: vi.fn(async () => ({
+      status: 'validated' as const,
+      validatedAt: new Date().toISOString(),
+    })),
     onSessionChange: vi.fn((listener: (session: AuthSession | null) => void) => {
       listeners.add(listener)
       return () => {

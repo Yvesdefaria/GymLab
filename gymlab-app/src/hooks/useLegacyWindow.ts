@@ -2,7 +2,7 @@
 // único punto que sincroniza la guardia de solo lectura con la fase calculada).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { STORAGE_KEYS } from '@/contracts/storage'
-import { setUserDataReadOnly, type ReadOnlyContext } from '@/data/readOnlyGuard'
+import { setReadOnlyReason, type ReadOnlyContext } from '@/data/readOnlyGuard'
 import { NO_LEGACY_WINDOW, readLegacyWindowState } from '@/data/readOnlyLegacyWindow'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { toLocalDateStr } from '@/domain/dates'
@@ -90,11 +90,12 @@ export const useLegacyWindowProvider = ({
     readOnlyFrom: windowState?.readOnlyFrom ?? null,
     activeWorkoutStartedAt,
   }
-  if (loaded) setUserDataReadOnly(isReadOnly, readOnlyContext.current)
+  // F149.2: motivo propio para que su limpieza no apague el de sesión vencida.
+  if (loaded) setReadOnlyReason('legacy-window', isReadOnly, readOnlyContext.current)
   useEffect(() => {
     if (!loaded) return
-    setUserDataReadOnly(isReadOnly, readOnlyContext.current)
-    return () => setUserDataReadOnly(false)
+    setReadOnlyReason('legacy-window', isReadOnly, readOnlyContext.current)
+    return () => setReadOnlyReason('legacy-window', false)
   }, [loaded, isReadOnly])
 
   const popup = useMemo(() => {

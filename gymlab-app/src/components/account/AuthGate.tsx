@@ -4,9 +4,12 @@
 import type { ReactNode } from 'react'
 import { AuthProvider } from '@/hooks/AuthProvider'
 import { BootGate } from './BootGate'
+import { SessionValidityProvider } from './SessionValidityProvider'
 
 export const AuthGate = ({ children }: { children: ReactNode }) => (
   <AuthProvider>
-    <BootGate>{children}</BootGate>
+    <SessionValidityProvider>
+      <BootGate>{children}</BootGate>
+    </SessionValidityProvider>
   </AuthProvider>
 )

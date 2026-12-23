@@ -16,7 +16,11 @@ import {
 } from '@/domain/auth'
 import { getLaunchUrl, isNative, onUrlOpen } from '@/platform'
 import { SecureStorageError, secureSessionStorage } from '@/platform/secureStorage'
-import type { AuthRepository } from './types'
+import {
+  clearSessionValidated,
+  recordSessionValidated,
+  type RevalidatingAuthRepository,
+} from '../sessionRevalidation'
 
 export interface AuthRepoEnv {
   url?: string
@@ -119,6 +123,12 @@ const DEFINITIVE_SESSION_ERROR_CODES = new Set([
 
 const isDefinitiveSessionError = (error: unknown): boolean =>
   DEFINITIVE_SESSION_ERROR_CODES.has(codeOf(error))
+
+// F149.2: sin sesión en almacenamiento, getUser devuelve AuthSessionMissingError (2.121).
+const isMissingSessionError = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { name?: unknown }).name === 'AuthSessionMissingError'
 
 // Traduce errores del SDK a códigos propios sin arrastrar mensajes crudos (podrían
 // incluir correo u otros datos) hacia afuera.
@@ -314,7 +324,7 @@ const clearPersistedAuthSession = async (
   }
 }
 
-export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepository => {
+export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): RevalidatingAuthRepository => {
   const readEnv = deps.readEnv ?? readViteEnv
   const redirectTo = deps.redirectTo ?? defaultRedirectTo
   let clientPromise: Promise<SupabaseClient> | null = null
@@ -327,6 +337,27 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
     for (const listener of linkErrorListeners) listener()
   }
 
+  // F149.2: la ventana de 30 días solo se marca con la confirmación del servidor.
+  let lastKnownUserId: string | null = null
+  const rememberUser = (userId: string | null | undefined): void => {
+    if (typeof userId === 'string' && userId.length > 0) lastKnownUserId = userId.toLowerCase()
+  }
+  const recordValidation = (userId: string | null | undefined): string | null =>
+    typeof userId === 'string' && userId.length > 0 ? recordSessionValidated(userId) : null
+
+  // Limpia la sesión persistida y la marca de esa cuenta (cierre propio, SIGNED_OUT o
+  // error definitivo). Un fallo de red nunca pasa por acá.
+  const clearPersistedAndValidation = async (
+    url: string | undefined,
+    storage: SupportedStorage | undefined,
+  ): Promise<void> => {
+    const persisted = await readPersistedAuthSession(url, storage)
+    const accountId = persisted?.userId ?? lastKnownUserId
+    await clearPersistedAuthSession(url, storage)
+    if (accountId) clearSessionValidated(accountId)
+    lastKnownUserId = null
+  }
+
   // S8 (PKCE): el code del enlace se canjea una sola vez por código; URLs ajenas se
   // ignoran y nunca se registra la URL ni el código. Si el canje falla, se avisa a la
   // UI (L11) sin exponer detalles.
@@ -337,7 +368,19 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
       handledCodes.add(code)
       void Promise.resolve(client.auth.exchangeCodeForSession(code))
         .then((result) => {
-          if ((result as { error?: unknown } | undefined)?.error) notifyLinkError()
+          const typed = result as
+            | { data?: { session?: SupabaseSession | null }; error?: unknown }
+            | undefined
+          if (typed?.error) {
+            notifyLinkError()
+            return
+          }
+          const session = typed?.data?.session
+          if (session) {
+            rememberUser(session.user.id)
+            // Canje online del enlace: confirma la sesión y renueva la ventana.
+            recordValidation(session.user.id)
+          }
         })
         .catch(() => notifyLinkError())
       return
@@ -400,7 +443,10 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
       // fallar (y el SDK no debe borrar la sesión por un error de red).
       if (!pendingWebCallback) {
         const persisted = await readPersistedAuthSession(env.url, storage)
-        if (persisted) return persisted
+        if (persisted) {
+          rememberUser(persisted.userId)
+          return persisted
+        }
       }
       let linkNotified = false
       const failPendingWebLink = (): void => {
@@ -415,27 +461,38 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
         if (error) {
           // Un refresh token revocado/inválido es definitivo: cierra y limpia.
           if (isDefinitiveSessionError(error)) {
-            await clearPersistedAuthSession(env.url, storage)
+            await clearPersistedAndValidation(env.url, storage)
             return null
           }
           const mapped = mapAuthError(error)
           if (mapped.code === 'network') {
             const persisted = await readPersistedAuthSession(env.url, storage)
-            if (persisted) return persisted
+            if (persisted) {
+              rememberUser(persisted.userId)
+              return persisted
+            }
           }
           throw mapped
         }
-        return data.session ? toAuthSession(data.session) : null
+        if (!data.session) return null
+        rememberUser(data.session.user.id)
+        // Solo el canje pendiente del enlace (?code=) es una confirmación online; la
+        // lectura de la sesión persistida nunca marca la ventana.
+        if (pendingWebCallback) recordValidation(data.session.user.id)
+        return toAuthSession(data.session)
       } catch (error) {
         failPendingWebLink()
         if (isDefinitiveSessionError(error)) {
-          await clearPersistedAuthSession(env.url, storage)
+          await clearPersistedAndValidation(env.url, storage)
           return null
         }
         const mapped = asAuthError(error)
         if (mapped instanceof AuthError && mapped.code === 'network') {
           const persisted = await readPersistedAuthSession(env.url, storage)
-          if (persisted) return persisted
+          if (persisted) {
+            rememberUser(persisted.userId)
+            return persisted
+          }
         }
         throw mapped
       }
@@ -486,6 +543,9 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
         })
         if (error) throw mapVerifyCodeError(error)
         if (!data?.session) throw new AuthError('unknown')
+        rememberUser(data.session.user.id)
+        // El código de 6 dígitos lo confirma el servidor: la ventana arranca acá.
+        recordValidation(data.session.user.id)
         return toAuthSession(data.session)
       } catch (error) {
         throw asAuthError(error)
@@ -498,9 +558,55 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
       try {
         const { error } = await client.auth.signOut()
         if (error) throw mapAuthError(error)
-        // Cierre de sesión propio: nunca debe quedar una sesión persistida viva.
-        await clearPersistedAuthSession(env.url, resolveStorage(deps.storage))
+        // Cierre de sesión propio: nunca debe quedar una sesión persistida viva ni la
+        // marca de validación de esa cuenta.
+        const storage = resolveStorage(deps.storage)
+        const persisted = await readPersistedAuthSession(env.url, storage)
+        const accountId = persisted?.userId ?? lastKnownUserId
+        await clearPersistedAuthSession(env.url, storage)
+        if (accountId) clearSessionValidated(accountId)
+        lastKnownUserId = null
       } catch (error) {
+        throw asAuthError(error)
+      }
+    },
+
+    // F149.2: revalida online con una vuelta real al servidor (getUser). Solo el éxito
+    // marca la ventana; el fallo de red o del servidor conserva la sesión; un error
+    // definitivo de sesión la cierra y limpia.
+    async revalidateSession() {
+      const env = readEnv()
+      const client = await loadClient()
+      const storage = resolveStorage(deps.storage)
+      // Se recuerda la cuenta persistida ANTES de hablar con el servidor: el SDK puede
+      // borrar su copia en un error definitivo y la marca igual debe limpiarse.
+      const persistedBefore = await readPersistedAuthSession(env.url, storage)
+      rememberUser(persistedBefore?.userId)
+      try {
+        const { data, error } = await client.auth.getUser()
+        if (error) {
+          if (isDefinitiveSessionError(error) || isMissingSessionError(error)) {
+            await clearPersistedAndValidation(env.url, storage)
+            return { status: 'signed-out' }
+          }
+          throw mapAuthError(error)
+        }
+        const userId = data?.user?.id
+        if (typeof userId !== 'string' || userId.length === 0) throw new AuthError('unknown')
+        if (persistedBefore && persistedBefore.userId.toLowerCase() !== userId.toLowerCase()) {
+          // La confirmación no corresponde a la cuenta persistida: no se toca la ventana.
+          throw new AuthError('unknown')
+        }
+        rememberUser(userId)
+        const validatedAt = recordValidation(userId)
+        if (validatedAt === null) throw new AuthError('unknown')
+        return { status: 'validated', validatedAt }
+      } catch (error) {
+        if (error instanceof AuthError) throw error
+        if (isDefinitiveSessionError(error) || isMissingSessionError(error)) {
+          await clearPersistedAndValidation(env.url, storage)
+          return { status: 'signed-out' }
+        }
         throw asAuthError(error)
       }
     },
@@ -516,13 +622,17 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
           const { data } = client.auth.onAuthStateChange(async (event, session) => {
             if (!active) return
             if (session) {
+              rememberUser(session.user.id)
+              // F149.2: solo un refresh confirmado por el servidor renueva la ventana.
+              // INITIAL_SESSION (sesión leída del storage) no cuenta como validación.
+              if (event === 'TOKEN_REFRESHED') recordValidation(session.user.id)
               listener(toAuthSession(session))
               return
             }
             const env = readEnv()
             const storage = resolveStorage(deps.storage)
             if (event === 'SIGNED_OUT') {
-              void clearPersistedAuthSession(env.url, storage)
+              void clearPersistedAndValidation(env.url, storage)
               if (active) listener(null)
               return
             }
@@ -532,6 +642,7 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
             // conserva la cuenta hasta que 149.2 evalúe el vencimiento de 30 días.
             try {
               const persisted = await readPersistedAuthSession(env.url, storage)
+              if (persisted) rememberUser(persisted.userId)
               if (active && !persisted) listener(null)
             } catch {
               // Lectura fallida (p. ej. almacenamiento seguro caído): no cerrar sesión.
@@ -564,4 +675,4 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
 }
 
 // Instancia por defecto para la app (sin costo hasta el primer uso: no carga el SDK).
-export const authRepo: AuthRepository = createSupabaseAuthRepository()
+export const authRepo: RevalidatingAuthRepository = createSupabaseAuthRepository()

@@ -48,6 +48,7 @@ const KNOWN_STORAGE_VALUES = [
   'gymlab.legacyPopupsSeen',
   'gymlab.dev.accountsUi',
   'gymlab.legacyLinked',
+  'gymlab.sessionValidated.',
 ]
 
 // Posiciones donde una clave de storage es una clave de storage: acceso directo,

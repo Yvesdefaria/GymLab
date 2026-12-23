@@ -1,7 +1,7 @@
 // F148.4 T2: contrato de auth para la UI. El provider (hooks/AuthProvider) es el único
 // que habla con data/repositories/authRepo; la UI solo consume este contexto.
 import { createContext, useContext } from 'react'
-import type { AuthSession, SendMagicLinkOptions } from '@/domain/auth'
+import type { AuthSession, SendMagicLinkOptions, SessionRevalidationResult } from '@/domain/auth'
 
 export interface AuthContextValue {
   session: AuthSession | null
@@ -16,6 +16,9 @@ export interface AuthContextValue {
   verifyEmailCode: (email: string, code: string) => Promise<AuthSession>
   signInWithGoogle: () => Promise<void>
   signOut: () => Promise<void>
+  // F149.2: valida la sesión online (ventana de 30 días); un error definitivo deja
+  // la sesión en null y dispara el flujo de cierre de sesión.
+  revalidateSession: () => Promise<SessionRevalidationResult>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

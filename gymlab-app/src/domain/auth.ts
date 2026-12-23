@@ -52,6 +52,14 @@ export class AuthError extends Error {
   }
 }
 
+// F149.2: resultado de revalidar la sesión contra el servidor. `validated` confirma la
+// sesión online (reinicia la ventana de 30 días); `signed-out` es un error definitivo
+// (la sesión persistida ya se limpió). Un fallo de red o del servidor se lanza como
+// AuthError y conserva la sesión.
+export type SessionRevalidationResult =
+  | { status: 'validated'; validatedAt: string }
+  | { status: 'signed-out' }
+
 export interface SendMagicLinkOptions {
   // false evita crear una cuenta nueva (S3: T2 avisa antes de seguir).
   createIfMissing?: boolean

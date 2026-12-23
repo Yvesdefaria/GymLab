@@ -84,6 +84,12 @@ const LAZY_AUTH_MODULES = [
   'hooks/useBootGate.ts',
   'components/account/BootGate.tsx',
   'components/account/LoginWall.tsx',
+  // F149.2: revalidación de la sesión (marca por cuenta, guardia y avisos), lazy tras el interruptor.
+  'data/sessionRevalidation.ts',
+  'hooks/useSessionRevalidation.ts',
+  'components/account/SessionValidityProvider.tsx',
+  'components/account/SessionMoreNotice.tsx',
+  'components/account/SessionHomeLine.tsx',
 ] as const
 
 // F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no
@@ -146,11 +152,13 @@ describe('T4 · módulos de cuentas inactivos', () => {
   it('F148.7 S3: con el interruptor apagado el AppShell no monta UI legacy ni lee/escribe la cohorte o el almacenamiento legacy', async () => {
     vi.resetModules()
     const legacyStorageWrites: string[] = []
+    const sessionValidatedWrites: string[] = []
     const values = new Map<string, string>()
     const memory = {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => {
         if (key.includes('legacy')) legacyStorageWrites.push(key)
+        if (key.startsWith('gymlab.sessionValidated.')) sessionValidatedWrites.push(key)
         values.set(key, value)
       },
       removeItem: (key: string) => void values.delete(key),
@@ -310,6 +318,7 @@ describe('T4 · módulos de cuentas inactivos', () => {
         .filter((key) => key === 'accountCohort')
       expect(cohortWrites).toEqual([])
       expect(legacyStorageWrites).toEqual([])
+      expect(sessionValidatedWrites).toEqual([])
     } finally {
       cleanup()
       metaPut.mockRestore()
