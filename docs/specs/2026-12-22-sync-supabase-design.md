@@ -1,0 +1,941 @@
+# F150 — Sincronización con Supabase: tablas, seguridad y motor (diseño)
+
+Fecha: 2026-12-22 · Estado: **diseño para aprobar (T2 de `odd/tasks/fase-150-sync-diseno.md`)** · No hay código de sync escrito ni migración aplicada.
+Fuentes de verdad: `odd/tasks/fase-148-2-decisiones.md` (C1–C15), `odd/tasks/fase-150-sync-multidispositivo.md` (S1–S6, Log L1–L9), `odd/tasks/fase-149-offline-real.md` (S1–S6), `odd/tasks/fase-150-sync-diseno.md` (S1–S4), `PLAN.md` Fases 148–150, `docs/specs/2026-12-12-migracion-v23-design.md`, `docs/specs/2026-12-13-motor-identidad.md`, `docs/specs/2026-10-31-cuentas-sync-design.md` (donde choque con C1–C15, ganan C1–C15).
+Evidencia de código: citas `ruta:línea` tomadas el 2026-12-22 sobre `gymlab-app/`.
+Hechos web verificados el 2026-12-22 (§10).
+
+## 1. Intención y garantías
+
+La cuenta existe para que **los datos estén en todos los dispositivos**. El servidor es una copia y un repartidor de cambios; la app sigue siendo local-first y funciona sin red (F149). Este documento diseña:
+
+1. qué datos viajan y con qué identidad;
+2. el esquema de Postgres, las políticas RLS y la validación del servidor;
+3. el motor cliente: cola de salida, subida, bajada por cursor y aplicación de cambios remotos;
+4. la primera subida al iniciar sesión;
+5. el presupuesto del plan gratis y cuándo avisar para pasar a Pro;
+6. las pruebas de seguridad;
+7. las unidades de implementación y las decisiones que debe cerrar el owner.
+
+**Garantías que debe cumplir (S1–S4, L1–L9 de F150):**
+
+- **Nadie pierde datos**: toda escritura local entra en la cola y no se descarta en silencio (149 S4/T4); un fallo queda visible en Ajustes y se puede exportar (PLAN 149.4).
+- **Convergencia sin UI de conflictos** (S4, F150 L2): entre edición y edición o edición y borrado gana **lo más reciente según la hora del dispositivo** (`updatedAt` / `deletedAt`), empate → **gana el borrado** (C7). El servidor **recorta** toda hora futura (C7, mitigación 2). El reloj del servidor no decide conflictos.
+- **Descarga por cursor sin relojes**: el cursor es el **número de revisión** que asigna el servidor en cada insert **y** cada update; el cliente lo avanza solo con el pull (C6).
+- **Borrados que no resucitan** (S3): un borrado viaja como marca (`deleted` + `deleted_at`), nunca como ausencia.
+- **Idempotencia** (S4): subir dos veces la misma fila o repetir un pull no cambia nada.
+- **Ningún disparador interrumpe un entreno en curso** (S6, F150; `activeWorkoutStore`).
+- **Dos dispositivos con la misma cuenta convergen** al mismo estado de datos de usuario (proyección normalizada por identidad), sin FKs huérfanas (PLAN 150.5).
+
+**Fuera de alcance**: fotos de progreso (decisión del usuario: «Todo menos las fotos, por ahora», PLAN 148.5), social (C11), tiempo real/websockets (la spec original D5/D8 ya lo descartó; se usa pull por cursor), CRDT, UI de conflictos, sync en segundo plano del sistema operativo, compras (C9).
+
+## 2. Qué viaja y qué nunca viaja
+
+### 2.1 Tablas sincronizables: `SYNCABLE_TABLES` (18)
+
+Fuente única: `gymlab-app/src/domain/tableRegistry.ts:65` (`TABLE_POLICY`), `:162` (`SYNCABLE_TABLES`), `:166` (`PER_DAY_TABLES`). Todas tienen `uid` v7 y `updatedAt` mantenidos por los hooks (`gymlab-app/src/data/repositories/dexie/syncHooks.ts:33-58`) e índices `&uid, updatedAt` (v18, v22, v23: `migrations.ts:471`, `:516`, `:524`).
+
+| Orden | Tabla | Identidad (C3/C4/extra) | Por día | Notas para el cable |
+|---|---|---|---|---|
+| 1 | `workouts` | `uid` | no | `routineSlug` + `dayIndex` ya persistidos para rutinas del catálogo (C2, `catalogRefs`); `totalVolume` no viaja; `muscleSnapshot`/`planSnapshot` sí (se remapean por slug) |
+| 2 | `workoutSets` | `uid` | no | FK → `workouts` por `uid`; `exerciseId` + `exerciseSlug` derivado al enviar |
+| 3 | `routines` | `uid` | no | **solo propias**: `isCustom` o `id >= CUSTOM_ID_BASE` (`domain/catalogRefs.ts:6`); las del seed nunca suben |
+| 4 | `routineDays` | `uid` | no | solo las de rutinas propias |
+| 5 | `routineItems` | `uid` | no | FK → `routineDays` por `uid`; `exerciseId` + `exerciseSlug` |
+| 6 | `bodyWeight` | `localDate` (C4) | sí | `&localDate` desde v24 (`migrations.ts:576`) |
+| 7 | `profile` | singleton (C3) | no | clave natural `1`; `id`, `uid` y `userId` del payload no viajan |
+| 8 | `bodyMeasurements` | `localDate` (C4) | sí | `&localDate` v24 |
+| 9 | `skinfolds` | `localDate` (C4) | sí | `&localDate` v24 |
+| 10 | `dailySteps` | `localDate` (C4) | sí | `&localDate` desde v13; `syncedAt` es marca del dispositivo, no viaja |
+| 11 | `mealEntries` | `uid` | no | ítems con `foodKey` + macros propios (autocontenidos); `foodId` de alimentos propios se remapea por `foodKey` |
+| 12 | `foods` | `uid` | no | solo alimentos propios (el catálogo `FOOD_SEED` es virtual, `domain/nutrition.ts:8`) |
+| 13 | `sessionJournals` | `uid` | no | FK → `workouts` por `uid` |
+| 14 | `benchmarkResults` | `uid` | no | `exercise` es enum de texto, sin FK |
+| 15 | `periodizationPlans` | `uid` | no | ver C8 en §2.2: `isActive` deja de viajar como booleano |
+| 16 | `workoutTemplates` | `uid` | no | **solo propias**: `isBuiltIn === true` nunca sube (como en `identityMerge.ts:560`) |
+| 17 | `supplements` | `uid` o `seed:<slug>` | no | los 8 de `SUPPLEMENT_SEED` (`domain/supplements.ts:6`) se identifican por su nombre+dosis+frecuencia (misma regla que `identityMerge.ts:71`), para no duplicarlos entre dispositivos |
+| 18 | `achievementClaims` | `claimKey` (extra C3) | no | índice `&claimKey` y `&uid` desde v22 (`migrations.ts:516`) |
+
+### 2.2 Filas únicas por clave natural y `meta` sincronizada (C3, C8)
+
+No están en `SYNCABLE_TABLES` porque no tienen `uid` estable (C3), pero **sí sincronizan** por clave natural — la decisión C3 es cómo viajan, no que queden fuera; `planIdentityMerge` ya las fusiona (`identityMerge.ts:423-467`).
+
+| Origen | Clave en el cable | Estado hoy | Requisito |
+|---|---|---|---|
+| `profile` | `1` (singleton) | ya en `SYNCABLE_TABLES`, con `updatedAt` | — |
+| `activeProgram` | `1` (singleton) | sin `uid`/`updatedAt`; `set()` hace `clear()`+`add` (`activeProgramRepo.ts:12-22`) | **v25**: agregar `updatedAt` a la fila al escribir (o derivar de `createdAt` para filas viejas) |
+| `exerciseNotes` | `ex:<exerciseId>` | `updatedAt` obligatorio; upsert por `exerciseId` (`exerciseNoteRepo.ts:17-26`) | — |
+| `meta` (solo `SYNCED_META_KEYS`) | `key` | `MetaRow` no tiene `updatedAt` (`domain/types.ts:428-431`); `mergeMeta` solo inserta claves ausentes (`identityMerge.ts:455-467`) | **v25**: `updatedAt` en las filas de `meta` sincronizadas; sin él no hay C7 (se perdería toda edición de nombre/objetivo) |
+
+**Claves de `meta` que viajan (10, `domain/metaKeys.ts:108`)**: `profileName`, `heightCm`, `bodySex`, `birthDate`, `stepsGoal`, `strideLengthCm`, `onboardingAnswers`, `onboardingDone`, `exerciseFavorites`, `routineFavorites`. Lista cerrada: una clave nueva no sincroniza hasta agregarla a la allowlist (`metaKeys.ts:2-3`), y el servidor tiene su propia copia validada (§3.4).
+
+**C8 pendiente de cablear (`periodization.activeUid`)**: hoy `periodizationPlans.isActive` es un booleano por fila y `identityMerge` lo resuelve dejando activo el más reciente (`identityMerge.ts:484-500`); con dos dispositivos los booleanos pueden quedar en `true` en dos planes distintos. Antes de encender la sync de `periodizationPlans`, la unidad U2 agrega la clave sincronizable `periodization.activeUid` (C8) y `isActive` pasa a derivarse. Mientras tanto el servidor no arbitra esto: es una regla de datos, no de transporte.
+
+### 2.3 Qué nunca viaja
+
+| Excluido | Motivo | Evidencia |
+|---|---|---|
+| `progressPhotos` | Decisión del usuario: «Todo menos las fotos, por ahora»; son base64 pesados y romperían el presupuesto de 500 MB / 5 GB | PLAN 148.5; `syncableTables.ts:2-4` |
+| `avatarUri` (clave de `meta`) | Es una foto local; misma decisión | `metaKeys.ts:89` |
+| `DEVICE_META_KEYS` (23 claves: `settings` —idioma, consentimiento—, `theme`, `palette`, `seedVersion`, `accountCohort`, tours/tips, salud, notificaciones, recientes, contadores de migración, claves legacy de logros) | Preferencias y estado del teléfono; pisar el idioma o el consentimiento de otro dispositivo sería incorrecto. `isSyncedMetaKey` devuelve `false` para desconocidas | `metaKeys.ts:108-127`; C1 «qué queda por dispositivo» |
+| Catálogo: `exercises`, `papers`, `guides` | Es código sembrado (determinista por `SEED_VERSION`); viaja la app, no los datos | `reseeder.ts:56-83`; C2 |
+| Rutinas/días/ítems del seed (`id < CUSTOM_ID_BASE` y `!isCustom`) | Sus `uid` se regeneran al resembrar; se referencian por `slug` + `dayIndex` | C2; `catalogRefs.ts:6`; `seedRoutineIds.test.ts:13-16` |
+| Plantillas `isBuiltIn` y alimentos del catálogo (`FOOD_SEED`) | Se derivan del código; solo viajan las copias propias | `identityMerge.ts:560`; `domain/nutrition.ts:8` |
+| `prs` | Derivada de `workoutSets`; se reconstruye | `tableRegistry.ts:76`; `identityMerge.ts:530` (no tiene handler) |
+| `exerciseAlias` | Ayuda local de renumeración; vacía en la práctica | `tableRegistry.ts:77` |
+| `socialProfiles`, `posts`, `postMedia` | Stub sin consumidores; no se construye encima | C11 |
+| Estado del dispositivo: `syncOutbox`, `syncTombstones`, `syncCursors`, `syncState`, `GymLabBackup` | Es estado local del motor, no dato del usuario | §4.1 |
+| Campos locales de una fila: `id` numérico, `profile.userId`, `workouts.totalVolume`, `dailySteps.syncedAt` | `id` nunca viaja (L4 de F150: el merge por `uid` solo es seguro si el id numérico no viaja); los demás son cachés o marcas del dispositivo | F150 L4; `types.ts:114`, `:323` |
+
+### 2.4 Identidad y referencias al catálogo en el cable (C2)
+
+- **Identidad**: `uid` (12 tablas), `localDate` (4 tablas por día), `claimKey` (`achievementClaims`), `1` (`profile`, `activeProgram`), `ex:<exerciseId>` (`exerciseNotes`), `key` (`meta`), `seed:<nombre>` (`supplements` sembrados). La misma regla en los tres consumidores: adopción 148.6, «añadir» al restaurar (F150.2) y pull (F150.3). Se extrae a un módulo puro compartido (`domain/recordIdentity.ts`, U2) para que no haya dos verdades.
+- **`id` numérico fuera**: se quita del payload al subir; al aplicar se asigna el id libre del destino con el mismo criterio que `allocId` (`identityMerge.ts:118-129`): `max(id)+1` y piso `CUSTOM_ID_BASE - 1` en `routines`/`routineDays`/`routineItems`.
+- **Rutinas del catálogo**: `workouts.routineSlug` + `dayIndex` y `activeProgram.routineSlug` ya existen (v23 (d)); al aplicar se resuelven por `slug`+`dayIndex` igual que `remapRoutineRef` (`identityMerge.ts:175-199`). Un slug que no existe en el catálogo local no borra el entreno: queda sin rutina o con el id recibido.
+- **Ejercicios**: el id del catálogo es estable dentro de una versión (`identityMerge.ts:10-13`), pero dos dispositivos pueden tener versiones distintas de la app. Por eso el payload de `workoutSets`, `routineItems` y `exerciseNotes` lleva **`exerciseSlug` derivado al enviar** (resuelto contra la tabla `exercises` local) y al aplicar se resuelve `slug → id`; el campo derivado se descarta antes de guardar. Si el slug no existe en el catálogo local, se conserva el `exerciseId` recibido y la fila se marca para reintento (no se pierde). Los mapas `workouts.muscleSnapshot` y `workouts.planSnapshot` están indexados por `exerciseId`: si un slug remapea un id, se remapean sus claves; si el slug es desconocido, se conserva lo que haya.
+- **Comidas**: `mealEntries.items[].foodId` de alimentos propios se remapea por `foodKey` (misma regla que `mergeMealEntries`, `identityMerge.ts:509-525`); los del catálogo usan ids virtuales estables y los macros viajan en el ítem.
+
+## 3. Modelo en el servidor (Supabase Postgres)
+
+### 3.1 Decisión: una tabla genérica `sync_records`, no una tabla por entidad
+
+**Recomendación: tabla genérica** (hereda D8 de `2026-10-31-cuentas-sync-design.md:147-163`, actualizada a C2/C3/C4/C6/C7).
+
+- El cliente es el dueño del esquema local y lo cambia con frecuencia (v23 y v24 en una semana: `migrations.ts:524`, `:576`). Con tabla genérica, un cambio de Dexie no obliga a migrar el servidor; con una tabla por entidad, cada campo nuevo son dos migraciones coordinadas.
+- Un solo juego de políticas RLS, un solo RPC de subida y una sola ruta de código para 21 tipos de fila; el motor cliente ya es agnóstico de tabla (`TABLE_POLICY`, `MERGE_HANDLERS`).
+- **Coste asumido**: sin columnas tipadas por entidad no hay constraints de dominio (p. ej. `weight_kg numeric`). Se compensa con validación en el RPC (tabla permitida, forma y largo de la clave, tamaño, allowlist de `meta`) y con que **el único escritor es el propio dueño de los datos**: una fila corrupta solo puede dañar la cuenta que la envió. La unicidad por día, que sí es una regla de datos, se garantiza con la clave primaria `(user_id, table_name, record_key)` donde `record_key = localDate` (§3.3), no con un índice aparte.
+- Alternativa descartada (una tabla por entidad): 21 migraciones, 21 políticas y 21 caminos de RPC para el mismo comportamiento; el coste de mantener la paridad con Dexie supera el beneficio de los tipos.
+
+### 3.2 Columnas
+
+| Columna | Tipo | Para qué |
+|---|---|---|
+| `user_id` | `uuid not null references auth.users(id) on delete cascade` | Dueño. `on delete cascade` hace el borrado de cuenta (C14, 148.8): borrar el usuario de Auth borra todos sus datos |
+| `table_name` | `text not null references sync_tables(name)` | Tabla local de origen; lista cerrada en `sync_tables` |
+| `record_key` | `text not null` | Identidad (C3/C4/extra): `uid::text`, `localDate`, `claimKey`, `1`, `ex:<exerciseId>`, clave de `meta` o `seed:<slug>`. La calcula el servidor desde el payload (§3.4) |
+| `uid` | `uuid null` | `uid` v7 del payload ganador (identidad en las 12 tablas `uid`; informativo en el resto) |
+| `data` | `jsonb not null default '{}'::jsonb` | La fila local sin `id` ni campos de dispositivo; en un tombstone solo los campos de identidad |
+| `deleted` | `boolean not null default false` | Tombstone (S3) |
+| `deleted_at` | `timestamptz null` | Hora del dispositivo del borrado (C7). Obligatoria si `deleted` y nula si no |
+| `client_updated_at` | `timestamptz not null` | Hora del dispositivo de la versión vigente, **ya recortada** a la hora del servidor si venía del futuro (C7). Es la que decide conflictos |
+| `server_updated_at` | `timestamptz not null default now()` | Hora del servidor en que se aplicó la versión; auditoría y diagnóstico |
+| `revision` | `bigint not null` | Número de revisión de la secuencia `sync_revision_seq`, nuevo en cada insert **y** update. **Es el cursor** (C6) |
+| `device_id` | `text null` | Id aleatorio del dispositivo (para diagnóstico y para el log de conflictos; nunca decide nada) |
+
+**Clave primaria**: `(user_id, table_name, record_key)`. Para las 12 tablas de identidad `uid`, `record_key = uid::text`, así que la clave es «`uid` por usuario» como pedía el brief; para las demás, la identidad que fijó C3/C4/extra. No hay índice único adicional por día: `record_key = localDate` **es** la unicidad `(user_id, local_date)` de las 4 tablas por día.
+
+**Correspondencia con el brief de T1** (para no dejar ambigüedad):
+
+| Brief | Acá | Motivo |
+|---|---|---|
+| `updated_at` (hora del cliente, C7) | `client_updated_at` | Nombre explícito; se guarda recortada, la hora cruda queda solo en el dispositivo |
+| `server_updated_at` (hora del servidor para cursores) | `server_updated_at` **y** `revision` (cursor) | **C6 es la fuente de verdad** y decidió «número de revisión asignado por el servidor en cada insert y update; el cliente avanza el cursor solo con el pull». Un cursor por reloj se rompe con updates en el mismo instante y con relojes de servidor; `server_updated_at` se conserva para el recorte de C7 y para depurar. Ver decisión abierta n.º 2 |
+| `uid` (uuid v7) PK por usuario | `uid` + PK `(user_id, table_name, record_key)` | C3/C4/extra: 9 de los 21 orígenes no se identifican por `uid` |
+| `deleted` tombstone | `deleted` + `deleted_at` | C7 compara la hora del borrado contra la de la edición |
+
+**Payload de un tombstone**: `{}` cuando la clave sale del `uid`; con los campos de identidad cuando no: `{ localDate }` (4 por día), `{ claimKey }`, `{ key }` (`meta`), `{ exerciseId }` (`exerciseNotes`), `{ name }` o `record_key` para suplementos sembrados.
+
+### 3.3 Índices y restricciones
+
+- Índice `sync_records_table_rev_idx (user_id, table_name, revision)`: sirve el pull por cursor de cada tabla (§3.5) y la RLS (`user_id`).
+- `check`: `jsonb_typeof(data) = 'object'`, `pg_column_size(data) <= 65536` (64 KiB por fila; el cliente corta en 32 KiB), `char_length(record_key) between 1 and 120`, `(deleted and deleted_at is not null) or (not deleted and deleted_at is null)`.
+- `sync_tables(name, identity_kind)`: lista cerrada de las 21 tablas y su tipo de identidad (`uid`, `local_date`, `claim_key`, `singleton`, `exercise_note`, `meta_key`, `supplement`). Es la copia servidor de `TABLE_POLICY` + C3; un test vigila la paridad (§7.3).
+- `sync_meta_keys(key)`: allowlist de las 10 claves sincronizadas; un test vigila la paridad con `SYNCED_META_KEYS`.
+
+### 3.4 Escritura: `sync_push` (LWW de C7, recorte, revisión e idempotencia)
+
+Un solo RPC `sync_push(p_rows jsonb)` (lote de hasta **500 filas o 1 MB**), `security definer` con `set search_path = ''` y `auth.uid()` como único dueño posible. Por cada fila:
+
+1. **Valida**: tabla en `sync_tables`; `data` objeto ≤ 64 KiB; `uid` parseable; clave derivada válida; en `meta`, clave en `sync_meta_keys` (un cliente manipulado no puede colar preferencias de dispositivo ni fotos).
+2. **Deriva `record_key`** en el servidor y exige que coincida con la pista del cliente (si viene); no se confía en la clave enviada.
+3. **Recorta** la hora del cliente a `clock_timestamp()` del servidor: `ts = least(client_updated_at, clock_timestamp())`; igual para `deleted_at`. Se usa `clock_timestamp()` (no `now()`, que es fija por transacción) para que dos ediciones futuras en el mismo lote no queden empatadas.
+4. **Compara** con la fila existente (si hay): `ts_efectiva = deleted ? deleted_at : client_updated_at`.
+   - `ts_entrante > ts_actual` → **gana la entrante** (update, `revision = nextval`, `server_updated_at = clock_timestamp()`, `uid` de la entrante).
+   - `ts_entrante = ts_actual` y la entrante es borrado y la actual no → **gana el borrado** (C7).
+   - cualquier otro caso (más vieja, empate entre ediciones, reenvío idéntico) → **`stale`**, no escribe. El reenvío de la misma fila es idempotente.
+   - No hay desempate por `device_id`: ante empate entre dos ediciones gana la que ya estaba en el servidor, y el perdedor la recibe en su próximo pull; todos convergen a la misma fila.
+5. **Inserta o actualiza** y responde por fila: `applied | stale | rejected(reason)` con el índice del lote. `rejected` = `unknown_table`, `invalid_data`, `invalid_fields`, `invalid_key`, o excepción `batch_too_large` para el lote entero.
+
+**Por qué RPC y no un `upsert` de PostgREST**: `.upsert()` con `onConflict` es la forma recomendada para insertar-o-reemplazar por clave (`https://supabase.com/docs/reference/javascript/upsert`), pero no expresa «reemplazar solo si la marca de tiempo es más reciente, y en empate gana el borrado», ni devuelve un estado por fila sin devolver todas las filas (el doc dice que por defecto las filas no se devuelven y hay que encadenar `.select()`). Las reglas de C6/C7 se implementan una vez, en el servidor, y el cliente solo interpreta `applied/stale/rejected`. El `upsert` por `(user_id, table_name, record_key)` se usa **dentro** del RPC.
+
+**Idempotencia**: reprocesar el mismo lote devuelve `stale` para las filas ya aplicadas; no crea revisiones nuevas ni duplica filas.
+
+**Secuencia**: `revision` la asigna el servidor; el cliente no tiene privilegio de secuencia ni puede fijarla.
+
+### 3.5 Lectura: `sync_pull` con cursor por tabla (C6)
+
+Un solo RPC `sync_pull(p_cursors jsonb, p_limit int)` (invoker, `stable`):
+
+```sql
+with cursors as (
+  select t.name as table_name, coalesce(nullif(p_cursors ->> t.name, '')::bigint, 0) as rev
+  from public.sync_tables t
+)
+select r.table_name, r.record_key, r.uid, r.data, r.deleted, r.deleted_at,
+       r.client_updated_at, r.server_updated_at, r.revision
+from cursors c
+join public.sync_records r
+  on r.table_name = c.table_name
+ and r.revision > c.rev
+ and r.user_id = (select auth.uid())
+order by r.revision
+limit least(greatest(coalesce(p_limit, 500), 1), 1000);
+```
+
+- **Cursor por tabla** almacenado en el cliente (§4.1): `p_cursors = { "workouts": 120, ... }`; tabla ausente = 0. El servidor parte de su lista de 21 tablas, así que una tabla nueva empieza en 0 sin cambiar al cliente.
+- **Orden global por `revision`** y límite global: un ciclo = una petición (egress y latencia); las filas de una misma tabla llegan siempre en orden ascendente de revisión, lo que permite avanzar el cursor de cada tabla como «prefijo aplicado» (§4.4).
+- **Un `revision` por insert/update**: el pull siguiente ve los cambios de cualquier dispositivo aunque hayan ocurrido en el mismo milisegundo, y no depende de relojes (C6).
+- **Por qué no basta `server_updated_at` como cursor**: dos updates en el mismo instante o con reloj del servidor empatado dejarían filas fuera. Esa hora queda para el recorte de C7 y para auditoría.
+
+### 3.6 Retención, cuota y borrado de cuenta
+
+- **Tombstones**: se conservan **90 días** y se purgan con un job diario (`pg_cron`/cron de Cloudflare o el job diario de 148.4). Un dispositivo no puede escribir offline más de 30 días sin revalidar online (F149.2: `domain/sessionValidity.ts:4-5`, solo lectura al vencer), así que 90 días cubren con margen el caso real; un dispositivo offline > 90 días podría resucitar una fila y se acepta y documenta (heredado de D10).
+- **Borrado de cuenta (C14, 148.8)**: la Edge Function `delete-account` (service role solo en servidor) borra el usuario de Auth → `on delete cascade` borra `sync_records`. El cliente además limpia la base de la cuenta y la cola. Nada resucita porque las tombstones desaparecieron junto con el usuario y el otro dispositivo no tiene sesión válida de esa cuenta.
+- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: rechazar el lote con `quota_exceeded` si el total almacenado del usuario supera 20 MB o 50.000 filas; el cliente marca las filas `failed` visibles sin borrar nada local. Protege la cuota compartida de 500 MB (§6).
+
+### 3.7 RLS, permisos y `service_role`
+
+- RLS **encendida** en `sync_records`; `revoke all on table ... from anon, authenticated`; **solo `grant select` a `authenticated`** con una política de selección (`(select auth.uid()) = user_id`, `to authenticated`). No hay privilegios de `insert`/`update`/`delete` para roles cliente, así que no se crean políticas de escritura: el único camino de escritura es `sync_push`. Es exactamente el patrón de la guía de RLS («Enable RLS and set the grants» → «Rewrite the grants so each role only has what it needs»; «Adding policies doesn't take those grants back»), aplicado al caso de una tabla que solo se lee por la API.
+- `sync_tables` y `sync_meta_keys`: `select` para `authenticated` (no son sensibles); sin escritura.
+- `sync_push`: `revoke execute ... from public, anon`; `grant execute ... to authenticated`. `sync_pull`: ídem.
+- `security definer` **solo** en `sync_push` (necesita escribir sin dar `insert`/`update` a los clientes). Riesgos cubiertos: `set search_path = ''`, todos los objetos calificados con su esquema, `user_id` tomado de `auth.uid()` e ignorado si viene en el payload, sentencias estáticas con parámetros, validación completa antes de escribir. La alternativa (RPC `security invoker` + `grant insert/update` + trigger normalizador) se descartó porque deja un segundo camino de escritura directa a la tabla.
+- **`service_role` nunca en la app**: la clave publishable (`VITE_SUPABASE_ANON_KEY`) es la única que se expone; el guard existente rechaza `sb_secret_…` o un JWT con `"role":"service_role"` (`authRepo.ts:52-55`). El borrado de cuenta usa `service_role` solo en la Edge Function. Un test de fuente lo vigila (§7).
+- **Vistas**: `sync_usage_by_user` (para los avisos del owner) se crea con dueño `postgres`; en Supabase una vista **salta RLS por defecto** y entregaría todas las filas si se le da `select` a `authenticated`. Se hace `revoke all ... from anon, authenticated` y se consulta solo desde el dashboard/job con service role.
+- **Región**: el proyecto ya existe (148.4 L1) y se opera en EU/Frankfurt (148.4, D1); confirmar la región antes de aplicar la migración (148.4 subtarea 5).
+
+### 3.8 Diagrama de entidades (servidor)
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--o{ SYNC_RECORDS : owns
+  SYNC_TABLES ||--o{ SYNC_RECORDS : classifies
+  SYNC_META_KEYS ||--o{ SYNC_RECORDS : allows_meta
+  AUTH_USERS {
+    uuid id PK
+  }
+  SYNC_TABLES {
+    text name PK
+    text identity_kind
+  }
+  SYNC_META_KEYS {
+    text key PK
+  }
+  SYNC_RECORDS {
+    uuid user_id PK
+    text table_name PK
+    text record_key PK
+    uuid uid
+    jsonb data
+    boolean deleted
+    timestamptz deleted_at
+    timestamptz client_updated_at
+    timestamptz server_updated_at
+    bigint revision
+    text device_id
+  }
+```
+
+El SQL completo (borrador, **no aplicado**) está en el Apéndice A.
+
+## 4. Cliente (app)
+
+### 4.1 Tablas locales nuevas (base de la cuenta, Dexie v25/v26)
+
+Viven **dentro de la base de la cuenta** (`GymLabDB__<userId>`, `domain/accountDb.ts:15`, elegida una vez al arrancar en `db.ts:11`): el aislamiento por cuenta de C1 reparte cola, cursores y tombstones gratis. La base anónima no tiene motor de sync.
+
+| Tabla | Clave / índices | Campos | Notas |
+|---|---|---|---|
+| `syncOutbox` | `++seq, &[tableName+recordKey], state, nextAttemptAt` | `tableName`, `recordKey`, `uid?`, `deleted`, `clientUpdatedAt`, `deletedAt?`, `state: 'pending' \| 'sent' \| 'failed'`, `attempts`, `nextAttemptAt?`, `lastError?`, `enqueuedAt` | **Una entrada por registro** (`&[tableName+recordKey]`): editar dos veces seguidas coalesce; `clientUpdatedAt` es la hora efectiva a subir (la de la fila, o la época de restauración en C5). Es la misma outbox que pide 149.4: se implementa una vez |
+| `syncTombstones` | `&[tableName+recordKey], deletedAt` | `tableName`, `recordKey`, `uid?`, `deletedAt`, `pushedAt?` | Memoria local del borrado para que una edición remota más vieja no resucite; retención 90 días |
+| `syncCursors` | `tableName` | `revision` | Cursor por tabla (C6) |
+| `syncState` | `key` | `deviceId`, `lastSyncAt`, `lastError`, `status`, `bootstrap` (por tabla/clave) | Estado del motor, no del usuario |
+
+```mermaid
+erDiagram
+  SYNC_OUTBOX {
+    int seq PK
+    string table_name
+    string record_key
+    string uid
+    bool deleted
+    string client_updated_at
+    string deleted_at
+    string state
+    int attempts
+    string next_attempt_at
+    string last_error
+  }
+  SYNC_TOMBSTONES {
+    string table_name PK
+    string record_key PK
+    string deleted_at
+    string uid
+  }
+  SYNC_CURSORS {
+    string table_name PK
+    int revision
+  }
+  SYNC_STATE {
+    string key PK
+    string value
+  }
+  SYNC_OUTBOX }o--|| SYNC_TOMBSTONES : delete_tombstone
+  SYNC_OUTBOX }o--|| SYNC_CURSORS : confirmed_by_cursor
+```
+
+**Estados de la outbox** (149 S4): `pending` (esperando), `sent` (el servidor la aceptó como `applied` o `stale`; se purga a las 24 h o al superar 1.000 entradas, con contadores en `syncState`), `failed` (rechazo definitivo o reintentos agotados: visible en Ajustes › Cuenta con «Reintentar» y «Exportar mis datos»; **nunca se borra en silencio**).
+
+### 4.2 Captura de escrituras (hooks)
+
+- Se extienden los hooks de `SYNCABLE_TABLES` (`syncHooks.ts:33-58`): `creating`/`updating` encolan `pending` con `clientUpdatedAt = row.updatedAt`; `deleting` escribe tombstone + entrada `pending` con `deleted: true` y `deletedAt = ahora`.
+- **Hallazgo (2026-12-22)**: en el Dexie instalado (4.4.6), `deleting` se dispara en `delete`, `bulkDelete`, `Collection.delete()` **y también en `Table.clear()`** (`Table.clear()` muta con `deleteRange`, `dexie.mjs:1725-1730`, y `HooksMiddleware` recorre las claves existentes y dispara el hook, `dexie.mjs:4948-4975`; probado con `fake-indexeddb`: `clear()` con 3 filas → 3 llamadas). La afirmación de C5 («`clear()` no dispara `deleting`») no vale para esta versión: la conclusión de C5 (hace falta un camino explícito) se mantiene, pero por otro motivo.
+- **Supresión**: las transacciones de migración (`isMigration`, `syncHooks.ts:10`), restauración (`markRestoreTransaction`/`isRestore`, `syncHooks.ts:18-31`) y **aplicación remota** (`markRemoteApplyTransaction`, nuevo, mismo patrón) no encolan y no re-estampan `updatedAt`. La marca cubre también `deleting`: aplicar remoto no puede devolver el borrado a la cola (bucle infinito) y una restauración marcada no encola borrados de las filas que va a reinsertar.
+- **`clear()` y borrados masivos** (C5): como durante una restauración marcada no se encola nada, la restauración «sobrescribir» necesita su **camino explícito**: diff antes/después → altas/ediciones a la outbox con la **época de restauración** como `clientUpdatedAt` (C5/F150.2 Q5) y tombstones `pending` de lo ausente. Los singletons (`profile`, `activeProgram`) se enmarcan por su clave natural, no por el `clear`+`add` de `activeProgramRepo.ts:20` (que emitiría borrado + alta; con el coalescido de una entrada por registro quedaría la última, pero la clave natural lo hace explícito). El reset de fábrica borra la base entera con su cola: no hay nada que sincronizar.
+- **Fallo de la outbox**: la escritura de la cola va en la misma transacción Dexie que la escritura del usuario; si la outbox no se puede escribir, la escritura falla (mejor que perder el cambio). Test con fallo inyectado.
+- **Filas que no deben viajar**: los hooks filtran por tabla/condición (seed routines, `isBuiltIn`, alimentos del catálogo) y los campos de §2.3 se quitan al construir el payload, no en la fila local.
+
+### 4.3 Subida (push)
+
+1. **Disparador** (§4.6) → si hay entreno activo o sesión vencida, no corre.
+2. Toma entradas `pending` y `failed` reintentables con `nextAttemptAt <= ahora`, en **orden padre→hijo** (`routines` → `routineDays` → `routineItems`; `workouts` → `workoutSets`; `foods` → `mealEntries`; `sessionJournals` después de `workouts`; singletons al final), en lotes de ≤ 500 filas / 1 MB.
+3. Lee la fila actual de la base (o el tombstone) y arma el payload: `{ table, record_key, uid, data (sin id ni campos de dispositivo, con exerciseSlug derivado), deleted, client_updated_at: outbox.clientUpdatedAt, deleted_at, device }`.
+4. `sync_push`. Respuesta por fila:
+   - `applied` / `stale` → `sent` (con `stale` se registra en el log de conflictos: tabla, clave y horas; el ganador llega en el pull).
+   - `rejected` → `failed` con `lastError` (`invalid_key`, `invalid_data`, …); visible y exportable.
+   - Error de red / 5xx / 429 → sigue `pending`, `attempts++`, `nextAttemptAt = ahora + min(15 min, 30 s · 2^(attempts-1)) + jitter`; tras 8 intentos pasa a `failed` (reintentable a mano o al siguiente ciclo). **Backoff acotado**, nada se descarta.
+   - 413 / lote demasiado grande → partir el lote y reintentar.
+   - 401/refresh fallido definitivo → `status: needs_reauth`; la cola queda intacta (F149 S7).
+   - Sin red → `status: offline`; no se toca nada.
+5. Al confirmar, si la entrada de la outbox cambió desde que se armó el lote (otra edición con otro `clientUpdatedAt`/`seq`), no se pisa su estado: se deja `pending` para el próximo ciclo (concurrencia optimista por `seq`).
+
+### 4.4 Bajada (pull) y aplicación de cambios remotos
+
+Un ciclo de pull: `sync_pull(cursors, 500)` → aplicar el lote → avanzar cursores → repetir mientras el lote venga lleno. **Un solo RPC por página**; página vacía = al día.
+
+**Aplicación** (una transacción marcada con `markRemoteApplyTransaction`, sin encolar outbox y sin re-estampar `updatedAt`):
+
+1. **Orden**: se ordena el lote por dependencia (`MERGED_TABLES`/`mergeOrder` de `tableRegistry.ts:146`; padres antes que hijos) y se aplica en ese orden aunque haya llegado por revisión.
+2. **Identidad**: misma clave que §2.4 y que `identityMerge` (`identityMerge.ts:235-304` para `uid`/`localDate`, `:409-467` para `claimKey`, singletons, notas y `meta`).
+3. **Regla de conflicto (C7 + C6)** — se compara contra la versión local:
+   - **Si el registro no tiene una entrada viva en la outbox** (`pending` o `failed`; una entrada `sent` no cuenta): **gana el remoto**, siempre. El servidor ya arbitró; el cliente no re-litiga horas. Esto cierra la trampa del reloj adelantado: un dispositivo que empujó con la hora futura (recortada en el servidor) no se queda con su versión vieja cuando otro dispositivo gana después.
+   - **Si hay una entrada viva** (`pending` o `failed`): `ts_local` = `outbox.clientUpdatedAt` (o `deletedAt` del tombstone); `ts_remoto` = `deleted_at` o `client_updated_at` del pull.
+     - `ts_remoto > ts_local` → **gana el remoto**; la entrada viva pasa a `sent` con motivo `superseded` (registrado, no borrado en silencio; un `failed` visible queda así resuelto por C7).
+     - `ts_local > ts_remoto` → **se conserva el local**; se subirá y el servidor decidirá (misma regla, mismo resultado).
+     - **Empate** → gana el borrado; si ambos son ediciones o ambos borrados, **gana el remoto** (el servidor es el árbitro; determinista y convergente).
+4. **Aplicar un remoto no borrado**: si existe fila local con la misma identidad, se reemplazan los campos del payload conservando el `id` local (y en `profile`, `id`/`uid`/`userId`; en `activeProgram`, `id = 1`; en `exerciseNotes`, `exerciseId`; en `meta`, `key`). Si no existe, se inserta con el `id` libre (§2.4). Los campos derivados (`exerciseSlug`) se descartan antes de guardar.
+5. **Aplicar un tombstone** (`deleted: true`): se borra la fila local con la supresión puesta (no genera outbox) y se guarda/actualiza el tombstone local con `deletedAt = deleted_at` (así una edición local más vieja no la resucita).
+6. **Remapeo**: FKs por `uid` resueltas contra la base local (`workoutSets.workoutId` → `workouts.uid`, `sessionJournals.workoutId`, `routineDays.routineId`, `routineItems.routineDayId`, `mealEntries.items[].foodId` por `foodKey`); rutinas del catálogo por `routineSlug`+`dayIndex` (`remapRoutineRef`, `identityMerge.ts:175-199`); ejercicios por `exerciseSlug` (§2.4); `muscleSnapshot`/`planSnapshot` remapeados por el mismo mapa.
+7. **Padre ausente**: si un hijo llega sin que su padre exista todavía en local (p. ej. un lote cortado por un fallo de disco), **no se bloquea el resto**: esa fila no se aplica, **su cursor de tabla no avanza más allá de ella** (el cursor avanza solo el prefijo aplicado) y se reintenta en el siguiente ciclo. Un padre ausente de verdad (no debería ocurrir porque el orden por `revision` es causal: un hijo siempre se crea después de su padre) queda visible en el log de sync.
+8. **Avance de cursores**: por cada tabla, `cursor[tabla] = max(revision)` de las filas **aplicadas** de esa tabla en el lote; si una fila falló, el cursor de esa tabla se queda en la última revisión aplicada anterior a la fallida.
+
+**Reutilización del motor de identidad (148.6)**: `planIdentityMerge` (`identityMerge.ts:580`) trabaja con tablas completas y no entiende tombstones ni deltas, así que **no** se usa tal cual para el pull. Lo que se comparte es la **definición de identidad y las reglas puras** (clave por tabla, ganador por `updatedAt` y empate al destino, `isNewerPerDayRow` de `perDayTables.ts:14`, asignación de ids, remapeo de catálogo/alimentos, filtros de seeds), extraídas a `domain/recordIdentity.ts` en U2. `identityMerge` se queda con su semántica (adopción y «añadir»); el pull usa las mismas funciones puras con la variante de tombstones y «sin pendiente gana el remoto». El test de paridad compara ambas rutas con las mismas entradas cuando no hay tombstones.
+
+### 4.5 Sin interrumpir un entreno, solo con sesión válida
+
+- **S7**: si `activeWorkoutStore` tiene una sesión activa (o se está guardando), los disparadores automáticos quedan **en cola** y el ciclo corre al terminar; «Sincronizar ahora» muestra «Se sincronizará al terminar tu entreno». Un ciclo en vuelo no se cancela a mitad de lote, pero tampoco bloquea la UI: el motor no escribe en el entreno activo.
+- **Sesión**: el pull/push solo corre con sesión válida (`sessionValidity` en `valid`/`warning`; `sessionValidity.ts:30`). Con la ventana vencida (`expired`) no hay sync hasta revalidar online (F149.2); la cola espera. En solo lectura de la ventana legacy (148.7, sin cuenta) no hay motor.
+- **Cierre de sesión** (148.4 L9b): al cerrar sesión solo se ve el login; la cola y los cursores de esa cuenta quedan en su base `GymLabDB__<userId>` y se retoman al volver a entrar.
+
+### 4.6 Disparadores y ahorro de egress (S6, Q14/Q15)
+
+| Disparador | Cuándo | Regla |
+|---|---|---|
+| Reconexión | listener de conectividad (149.5) pasa a online | ciclo inmediato si hay red y sesión |
+| Foreground | la app vuelve a primer plano | ciclo si pasó ≥ 5 min del último |
+| Después de escribir | debounce de 5 s sobre la outbox | un ciclo por ráfaga; **mínimo 5 min entre ciclos automáticos** (se fusionan con el pendiente) |
+| Periódico | app abierta | cada 10 min con la app visible |
+| Manual | «Sincronizar ahora» en Ajustes › Cuenta | siempre (salvo entreno activo: se difiere); muestra progreso |
+| Primera subida | tras adoptar / fusionar en el primer login | §5 |
+
+Cada ciclo: push de pendientes (si hay) y pull (§4.4). Si no hay pendientes y el último ciclo exitoso fue hace < 5 min, no se hace pull. El costo de un ciclo ocioso es ~0,5 KB de egress (§6.3). No hay polling agresivo ni websockets.
+
+### 4.7 Estado visible (S6, S11)
+
+En «Más › Cuenta»: pendientes (n.º), última sincronización (hora relativa), error con reintento, y `failed` con «Reintentar» y «Exportar mis datos». Textos nuevos en `es` (fuente) y `en`; el estado nunca aparece durante un entreno. No hay UI de conflictos (F150 L2).
+
+### 4.8 Diagrama de secuencia (outbox → upsert → pull → merge)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as App repos y hooks
+    participant OB as Outbox y tombstones en Dexie
+    participant M as Motor de sync
+    participant RPC as Supabase sync_push / sync_pull
+    participant DB as sync_records
+    participant B as Dispositivo B
+    UI->>OB: escritura local crea/edita/borra
+    Note over OB: pending coalescido por tabla+clave<br/>clientUpdatedAt = hora del dispositivo
+    M->>M: disparador (reconexión, foreground, debounce, manual)<br/>se difiere si hay entreno activo o sesión vencida
+    M->>OB: entradas pending en orden padre a hijo (500 filas / 1 MB)
+    M->>RPC: sync_push(lote)
+    RPC->>RPC: valida tabla, clave y tamaño, recorta hora futura a server now()
+    RPC->>DB: upsert por user_id, table_name, record_key
+    alt fila nueva
+        DB-->>RPC: insert + revision nextval + server_updated_at
+    else fila existente
+        RPC->>RPC: compara ts efectiva (C7); empate gana borrado
+        alt entrante mas reciente o borrado gana empate
+            DB-->>RPC: update + revision nueva
+        else entrante mas vieja, empate entre ediciones o reenvio
+            RPC->>RPC: stale sin escribir
+        end
+    end
+    RPC-->>M: resultado por fila (applied, stale, rejected)
+    M->>OB: applied o stale a sent, rechazo a failed visible, error de red a pending con backoff
+    M->>RPC: sync_pull(cursors por tabla, limit)
+    RPC->>DB: select revision mayor que cursor por tabla, orden revision, limit
+    DB-->>M: filas (data, deleted, deleted_at, client_updated_at, revision)
+    M->>M: ordena por dependencia (padre antes que hijo) en transaccion marcada, sin outbox
+    alt hay cambio local pendiente y es mas reciente (C7)
+        M->>M: conserva local; se subira
+    else sin pendiente, o remoto mas reciente, o empate gana borrado
+        M->>M: aplica remoto (borra si tombstone; remapea FK, catalogo y alimentos)
+    end
+    M->>M: avanza cursor de cada tabla al maximo aplicado
+    B->>RPC: su propio ciclo push + pull
+    RPC-->>B: las mismas filas; ambas bases convergen
+```
+
+## 5. Primer inicio de sesión con datos existentes e interacción con 148.6
+
+| Caso | Qué hace el motor |
+|---|---|
+| **A. Dispositivo nuevo, cuenta con datos** | La base de la cuenta está vacía y todos los cursores en 0. Pull completo paginado (orden por `revision` = causal para padres/hijos) → todo se inserta con ids nuevos. No se sube nada |
+| **B. Cohorte legacy con datos anónimos inicia sesión** | 1) Se abre `GymLabDB__<userId>` (vacía). 2) **Sonda de cuenta**: `select 1 from sync_records limit 1` (una petición). 3) Si la cuenta está **vacía en el servidor** → se ofrece adoptar (148.6); si acepta, el motor de identidad copia anónima → cuenta (transacción marcada, conserva `updatedAt`) y se hace la **primera subida**: se encolan todas las filas sincronizables de la cuenta (con su `updatedAt` como `clientUpdatedAt`, nunca «ahora») y se empuja en lotes hasta vaciar. 4) Si la cuenta **tiene datos** → elección de 148.6 (fusionar o conservar local como copia exportable), nunca adopción automática. Si fusiona: pull completo primero, luego `planIdentityMerge` anónima → cuenta, se aplica y se encolan **solo las identidades que el plan escribió** (más los borrados si los hubiera) |
+| **C. Re-login en el mismo dispositivo (misma cuenta)** | La base de la cuenta ya tiene outbox y cursores: no se re-sube nada; al entrar corre un ciclo normal (pull desde los cursores + push de lo pendiente) |
+| **D. Cambio de cuenta (C1)** | Cada cuenta abre otra base: cola, cursores y tombstones aislados; no hay mezcla |
+| **E. Restaurar «sobrescribir» o «añadir» (C5 / F150.2)** | «Añadir» ya usa `applyIdentityMerge`; tras aplicar se encolan las identidades escritas. «Sobrescribir» usa la **época de restauración** (F150.2 Q5): las entradas de la outbox llevan `clientUpdatedAt = hora de la restauración` (aunque la fila conserve su `updatedAt` original para mostrar) y las filas ausentes generan tombstones `pending`. La restauración marcada suprime los hooks (que en Dexie 4.4.6 también se disparan en `clear()`, §4.2), así que este camino es explícito |
+
+**Interacción con 148.6 (adopción, aún sin implementar)**: la adopción sigue siendo tarea de 148.6 (Task 5). Este diseño le aporta tres piezas: la sonda «¿la cuenta tiene datos en el servidor?» (para el texto del aviso), la primera subida después de adoptar, y la cola de lo que escribió el plan de fusión. **La sync puede encenderse antes de 148.6**: un usuario legacy que inicia sesión verá la cuenta vacía en el servidor y su base anónima intacta; sus datos locales siguen en la base anónima hasta que exista la UI de adopción (no se pierde nada ni se sube nada a medias).
+
+**Reanudación y progreso**: la primera subida es reanudable (cada lote confirmado marca `sent`; matar la app a mitad no duplica ni pierde), muestra progreso («Subiendo 3.200 de 10.400») y no se re-lanza si ya se hizo (marca `syncState.bootstrap` por cuenta). Reintentar es idempotente por `(user_id, table_name, record_key)`.
+
+## 6. Presupuesto del plan gratis
+
+### 6.1 Límites verificados (2026-12-22)
+
+| Hecho | Valor | Fuente |
+|---|---|---|
+| Base de datos (cuota de facturación) | **500 MB** en Free | https://supabase.com/pricing |
+| Egress (unificado) | **5 GB** (5 GB cacheado) en Free; 250 GB en Pro | https://supabase.com/pricing · https://supabase.com/docs/guides/platform/manage-your-usage/egress |
+| Usuarios activos al mes | 50.000 en Free; 100.000 en Pro | https://supabase.com/docs/guides/platform/manage-your-usage/monthly-active-users |
+| Pausa por inactividad | proyectos Free «paused after 1 week of inactivity» / «low activity in a 7-day period» (mitigado con el keepalive de 148.4 Q12) | https://supabase.com/pricing · https://supabase.com/docs/guides/deployment/going-into-prod |
+| Backups descargables | no en Free; «Daily backups stored for 7 days» en Pro (mitigado con el volcado cifrado diario, 148.4 Q13/Q16) | https://supabase.com/docs/guides/deployment/going-into-prod |
+| Disco real | 2 GB fijos en Free; **read-only al 95 % del disco** (1,9 GB); la cuota de 500 MB es de facturación y la restricción Fair Use (402) se evalúa por organización sobre el **promedio diario** | https://supabase.com/docs/guides/platform/database-size |
+| Base preinstalada | ~40–60 MB de esquemas y extensiones en un proyecto nuevo | https://supabase.com/docs/guides/platform/database-size |
+| Pro | desde **25 US$/mes** + compute (10 US$/mes del crédito incluido): 8 GB de disco, 100.000 MAU, 250 GB de egress, 7 días de backups, sin pausa | https://supabase.com/pricing |
+
+Consecuencia: en Free quedan **~440 MB** útiles de datos. La restricción que ata es **el tamaño de la base**, no el egress ni los MAU.
+
+### 6.2 Estimación por fila y por usuario activo (sin fotos)
+
+Payload JSON compacto, sin `id` ni campos de dispositivo (estimaciones a validar con un export real del teléfono del owner):
+
+| Origen | KB/fila (típico) | Escrituras/mes típico | Escrituras/mes intenso |
+|---|---|---|---|
+| `workouts` | 0,45 | 16 (4/semana) | 22 |
+| `workoutSets` | 0,22 | 112 | 180 |
+| `sessionJournals` | 0,18 | 8 | 22 |
+| `dailySteps` | 0,18 | 30 | 30 |
+| `bodyWeight` | 0,12 | 20 | 30 |
+| `bodyMeasurements` + `skinfolds` | 0,25 + 0,30 | 2 + 2 | 4 + 4 |
+| `mealEntries` | 0,60 | 30 | 90 (3/día) |
+| `supplements` (check-ins) | 0,20 | 30 | 240 (8/día) |
+| `routines` + `routineDays` + `routineItems` (ediciones) | 0,5 + 0,15 + 0,2 | 1 rutina + 3 días + 12 ítems | igual |
+| `periodizationPlans` / `workoutTemplates` / `achievementClaims` / `meta` / `exerciseNotes` / resto | 0,1–2,0 | ~6 filas | ~10 filas |
+
+- **Usuario activo típico**: ≈ **75 KB/mes** de payload → **~0,9 MB/año**.
+- **Usuario intenso** (comidas diarias, pasos, suplementos, 5 sesiones/semana): ≈ **180–250 KB/mes** → **~2,4 MB/año**.
+- **Overhead del servidor** (jsonb + cabecera de fila + índices PK y de pull): factor ≈ **1,7–1,9×** el payload. Almacenado: **~1,6 MB por usuario típico-año** y ~4,3 MB por usuario intenso-año. Tombstones: +~10 %, se purgan a los 90 días.
+
+**Capacidad en 500 MB (≈440 MB útiles):**
+
+| Escenario | Almacenado por cuenta | Cuentas hasta la cuota |
+|---|---|---|
+| 6 meses de historial típico | ~0,8 MB | ~550 |
+| 1 año de historial típico | ~1,6 MB | **~275** |
+| 2 años intensos | ~8,6 MB | ~50 |
+
+La cuota de 500 MB se alcanza con **~250–550 cuentas activas** (según antigüedad e intensidad). El disparador «1.000 usuarios activos/mes» del owner (Q14/Q15) llega **tarde**: la base toca techo antes.
+
+### 6.3 Egress por usuario activo/mes
+
+| Concepto | Estimación |
+|---|---|
+| Pull de filas (propias de vuelta + 1,5 dispositivos de media) | ~110 KB |
+| Respuestas de push (300 filas × ~60 B de estado) | ~18 KB |
+| Cabeceras de un ciclo de pull (1 RPC) × 10 ciclos/día | ~150 KB |
+| Refresh de sesión (Auth: ~2,5 KB × ~60/mes) | ~150 KB |
+| **Total** | **~0,43 MB/usuario/mes** → 5 GB ≈ **>10.000 usuarios** |
+
+El egress **no ata**; por eso el presupuesto se cuida con una petición de pull por ciclo, límites de lote y sin fotos (1 GB de file storage y 5 GB de egress se romperían primero si las fotos viajaran).
+
+### 6.4 Regla de aviso del owner (Q14/Q15) y umbrales recomendados
+
+Regla ya decidida: la tarea diaria **avisa** (no cambia de plan) al llegar a **1.000 usuarios activos/mes**, cuando la **base se acerca a 500 MB** o con el **primer ingreso**; el paso a Pro lo decide el owner. Se agrega el aviso de los 7 volcados cerca de 400 MB (Q16).
+
+Para operar «se acerca a 500 MB» se proponen umbrales medidos por el job diario con la vista `sync_usage_by_user` + tamaño de base del dashboard:
+
+| Señal | Aviso temprano | Decisión |
+|---|---|---|
+| Tamaño de base (cuota 500 MB) | **≥ 250 MB (50 %)** | **≥ 375 MB (75 %)** urgente |
+| Usuarios activos/mes | ≥ 500 | ≥ 1.000 (regla del owner) |
+| Cuentas con datos | ≥ 150 | ≥ 250 |
+| Primer ingreso | — | sí (regla del owner) |
+
+Pasar a Pro (25 US$/mes + compute) cuando la base pase de ~375 MB o los MAU se acerquen a 1.000; da 8 GB de disco, 250 GB de egress, backups de 7 días y quita la pausa y el keepalive.
+
+## 7. Seguridad
+
+### 7.1 Modelo de amenazas y respuestas
+
+| Amenaza | Respuesta |
+|---|---|
+| Un usuario lee o escribe filas de otro | RLS `(select auth.uid()) = user_id` para `select`; **sin** grants de `insert/update/delete`; `sync_push` fuerza `user_id = auth.uid()` e ignora el que venga en el payload. Tests §7.2 |
+| Petición sin sesión (`anon`) | `revoke all` sobre tablas y funciones; `sync_push`/`sync_pull` sin `execute` para `anon`; `auth.uid()` nulo → excepción `28000` |
+| Cliente manipulado (SQL/PostgREST directo) | No hay camino de escritura directa; el servidor valida tabla, clave, tamaño, allowlist de `meta` y recorta horas. No puede fijar `revision` ni tocar otra cuenta |
+| Cliente manipulado que escribe datos basura en su cuenta | Solo se daña a sí mismo; el tamaño está acotado (64 KiB/fila, 500 filas/1 MB por lote) y la cuota por usuario (decisión abierta n.º 6) protege la cuota compartida |
+| Fuga de `service_role` | Nunca en la app (guard `authRepo.ts:52-55` + test de fuente); solo en la Edge Function `delete-account` (148.8) |
+| Fuga de preferencias del dispositivo por `meta` | Allowlist en cliente (`SYNCED_META_KEYS`, `metaKeys.ts:108`) **y** en servidor (`sync_meta_keys`) + test de paridad |
+| Vista de uso expuesta | `sync_usage_by_user` sin grants a roles cliente (las vistas saltan RLS por defecto: `https://supabase.com/docs/guides/database/postgres/row-level-security` §Views and RLS) |
+| Fuerza bruta / costo | Cuenta real con correo verificado (148.4); validación y cuota; avisos de presupuesto (§6.4) |
+| Datos de salud | Métricas corporales son datos sensibles: región EU, RLS privado, sin telemetría vinculada (C10), política de privacidad los declara (F126), borrado de cuenta en cascada (C14) |
+
+### 7.2 Pruebas RLS (pgTAP, `supabase/tests/sync_records_rls_test.sql`)
+
+Patrón de la guía (`supabase test new sync_records_rls`, `supabase test db`, `begin; select plan(n); ... rollback;`, con `set local role authenticated/anon` y `request.jwt.claims`; https://supabase.com/docs/guides/database/postgres/testing-row-level-security). Afirmaciones mínimas:
+
+1. Privilegios: `anon` no tiene `select/insert/update/delete` sobre `sync_records` ni `execute` sobre `sync_push`/`sync_pull`; `authenticated` tiene `select` y **no** tiene `insert/update/delete`; `authenticated` sí ejecuta ambos RPC.
+2. `anon` que intenta `select` recibe `42501` (permiso denegado) antes de cualquier política.
+3. Usuario A (JWT `sub = A`) empuja una fila; el usuario B no la ve en `select` directo ni en `sync_pull`; el usuario A sí.
+4. B empuja una fila con `user_id` de A en el payload: la fila queda con `user_id = B` (el campo del payload se ignora) y A no la ve.
+5. B intenta `update`/`delete` SQL directo sobre una fila de A: `42501` (sin grant).
+6. LWW (C7): edit t1 aplicado; reenvío con t0 → `stale`; edit t2 > t1 → `applied`; empate entre edición y borrado → gana el borrado; empate entre ediciones → `stale` (gana la existente); reenvío idéntico → `stale` idempotente.
+7. Recorte de reloj: `client_updated_at` a +1 hora se guarda como `<= now()`; dos ediciones futuras en el mismo lote no quedan empatadas (`clock_timestamp()`); una edición con hora correcta posterior a un recorte gana.
+8. Cada `applied` (insert y update) cambia `revision` y `server_updated_at`.
+9. Validación: tabla desconocida, `data` no objeto, `data` > 64 KiB, `localDate` inválido, `claimKey` vacío, clave de `meta` fuera de la allowlist, `uid` inválido, lote de 501 filas, lote > 1 MB → `rejected` por fila o excepción `invalid_batch`/`batch_too_large`, sin escribir nada.
+10. Tombstone: `deleted = true` con `deleted_at` queda en la tabla y `sync_pull` lo devuelve; `deleted = true` sin `deleted_at` se rechaza.
+11. `sync_pull`: respeta el cursor por tabla (dos tablas con cursores distintos), el `limit` y el orden por `revision`; una tabla ausente del mapa de cursores se lee desde 0; no devuelve filas de otro usuario.
+12. Cascada: borrar el usuario en `auth.users` elimina sus filas de `sync_records`.
+13. `sync_usage_by_user` no es legible por `authenticated` ni `anon`.
+
+Las pruebas de servidor requieren Supabase CLI/Docker o un proyecto de pruebas; mientras no haya CLI, se ejecutan en el proyecto real con `supabase test db` o, como mínimo, con un script `psql` equivalente (decisión abierta n.º 9).
+
+### 7.3 Guardas de fuente (vitest)
+
+- **Sin `service_role`**: grep en `src/` de `service_role`, `sb_secret_` y variables `VITE_*` distintas de `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` (mismo patrón que `tests/integracion/telemetryIdentityGuard.test.ts`); extiende el guard de `authRepo.ts:52-55`.
+- **Paridad de allowlists**: el test lee la migración SQL y compara `sync_tables` con `SYNCABLE_TABLES` ∪ singletons ∪ `meta`, y `sync_meta_keys` con `SYNCED_META_KEYS` (`metaKeys.ts:108`). Si alguien agrega una tabla o una clave sin su copia en el servidor, falla.
+- **SDK diferido**: extender `tests/integracion/accountsDormant.test.ts` y `accountsDormantBuild.test.ts` (148.4 L2) a los módulos de sync: con el interruptor de cuentas apagado, `@supabase/supabase-js` sigue fuera de la entrada y precarga; los módulos de sync se suman a `PENDING_WIRING`/lista de dormidos según corresponda.
+
+## 8. Unidades de implementación
+
+Cada unidad es un commit propio; las de riesgo alto llevan `assess` con `escalate` ítem 1, review nativo y verificador independiente (regla de F148/F150). El runner es el de `PLAN.md`: `npm test` + `npm run build` dentro de `gymlab-app/`, más `supabase test db` donde aplique.
+
+| U | Contenido | Commit sugerido | Riesgo | Depende de |
+|---|---|---|---|---|
+| **U1** | Migración SQL del servidor: `sync_tables`, `sync_meta_keys`, `sync_records`, secuencia, índices, checks, RLS y grants, `sync_push`, `sync_pull`, vista de uso, purga; pgTAP §7.2; `supabase/migrations` y `supabase/tests` versionados en el repo | `feat(sync): add sync_records schema, RLS and push/pull RPCs` | **Alto** (seguridad) | Proyecto Supabase (existe); decisión abierta n.º 1 |
+| **U2** | Base local v25: `updatedAt` en `meta` sincronizada y `activeProgram`; `periodization.activeUid` en `SYNCED_META_KEYS` e `isActive` derivado (C8); identidad `seed:<slug>` de suplementos; extracción de `domain/recordIdentity.ts` compartido con `identityMerge`; guards de paridad §7.3 | `feat(sync): natural-key singletons and shared record identity (dexie v25)` | **Alto** (ítem 1: datos guardados) | — |
+| **U3** | Base local v26: `syncOutbox`, `syncTombstones`, `syncCursors`, `syncState`; hooks de crear/editar/borrar; coalescing; `markRemoteApplyTransaction`; camino explícito para `clear()`/restauraciones; backoff acotado en la cola | `feat(sync): local outbox, tombstones and cursors with write hooks (dexie v26)` | **Alto** (ítem 1) | U2; coordina con 149.4 (una sola outbox) |
+| **U4** | Motor de push: armado de lotes padre→hijo, llamada a `sync_push`, estados, reintentos y backoff, 401/`needs_reauth`, offline, partición por 413, guarda de entreno activo y de sesión | `feat(sync): push outbox batches with bounded retry` | **Alto** | U1, U3 |
+| **U5** | Motor de pull + aplicar: `sync_pull` con cursores por tabla, paginado, orden por dependencia, reglas C7/C6 de §4.4, tombstones, remapeos (FK, catálogo, alimentos, snapshots), padre ausente y avance de cursores | `feat(sync): pull by table cursors and apply remote changes` | **Alto** | U1, U3, U4 |
+| **U6** | Disparadores y UI: reconexión, foreground, debounce, periódico, throttle, «Sincronizar ahora», estado visible en Ajustes › Cuenta (es/en), textos de `failed` y exportar | `feat(sync): sync triggers, throttling and settings status` | Medio | U4, U5 |
+| **U7** | Primera subida e interacción 148.6: sonda de cuenta, encolado masivo reanudable, progreso, encolado del plan de fusión, marca de bootstrap | `feat(sync): initial upload on first login and account probe` | **Alto** (ítem 1) | U3, U4; UI de adopción de 148.6 (Task 5) |
+| **U8** | Presupuesto y operación: vista `sync_usage_by_user`, job diario con umbrales §6.4, purga de tombstones, cuota por usuario, coordinación con `delete-account` (148.8) | `feat(sync): usage view, tombstone purge and owner alerts` | Medio | U1; 148.4 (jobs diarios) |
+| **U9** | Prueba de dos dispositivos (S5/F150.5): proyección normalizada por identidad y relaciones, sin huérfanas ni resurrecciones; integración real (Supabase local o proyecto de pruebas), e2e web con dos contextos y emulador | `test(sync): two-device convergence proof` | Medio | U4–U7 |
+
+**Pruebas por unidad (mínimo):**
+
+- **U1**: pgTAP de §7.2 (13 bloques); idempotencia de reenvío; dos usuarios aislados.
+- **U2**: migración v24→v25 con base real (fake-indexeddb) conserva todo y agrega `updatedAt`; `metaKeys.test.ts` y `tableRegistry.test.ts` verdes; `identityMerge` (28 tests) intacto; C8 deriva un solo plan activo; suplementos sembrados comparten clave.
+- **U3**: cada escritura en las 21 identidades encola una vez; dos ediciones coalescen conservando la última hora; borrar deja tombstone + entrada; migración, restauración y aplicación remota **no** encolan (también con `clear()` dentro de la transacción marcada); `clear()` fuera de restauración deja borrados en la cola; el diff explícito de la restauración encola altas y tombstones con la época de restauración; fallo de outbox aborta la escritura del usuario sin dejarla a medias; borrado en cascada de un entreno (`workoutDeletion`) deja todas las series en la cola.
+- **U4**: contra un servidor falso en memoria con el contrato del SQL: `applied`/`stale`/`rejected`; orden padre→hijo estable; corte de red a mitad de lote sin perder ni duplicar; reintento idempotente; backoff acotado y 8 intentos → `failed`; lote partido por tamaño; 401 → `needs_reauth` con cola intacta; con entreno activo no corre.
+- **U5**: pull sobre base vacía = descarga completa; con pendiente local más reciente se conserva el local; con pendiente más viejo gana el remoto y la entrada queda `superseded`; empate edición/borrado → borra; empate ediciones → remoto; remoto más nuevo revive lo borrado localmente; per-day gana el día más reciente; singletons y `claimKey`; `meta` ignora claves no sincronizadas; FK/catálogo/alimentos/snapshots remapeados; padre ausente no bloquea el resto y no avanza el cursor; aplicar dos veces no cambia nada.
+- **U6**: disparadores se fusionan y respetan el mínimo de 5 min; manual siempre (salvo entreno activo); estado visible en es/en; nada aparece durante un entreno.
+- **U7**: base con 2.757 filas (el backup real citado en PLAN 148.5) se encola y sube en lotes; matar a mitad y reanudar no duplica; `clientUpdatedAt` conserva el `updatedAt` original; cuenta vacía vs con datos; re-login no re-sube.
+- **U8**: umbrales de la tabla §6.4; vista sin grants; purga borra solo tombstones > 90 días; cuota rechaza con `quota_exceeded` sin tocar la cola.
+- **U9**: dos bases con el servidor falso (o Supabase real) y escrituras offline de ambos lados (incluido borrado contra edición) convergen a la misma proyección; sin FKs huérfanas; sin resurrecciones.
+
+## 9. Decisiones abiertas para el owner
+
+1. **¿Tabla genérica `sync_records` o una tabla por entidad?** Recomendada: **genérica** (§3.1). Menos migraciones y una sola RLS/RPC para 21 orígenes; se acepta validación tipada más débil.
+2. **Cursor: confirmar C6 (`revision`) en lugar de `server_updated_at`.** El brief de T1 mencionaba `server_updated_at` como cursor; C6 decidió número de revisión y es la fuente de verdad. Recomendada: **`revision` como cursor**, `server_updated_at` para el recorte y diagnóstico (si se prefiere el reloj, se rompe C6 y hay que revisar empates).
+3. **Alcance de la primera versión.** ¿Las 18 tablas + los 10 `meta` + `activeProgram` y `exerciseNotes` (C3) en el mismo hito, o dejar singletons/`meta` para un segundo corte? Recomendada: **todo junto** (C3 ya lo decidió; sin `meta` no viajan nombre, objetivo de pasos ni onboarding).
+4. **Migración local v25 para singletons.** Agregar `updatedAt` a las filas de `meta` sincronizadas y a `activeProgram`, y `periodization.activeUid` (C8) con `isActive` derivado. Recomendada: **sí** (sin eso la edición de `meta`/programa activo no tiene regla C7 y `periodizationPlans` puede quedar con dos activos).
+5. **Camino de escritura del servidor.** `sync_push` `security definer` como único escritor (sin grants de escritura) o RPC `security invoker` + `grant insert/update` + trigger. Recomendada: **la primera** (un solo camino auditable; el trigger deja una puerta directa a PostgREST).
+6. **Cuota por usuario.** ¿Rechazar el push con `quota_exceeded` al pasar **20 MB o 50.000 filas** por cuenta? Recomendada: **sí** (protege la cuota compartida de 500 MB de un cliente abusivo; nunca borra datos locales).
+7. **Retención de tombstones.** 90 días en servidor y cliente. Recomendada: **90 días** (la revalidación de 30 días de F149.2 impide escrituras offline más allá de ese plazo, así que el riesgo de resurrección es acotado).
+8. **Identidad de los suplementos sembrados.** Clave `seed:<nombre>` (los 8 de `SUPPLEMENT_SEED` viajan una sola vez por cuenta) o no sincronizarlos. Recomendada: **clave natural** (si no, dos dispositivos duplican los 8 y sus check-ins divergen).
+9. **Dónde corren las pruebas SQL (pgTAP).** Supabase CLI local con Docker (`supabase test db`) versionando `supabase/migrations` y `supabase/tests`, o ejecutarlas a mano en el dashboard mientras no haya CLI. Recomendada: **CLI local en el repo** (reproducible y en CI cuando se pueda); si Docker no está disponible, se acepta correrlas en el proyecto de pruebas y se documenta.
+10. **Umbrales de aviso del owner.** Mantener la regla Q14/Q15 (1.000 MAU, base cerca de 500 MB, primer ingreso) y precisar «cerca de 500 MB» con aviso temprano a **250 MB (50 %)** y aviso urgente a **375 MB (75 %)**, más 500 MAU y 150 cuentas. Recomendada: **sí** (§6.2: la base ata a ~250–550 cuentas).
+
+## 10. Fuentes consultadas (2026-12-22)
+
+- Supabase — Row Level Security (auth.uid(), `(select auth.uid())`, `to authenticated`, `revoke`/`grant`, políticas por operación, índices, vistas y RLS): https://supabase.com/docs/guides/database/postgres/row-level-security
+- Supabase — RLS performance: https://supabase.com/docs/guides/database/postgres/row-level-security-performance
+- Supabase — Testing RLS with pgTAP (`supabase/tests`, `supabase test db`, `set local role`, `results_eq`, `throws_ok`): https://supabase.com/docs/guides/database/postgres/testing-row-level-security
+- Supabase — JavaScript upsert (`onConflict`, `ignoreDuplicates`, `.select()`): https://supabase.com/docs/reference/javascript/upsert
+- Supabase — Postgres triggers: https://supabase.com/docs/guides/database/postgres/triggers
+- Supabase — Precios y límites de plan (Free: 500 MB, 5 GB egress, 50.000 MAU, 2 proyectos, pausa tras 1 semana; Pro 25 US$/mes: 8 GB disco, 250 GB egress, 100.000 MAU, backups 7 días): https://supabase.com/pricing
+- Supabase — Production Checklist (pausa de proyectos Free por baja actividad en 7 días; backups no descargables en Free): https://supabase.com/docs/guides/deployment/going-into-prod
+- Supabase — Egress (cuotas Free 5 GB / Pro 250 GB; qué cuenta como egress): https://supabase.com/docs/guides/platform/manage-your-usage/egress
+- Supabase — Database size (base preinstalada ~40–60 MB; disco Free 2 GB fijo; read-only al 95 %; cuota de 500 MB como cuota de facturación; Fair Use 402 sobre el promedio diario por organización): https://supabase.com/docs/guides/platform/database-size
+- Supabase — Monthly Active Users (Free 50.000 / Pro 100.000): https://supabase.com/docs/guides/platform/manage-your-usage/monthly-active-users
+- Supabase — Billing FAQ (Fair Use, periodo de gracia, restricciones y cómo se levantan): https://supabase.com/docs/guides/platform/billing-faq
+- Patrón offline-first con Supabase (tercero, no oficial): pull incremental por checkpoint con orden determinista y push con guardas de concurrencia optimista — https://rxdb.info/replication-supabase.html
+
+Nota: en el índice oficial de documentación de Supabase (`https://supabase.com/docs/llms.txt`, consultado el 2026-12-22) no hay una guía propia de sincronización offline-first; los patrones de cursor, tombstones y resolución de conflictos se apoyan en las decisiones C5–C7 del proyecto y en el patrón de replicación citado, no en una receta oficial.
+
+---
+
+## Apéndice A — Migración SQL propuesta (BORRADOR, no aplicada)
+
+Destino propuesto: `supabase/migrations/20261222000000_sync_records.sql` (raíz del repo, junto a `supabase/tests/`). Revisar en U1 antes de aplicar; el proyecto ya existe y hay que confirmar que es la región EU.
+
+```sql
+-- F150 — sync_records: esquema, RLS y RPC. BORRADOR.
+-- Este archivo NO se aplicó: lo revisa y aplica el owner/agente en U1 tras aprobar el diseño.
+
+create sequence if not exists public.sync_revision_seq as bigint;
+
+-- Catálogo de orígenes que viajan + tipo de identidad (copia servidor de TABLE_POLICY + C3/C4/extra).
+create table if not exists public.sync_tables (
+  name          text primary key,
+  identity_kind text not null check (identity_kind in
+    ('uid', 'local_date', 'claim_key', 'singleton', 'exercise_note', 'meta_key', 'supplement'))
+);
+
+insert into public.sync_tables (name, identity_kind) values
+  ('workouts', 'uid'),
+  ('workoutSets', 'uid'),
+  ('routines', 'uid'),
+  ('routineDays', 'uid'),
+  ('routineItems', 'uid'),
+  ('bodyWeight', 'local_date'),
+  ('profile', 'singleton'),
+  ('bodyMeasurements', 'local_date'),
+  ('skinfolds', 'local_date'),
+  ('dailySteps', 'local_date'),
+  ('mealEntries', 'uid'),
+  ('foods', 'uid'),
+  ('sessionJournals', 'uid'),
+  ('benchmarkResults', 'uid'),
+  ('periodizationPlans', 'uid'),
+  ('workoutTemplates', 'uid'),
+  ('supplements', 'supplement'),
+  ('achievementClaims', 'claim_key'),
+  ('activeProgram', 'singleton'),
+  ('exerciseNotes', 'exercise_note'),
+  ('meta', 'meta_key')
+on conflict (name) do nothing;
+
+-- Allowlist de claves de meta (copia de SYNCED_META_KEYS; un test vigila la paridad).
+create table if not exists public.sync_meta_keys (
+  key text primary key
+);
+
+insert into public.sync_meta_keys (key) values
+  ('profileName'), ('heightCm'), ('bodySex'), ('birthDate'), ('stepsGoal'), ('strideLengthCm'),
+  ('onboardingAnswers'), ('onboardingDone'), ('exerciseFavorites'), ('routineFavorites')
+on conflict (key) do nothing;
+
+create table if not exists public.sync_records (
+  user_id           uuid        not null references auth.users (id) on delete cascade,
+  table_name        text        not null references public.sync_tables (name),
+  record_key        text        not null,
+  uid               uuid        null,
+  data              jsonb       not null default '{}'::jsonb,
+  deleted           boolean     not null default false,
+  deleted_at        timestamptz null,
+  client_updated_at timestamptz not null,
+  server_updated_at timestamptz not null default now(),
+  revision          bigint      not null,
+  device_id         text        null,
+  constraint sync_records_pkey primary key (user_id, table_name, record_key),
+  constraint sync_records_key_len check (char_length(record_key) between 1 and 120),
+  constraint sync_records_data_object check (jsonb_typeof(data) = 'object'),
+  constraint sync_records_data_size check (pg_column_size(data) <= 65536),
+  constraint sync_records_deleted_at check (
+    (deleted and deleted_at is not null) or (not deleted and deleted_at is null)
+  )
+);
+
+-- Pull por cursor de cada tabla dentro de un usuario + filtro de RLS.
+create index if not exists sync_records_table_rev_idx
+  on public.sync_records (user_id, table_name, revision);
+
+-- RLS: solo lectura de lo propio por la API; las escrituras van por sync_push().
+alter table public.sync_records enable row level security;
+revoke all on table public.sync_records from anon, authenticated;
+grant select on table public.sync_records to authenticated;
+grant select on table public.sync_tables    to authenticated;
+grant select on table public.sync_meta_keys to authenticated;
+
+create policy "sync_records_select_own"
+  on public.sync_records for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+-- Sin políticas de insert/update/delete: no hay privilegios de escritura para roles cliente.
+
+-- Clave de identidad derivada del payload (nunca se confía en la clave enviada).
+create or replace function public.sync_record_key(
+  p_table text, p_kind text, p_uid uuid, p_data jsonb, p_hint text
+) returns text
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_key text;
+begin
+  case p_kind
+    when 'uid' then
+      if p_uid is null then return null; end if;
+      v_key := p_uid::text;
+    when 'local_date' then
+      v_key := p_data ->> 'localDate';
+      if v_key is null or v_key !~ '^\d{4}-\d{2}-\d{2}$' then return null; end if;
+    when 'claim_key' then
+      v_key := p_data ->> 'claimKey';
+      if v_key is null or char_length(v_key) not between 1 and 120 then return null; end if;
+    when 'singleton' then
+      v_key := '1';
+    when 'exercise_note' then
+      v_key := p_data ->> 'exerciseId';
+      if v_key is null or v_key !~ '^\d{1,9}$' then return null; end if;
+      v_key := 'ex:' || v_key;
+    when 'meta_key' then
+      v_key := p_data ->> 'key';
+      if v_key is null
+         or not exists (select 1 from public.sync_meta_keys k where k.key = v_key) then
+        return null;
+      end if;
+    when 'supplement' then
+      if p_hint ~ '^seed:[a-z0-9-]{1,40}$' then
+        v_key := p_hint;
+      elsif p_uid is not null then
+        v_key := p_uid::text;
+      else
+        return null;
+      end if;
+    else
+      return null;
+  end case;
+  if p_hint is not null and p_hint <> '' and p_hint <> v_key then
+    return null;
+  end if;
+  return v_key;
+end;
+$$;
+
+revoke all on function public.sync_record_key(text, text, uuid, jsonb, text) from public, anon, authenticated;
+
+-- Subida: LWW de C7 (hora del dispositivo recortada), empate gana borrado, revision nueva en
+-- cada insert y update (C6). Devuelve un estado por fila. Idempotente.
+-- Nota de cuota (decisión abierta n.º 6): si se activa, calcular el tamaño del usuario al
+-- entrar y rechazar el lote con 'quota_exceeded' (p. ej. > 20 MB o > 50.000 filas).
+create or replace function public.sync_push(p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user    uuid := auth.uid();
+  v_now     timestamptz;
+  v_row     jsonb;
+  v_idx     int := 0;
+  v_out     jsonb := '[]'::jsonb;
+  v_table   text;
+  v_kind    text;
+  v_key     text;
+  v_uid     uuid;
+  v_data    jsonb;
+  v_deleted boolean;
+  v_ts      timestamptz;
+  v_del_at  timestamptz;
+  v_eff     timestamptz;
+  v_cur     public.sync_records%rowtype;
+  v_cur_eff timestamptz;
+  v_wins    boolean;
+begin
+  if v_user is null then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' then
+    raise exception 'invalid_batch' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_rows) > 500 or pg_column_size(p_rows) > 1048576 then
+    raise exception 'batch_too_large' using errcode = '22023';
+  end if;
+
+  for v_row in select value from jsonb_array_elements(p_rows) loop
+    v_idx := v_idx + 1;
+    v_now := clock_timestamp();
+    v_table := v_row ->> 'table';
+    select t.identity_kind into v_kind from public.sync_tables t where t.name = v_table;
+    if v_kind is null then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'unknown_table');
+      continue;
+    end if;
+
+    v_data := v_row -> 'data';
+    if v_data is null or jsonb_typeof(v_data) <> 'object' or pg_column_size(v_data) > 65536 then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_data');
+      continue;
+    end if;
+
+    begin
+      v_uid     := nullif(v_row ->> 'uid', '')::uuid;
+      v_deleted := coalesce((v_row ->> 'deleted')::boolean, false);
+      v_ts      := least(coalesce((v_row ->> 'client_updated_at')::timestamptz, v_now), v_now);
+      v_del_at  := case when v_deleted
+                        then least(coalesce((v_row ->> 'deleted_at')::timestamptz, v_ts), v_now)
+                   end;
+    exception when others then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_fields');
+      continue;
+    end;
+
+    v_key := public.sync_record_key(v_table, v_kind, v_uid, v_data, v_row ->> 'record_key');
+    if v_key is null then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_key');
+      continue;
+    end if;
+
+    select * into v_cur from public.sync_records r
+     where r.user_id = v_user and r.table_name = v_table and r.record_key = v_key
+     for update;
+
+    if not found then
+      begin
+        insert into public.sync_records (
+          user_id, table_name, record_key, uid, data, deleted, deleted_at,
+          client_updated_at, server_updated_at, revision, device_id
+        ) values (
+          v_user, v_table, v_key, v_uid, v_data, v_deleted, v_del_at,
+          v_ts, v_now, nextval('public.sync_revision_seq'), nullif(v_row ->> 'device', '')
+        );
+        v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
+        continue;
+      exception when unique_violation then
+        select * into v_cur from public.sync_records r
+         where r.user_id = v_user and r.table_name = v_table and r.record_key = v_key
+         for update;
+      end;
+    end if;
+
+    v_cur_eff := case when v_cur.deleted then coalesce(v_cur.deleted_at, v_cur.client_updated_at)
+                      else v_cur.client_updated_at end;
+    v_eff     := case when v_deleted then coalesce(v_del_at, v_ts) else v_ts end;
+    v_wins    := (v_eff > v_cur_eff) or (v_eff = v_cur_eff and v_deleted and not v_cur.deleted);
+
+    if v_wins then
+      update public.sync_records r
+         set uid = v_uid,
+             data = v_data,
+             deleted = v_deleted,
+             deleted_at = v_del_at,
+             client_updated_at = v_ts,
+             server_updated_at = v_now,
+             revision = nextval('public.sync_revision_seq'),
+             device_id = nullif(v_row ->> 'device', '')
+       where r.user_id = v_user and r.table_name = v_table and r.record_key = v_key;
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
+    else
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
+    end if;
+  end loop;
+
+  return jsonb_build_object('results', v_out);
+end;
+$$;
+
+revoke all on function public.sync_push(jsonb) from public, anon;
+grant execute on function public.sync_push(jsonb) to authenticated;
+
+-- Bajada: una página por llamada, cursor independiente por tabla.
+create or replace function public.sync_pull(p_cursors jsonb default '{}'::jsonb, p_limit int default 500)
+returns table (
+  table_name text, record_key text, uid uuid, data jsonb, deleted boolean,
+  deleted_at timestamptz, client_updated_at timestamptz, server_updated_at timestamptz, revision bigint
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with cursors as (
+    select t.name as table_name,
+           coalesce(nullif(p_cursors ->> t.name, '')::bigint, 0) as rev
+    from public.sync_tables t
+  )
+  select r.table_name, r.record_key, r.uid, r.data, r.deleted, r.deleted_at,
+         r.client_updated_at, r.server_updated_at, r.revision
+  from cursors c
+  join public.sync_records r
+    on r.table_name = c.table_name
+   and r.revision > c.rev
+   and r.user_id = (select auth.uid())
+  order by r.revision
+  limit least(greatest(coalesce(p_limit, 500), 1), 1000);
+$$;
+
+revoke all on function public.sync_pull(jsonb, int) from public, anon;
+grant execute on function public.sync_pull(jsonb, int) to authenticated;
+
+-- Uso por usuario para los avisos del owner. Se crea con dueño postgres: las vistas saltan
+-- RLS por defecto, así que NO se da select a roles cliente.
+create or replace view public.sync_usage_by_user as
+  select user_id,
+         count(*) as rows,
+         coalesce(sum(pg_column_size(data)), 0) as payload_bytes
+  from public.sync_records
+  group by user_id;
+
+revoke all on public.sync_usage_by_user from anon, authenticated;
+
+-- Purga diaria de tombstones (90 días). Programar con pg_cron o con el job diario de 148.4.
+create or replace function public.sync_purge_tombstones(p_days int default 90)
+returns bigint
+language sql
+security definer
+set search_path = ''
+as $$
+  with gone as (
+    delete from public.sync_records r
+     where r.deleted
+       and r.server_updated_at < clock_timestamp() - make_interval(days => p_days)
+    returning 1
+  )
+  select count(*) from gone;
+$$;
+
+revoke all on function public.sync_purge_tombstones(int) from public, anon, authenticated;
+```
+
+## Apéndice B — Ejemplos del contrato
+
+**Subida** (`sync_push`):
+
+```json
+[
+  { "table": "workouts", "record_key": "0193b0c4-7a11-7c3e-9a10-5f0c2b8e4d21",
+    "uid": "0193b0c4-7a11-7c3e-9a10-5f0c2b8e4d21", "deleted": false,
+    "client_updated_at": "2026-12-22T10:15:00.000Z", "device": "3f9c2a7e",
+    "data": { "startedAt": "2026-12-22T09:00:00.000Z", "localDate": "2026-12-22",
+              "routineId": 12, "routineDayId": 41, "routineSlug": "full-body-3",
+              "dayIndex": 2, "notes": "", "uid": "0193b0c4-…", "updatedAt": "2026-12-22T10:15:00.000Z" } },
+  { "table": "bodyWeight", "record_key": "2026-12-22", "uid": "0193b0c4-…",
+    "deleted": false, "client_updated_at": "2026-12-22T07:01:00.000Z",
+    "data": { "localDate": "2026-12-22", "weightKg": 78.4, "createdAt": "2026-12-22T07:01:00.000Z",
+              "uid": "0193b0c4-…", "updatedAt": "2026-12-22T07:01:00.000Z" } },
+  { "table": "workoutSets", "record_key": "0193b0c4-…", "uid": "0193b0c4-…", "deleted": true,
+    "client_updated_at": "2026-12-22T10:20:00.000Z", "deleted_at": "2026-12-22T10:20:00.000Z",
+    "data": {} }
+]
+```
+
+Respuesta: `{ "results": [ { "index": 1, "status": "applied" }, { "index": 2, "status": "stale" }, { "index": 3, "status": "applied" } ] }`.
+
+**Bajada** (`sync_pull({ "workouts": 118, "workoutSets": 120 }, 500)`): devuelve filas con `revision >` el cursor de su tabla, ordenadas por `revision`; el cliente avanza `syncCursors.workouts` al máximo aplicado de `workouts` y `syncCursors.workoutSets` al máximo aplicado de `workoutSets`.
