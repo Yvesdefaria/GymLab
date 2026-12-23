@@ -74,3 +74,9 @@ Desktop.ini
 gymlab-app/tests/screenshots/
 
 migracion/
+
+# Supabase local — estado de la CLI (supabase/.gitignore también lo cubre) y la copia .bak de
+# config.jsonc al convertir la configuración a config.toml con la CLI 3.8.0. No se versionan.
+supabase/.temp/
+supabase/.branches/
+supabase/config.jsonc.bak
