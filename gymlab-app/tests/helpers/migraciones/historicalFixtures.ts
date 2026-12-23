@@ -5,6 +5,7 @@ import { ALL_TABLES } from '@/domain/tableRegistry'
 import { dedupeByLocalDate, PER_DAY_TABLES } from '@/domain/perDayTables'
 import { NEW_SYNCABLE_TABLES, ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
 import { storesForVersion } from './historicalSchemas'
+import { META_KEYS } from '@/domain/metaKeys'
 
 export type Row = Record<string, unknown>
 
@@ -704,6 +705,26 @@ export const fixtureRowsForVersion = (version: number): Record<string, Row[]> =>
       })
     out.workouts = withCatalogRefs('workouts')
     out.activeProgram = withCatalogRefs('activeProgram')
+  }
+  if (version >= 25) {
+    // Una base v25 real ya pasó la migración de singletons y C8.
+    const program = (out.activeProgram ?? [])[0]
+    if (program && typeof program.createdAt === 'string') program.updatedAt ??= program.createdAt
+    const meta = (out.meta ?? []).filter((row) => row.key !== 'profileName')
+    meta.push({
+      key: 'profileName',
+      value: 'Atleta',
+      updatedAt: '2026-06-01T09:00:00.000Z',
+    })
+    const activePlan = (out.periodizationPlans ?? []).find((plan) => plan.isActive === true)
+    if (activePlan && typeof activePlan.uid === 'string') {
+      meta.push({
+        key: META_KEYS['periodization.activeUid'],
+        value: activePlan.uid,
+        updatedAt: '2026-06-01T09:00:00.000Z',
+      })
+    }
+    out.meta = meta
   }
   return out
 }

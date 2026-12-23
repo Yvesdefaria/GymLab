@@ -62,6 +62,6 @@ it('la copia previa a v24 → v25 guarda todas las filas antes de migrar', async
   expect(await listSnapshots()).toHaveLength(1)
 
   await db.open()
-  expect(db.verno).toBe(25)
+  expect(db.verno).toBe(26)
   expect((await db.table('activeProgram').get(1))?.updatedAt).toBe(fixture.activeProgram[0].createdAt)
 })

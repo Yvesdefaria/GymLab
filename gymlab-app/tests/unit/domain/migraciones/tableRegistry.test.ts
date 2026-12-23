@@ -17,6 +17,7 @@ import { NEW_SYNCABLE_TABLES, ORIGINAL_SYNC_TABLES, SYNCABLE_TABLES } from '@/do
 import { PER_DAY_DEDUPE_ON_MIGRATION, PER_DAY_TABLES } from '@/domain/perDayTables'
 import { USER_DATA_TABLES } from '@/domain/accountCohort'
 import * as registry from '@/domain/tableRegistry'
+import { SYNC_STATE_TABLES } from '@/domain/sync'
 
 // Oráculo literal independiente: no se importa de `src` para no volver tautológica la paridad.
 const TABLE_ORACLE = [
@@ -157,7 +158,9 @@ afterEach(async () => {
 describe('paridad de listas de tablas (oráculo literal)', () => {
   it('las 30 tablas del schema real coinciden con el oráculo', async () => {
     const real = await openDb('table-registry-schema')
-    expect(real.tables.map(({ name }) => name).sort()).toEqual([...TABLE_ORACLE].sort())
+    expect(real.tables.map(({ name }) => name).sort()).toEqual(
+      [...TABLE_ORACLE, ...SYNC_STATE_TABLES].sort(),
+    )
   })
 
   it('ALL_TABLES conserva valor y orden del oráculo', () => {
@@ -187,7 +190,12 @@ describe('registro único de tablas (tableRegistry)', () => {
     const real = await openDb('table-registry-keys')
     expect(Object.keys(registry.TABLE_POLICY).sort()).toEqual([...TABLE_ORACLE].sort())
     expect(Object.keys(registry.TABLE_POLICY).sort())
-      .toEqual(real.tables.map(({ name }) => name).sort())
+      .toEqual(
+        real.tables
+          .map(({ name }) => name)
+          .filter((name) => !(SYNC_STATE_TABLES as readonly string[]).includes(name))
+          .sort(),
+      )
   })
 
   it('las listas derivadas del registro conservan valor y orden del oráculo', () => {

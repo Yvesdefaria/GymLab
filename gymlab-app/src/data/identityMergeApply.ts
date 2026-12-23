@@ -7,7 +7,8 @@ import type { WorkoutSet } from '@/domain/types'
 import type { TableName } from '@/domain/tableRegistry'
 import { MERGED_TABLES, planIdentityMerge, type MergeCounts, type TableRows } from '@/domain/identityMerge'
 import { rebuildPrsAndVolumes } from './migrations/rebuildPrsAndVolumes'
-import type { MaintenancePort, RawRow } from '@/data/maintenance/port'
+import type { MaintenancePort, MaintenanceTableName, RawRow } from '@/data/maintenance/port'
+import { syncCaptureEnabled } from '@/data/sync/gate'
 
 export type MergeOutcome =
   | { status: 'merged'; counts: Record<string, MergeCounts>; detached: number }
@@ -37,10 +38,16 @@ export const applyIdentityMerge = async (
   options: ApplyMergeOptions = {},
 ): Promise<MergeOutcome> => {
   const tables = existingTables(target, MERGED_TABLES)
+  const syncEnabled = syncCaptureEnabled(target.dbName)
+  const syncRestore = syncEnabled ? await import('@/data/sync/restoreDiff') : undefined
+  const transactionTables: MaintenanceTableName[] = [...tables, 'prs']
+  if (syncEnabled) transactionTables.push('syncOutbox', 'syncTombstones')
   let outcome: MergeOutcome | undefined
   await target.write(
-    [...tables, 'prs'],
+    transactionTables,
     async (tx) => {
+      const beforeSync = syncRestore ? await syncRestore.readSyncRestoreSnapshot(tx) : undefined
+      const restoreEpoch = new Date().toISOString()
       const current: TableRows = {}
       const before: Record<string, number> = {}
       for (const name of tables) {
@@ -75,6 +82,10 @@ export const applyIdentityMerge = async (
       const { prs } = rebuildPrsAndVolumes(sets)
       await tx.table('prs').clear()
       if (prs.length > 0) await tx.table('prs').bulkAdd(prs as unknown as RawRow[])
+      if (syncRestore && beforeSync) {
+        const after = await syncRestore.readSyncRestoreSnapshot(tx)
+        await syncRestore.enqueueRestoreSyncDiff(tx, beforeSync, after, restoreEpoch)
+      }
       outcome = { status: 'merged', counts: plan.counts, detached: plan.detached }
     },
     // Mismos registros de otra base: conservan su `updatedAt` (C5/C7).

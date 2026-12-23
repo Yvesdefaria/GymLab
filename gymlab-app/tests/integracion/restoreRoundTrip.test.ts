@@ -97,7 +97,7 @@ describe('T3 · ida y vuelta de la copia completa', () => {
   it('el JSON exportable de la copia (sin datos no serializables) también restaura todas las tablas', async () => {
     const source = await exportPopulatedSource()
     const parsed = JSON.parse(JSON.stringify(source)) as BackupFile
-    expect(parsed.schemaVersion).toBe(25)
+    expect(parsed.schemaVersion).toBe(26)
     await clearMainDb()
     await restoreBackup('overwrite', parsed)
     const restored = await exportBackup()

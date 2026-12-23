@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKUP_DB_NAME } from '@/data/migrationSnapshot'
+import { SYNC_STATE_TABLES } from '@/domain/sync'
 
 // Los stores persisten al cargar el módulo: en node hace falta un localStorage
 // en memoria ANTES de importar factoryReset.ts (patrón activeWorkoutStore.test.ts).
@@ -126,6 +127,7 @@ const EXPECTED_TABLES = [
   'workoutTemplates',
   'periodizationPlans',
   'achievementClaims',
+  ...SYNC_STATE_TABLES,
 ]
 
 const makeHarness = () => {

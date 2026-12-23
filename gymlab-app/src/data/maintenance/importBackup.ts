@@ -15,6 +15,7 @@ import type { BackupFile } from './backupFormat'
 import type { MaintenancePort, RawRow } from './port'
 import { parseTelemetryConsent, pinTelemetryConsent } from './telemetryConsent'
 import { defaultPostImportSteps, runPostImportSteps, type ImportStep } from './postImport'
+import { syncCaptureEnabled } from '@/data/sync/gate'
 
 const hasTable = (backup: BackupFile, name: string): boolean =>
   Object.prototype.hasOwnProperty.call(backup.tables, name)
@@ -44,10 +45,18 @@ export const importBackup = async (
   const meta = deps.meta ?? metaRepo
   const steps = deps.steps ?? defaultPostImportSteps
   let imported = 0
+  const syncEnabled = syncCaptureEnabled(port.dbName)
+  // Restauración con diff de sync: carga diferida del chunk de sync (no entra al bundle inicial).
+  const syncRestore = syncEnabled ? await import('@/data/sync/restoreDiff') : undefined
+  const transactionTables = syncEnabled
+    ? [...ALL_TABLES, 'syncOutbox' as const, 'syncTombstones' as const]
+    : ALL_TABLES
 
   await port.write(
-    ALL_TABLES,
+    transactionTables,
     async (tx) => {
+      const before = syncRestore ? await syncRestore.readSyncRestoreSnapshot(tx) : undefined
+      const restoreEpoch = new Date().toISOString()
       // Antes de tocar nada: el consentimiento que el usuario tiene hoy.
       const metaRows = (await tx.table('meta').toArray()) as { key?: unknown; value?: unknown }[]
       const currentConsent = parseTelemetryConsent(
@@ -89,6 +98,11 @@ export const importBackup = async (
       }
 
       await runPostImportSteps(tx, steps)
+
+      if (syncRestore && before) {
+        const after = await syncRestore.readSyncRestoreSnapshot(tx)
+        await syncRestore.enqueueRestoreSyncDiff(tx, before, after, restoreEpoch)
+      }
     },
     { restore: true },
   )

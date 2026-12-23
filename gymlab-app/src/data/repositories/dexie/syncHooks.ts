@@ -1,42 +1,55 @@
-// Hooks de sync (F144.7, ampliados en F148.5 b a SYNCABLE_TABLES): toda escritura en una tabla sincronizable mantiene
-// `updatedAt` y asigna `uid` si la fila es nueva. Un solo punto en vez de repetirlo
-// en cada repositorio. F150 U2 suma los singletons sin uid (activeProgram y meta
-// sincronizada), que llevan clave natural y solo marca de edición.
+// Hooks de sync (F144.7, ampliados F148.5 b, F150 U2/U3): toda escritura en una tabla
+// sincronizable mantiene `updatedAt`/`uid`. La captura hacia la outbox vive en
+// `syncCapture.ts` (middleware dbcore) y se carga de forma diferida solo en bases de
+// cuenta con la UI de cuentas encendida, antes de abrir la base.
 import type { GymLabDB } from './schema'
 import { SYNCABLE_TABLES } from '@/domain/syncableTables'
 import { isSyncedMetaKey } from '@/domain/metaKeys'
 import { newUid } from './uid'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
+import { isAccountDbName } from '@/domain/accountDb'
+import {
+  isSyncSuppressed,
+  markRemoteApplyTransaction,
+  markRestoreTransaction,
+} from './syncMarks'
 
-// Dexie expone `mode: 'readwrite'` también dentro del upgrade; la transacción nativa de
-// IndexedDB es la que dice `versionchange` (verificado en F148.5 b).
-const isMigration = (tx: unknown): boolean =>
-  (tx as { idbtrans?: IDBTransaction } | undefined)?.idbtrans?.mode === 'versionchange'
+export { markRemoteApplyTransaction, markRestoreTransaction }
 
-// F148.5 (e): una restauración de backup (C5) conserva el `updatedAt` de cada fila; si
-// no, un backup viejo le ganaría a ediciones reales con «gana lo más reciente» (C7).
-// Solo la transacción marcada explícitamente por `importBackup` tiene ese permiso.
-const restoreTransactions = new WeakSet<object>()
-
-export const markRestoreTransaction = (tx: object): void => {
-  restoreTransactions.add(tx)
-}
-
-// Recorre toda la cadena de transacciones padre: una escritura anidada a cualquier
-// profundidad dentro de la restauración conserva el permiso.
-const isRestore = (tx: unknown): boolean => {
-  let current: unknown = tx
-  while (current && typeof current === 'object') {
-    if (restoreTransactions.has(current)) return true
-    current = (current as { parent?: object }).parent
-  }
-  return false
-}
+const installed = new WeakSet<object>()
 
 export const installSyncHooks = (db: GymLabDB): void => {
+  if (installed.has(db)) return
+  installed.add(db)
+
+  // La captura pesada se importa recién si esta base puede tener motor de sync. El
+  // wrapper de `open` garantiza que el middleware quede registrado antes de abrir y
+  // antes de cualquier transacción (incluidas las aperturas automáticas de Dexie).
+  let captureLoad: Promise<void> | null = null
+  const ensureCapture = (): Promise<void> => {
+    if (!isAccountDbName(db.name) || !accountsUiEnabled()) return Promise.resolve()
+    captureLoad ??= import('./syncCapture')
+      .then(({ installSyncCapture }) => {
+        installSyncCapture(db)
+      })
+      .catch((error: unknown) => {
+        // Un fallo de carga no queda cacheado: el próximo open lo reintenta. La base no
+        // se abre sin captura (la apertura rechaza y el arranque muestra su error).
+        captureLoad = null
+        console.error('[gymlab:sync] no se pudo cargar la captura de sincronización', error)
+        throw error
+      })
+    return captureLoad
+  }
+  const originalOpen = db.open as unknown as (...args: unknown[]) => Promise<unknown>
+  const wrapped = db as unknown as { open: (...args: unknown[]) => Promise<unknown> }
+  wrapped.open = (...args: unknown[]) =>
+    ensureCapture().then(() => originalOpen.apply(db, args))
+
   const stampOnCreate = (obj: Record<string, unknown>, tx: unknown): void => {
-    // Una migración (transacción `versionchange`) decide sus propios timestamps; una
-    // restauración respeta el que trae la fila y solo rellena si falta.
-    if (isMigration(tx) || isRestore(tx)) {
+    // Una migración decide sus propios timestamps; restauración/remoto/reseed respeta
+    // el que trae la fila y solo rellena si falta.
+    if (isSyncSuppressed(tx)) {
       obj.updatedAt ??= new Date().toISOString()
       return
     }
@@ -50,13 +63,9 @@ export const installSyncHooks = (db: GymLabDB): void => {
     tx: unknown,
     applies = true,
   ): Partial<Record<string, unknown>> | undefined => {
-    // Las migraciones rellenan `updatedAt` con la fecha original del dato: no re-estampar.
-    if (!applies || isMigration(tx)) return undefined
-    // Restauración: nunca re-estampa. La fila del backup trae su `updatedAt` (que manda)
-    // o conserva el que ya tenía; Dexie pasa solo el diff, así que un `updatedAt` igual
-    // no aparece en `mods`, y las migraciones de datos viejos dentro de la restauración
-    // (p. ej. notas de journal → workouts.notes) no deben hacer ganar a esas filas.
-    if (isRestore(tx)) return undefined
+    // Migraciones, restauración y aplicación remota nunca re-estampan (la fila trae su
+    // `updatedAt` o conserva el que ya tenía; Dexie pasa solo el diff).
+    if (!applies || isSyncSuppressed(tx)) return undefined
     const keys = Object.keys(mods)
     if (keys.length === 0 || keys.every((key) => key === 'uid')) return undefined
     return { ...mods, updatedAt: new Date().toISOString() }
@@ -83,6 +92,15 @@ export const installSyncHooks = (db: GymLabDB): void => {
     stampOnUpdate(mods as Record<string, unknown>, tx),
   )
 
+  // C3: notas por ejercicio (clave natural ex:<exerciseId>) con marca de edición.
+  const exerciseNotes = db.table('exerciseNotes')
+  exerciseNotes.hook('creating', (_primKey, obj, tx) => {
+    stampOnCreate(obj as Record<string, unknown>, tx)
+  })
+  exerciseNotes.hook('updating', (mods, _primKey, _obj, tx) =>
+    stampOnUpdate(mods as Record<string, unknown>, tx),
+  )
+
   const meta = db.table('meta')
   meta.hook('creating', (_primKey, obj, tx) => {
     if (!isSyncedMetaKey(String(obj.key ?? ''))) return
@@ -92,7 +110,7 @@ export const installSyncHooks = (db: GymLabDB): void => {
     const modKey = (mods as Record<string, unknown>).key
     const key = typeof modKey === 'string' ? modKey : String(primKey)
     if (!isSyncedMetaKey(key)) return undefined
-    if (isMigration(tx) || isRestore(tx)) return undefined
+    if (isSyncSuppressed(tx)) return undefined
     const changes = mods as Record<string, unknown>
     const previous = (obj ?? {}) as Record<string, unknown>
     const contentChanged = Object.entries(changes).some(

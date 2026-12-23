@@ -13,6 +13,7 @@ import { applyIdentityMerge as applyMerge, readMergeSource } from '@/data/identi
 import { createDexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import { EXCLUDED_TABLES, MERGED_TABLES, type TableRows } from '@/domain/identityMerge'
 import { ALL_TABLES } from '@/data/backup'
+import { SYNC_STATE_TABLES } from '@/domain/sync'
 
 const applyIdentityMerge = (
   target: GymLabDB,
@@ -174,7 +175,9 @@ describe('cobertura del motor', () => {
     for (const t of ALL_TABLES) expect(merged.has(t) !== excluded.has(t), t).toBe(true)
     expect(merged.size + excluded.size).toBe(ALL_TABLES.length)
     const real = await openDb('merge-coverage')
-    expect(real.tables.map(({ name }) => name).sort()).toEqual([...ALL_TABLES].sort())
+    expect(real.tables.map(({ name }) => name).sort()).toEqual(
+      [...ALL_TABLES, ...SYNC_STATE_TABLES].sort(),
+    )
   })
 })
 

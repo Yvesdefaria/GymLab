@@ -14,5 +14,11 @@ const suffixed = (base: string, id: string | null | undefined): string =>
 
 export const dbNameFor = (accountId: string | null | undefined): string => suffixed(ANON_DB_NAME, accountId)
 
+// F150 U3: solo las bases de cuenta tienen motor de sync; la anónima no.
+export const isAccountDbName = (name: string | null | undefined): boolean => {
+  const prefix = `${ANON_DB_NAME}__`
+  return typeof name === 'string' && name.startsWith(prefix) && isValidAccountId(name.slice(prefix.length))
+}
+
 export const backupDbNameFor = (accountId: string | null | undefined): string =>
   suffixed(ANON_BACKUP_DB_NAME, accountId)

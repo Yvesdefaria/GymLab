@@ -1,10 +1,10 @@
-// Schemas históricos v1..v24 materializados de
+// Schemas históricos v1..v25 materializados de
 // `src/data/repositories/dexie/migrations.ts` (v1–v21 idénticos a `origin/main` f4095276,
 // que publica v21; v22 = `achievementClaims`, llegó después en `bb3e3368`).
 // v23/v24 añaden los índices de sync y el índice único por día.
 // No lee git ni el fuente en runtime: sirve para crear bases legacy reales con Dexie.
 export const HISTORICAL_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
 ] as const
 
 export type HistoricalVersion = (typeof HISTORICAL_VERSIONS)[number]
@@ -84,6 +84,10 @@ const VERSION_PATCHES: Record<number, StoresPatch> = {
     bodyWeight: 'id, &localDate, &uid, updatedAt',
     bodyMeasurements: 'id, &localDate, &uid, updatedAt',
     skinfolds: 'id, &localDate, &uid, updatedAt',
+  },
+  25: {
+    meta: 'key, updatedAt',
+    activeProgram: 'id, routineId, updatedAt',
   },
 }
 

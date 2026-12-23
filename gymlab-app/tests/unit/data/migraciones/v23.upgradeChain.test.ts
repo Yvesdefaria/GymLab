@@ -61,7 +61,7 @@ describe('v23 sobre una base v17', () => {
     legacy.close()
 
     await db.open()
-    expect(db.verno).toBe(25)
+    expect(db.verno).toBe(26)
     const seen = new Set<string>()
     for (const name of [...ORIGINAL_SYNC_TABLES, ...NEW_SYNCABLE_TABLES]) {
       const rows = (await db.table(name).toArray()) as unknown as Record<string, unknown>[]

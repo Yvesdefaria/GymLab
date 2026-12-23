@@ -1,6 +1,7 @@
 // Vuelve a sembrar catálogo y datos base cuando cambia SEED_VERSION.
 // Preserva las rutinas personalizadas del usuario y conserva metadatos.
 import { db, SEED_VERSION } from '@/data/repositories/dexie/db'
+import { markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 import { seedExercises } from '@/data/seed/exercises'
 import { seedRoutines, seedRoutineDays, seedRoutineItems } from '@/data/seed/routines'
 import { seedPapers } from '@/data/seed/papers'
@@ -58,7 +59,10 @@ export const ensureSeeded = async () => {
       db.meta,
       db.profile,
     ],
-    async () => {
+    async (tx) => {
+      // R1: el reseed reinserta las rutinas propias que preservó; no es una edición
+      // del usuario. Se suprime la captura de sync y se conserva su updatedAt.
+      markRestoreTransaction(tx)
       // Lee los ejercicios extra dentro de la transacción antes de limpiar la tabla.
       const customExercises = (await db.exercises.toArray()).filter(
         ({ id }) => !seededExerciseIds.has(id)

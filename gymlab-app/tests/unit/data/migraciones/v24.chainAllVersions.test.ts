@@ -1,4 +1,4 @@
-// Propósito: La cadena real v1 → v25 (todas las versiones publicadas) no pierde datos: conserva filas/campos byte-a-byte, agrega uid/updatedAt/catálogo/identidad natural, deduplica solo lo documentado y es idempotente.
+// Propósito: La cadena real v1 → v26 (todas las versiones publicadas) no pierde datos: conserva filas/campos byte-a-byte, agrega uid/updatedAt/catálogo/identidad natural, deduplica solo lo documentado y es idempotente.
 // Cubre: F148.5 (T2, S2-S3)
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -9,6 +9,7 @@ import { SCHEMA_VERSION } from '@/data/schemaInfo'
 import { META_KEYS } from '@/domain/metaKeys'
 import { mergeSessionNotes } from '@/domain/sessionNotes'
 import { ALL_TABLES } from '@/domain/tableRegistry'
+import { SYNC_STATE_TABLES } from '@/domain/sync'
 import {
   NEW_SYNCABLE_TABLES,
   ORIGINAL_SYNC_TABLES,
@@ -246,7 +247,7 @@ beforeEach(reset)
 afterEach(reset)
 
 it.each(HISTORICAL_VERSIONS)(
-  'cadena real v%i → v25 conserva datos, sincroniza y es idempotente',
+  'cadena real v%i → v26 conserva datos, sincroniza y es idempotente',
   async (version) => {
     const fixture = await seedLegacy(version)
 
@@ -263,9 +264,11 @@ it.each(HISTORICAL_VERSIONS)(
     )
 
     await db.open()
-    expect(db.verno).toBe(25)
+    expect(db.verno).toBe(26)
     expect(db.verno).toBe(SCHEMA_VERSION)
-    expect(db.tables.map((table) => table.name).sort()).toEqual([...ALL_TABLES].sort())
+    expect(db.tables.map((table) => table.name).sort()).toEqual(
+      [...ALL_TABLES, ...SYNC_STATE_TABLES].sort(),
+    )
 
     const expectedDropped =
       version >= 23
@@ -363,7 +366,7 @@ it.each(HISTORICAL_VERSIONS)(
     const beforeReopen = await canonicalDatabase(db)
     db.close()
     await db.open()
-    expect(db.verno).toBe(25)
+    expect(db.verno).toBe(26)
     expect(await canonicalDatabase(db)).toEqual(beforeReopen)
   },
 )

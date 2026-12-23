@@ -654,4 +654,14 @@ db.version(25)
       }
     }
   })
+
+// v26: F150 U3 — estado local del motor de sync (base de cuenta): outbox una entrada
+// por registro, tombstones con identidad, cursor por tabla y estado singleton.
+// Aditiva: no modifica tablas existentes ni requiere upgrade de datos.
+db.version(26).stores({
+  syncOutbox: '++seq, &[tableName+recordKey], status, nextAttemptAt',
+  syncTombstones: '[tableName+recordKey], deletedAt',
+  syncCursors: 'tableName',
+  syncState: 'key',
+})
 }

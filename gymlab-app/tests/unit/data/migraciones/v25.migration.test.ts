@@ -60,7 +60,7 @@ describe('migración v24 → v25', () => {
     })
 
     await db.open()
-    expect(db.verno).toBe(25)
+    expect(db.verno).toBe(26)
 
     for (const table of ALL_TABLES) {
       if (table === 'meta' || table === 'activeProgram') continue

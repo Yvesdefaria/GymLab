@@ -12,6 +12,7 @@ import {
 } from '@/data/maintenance/reset'
 import { saveRestoreCopy } from '@/data/migrationSnapshot'
 import { db } from '@/data/repositories/dexie/db'
+import { SYNC_STATE_TABLES } from '@/domain/sync'
 import { dexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import { populatedTables, seedTables } from '../../../helpers/copias/backupFixture'
 
@@ -85,8 +86,13 @@ describe('T3 · reset de fábrica real', () => {
     })
 
     // 1) Las 30 tablas reales quedaron vacías.
-    expect(db.tables.map((table) => table.name).sort()).toEqual([...ALL_TABLES].sort())
+    expect(db.tables.map((table) => table.name).sort()).toEqual(
+      [...ALL_TABLES, ...SYNC_STATE_TABLES].sort(),
+    )
     for (const table of ALL_TABLES) {
+      expect(await db.table(table).count(), `quedó algo en ${table}`).toBe(0)
+    }
+    for (const table of SYNC_STATE_TABLES) {
       expect(await db.table(table).count(), `quedó algo en ${table}`).toBe(0)
     }
     // 2) La base de copias (snapshots + restoreCopies) se borró entera.

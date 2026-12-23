@@ -2,7 +2,6 @@
 // Reset de fábrica (F112, 112.1): devuelve la app a estado de instalación limpia.
 // El orden importa (D4): notificaciones → widget en vivo → Dexie → copias previas → stores en memoria → storage → reload.
 // Dependencias inyectables (patrón workoutDeletion): los tests las sustituyen por dobles.
-import type { TableName } from '@/domain/tableRegistry'
 import { NOTIFICATION_IDS } from '@/domain/notifications'
 import { REST_NOTIFICATION_ID } from '@/domain/restAlert'
 import {
@@ -12,7 +11,7 @@ import {
 import { dexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import { clearLiveStepsData } from '@/data/liveStepsBridge'
 import { getLocalNotificationsBackend } from '@/data/localNotificationsBackend'
-import type { MaintenancePort, MaintenanceTx } from './port'
+import type { MaintenancePort, MaintenanceTableName, MaintenanceTx } from './port'
 import { deleteAllSnapshots } from './snapshot'
 
 // Notificaciones del OS que el reset cancela: descanso (9601) + recordatorios (9602–9604).
@@ -62,7 +61,7 @@ export const createFactoryResetDefaultDeps = (
   port: MaintenancePort,
 ): FactoryResetDataDeps => {
   let currentTx: MaintenanceTx | undefined
-  let currentTables: readonly TableName[] = []
+  let currentTables: readonly MaintenanceTableName[] = []
   return {
     cancelNotifications: async (ids) => {
       // Best-effort total (R3-NOTIFY-BACKEND): si el backend no se puede adquirir
@@ -77,16 +76,22 @@ export const createFactoryResetDefaultDeps = (
     // Una única transacción rw sobre TODAS las tablas reales de Dexie.
     transaction: async (scope) => {
       const tables = port.tables
-      await port.write(tables, async (tx) => {
-        currentTx = tx
-        currentTables = tables
-        try {
-          await scope()
-        } finally {
-          currentTx = undefined
-          currentTables = []
-        }
-      })
+      // El reset borra la base entera, incluida la cola de sync: no hay nada que
+      // sincronizar y los hooks no deben dejar tombstones mientras se vacía.
+      await port.write(
+        tables,
+        async (tx) => {
+          currentTx = tx
+          currentTables = tables
+          try {
+            await scope()
+          } finally {
+            currentTx = undefined
+            currentTables = []
+          }
+        },
+        { restore: true },
+      )
     },
     getTables: () => {
       const tx = currentTx

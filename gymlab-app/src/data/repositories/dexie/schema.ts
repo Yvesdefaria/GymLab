@@ -3,6 +3,13 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
 import { ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
 import type { TableName } from '@/domain/tableRegistry'
+import type {
+  SyncCursorRow,
+  SyncOutboxRow,
+  SyncStateRow,
+  SyncStateTableName,
+  SyncTombstoneRow,
+} from '@/domain/sync'
 import { ANON_DB_NAME } from '@/domain/accountDb'
 import type {
   Exercise,
@@ -68,12 +75,16 @@ export type GymLabDB = Dexie & {
   workoutTemplates: EntityTable<WorkoutTemplate, 'id'>
   periodizationPlans: EntityTable<PeriodizationPlanRow, 'id'>
   achievementClaims: EntityTable<AchievementClaimRow, 'id'>
+  syncOutbox: Table<SyncOutboxRow, number>
+  syncTombstones: Table<SyncTombstoneRow, [string, string]>
+  syncCursors: Table<SyncCursorRow, string>
+  syncState: Table<SyncStateRow, string>
 }
 
 // Fase 160 T5: el tipo de GymLabDB y el registro de tablas deben cubrirse exactamente.
 // Si una tabla se agrega a GymLabDB sin registrarla en TABLE_POLICY (o al revés), este
 // tipo deja de satisfacer `true` y `tsc -b` falla.
-type SchemaTableName = Exclude<keyof GymLabDB, keyof Dexie>
+type SchemaTableName = Exclude<keyof GymLabDB, keyof Dexie | SyncStateTableName>
 type Assert<T extends true> = T
 export type SchemaMatchesTableRegistry = Assert<
   [SchemaTableName] extends [TableName]

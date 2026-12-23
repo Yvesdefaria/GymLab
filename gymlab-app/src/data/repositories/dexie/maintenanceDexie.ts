@@ -1,12 +1,12 @@
 // Implementación Dexie del puerto de mantenimiento: centraliza las transacciones de
 // mantenimiento y encapsula `markRestoreTransaction` (07a D5/D10).
 import type Dexie from 'dexie'
-import type { TableName } from '@/domain/tableRegistry'
 import { db } from './db'
 import { markRestoreTransaction } from './syncHooks'
 import type {
   MaintenancePort,
   MaintenanceTable,
+  MaintenanceTableName,
   MaintenanceTx,
   RawRow,
 } from '@/data/maintenance/port'
@@ -36,12 +36,15 @@ const wrapTable = (table: {
 })
 
 const txOf = (tx: { table: (name: string) => Parameters<typeof wrapTable>[0] }): MaintenanceTx => ({
-  table: (name: TableName) => wrapTable(tx.table(name)),
+  table: (name: MaintenanceTableName) => wrapTable(tx.table(name)),
 })
 
 export const createDexieMaintenance = (database: Dexie): MaintenancePort => ({
   get tables() {
-    return database.tables.map((table) => table.name as TableName)
+    return database.tables.map((table) => table.name as MaintenanceTableName)
+  },
+  get dbName() {
+    return database.name
   },
   get schemaVersion() {
     return database.verno

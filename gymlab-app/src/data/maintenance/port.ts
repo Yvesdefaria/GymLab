@@ -2,8 +2,12 @@
 // reset y snapshot acceden a Dexie a través de esta interfaz pequeña en vez del
 // singleton. La implementación Dexie vive en repositories/dexie/maintenanceDexie.
 import type { TableName } from '@/domain/tableRegistry'
+import type { SyncStateTableName } from '@/domain/sync'
 
 export type RawRow = Record<string, unknown>
+
+// F150 U3: la restauración explícita encola el diff en las tablas de sync.
+export type MaintenanceTableName = TableName | SyncStateTableName
 
 export interface MaintenanceTable {
   toArray(): Promise<RawRow[]>
@@ -19,15 +23,20 @@ export interface MaintenanceTable {
 }
 
 export interface MaintenanceTx {
-  table(name: TableName): MaintenanceTable
+  table(name: MaintenanceTableName): MaintenanceTable
 }
 
 export interface MaintenancePort {
-  readonly tables: readonly TableName[]
+  readonly tables: readonly MaintenanceTableName[]
+  // Nombre de la base IndexedDB: decide si la captura de sync está activa.
+  readonly dbName?: string
   readonly schemaVersion: number
-  read<T>(tables: readonly TableName[], scope: (tx: MaintenanceTx) => Promise<T>): Promise<T>
+  read<T>(
+    tables: readonly MaintenanceTableName[],
+    scope: (tx: MaintenanceTx) => Promise<T>,
+  ): Promise<T>
   write<T>(
-    tables: readonly TableName[],
+    tables: readonly MaintenanceTableName[],
     scope: (tx: MaintenanceTx) => Promise<T>,
     options?: { restore?: boolean },
   ): Promise<T>
