@@ -15,14 +15,9 @@ const DataHooks = () => {
   return null
 }
 
-// F148.7: la cadena de la ventana legacy se carga con import dinámico solo con el
-// interruptor encendido; apagado el árbol es exactamente el de siempre y el entry no crece.
-const LegacyWindowGate = lazy(() =>
-  import('./components/legacy/LegacyWindowGate').then((m) => ({ default: m.LegacyWindowGate })),
-)
-
-// F148.4 T2: el provider de auth (y authRepo) también vive en un chunk diferido; con
-// el interruptor apagado no se descarga ni se monta nada de cuentas.
+// F148.4 T2 + F149.1: el provider de auth, la puerta de arranque (y la ventana legacy
+// cuando aplica) viven en un chunk diferido; con el interruptor apagado no se descarga
+// ni se monta nada de cuentas y el árbol es exactamente el de siempre.
 const AuthGate = lazy(() =>
   import('./components/account/AuthGate').then((m) => ({ default: m.AuthGate })),
 )
@@ -37,9 +32,7 @@ const App = () => {
       {accountsUiEnabled() ? (
         <Suspense fallback={null}>
           <AuthGate>
-            <LegacyWindowGate>
-              <AppRouter />
-            </LegacyWindowGate>
+            <AppRouter />
           </AuthGate>
         </Suspense>
       ) : (

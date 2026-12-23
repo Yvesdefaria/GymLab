@@ -104,6 +104,22 @@ const UNKNOWN_USER_MESSAGE = /user not found|signups? not allowed for otp/i
 const CODE_EXPIRED_CODES = new Set(['otp_expired'])
 const INVALID_CODE_CODES = new Set(['validation_failed'])
 
+// F149.1: errores definitivos de sesión (el refresh token ya no sirve). Códigos de
+// `ErrorCode` en node_modules/@supabase/auth-js/dist/module/lib/error-codes.d.ts
+// (@supabase/auth-js 2.121): refresh_token_not_found, refresh_token_already_used,
+// session_expired, session_not_found. `invalid_grant` no está en esa unión pero
+// GoTrue/OAuth puede devolverlo como refresh inválido: también cierra la sesión.
+const DEFINITIVE_SESSION_ERROR_CODES = new Set([
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+  'session_expired',
+  'session_not_found',
+  'invalid_grant',
+])
+
+const isDefinitiveSessionError = (error: unknown): boolean =>
+  DEFINITIVE_SESSION_ERROR_CODES.has(codeOf(error))
+
 // Traduce errores del SDK a códigos propios sin arrastrar mensajes crudos (podrían
 // incluir correo u otros datos) hacia afuera.
 export const mapAuthError = (error: unknown): AuthError => {
@@ -189,6 +205,115 @@ const toAuthSession = (session: SupabaseSession): AuthSession => {
   }
 }
 
+// F149.1 (S2, S5): la sesión persistida es la fuente de verdad para saber si hay
+// sesión local sin red. El SDK guarda la sesión en `sb-<ref>-auth-token`; en web en
+// localStorage y en nativo en el almacenamiento seguro inyectado.
+const persistedStorageKey = (url: string | undefined): string => {
+  if (!url?.trim()) return ''
+  try {
+    return `sb-${new URL(url.trim()).hostname.split('.')[0]}-auth-token`
+  } catch {
+    return ''
+  }
+}
+
+const defaultWebSessionStorage = (): SupportedStorage | undefined => {
+  try {
+    if (typeof globalThis.localStorage === 'undefined') return undefined
+    const ls = globalThis.localStorage
+    return {
+      getItem: (key) => {
+        try {
+          return ls.getItem(key)
+        } catch {
+          return null
+        }
+      },
+      setItem: (key, value) => {
+        try {
+          ls.setItem(key, value)
+        } catch {
+          // Storage bloqueado: el SDK mantiene su propio manejo.
+        }
+      },
+      removeItem: (key) => {
+        try {
+          ls.removeItem(key)
+        } catch {
+          // Storage bloqueado.
+        }
+      },
+    }
+  } catch {
+    return undefined
+  }
+}
+
+interface PersistedAuthSession {
+  expires_at?: unknown
+  expires_in?: unknown
+  user?: {
+    id?: unknown
+    email?: unknown
+    app_metadata?: { provider?: unknown } | null
+  } | null
+}
+
+// Solo se expone AuthSession (nunca tokens). Cualquier forma rara cuenta como ausente.
+const parsePersistedAuthSession = (raw: string): AuthSession | null => {
+  try {
+    const value = JSON.parse(raw) as PersistedAuthSession
+    const userId = value?.user?.id
+    if (typeof userId !== 'string' || userId.length === 0) return null
+    const expiresAtSeconds =
+      typeof value.expires_at === 'number' && Number.isFinite(value.expires_at)
+        ? value.expires_at
+        : Math.floor(Date.now() / 1000) +
+          (typeof value.expires_in === 'number' && Number.isFinite(value.expires_in)
+            ? value.expires_in
+            : 0)
+    const provider = value.user?.app_metadata?.provider
+    return {
+      userId,
+      email: typeof value.user?.email === 'string' ? value.user.email : null,
+      expiresAt: new Date(expiresAtSeconds * 1000).toISOString(),
+      method: provider === 'google' ? 'google' : 'email',
+    }
+  } catch {
+    return null
+  }
+}
+
+const readPersistedAuthSession = async (
+  url: string | undefined,
+  storage: SupportedStorage | undefined,
+): Promise<AuthSession | null> => {
+  const key = persistedStorageKey(url)
+  if (!key) return null
+  const effective = storage ?? defaultWebSessionStorage()
+  if (!effective) return null
+  const raw = await effective.getItem(key)
+  if (typeof raw !== 'string' || raw.length === 0) return null
+  return parsePersistedAuthSession(raw)
+}
+
+// Solo la usa un cierre de sesión explícito (SIGNED_OUT / signOut) o un error
+// definitivo; un fallo de lectura/escritura del storage no debe romper la app.
+const clearPersistedAuthSession = async (
+  url: string | undefined,
+  storage: SupportedStorage | undefined,
+): Promise<void> => {
+  const key = persistedStorageKey(url)
+  if (!key) return
+  const effective = storage ?? defaultWebSessionStorage()
+  if (!effective) return
+  try {
+    await effective.removeItem(key)
+  } catch {
+    // Sin storage disponible: el SDK ya removió su copia o no hay nada que limpiar.
+  }
+}
+
 export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepository => {
   const readEnv = deps.readEnv ?? readViteEnv
   const redirectTo = deps.redirectTo ?? defaultRedirectTo
@@ -266,8 +391,17 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
 
   return {
     async getSession() {
+      const env = readEnv()
       const client = await loadClient()
+      const storage = resolveStorage(deps.storage)
       const pendingWebCallback = hasWebAuthCallback()
+      // F149.1: sin callback pendiente, la sesión persistida basta para saber que hay
+      // sesión local; no se espera al SDK ni a un refresh que sin red puede tardar o
+      // fallar (y el SDK no debe borrar la sesión por un error de red).
+      if (!pendingWebCallback) {
+        const persisted = await readPersistedAuthSession(env.url, storage)
+        if (persisted) return persisted
+      }
       let linkNotified = false
       const failPendingWebLink = (): void => {
         if (!pendingWebCallback || linkNotified || !hasWebAuthCallback()) return
@@ -278,11 +412,32 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
       try {
         const { data, error } = await client.auth.getSession()
         failPendingWebLink()
-        if (error) throw mapAuthError(error)
+        if (error) {
+          // Un refresh token revocado/inválido es definitivo: cierra y limpia.
+          if (isDefinitiveSessionError(error)) {
+            await clearPersistedAuthSession(env.url, storage)
+            return null
+          }
+          const mapped = mapAuthError(error)
+          if (mapped.code === 'network') {
+            const persisted = await readPersistedAuthSession(env.url, storage)
+            if (persisted) return persisted
+          }
+          throw mapped
+        }
         return data.session ? toAuthSession(data.session) : null
       } catch (error) {
         failPendingWebLink()
-        throw asAuthError(error)
+        if (isDefinitiveSessionError(error)) {
+          await clearPersistedAuthSession(env.url, storage)
+          return null
+        }
+        const mapped = asAuthError(error)
+        if (mapped instanceof AuthError && mapped.code === 'network') {
+          const persisted = await readPersistedAuthSession(env.url, storage)
+          if (persisted) return persisted
+        }
+        throw mapped
       }
     },
 
@@ -338,10 +493,13 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
     },
 
     async signOut() {
+      const env = readEnv()
       const client = await loadClient()
       try {
         const { error } = await client.auth.signOut()
         if (error) throw mapAuthError(error)
+        // Cierre de sesión propio: nunca debe quedar una sesión persistida viva.
+        await clearPersistedAuthSession(env.url, resolveStorage(deps.storage))
       } catch (error) {
         throw asAuthError(error)
       }
@@ -355,9 +513,29 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
       void loadClient()
         .then((client) => {
           if (!active) return
-          const { data } = client.auth.onAuthStateChange((_event, session) => {
+          const { data } = client.auth.onAuthStateChange(async (event, session) => {
             if (!active) return
-            listener(session ? toAuthSession(session) : null)
+            if (session) {
+              listener(toAuthSession(session))
+              return
+            }
+            const env = readEnv()
+            const storage = resolveStorage(deps.storage)
+            if (event === 'SIGNED_OUT') {
+              void clearPersistedAuthSession(env.url, storage)
+              if (active) listener(null)
+              return
+            }
+            // F149.1: con sesión vencida, el SDK puede emitir INITIAL_SESSION null
+            // cuando el refresh falla por red. Si la sesión persistida sigue en
+            // almacenamiento (o no se puede leer), NO es un cierre de sesión: se
+            // conserva la cuenta hasta que 149.2 evalúe el vencimiento de 30 días.
+            try {
+              const persisted = await readPersistedAuthSession(env.url, storage)
+              if (active && !persisted) listener(null)
+            } catch {
+              // Lectura fallida (p. ej. almacenamiento seguro caído): no cerrar sesión.
+            }
           })
           unsubscribe = () => data.subscription.unsubscribe()
           if (!active) {

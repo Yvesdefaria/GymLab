@@ -5,6 +5,9 @@ import type { AuthSession, SendMagicLinkOptions } from '@/domain/auth'
 
 export interface AuthContextValue {
   session: AuthSession | null
+  // F149.1: true cuando el arranque ya resolvió la sesión persistida (o falló sin
+  // configuración); la puerta de arranque espera esto antes de decidir.
+  booted: boolean
   // false cuando Supabase no está configurado en esta compilación (A4).
   configured: boolean
   // true cuando el enlace del correo (deep link o ?code=) venció o ya se usó (L11).

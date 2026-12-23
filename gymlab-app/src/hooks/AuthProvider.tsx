@@ -16,6 +16,15 @@ import type { AuthRepository } from '@/data/repositories/types'
 import { AuthError, type AuthSession, type SendMagicLinkOptions } from '@/domain/auth'
 import { AuthContext, type AuthContextValue } from './authContext'
 
+// A4: acepta tanto la instancia de AuthError como un error con el mismo código
+// (p. ej. repositorios de prueba en otro contexto de módulos).
+const isNotConfiguredError = (error: unknown): boolean =>
+  error instanceof AuthError
+    ? error.code === 'not-configured'
+    : typeof error === 'object' &&
+      error !== null &&
+      (error as { code?: unknown }).code === 'not-configured'
+
 export interface AuthProviderProps {
   children: ReactNode
   repo?: AuthRepository
@@ -28,6 +37,8 @@ export const AuthProvider = ({
   apply = applySession,
 }: AuthProviderProps) => {
   const [session, setSession] = useState<AuthSession | null>(null)
+  // F149.1: la puerta espera a que termine la primera lectura de la sesión persistida.
+  const [booted, setBooted] = useState(false)
   const [configured, setConfigured] = useState(true)
   // F148.4 T5 (L11): aviso de enlace vencido o ya usado.
   const [linkError, setLinkError] = useState(false)
@@ -68,6 +79,7 @@ export const AuthProvider = ({
       // A4: sin variables de entorno el repo lanza not-configured al suscribirse;
       // cualquier otro fallo al suscribirse también deja el login deshabilitado.
       setConfigured(false)
+      setBooted(true)
       return () => {
         active = false
       }
@@ -82,8 +94,17 @@ export const AuthProvider = ({
       })
       .catch((error: unknown) => {
         if (!active) return
-        if (error instanceof AuthError && error.code === 'not-configured') setConfigured(false)
-        else setConfigured(true)
+        if (isNotConfiguredError(error)) {
+          // A4: mismas actualizaciones en el mismo tick para no mostrar nunca un muro
+          // de login con la auth ausente.
+          setConfigured(false)
+          setBooted(true)
+        } else {
+          setConfigured(true)
+        }
+      })
+      .finally(() => {
+        if (active) setBooted(true)
       })
     return () => {
       active = false
@@ -114,6 +135,7 @@ export const AuthProvider = ({
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
+      booted,
       configured,
       linkError,
       sendMagicLink,
@@ -121,7 +143,7 @@ export const AuthProvider = ({
       signInWithGoogle,
       signOut,
     }),
-    [session, configured, linkError, sendMagicLink, verifyEmailCode, signInWithGoogle, signOut],
+    [session, booted, configured, linkError, sendMagicLink, verifyEmailCode, signInWithGoogle, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

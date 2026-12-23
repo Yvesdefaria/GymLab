@@ -64,6 +64,7 @@ const { ACTIVE_ACCOUNT_STORAGE_KEY } = await import('@/data/activeAccount')
 const { SESSION_CLOCK_HIGHEST_KEY } = await import('@/data/sessionClock')
 const { LOG_FLAG_KEY } = await import('@/contracts/logger')
 const { CARRIED_MARKER_PREFIX } = await import('@/data/deviceMetaCarry')
+const { LEGACY_LINKED_STORAGE_KEY } = await import('@/data/bootGateLinked')
 
 type StorageKey = keyof typeof STORAGE_KEYS
 
@@ -86,6 +87,7 @@ const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: stri
   { key: 'deviceMetaCarriedPrefix', value: CARRIED_MARKER_PREFIX, owner: 'data/deviceMetaCarry.ts' },
   { key: 'legacyPopupsSeen', value: STORAGE_KEYS.legacyPopupsSeen, owner: 'hooks/useLegacyWindow.ts' },
   { key: 'devAccountsUi', value: STORAGE_KEYS.devAccountsUi, owner: 'contracts/featureFlags.ts' },
+  { key: 'legacyLinked', value: LEGACY_LINKED_STORAGE_KEY, owner: 'data/bootGateLinked.ts' },
 ]
 
 // Las 30 tablas del schema Dexie. El orden replica la declaración de
@@ -267,6 +269,7 @@ describe('performFactoryReset', () => {
       'gymLab-routineDraft',
       'gymLab-plannerConfig',
       'gymlab.legacyPopupsSeen',
+      'gymlab.legacyLinked',
     ])
     expect(RESET_SESSION_STORAGE_KEYS).toEqual(['gymLab-preloadReload'])
   })

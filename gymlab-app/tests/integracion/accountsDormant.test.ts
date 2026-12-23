@@ -77,6 +77,13 @@ const LAZY_AUTH_MODULES = [
   'hooks/AuthProvider.tsx',
   'hooks/authContext.ts',
   'components/account/AuthGate.tsx',
+  // F149.1: puerta de arranque y cableado de cohorte, también lazy detrás del interruptor.
+  'domain/bootGate.ts',
+  'data/bootGate.ts',
+  'data/bootGateLinked.ts',
+  'hooks/useBootGate.ts',
+  'components/account/BootGate.tsx',
+  'components/account/LoginWall.tsx',
 ] as const
 
 // F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no
@@ -172,6 +179,11 @@ describe('T4 · módulos de cuentas inactivos', () => {
     // F148.4 T1: con el interruptor apagado ni el repo de auth ni el SDK de Supabase se cargan al arrancar.
     let authRepoLoaded = false
     let supabaseSdkLoaded = false
+    let bootGateLoaded = false
+    vi.doMock('@/data/bootGate', () => {
+      bootGateLoaded = true
+      return { createBootGateResolver: () => ({}), defaultBootGateDeps: {} }
+    })
     vi.doMock('@/data/repositories/authRepo', () => {
       authRepoLoaded = true
       return { authRepo: {}, createSupabaseAuthRepository: () => ({}) }
@@ -290,6 +302,7 @@ describe('T4 · módulos de cuentas inactivos', () => {
       expect(decideOnce).not.toHaveBeenCalled()
       expect(authRepoLoaded).toBe(false)
       expect(supabaseSdkLoaded).toBe(false)
+      expect(bootGateLoaded).toBe(false)
       expect(secureStoragePluginLoaded).toBe(false)
       expect(appEvents).not.toContain('appUrlOpen')
       const cohortWrites = metaPut.mock.calls
@@ -311,6 +324,7 @@ describe('T4 · módulos de cuentas inactivos', () => {
       vi.doUnmock('@/components/onboarding/Onboarding')
       vi.doUnmock('@/app/router')
       vi.doUnmock('@/data/repositories/authRepo')
+      vi.doUnmock('@/data/bootGate')
       vi.doUnmock('@supabase/supabase-js')
       vi.doUnmock('@aparajita/capacitor-secure-storage')
       vi.doUnmock('@capacitor/app')
