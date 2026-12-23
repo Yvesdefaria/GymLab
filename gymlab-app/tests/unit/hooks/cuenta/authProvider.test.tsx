@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Propósito: El provider de auth carga el cliente al arrancar (canje PKCE), conecta onSessionChange con accountSession.applySession, captura el throw not-configured sin romper la app y al cerrar sesión vuelve a la base anónima.
-// Cubre: F148.4 T2 (S3, S4, S6, A3, A4) · Ejecutar: npx vitest run tests/unit/hooks/cuenta/authProvider.test.tsx
+// Propósito: El provider de auth carga el cliente al arrancar (canje PKCE), conecta onSessionChange con accountSession.applySession, canjea el código de 6 dígitos, expone el aviso de enlace fallido, captura el throw not-configured sin romper la app y al cerrar sesión vuelve a la base anónima.
+// Cubre: F148.4 T2/T5 (S3, S4, S6, S10, A3, A4, L11) · Ejecutar: npx vitest run tests/unit/hooks/cuenta/authProvider.test.tsx
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '@/hooks/AuthProvider'
@@ -103,6 +103,39 @@ describe('AuthProvider (F148.4 T2)', () => {
     expect(result.current.session).toBeNull()
     expect(result.current.configured).toBe(true)
     expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('verifyEmailCode canjea el código y aplica la sesión devuelta aunque el proveedor no emita el evento', async () => {
+    const { repo } = makeFakeAuthRepo()
+    const apply = vi.fn()
+    const { Wrapper } = wrapperFor(repo, apply)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+    await waitFor(() => expect(repo.getSession).toHaveBeenCalled())
+    apply.mockClear()
+
+    let session: unknown
+    await act(async () => {
+      session = await result.current.verifyEmailCode('yo@ejemplo.com', '123456')
+    })
+
+    expect(repo.verifyEmailCode).toHaveBeenCalledWith('yo@ejemplo.com', '123456')
+    expect(session).toEqual(SESSION_A)
+    expect(apply).toHaveBeenCalledWith(SESSION_A)
+    expect(result.current.session).toEqual(SESSION_A)
+  })
+
+  it('avisa cuando el enlace falla y limpia el aviso al llegar una sesión', async () => {
+    const { repo, emit, emitLinkError } = makeFakeAuthRepo()
+    const { Wrapper } = wrapperFor(repo)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+    await waitFor(() => expect(repo.getSession).toHaveBeenCalled())
+    expect(result.current.linkError).toBe(false)
+
+    act(() => emitLinkError())
+    expect(result.current.linkError).toBe(true)
+
+    act(() => emit(SESSION_A))
+    expect(result.current.linkError).toBe(false)
   })
 
   it('signOut vuelve a la sesión nula y aplica la base anónima aunque el proveedor no emita el evento', async () => {

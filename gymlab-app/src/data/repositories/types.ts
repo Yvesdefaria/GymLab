@@ -296,8 +296,15 @@ export interface AuthRepository {
   // Google redirige al proveedor; la sesión llega después por onSessionChange.
   signInWithGoogle(): Promise<void>
   // Envía el enlace de inicio de sesión; la sesión llega después por onSessionChange.
+  // El mismo correo trae también el código de 6 dígitos (S10).
   // createIfMissing:false evita crear una cuenta nueva (S3, T2 avisa antes).
   sendMagicLink(email: string, options?: SendMagicLinkOptions): Promise<void>
+  // F148.4 T5 (S10): canjea el código de 6 dígitos (verifyOtp type email) y devuelve
+  // la sesión; los tokens nunca salen de la implementación.
+  verifyEmailCode(email: string, code: string): Promise<AuthSession>
   signOut(): Promise<void>
   onSessionChange(listener: (session: AuthSession | null) => void): () => void
+  // F148.4 T5 (L11): avisa cuando el enlace (deep link o ?code=) no se pudo canjear
+  // (vencido o ya usado), sin exponer la URL ni el código.
+  onLinkError(listener: () => void): () => void
 }

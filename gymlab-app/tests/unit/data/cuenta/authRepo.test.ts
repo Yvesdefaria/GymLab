@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Propósito: AuthRepository sobre Supabase EU (F148.4 T1): cliente perezoso con PKCE, solo AuthSession hacia afuera (sin tokens), magic link con shouldCreateUser, errores tipados y sin filtrar credenciales a logs/telemetría.
-// Cubre: F148.4 T1 (S2, S6) · Ejecutar: npx vitest run tests/unit/data/cuenta/authRepo.test.ts
+// Propósito: AuthRepository sobre Supabase EU (F148.4 T1/T5): cliente perezoso con PKCE, solo AuthSession hacia afuera (sin tokens), magic link con shouldCreateUser, código de 6 dígitos (verifyOtp type email) con errores tipados, aviso de enlace fallido y sin filtrar credenciales a logs/telemetría.
+// Cubre: F148.4 T1/T5 (S2, S6, S10, L11) · Ejecutar: npx vitest run tests/unit/data/cuenta/authRepo.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }))
@@ -30,6 +30,7 @@ const makeAuthApi = (overrides: Record<string, unknown> = {}) => ({
     .fn()
     .mockResolvedValue({ data: { provider: 'google', url: 'https://auth.ejemplo/google' }, error: null }),
   signInWithOtp: vi.fn().mockResolvedValue({ data: { user: null, session: null }, error: null }),
+  verifyOtp: vi.fn().mockResolvedValue({ data: { user: null, session: null }, error: null }),
   signOut: vi.fn().mockResolvedValue({ error: null }),
   onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
   ...overrides,
@@ -317,6 +318,7 @@ describe('authRepo Supabase', () => {
     const auth = makeAuthApi({
       getSession: vi.fn().mockResolvedValue({ data: { session: supaSession() }, error: null }),
       signInWithOtp: vi.fn().mockResolvedValue({ data: null, error: { status: 500 } }),
+      verifyOtp: vi.fn().mockResolvedValue({ data: null, error: { status: 400, code: 'validation_failed' } }),
     })
     createClientMock.mockReturnValue({ auth })
     const { logger } = await import('@/lib/logger')
@@ -334,6 +336,7 @@ describe('authRepo Supabase', () => {
 
     await repo.getSession()
     await expect(repo.sendMagicLink(EMAIL)).rejects.toMatchObject({ code: 'server' })
+    await expect(repo.verifyEmailCode(EMAIL, '654321')).rejects.toMatchObject({ code: 'invalid-code' })
     await repo.signOut()
 
     const calls = JSON.stringify([
@@ -344,6 +347,195 @@ describe('authRepo Supabase', () => {
     expect(calls).not.toContain(ACCESS_SECRET)
     expect(calls).not.toContain(REFRESH_SECRET)
     expect(calls).not.toContain(EMAIL)
+    expect(calls).not.toContain('654321')
     expect(calls).not.toContain('sb_publishable_prueba')
+  })
+})
+
+describe('authRepo verifyEmailCode (F148.4 T5 · S10)', () => {
+  it('canjea el código con verifyOtp type email, normaliza correo y código y devuelve AuthSession sin tokens', async () => {
+    setEnv()
+    const auth = makeAuthApi({
+      verifyOtp: vi.fn().mockResolvedValue({
+        data: { user: { id: UUID_A, email: EMAIL }, session: supaSession() },
+        error: null,
+      }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+
+    const session = await repo.verifyEmailCode('  Yo@Ejemplo.COM ', ' 123 456 ')
+
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ email: EMAIL, token: '123456', type: 'email' })
+    expect(session).toEqual({
+      userId: UUID_A,
+      email: EMAIL,
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      method: 'email',
+    })
+    const serialized = JSON.stringify(session)
+    expect(serialized).not.toContain(ACCESS_SECRET)
+    expect(serialized).not.toContain(REFRESH_SECRET)
+  })
+
+  it('rechaza correo inválido o código sin 6 dígitos sin crear el cliente', async () => {
+    setEnv()
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+
+    await expect(repo.verifyEmailCode('no-es-correo', '123456')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'invalid-email',
+    })
+    await expect(repo.verifyEmailCode(EMAIL, '12345')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'invalid-code',
+    })
+    await expect(repo.verifyEmailCode(EMAIL, 'abcdef')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'invalid-code',
+    })
+    expect(createClientMock).not.toHaveBeenCalled()
+  })
+
+  it('mapea los códigos del SDK: otp_expired → code-expired, validation_failed → invalid-code y rate limit reutilizado', async () => {
+    setEnv()
+    const auth = makeAuthApi({
+      verifyOtp: vi
+        .fn()
+        .mockResolvedValueOnce({ data: null, error: { status: 403, code: 'otp_expired' } })
+        .mockResolvedValueOnce({ data: null, error: { status: 400, code: 'validation_failed' } })
+        .mockResolvedValueOnce({ data: null, error: { status: 429, code: 'over_email_send_rate_limit' } }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+
+    await expect(repo.verifyEmailCode(EMAIL, '123456')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'code-expired',
+    })
+    await expect(repo.verifyEmailCode(EMAIL, '123456')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'invalid-code',
+    })
+    await expect(repo.verifyEmailCode(EMAIL, '12345x')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'invalid-code',
+    })
+    await expect(repo.verifyEmailCode(EMAIL, '123456')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'rate-limit',
+    })
+  })
+
+  it('si verifyOtp no devuelve sesión responde error tipado unknown', async () => {
+    setEnv()
+    const auth = makeAuthApi({
+      verifyOtp: vi.fn().mockResolvedValue({ data: { user: null, session: null }, error: null }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+
+    await expect(repo.verifyEmailCode(EMAIL, '123456')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'unknown',
+    })
+  })
+})
+
+describe('authRepo aviso de enlace fallido en web (F148.4 T5 · L11)', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/')
+  })
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('si el canje del ?code= falla (sin sesión y el código sigue en la URL) avisa sin loguear URL/código y limpia la URL', async () => {
+    window.history.replaceState({}, '', '/?code=codigo-web-secreto')
+    setEnv()
+    const auth = makeAuthApi({
+      getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const logSpies = [
+      vi.spyOn(console, 'log'),
+      vi.spyOn(console, 'info'),
+      vi.spyOn(console, 'warn'),
+      vi.spyOn(console, 'error'),
+      vi.spyOn(console, 'debug'),
+    ]
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+    const listener = vi.fn()
+    const stop = repo.onLinkError(listener)
+
+    await expect(repo.getSession()).resolves.toBeNull()
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(window.location.search).toBe('')
+    const calls = JSON.stringify(logSpies.flatMap((spy) => spy.mock.calls))
+    expect(calls).not.toContain('codigo-web-secreto')
+    expect(calls).not.toContain('code=')
+    stop()
+  })
+
+  it('si el proveedor devuelve error_code en la URL también avisa y limpia la URL', async () => {
+    window.history.replaceState({}, '', '/?error=access_denied&error_code=otp_expired')
+    setEnv()
+    const auth = makeAuthApi()
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+    const listener = vi.fn()
+    repo.onLinkError(listener)
+
+    await expect(repo.getSession()).resolves.toBeNull()
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(window.location.search).toBe('')
+  })
+
+  it('si el canje web sale bien (el SDK limpia el ?code= y devuelve sesión) no avisa', async () => {
+    window.history.replaceState({}, '', '/?code=codigo-web-bueno')
+    setEnv()
+    const auth = makeAuthApi({
+      getSession: vi.fn(async () => {
+        window.history.replaceState({}, '', '/')
+        return { data: { session: supaSession() }, error: null }
+      }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+    const listener = vi.fn()
+    repo.onLinkError(listener)
+
+    await expect(repo.getSession()).resolves.toMatchObject({ userId: UUID_A })
+    expect(listener).not.toHaveBeenCalled()
+  })
+})
+
+describe('web callback sin falsos positivos', () => {
+  afterEach(() => { window.history.replaceState({}, '', '/') })
+  it('query ajena no avisa ni toca la URL', async () => {
+    window.history.replaceState({}, '', '/cuenta/iniciar-sesion?reason=readOnly&tab=x')
+    setEnv(); createClientMock.mockReturnValue({ auth: makeAuthApi() })
+    const repo = (await loadFactory())(); const listener = vi.fn(); repo.onLinkError(listener)
+    await expect(repo.getSession()).resolves.toBeNull()
+    expect(listener).not.toHaveBeenCalled()
+    expect(window.location.pathname + window.location.search).toBe('/cuenta/iniciar-sesion?reason=readOnly&tab=x')
+  })
+  it('canje fallido conserva parámetros ajenos', async () => {
+    window.history.replaceState({}, '', '/mas?reason=readOnly&code=zzz')
+    setEnv(); createClientMock.mockReturnValue({ auth: makeAuthApi() })
+    const repo = (await loadFactory())(); const listener = vi.fn(); repo.onLinkError(listener)
+    await repo.getSession()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(window.location.pathname + window.location.search).toBe('/mas?reason=readOnly')
   })
 })

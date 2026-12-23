@@ -7,7 +7,10 @@ export interface AuthContextValue {
   session: AuthSession | null
   // false cuando Supabase no está configurado en esta compilación (A4).
   configured: boolean
+  // true cuando el enlace del correo (deep link o ?code=) venció o ya se usó (L11).
+  linkError: boolean
   sendMagicLink: (email: string, options?: SendMagicLinkOptions) => Promise<void>
+  verifyEmailCode: (email: string, code: string) => Promise<AuthSession>
   signInWithGoogle: () => Promise<void>
   signOut: () => Promise<void>
 }

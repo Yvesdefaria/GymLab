@@ -6,8 +6,11 @@ import {
   AuthError,
   authRedirectTo,
   extractAuthCallbackCode,
+  isAuthCallbackError,
   isValidEmail,
+  isValidEmailCode,
   normalizeEmail,
+  normalizeEmailCode,
   type AuthProvider,
   type AuthSession,
 } from '@/domain/auth'
@@ -93,6 +96,14 @@ const INVALID_EMAIL_CODES = new Set(['email_address_invalid'])
 const UNKNOWN_USER_CODES = new Set(['user_not_found', 'otp_disabled'])
 const UNKNOWN_USER_MESSAGE = /user not found|signups? not allowed for otp/i
 
+// F148.4 T5 (S10): códigos reales de @supabase/auth-js 2.121
+// (dist/module/lib/error-codes.d.ts):
+// - otp_expired (403): GoTrue responde «Email link is invalid or has expired» tanto
+//   si el código no coincide como si venció; se muestra copy conservador.
+// - validation_failed (400): código con formato inválido para /verify.
+const CODE_EXPIRED_CODES = new Set(['otp_expired'])
+const INVALID_CODE_CODES = new Set(['validation_failed'])
+
 // Traduce errores del SDK a códigos propios sin arrastrar mensajes crudos (podrían
 // incluir correo u otros datos) hacia afuera.
 export const mapAuthError = (error: unknown): AuthError => {
@@ -117,6 +128,21 @@ export const mapAuthError = (error: unknown): AuthError => {
   return new AuthError('unknown')
 }
 
+// Mapeo específico de verifyOtp: reutiliza rate-limit/invalid-email/network/server y
+// agrega los dos errores del código de 6 dígitos.
+export const mapVerifyCodeError = (error: unknown): AuthError => {
+  if (error instanceof AuthError) return error
+  const code = codeOf(error)
+  const status = statusOf(error)
+  if (RATE_LIMIT_CODES.has(code) || status === 429) return new AuthError('rate-limit')
+  if (INVALID_EMAIL_CODES.has(code)) return new AuthError('invalid-email')
+  if (CODE_EXPIRED_CODES.has(code)) return new AuthError('code-expired')
+  if (INVALID_CODE_CODES.has(code) || status === 400 || status === 401 || status === 403) {
+    return new AuthError('invalid-code')
+  }
+  return mapAuthError(error)
+}
+
 // El fallo del almacenamiento seguro conserva su error tipado; el resto se mapea.
 const asAuthError = (error: unknown): AuthError | SecureStorageError =>
   error instanceof SecureStorageError ? error : mapAuthError(error)
@@ -124,6 +150,31 @@ const asAuthError = (error: unknown): AuthError | SecureStorageError =>
 const methodOf = (session: SupabaseSession): AuthProvider => {
   const metadata = session.user.app_metadata as { provider?: unknown } | undefined
   return metadata?.provider === 'google' ? 'google' : 'email'
+}
+
+// F148.4 T5 (L11): en web el SDK canjea el ?code= al inicializar (detectSessionInUrl)
+// y borra el parámetro si sale bien; si sigue en la URL, el canje falló. También
+// llega con error_code cuando el proveedor rechaza el enlace.
+const WEB_CALLBACK_PARAMS = ['code', 'error', 'error_code'] as const
+
+const hasWebAuthCallback = (): boolean => {
+  if (isNative()) return false
+  try {
+    const params = new URLSearchParams(window.location.search)
+    return WEB_CALLBACK_PARAMS.some((name) => params.has(name))
+  } catch {
+    return false
+  }
+}
+
+const clearWebAuthCallback = (): void => {
+  try {
+    const url = new URL(window.location.href)
+    for (const name of [...WEB_CALLBACK_PARAMS, 'error_description']) url.searchParams.delete(name)
+    window.history.replaceState(window.history.state, '', url.toString())
+  } catch {
+    // Sin acceso a history: el aviso ya se mostró y nunca se registra la URL.
+  }
 }
 
 // Única conversión hacia afuera: solo id, correo, vencimiento y método (sin tokens).
@@ -144,14 +195,32 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
   let clientPromise: Promise<SupabaseClient> | null = null
   let callbackAttached = false
   const handledCodes = new Set<string>()
+  const handledErrorUrls = new Set<string>()
+  const linkErrorListeners = new Set<() => void>()
+
+  const notifyLinkError = (): void => {
+    for (const listener of linkErrorListeners) listener()
+  }
 
   // S8 (PKCE): el code del enlace se canjea una sola vez por código; URLs ajenas se
-  // ignoran y nunca se registra la URL ni el código.
+  // ignoran y nunca se registra la URL ni el código. Si el canje falla, se avisa a la
+  // UI (L11) sin exponer detalles.
   const handleCallbackUrl = (client: SupabaseClient, url?: string | null): void => {
     const code = extractAuthCallbackCode(url)
-    if (!code || handledCodes.has(code)) return
-    handledCodes.add(code)
-    void Promise.resolve(client.auth.exchangeCodeForSession(code)).catch(() => undefined)
+    if (code) {
+      if (handledCodes.has(code)) return
+      handledCodes.add(code)
+      void Promise.resolve(client.auth.exchangeCodeForSession(code))
+        .then((result) => {
+          if ((result as { error?: unknown } | undefined)?.error) notifyLinkError()
+        })
+        .catch(() => notifyLinkError())
+      return
+    }
+    if (isAuthCallbackError(url) && url && !handledErrorUrls.has(url)) {
+      handledErrorUrls.add(url)
+      notifyLinkError()
+    }
   }
 
   const attachNativeCallback = (client: SupabaseClient): void => {
@@ -198,11 +267,21 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
   return {
     async getSession() {
       const client = await loadClient()
+      const pendingWebCallback = hasWebAuthCallback()
+      let linkNotified = false
+      const failPendingWebLink = (): void => {
+        if (!pendingWebCallback || linkNotified || !hasWebAuthCallback()) return
+        linkNotified = true
+        clearWebAuthCallback()
+        notifyLinkError()
+      }
       try {
         const { data, error } = await client.auth.getSession()
+        failPendingWebLink()
         if (error) throw mapAuthError(error)
         return data.session ? toAuthSession(data.session) : null
       } catch (error) {
+        failPendingWebLink()
         throw asAuthError(error)
       }
     },
@@ -233,6 +312,26 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
           },
         })
         if (error) throw mapAuthError(error)
+      } catch (error) {
+        throw asAuthError(error)
+      }
+    },
+
+    async verifyEmailCode(email, code) {
+      const normalized = normalizeEmail(email)
+      if (!isValidEmail(normalized)) throw new AuthError('invalid-email')
+      const token = normalizeEmailCode(code)
+      if (!isValidEmailCode(token)) throw new AuthError('invalid-code')
+      const client = await loadClient()
+      try {
+        const { data, error } = await client.auth.verifyOtp({
+          email: normalized,
+          token,
+          type: 'email',
+        })
+        if (error) throw mapVerifyCodeError(error)
+        if (!data?.session) throw new AuthError('unknown')
+        return toAuthSession(data.session)
       } catch (error) {
         throw asAuthError(error)
       }
@@ -274,6 +373,13 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
         active = false
         unsubscribe?.()
         unsubscribe = null
+      }
+    },
+
+    onLinkError(listener) {
+      linkErrorListeners.add(listener)
+      return () => {
+        linkErrorListeners.delete(listener)
       }
     },
   }

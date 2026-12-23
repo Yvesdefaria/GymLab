@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Propósito: La pantalla de login por enlace de correo avisa antes de crear una cuenta nueva (S3), no avisa si la cuenta existe, respeta el cooldown de reenvío, traduce errores a copy amigable, muestra Google deshabilitado con nota y no se muestra durante un entreno activo.
-// Cubre: F148.4 T2 (S3, S4, S6) · Ejecutar: npx vitest run tests/unit/pantallas/cuenta/loginFlow.test.tsx
+// Propósito: La pantalla de login por correo avisa antes de crear una cuenta nueva (S3), no avisa si la cuenta existe, permite entrar con el código de 6 dígitos (pegar/escribir, envío automático, errores y reenvío con cooldown), muestra el aviso de enlace vencido, traduce errores a copy amigable, muestra Google deshabilitado con nota y no se muestra durante un entreno activo.
+// Cubre: F148.4 T2/T5 (S3, S4, S6, S10, L11) · Ejecutar: npx vitest run tests/unit/pantallas/cuenta/loginFlow.test.tsx
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -207,6 +207,17 @@ describe('login con enlace de correo (F148.4 T2)', () => {
     expect(screen.queryByLabelText('Correo electrónico')).toBeNull()
   })
 
+  it('muestra el aviso de enlace vencido o ya usado cuando el canje del deep link falla', async () => {
+    const { repo, emitLinkError } = makeFakeAuthRepo()
+    renderLogin({ repo })
+    await act(async () => {
+      emitLinkError()
+    })
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'El enlace venció o ya se usó. Pide uno nuevo o usa el código.',
+    )
+  })
+
   it('en inglés muestra el aviso de cuenta nueva equivalente', async () => {
     i18n.addResourceBundle('en', 'translation', en, true, true)
     await i18n.changeLanguage('en')
@@ -228,5 +239,148 @@ describe('login con enlace de correo (F148.4 T2)', () => {
         ),
       ).toBeTruthy(),
     )
+  })
+})
+
+describe('código de 6 dígitos por correo (F148.4 T5 · S10)', () => {
+  const codeInput = () => screen.getByLabelText('Código de 6 dígitos') as HTMLInputElement
+
+  const openSentStep = async (repo: ReturnType<typeof makeFakeAuthRepo>['repo']) => {
+    renderLogin({ repo })
+    typeEmail()
+    await submitEmail()
+    expect(screen.getByText('Revisa tu correo')).toBeTruthy()
+  }
+
+  it('tras enviar muestra el campo de código (numérico, one-time-code), «Verificar» y la nota del enlace', async () => {
+    const { repo } = makeFakeAuthRepo()
+    await openSentStep(repo)
+
+    const input = codeInput()
+    expect(input.inputMode).toBe('numeric')
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code')
+    expect((screen.getByRole('button', { name: 'Verificar' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    expect(screen.getByText('También puedes tocar el enlace del correo.')).toBeTruthy()
+    expect(
+      screen.getByText('Te enviamos un código de 6 dígitos y un enlace a yo@ejemplo.com.'),
+    ).toBeTruthy()
+  })
+
+  it('al pegar los 6 dígitos (con espacio) los normaliza y verifica automáticamente', async () => {
+    const { repo } = makeFakeAuthRepo()
+    ;(repo.verifyEmailCode as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new AuthError('invalid-code'),
+    )
+    await openSentStep(repo)
+
+    await act(async () => {
+      fireEvent.paste(codeInput(), { clipboardData: { getData: () => '123 456' } })
+    })
+
+    expect(codeInput().value).toBe('123456')
+    expect(repo.verifyEmailCode).toHaveBeenCalledTimes(1)
+    expect(repo.verifyEmailCode).toHaveBeenCalledWith('yo@ejemplo.com', '123456')
+  })
+
+  it('al escribir el sexto dígito se envía solo; antes no', async () => {
+    const { repo } = makeFakeAuthRepo()
+    await openSentStep(repo)
+
+    fireEvent.change(codeInput(), { target: { value: '12345' } })
+    expect(repo.verifyEmailCode).not.toHaveBeenCalled()
+    expect((screen.getByRole('button', { name: 'Verificar' }) as HTMLButtonElement).disabled).toBe(true)
+
+    await act(async () => {
+      fireEvent.change(codeInput(), { target: { value: '123456' } })
+    })
+
+    expect(repo.verifyEmailCode).toHaveBeenCalledTimes(1)
+    expect(repo.verifyEmailCode).toHaveBeenCalledWith('yo@ejemplo.com', '123456')
+  })
+
+  it('código incorrecto: muestra error amigable y «Verificar» permite reintentar', async () => {
+    const { repo } = makeFakeAuthRepo()
+    ;(repo.verifyEmailCode as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce(new AuthError('invalid-code'))
+      .mockResolvedValueOnce(undefined)
+    await openSentStep(repo)
+
+    await act(async () => {
+      fireEvent.change(codeInput(), { target: { value: '123456' } })
+    })
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'El código no es válido. Revisa los 6 dígitos.',
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verificar' }))
+    })
+    expect(repo.verifyEmailCode).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('código vencido: copy conservador y el reenvío sigue respetando el cooldown de 60 s', async () => {
+    vi.useFakeTimers()
+    const { repo } = makeFakeAuthRepo()
+    ;(repo.verifyEmailCode as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new AuthError('code-expired'),
+    )
+    await openSentStep(repo)
+
+    await act(async () => {
+      fireEvent.change(codeInput(), { target: { value: '123456' } })
+    })
+
+    expect((screen.getByRole('alert')).textContent).toBe(
+      'El código no coincide o venció. Pide uno nuevo.',
+    )
+    const resend = () => screen.getByRole('button', { name: /Reenviar enlace/ }) as HTMLButtonElement
+    expect(resend().disabled).toBe(true)
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(resend().disabled).toBe(false)
+
+    await act(async () => {
+      fireEvent.click(resend())
+    })
+    expect(repo.sendMagicLink).toHaveBeenCalledTimes(2)
+  })
+
+  it('en inglés muestra el campo de código y la nota del enlace', async () => {
+    i18n.addResourceBundle('en', 'translation', en, true, true)
+    await i18n.changeLanguage('en')
+    const { repo } = makeFakeAuthRepo()
+    renderLogin({ repo })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'yo@ejemplo.com' } })
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText('Email').closest('form')!)
+    })
+
+    expect(await screen.findByLabelText('6-digit code')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeTruthy()
+    expect(screen.getByText('You can also tap the link in the email.')).toBeTruthy()
+  })
+})
+
+describe('código: sin doble envío', () => {
+  it('auto-envío + submit + change repetido mientras verifica → una sola llamada', async () => {
+    let resolve!: (v: unknown) => void
+    const verifyEmailCode = vi.fn(() => new Promise((r) => { resolve = r }))
+    const { repo } = makeFakeAuthRepo({ verifyEmailCode: verifyEmailCode as never })
+    renderLogin({ repo }); typeEmail(); await submitEmail()
+    const input = screen.getByLabelText('Código de 6 dígitos') as HTMLInputElement
+    await act(async () => {
+      fireEvent.change(input, { target: { value: '123456' } })
+      fireEvent.submit(input.closest('form')!)
+      fireEvent.change(input, { target: { value: '123456' } })
+    })
+    await act(async () => { fireEvent.submit(input.closest('form')!) })
+    expect(verifyEmailCode).toHaveBeenCalledTimes(1)
+    expect(verifyEmailCode).toHaveBeenCalledWith('yo@ejemplo.com', '123456')
+    await act(async () => { resolve({ userId: 'x', email: 'yo@ejemplo.com', expiresAt: null, method: 'email' }) })
   })
 })

@@ -19,6 +19,8 @@ export type AuthErrorCode =
   | 'network'
   | 'cancelled'
   | 'invalid-email'
+  | 'invalid-code'
+  | 'code-expired'
   | 'rate-limit'
   | 'user-not-found'
   | 'server'
@@ -29,6 +31,8 @@ const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
   network: 'Sin conexión',
   cancelled: 'Inicio de sesión cancelado',
   'invalid-email': 'Correo inválido',
+  'invalid-code': 'Código inválido',
+  'code-expired': 'El código no coincide o venció',
   'rate-limit': 'Demasiados intentos',
   'user-not-found': 'La cuenta no existe',
   server: 'Error del servidor de cuentas',
@@ -59,6 +63,16 @@ export const MAGIC_LINK_COOLDOWN_SECONDS = 60
 
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
 
+// F148.4 T5 (S10): código de 6 dígitos que llega en el mismo correo que el enlace.
+export const EMAIL_CODE_LENGTH = 6
+
+// Acepta espacios o guiones al pegar y recorta a la longitud del código.
+export const normalizeEmailCode = (code: string): string =>
+  code.replace(/\D/g, '').slice(0, EMAIL_CODE_LENGTH)
+
+export const isValidEmailCode = (code: string): boolean =>
+  code.length === EMAIL_CODE_LENGTH && /^\d+$/.test(code)
+
 // F148.4 T3 (S8): en nativo el enlace por correo vuelve por el esquema propio
 // (registrado en AndroidManifest); en web, por la raíz del origen.
 export const NATIVE_AUTH_CALLBACK_URL = 'com.gymlab.app://auth-callback'
@@ -69,22 +83,37 @@ const AUTH_CALLBACK_HOST = 'auth-callback'
 export const authRedirectTo = (native: boolean, webOrigin: string): string =>
   native ? NATIVE_AUTH_CALLBACK_URL : `${webOrigin}/`
 
+const isOwnAuthCallback = (parsed: URL): boolean => {
+  if (parsed.protocol !== AUTH_CALLBACK_PROTOCOL) return false
+  const host = parsed.host.toLowerCase()
+  const path = parsed.pathname.toLowerCase().replace(/\/$/, '')
+  return host === AUTH_CALLBACK_HOST || (host === '' && path === `/${AUTH_CALLBACK_HOST}`)
+}
+
 // Extrae el `code` PKCE solo del callback propio (host exacto `auth-callback` o la
 // forma canónica con host vacío). Cualquier otra URL se ignora sin tocarla.
 export const extractAuthCallbackCode = (url: string | null | undefined): string | null => {
   if (!url) return null
   try {
     const parsed = new URL(url)
-    if (parsed.protocol !== AUTH_CALLBACK_PROTOCOL) return null
-    const host = parsed.host.toLowerCase()
-    const path = parsed.pathname.toLowerCase().replace(/\/$/, '')
-    const isCallback =
-      host === AUTH_CALLBACK_HOST || (host === '' && path === `/${AUTH_CALLBACK_HOST}`)
-    if (!isCallback) return null
+    if (!isOwnAuthCallback(parsed)) return null
     const code = parsed.searchParams.get('code')
     return code ? code : null
   } catch {
     return null
+  }
+}
+
+// F148.4 T5 (L11): el callback propio llegó con error del proveedor (enlace vencido o
+// ya usado) en lugar de un código canjeable.
+export const isAuthCallbackError = (url: string | null | undefined): boolean => {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    if (!isOwnAuthCallback(parsed)) return false
+    return Boolean(parsed.searchParams.get('error') || parsed.searchParams.get('error_code'))
+  } catch {
+    return false
   }
 }
 

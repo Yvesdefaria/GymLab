@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Propósito: En nativo (F148.4 T3): la sesión de Supabase usa el almacenamiento seguro (sin localStorage), el redirect del enlace usa com.gymlab.app://auth-callback, y appUrlOpen/getLaunchUrl canjean el code PKCE una sola vez, ignoran URLs ajenas y no loguean URL ni código.
-// Cubre: F148.4 T3 (S5, S7, S8) · Ejecutar: npx vitest run tests/unit/data/cuenta/authNative.test.ts
+// Propósito: En nativo (F148.4 T3/T5): la sesión de Supabase usa el almacenamiento seguro (sin localStorage), el redirect del enlace usa com.gymlab.app://auth-callback, appUrlOpen/getLaunchUrl canjean el code PKCE una sola vez, ignoran URLs ajenas, avisan si el canje falla y no loguean URL ni código.
+// Cubre: F148.4 T3/T5 (S5, S7, S8, L11) · Ejecutar: npx vitest run tests/unit/data/cuenta/authNative.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { createClientMock } = vi.hoisted(() => ({ createClientMock: vi.fn() }))
@@ -289,6 +289,54 @@ describe('authRepo nativo (F148.4 T3)', () => {
     const listener = await callbackListener()
     listener({ url: 'com.gymlab.app://auth-callback?code=cold-code' })
     expect(auth.exchangeCodeForSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('si el canje del deep link falla avisa una sola vez por onLinkError y no loguea URL ni código', async () => {
+    setEnv()
+    const auth = makeAuthApi({
+      exchangeCodeForSession: vi
+        .fn()
+        .mockResolvedValue({ data: null, error: { status: 403, code: 'flow_state_expired' } }),
+    })
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+    const listener = vi.fn()
+    repo.onLinkError(listener)
+    await repo.getSession()
+    const listenerCb = await callbackListener()
+    const logSpies = [
+      vi.spyOn(console, 'log'),
+      vi.spyOn(console, 'warn'),
+      vi.spyOn(console, 'error'),
+    ]
+
+    listenerCb({ url: CALLBACK_URL })
+    listenerCb({ url: CALLBACK_URL })
+
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(listener).toHaveBeenCalledTimes(1)
+    const calls = JSON.stringify(logSpies.flatMap((spy) => spy.mock.calls))
+    expect(calls).not.toContain(CALLBACK_CODE)
+    expect(calls).not.toContain('auth-callback')
+  })
+
+  it('un deep link de callback con error del proveedor (enlace vencido) también avisa', async () => {
+    setEnv()
+    const auth = makeAuthApi()
+    createClientMock.mockReturnValue({ auth })
+    const createSupabaseAuthRepository = await loadFactory()
+    const repo = createSupabaseAuthRepository()
+    const listener = vi.fn()
+    repo.onLinkError(listener)
+    await repo.getSession()
+    const listenerCb = await callbackListener()
+
+    listenerCb({ url: `${NATIVE_REDIRECT}?error=access_denied&error_code=otp_expired` })
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled()
   })
 
   it('en web no toca @capacitor/app ni inyecta almacenamiento seguro (SDK default)', async () => {

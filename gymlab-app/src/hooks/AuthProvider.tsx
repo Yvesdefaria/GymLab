@@ -29,6 +29,8 @@ export const AuthProvider = ({
 }: AuthProviderProps) => {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [configured, setConfigured] = useState(true)
+  // F148.4 T5 (L11): aviso de enlace vencido o ya usado.
+  const [linkError, setLinkError] = useState(false)
   // Evita aplicar dos veces la misma sesión (onSessionChange + getSession inicial):
   // applySession recargaría de nuevo si el id todavía no se leyó en este arranque.
   const lastApplied = useRef<string | null | undefined>(undefined)
@@ -36,6 +38,7 @@ export const AuthProvider = ({
   const deliver = useCallback(
     (next: AuthSession | null) => {
       setSession(next)
+      if (next) setLinkError(false)
       const key = next?.userId.toLowerCase() ?? null
       if (lastApplied.current === key) return
       lastApplied.current = key
@@ -55,8 +58,12 @@ export const AuthProvider = ({
       if (active) deliver(next)
     }
     let unsubscribe: (() => void) | null = null
+    let unsubscribeLinkError: (() => void) | null = null
     try {
       unsubscribe = repo.onSessionChange(onSession)
+      unsubscribeLinkError = repo.onLinkError(() => {
+        if (active) setLinkError(true)
+      })
     } catch {
       // A4: sin variables de entorno el repo lanza not-configured al suscribirse;
       // cualquier otro fallo al suscribirse también deja el login deshabilitado.
@@ -81,12 +88,21 @@ export const AuthProvider = ({
     return () => {
       active = false
       unsubscribe?.()
+      unsubscribeLinkError?.()
     }
   }, [repo, deliver])
 
   const sendMagicLink = useCallback(
     (email: string, options?: SendMagicLinkOptions) => repo.sendMagicLink(email, options),
     [repo],
+  )
+  const verifyEmailCode = useCallback(
+    async (email: string, code: string) => {
+      const next = await repo.verifyEmailCode(email, code)
+      deliver(next)
+      return next
+    },
+    [repo, deliver],
   )
   const signInWithGoogle = useCallback(() => repo.signInWithGoogle(), [repo])
   const signOut = useCallback(async () => {
@@ -96,8 +112,16 @@ export const AuthProvider = ({
   }, [repo, deliver])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, configured, sendMagicLink, signInWithGoogle, signOut }),
-    [session, configured, sendMagicLink, signInWithGoogle, signOut],
+    () => ({
+      session,
+      configured,
+      linkError,
+      sendMagicLink,
+      verifyEmailCode,
+      signInWithGoogle,
+      signOut,
+    }),
+    [session, configured, linkError, sendMagicLink, verifyEmailCode, signInWithGoogle, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

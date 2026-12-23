@@ -1,15 +1,20 @@
-// F148.4 T2 (S3, S4, S6): flujo real de inicio de sesión con enlace por correo.
+// F148.4 T2/T5 (S3, S4, S6, S10): flujo real de inicio de sesión por correo.
 // Primero intenta entrar a una cuenta existente (createIfMissing:false); si el
 // proveedor dice que no existe, avisa con el texto de S3 antes de crear la cuenta.
+// El mismo correo trae un código de 6 dígitos y un enlace como alternativa; el código
+// se verifica con verifyEmailCode (verifyOtp type email).
 // Google y Apple quedan visibles pero deshabilitados hasta configurar el proveedor.
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/authContext'
 import {
   AuthError,
+  EMAIL_CODE_LENGTH,
+  isValidEmailCode,
   MAGIC_LINK_COOLDOWN_SECONDS,
   normalizeEmail,
+  normalizeEmailCode,
   type AuthErrorCode,
   type SendMagicLinkOptions,
 } from '@/domain/auth'
@@ -22,6 +27,8 @@ type Step =
 type LoginErrorKey =
   | 'legacy.login.errors.rateLimit'
   | 'legacy.login.errors.invalidEmail'
+  | 'legacy.login.errors.invalidCode'
+  | 'legacy.login.errors.codeExpired'
   | 'legacy.login.errors.network'
   | 'legacy.login.errors.notConfigured'
   | 'legacy.login.errors.server'
@@ -30,6 +37,8 @@ type LoginErrorKey =
 const ERROR_KEYS: Record<AuthErrorCode, LoginErrorKey> = {
   'rate-limit': 'legacy.login.errors.rateLimit',
   'invalid-email': 'legacy.login.errors.invalidEmail',
+  'invalid-code': 'legacy.login.errors.invalidCode',
+  'code-expired': 'legacy.login.errors.codeExpired',
   network: 'legacy.login.errors.network',
   'not-configured': 'legacy.login.errors.notConfigured',
   server: 'legacy.login.errors.server',
@@ -64,10 +73,13 @@ const secondaryTextButtonClass =
 
 export const LoginFlow = () => {
   const { t } = useTranslation()
-  const { configured, sendMagicLink } = useAuth()
+  const { configured, linkError, sendMagicLink, verifyEmailCode } = useAuth()
   const [step, setStep] = useState<Step>({ kind: 'email' })
   const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [verifying, setVerifying] = useState(false)
+  const verifyingRef = useRef(false)
   const [errorKey, setErrorKey] = useState<LoginErrorKey | null>(null)
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null)
   const [clock, setClock] = useState(() => Date.now())
@@ -96,6 +108,7 @@ export const LoginFlow = () => {
     setErrorKey(null)
     try {
       await sendMagicLink(targetEmail, options)
+      setCode('')
       setStep({ kind: 'sent', email: targetEmail, allowCreate: options.createIfMissing === true })
       startCooldown()
     } catch (error) {
@@ -113,6 +126,7 @@ export const LoginFlow = () => {
     setErrorKey(null)
     try {
       await sendMagicLink(target, { createIfMissing: false })
+      setCode('')
       setStep({ kind: 'sent', email: target, allowCreate: false })
       startCooldown()
     } catch (error) {
@@ -133,12 +147,45 @@ export const LoginFlow = () => {
   }
 
   const handleResend = () => {
-    if (step.kind !== 'sent' || busy || remaining > 0) return
+    if (step.kind !== 'sent' || busy || verifying || remaining > 0) return
     void send(step.email, { createIfMissing: step.allowCreate })
+  }
+
+  const verify = async (targetCode: string) => {
+    if (step.kind !== 'sent' || busy || verifyingRef.current) return
+    if (!configured || !isValidEmailCode(targetCode)) return
+    verifyingRef.current = true
+    setVerifying(true)
+    setErrorKey(null)
+    try {
+      await verifyEmailCode(step.email, targetCode)
+      setCode('')
+    } catch (error) {
+      setErrorKey(errorKeyFor(error))
+      if (error instanceof AuthError && error.code === 'rate-limit') startCooldown()
+    } finally {
+      verifyingRef.current = false
+      setVerifying(false)
+    }
+  }
+
+  const handleCodeChange = (raw: string) => {
+    const next = normalizeEmailCode(raw)
+    setCode(next)
+    setErrorKey(null)
+    if (isValidEmailCode(next)) void verify(next)
+  }
+
+  const handleCodePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = event.clipboardData?.getData('text') ?? ''
+    if (!pasted) return
+    event.preventDefault()
+    handleCodeChange(pasted)
   }
 
   const backToEmail = () => {
     setErrorKey(null)
+    setCode('')
     setStep({ kind: 'email' })
   }
 
@@ -162,6 +209,15 @@ export const LoginFlow = () => {
           className="rounded-xl border border-border bg-bg-elevated px-3 py-2 text-xs leading-relaxed text-muted"
         >
           {t('legacy.login.errors.notConfigured')}
+        </p>
+      )}
+
+      {linkError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs leading-relaxed text-danger"
+        >
+          {t('legacy.login.linkExpired')}
         </p>
       )}
 
@@ -225,19 +281,61 @@ export const LoginFlow = () => {
           <p className="text-xs leading-relaxed text-muted">
             {t('legacy.login.checkEmailBody', { email: step.email })}
           </p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              void verify(code)
+            }}
+            className="space-y-2"
+          >
+            <label className="block space-y-1.5">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.19em] text-muted">
+                {t('legacy.login.codeLabel')}
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                maxLength={EMAIL_CODE_LENGTH}
+                value={code}
+                onChange={(event) => handleCodeChange(event.target.value)}
+                onPaste={handleCodePaste}
+                disabled={!configured || busy || verifying}
+                className="min-h-[48px] w-full rounded-xl border border-border bg-bg-elevated px-3 text-sm tracking-[0.3em] text-fg outline-none focus:border-cta disabled:opacity-50"
+              />
+            </label>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              className="w-full"
+              disabled={!configured || busy || verifying || !isValidEmailCode(code)}
+            >
+              {verifying ? t('legacy.login.verifying') : t('legacy.login.verifyCode')}
+            </Button>
+          </form>
+          <p className="text-xs leading-relaxed text-muted">
+            {t('legacy.login.linkAlsoWorks')}
+          </p>
           <Button
             type="button"
             variant="outline"
             size="md"
             className="w-full"
-            disabled={busy || remaining > 0}
+            disabled={busy || verifying || remaining > 0}
             onClick={handleResend}
           >
             {remaining > 0
               ? t('legacy.login.resendIn', { n: remaining })
               : t('legacy.login.resend')}
           </Button>
-          <button type="button" onClick={backToEmail} disabled={busy} className={secondaryTextButtonClass}>
+          <button
+            type="button"
+            onClick={backToEmail}
+            disabled={busy || verifying}
+            className={secondaryTextButtonClass}
+          >
             {t('legacy.login.changeEmail')}
           </button>
         </div>

@@ -5,10 +5,12 @@ import type { AuthSession } from '@/domain/auth'
 
 export const makeFakeAuthRepo = (overrides: Partial<AuthRepository> = {}) => {
   const listeners = new Set<(session: AuthSession | null) => void>()
+  const linkErrorListeners = new Set<() => void>()
   const repo: AuthRepository = {
     getSession: vi.fn(async () => null),
     signInWithGoogle: vi.fn(async () => {}),
     sendMagicLink: vi.fn(async () => {}),
+    verifyEmailCode: vi.fn(async () => SESSION_A),
     signOut: vi.fn(async () => {}),
     onSessionChange: vi.fn((listener: (session: AuthSession | null) => void) => {
       listeners.add(listener)
@@ -16,12 +18,21 @@ export const makeFakeAuthRepo = (overrides: Partial<AuthRepository> = {}) => {
         listeners.delete(listener)
       }
     }),
+    onLinkError: vi.fn((listener: () => void) => {
+      linkErrorListeners.add(listener)
+      return () => {
+        linkErrorListeners.delete(listener)
+      }
+    }),
     ...overrides,
   }
   const emit = (session: AuthSession | null): void => {
     for (const listener of listeners) listener(session)
   }
-  return { repo, emit, listeners }
+  const emitLinkError = (): void => {
+    for (const listener of linkErrorListeners) listener()
+  }
+  return { repo, emit, emitLinkError, listeners, linkErrorListeners }
 }
 
 export const SESSION_A: AuthSession = {
