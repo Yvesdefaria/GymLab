@@ -1,9 +1,9 @@
 // F148.5 (f): `meta` partida en dos listas explícitas (C3). Solo viaja con la cuenta lo
 // que está en SYNCED_META_KEYS; una clave nueva no sincroniza hasta que alguien la agregue
 // acá (lo exige tests/unit/domain/cuenta/metaKeys.test.ts). Ante la duda, dispositivo: ahí no se
-// pierde nada. El puntero del plan activo (C8) se sumará cuando exista.
+// pierde nada. Incluye el puntero del plan activo (C8) desde F150 U2.
 //
-// Fase 160 T6 (S6, 07a §2 D3): registro único de las 33 claves de `meta` (META_KEYS +
+// Fase 160 T6 (S6, 07a §2 D3): registro único de las 34 claves de `meta` (META_KEYS +
 // META_KEY_POLICY). Los dueños referencian estas constantes; ningún literal de clave vive
 // fuera de este módulo (lo exige el guard de tests/unit/domain/cuenta/metaKeys.test.ts).
 
@@ -19,6 +19,8 @@ export const META_KEYS = {
   onboardingDone: 'onboardingDone',
   exerciseFavorites: 'exerciseFavorites',
   routineFavorites: 'routineFavorites',
+  // F150 U2 (C8): puntero único al plan de periodización activo; `isActive` se deriva.
+  'periodization.activeUid': 'periodization.activeUid',
   // Del dispositivo: nunca viajan.
   settings: 'settings',
   theme: 'theme',
@@ -48,6 +50,10 @@ export const META_KEYS = {
 
 export type MetaKey = keyof typeof META_KEYS
 
+// Constante exportada para referenciar la clave con punto sin repetir el literal fuera
+// del registro (el guard de literales solo permite este archivo).
+export const PERIODIZATION_ACTIVE_UID_META_KEY: MetaKey = 'periodization.activeUid'
+
 export interface MetaKeyPolicy {
   // 'synced': viaja con la cuenta; 'device': nunca viaja (C3).
   readonly scope: 'synced' | 'device'
@@ -72,6 +78,7 @@ export const META_KEY_POLICY = {
   onboardingDone: { scope: 'synced', carried: false, userDataSignal: true },
   exerciseFavorites: { scope: 'synced', carried: false, userDataSignal: false },
   routineFavorites: { scope: 'synced', carried: false, userDataSignal: false },
+  'periodization.activeUid': { scope: 'synced', carried: false, userDataSignal: false },
   settings: { scope: 'device', carried: true, userDataSignal: false },
   theme: { scope: 'device', carried: true, userDataSignal: false },
   palette: { scope: 'device', carried: true, userDataSignal: false },

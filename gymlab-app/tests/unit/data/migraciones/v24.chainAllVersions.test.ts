@@ -1,4 +1,4 @@
-// Propósito: La cadena real v1 → v24 (todas las versiones publicadas) no pierde datos: conserva filas/campos byte-a-byte, agrega uid/updatedAt/catálogo, deduplica solo lo documentado y es idempotente.
+// Propósito: La cadena real v1 → v25 (todas las versiones publicadas) no pierde datos: conserva filas/campos byte-a-byte, agrega uid/updatedAt/catálogo/identidad natural, deduplica solo lo documentado y es idempotente.
 // Cubre: F148.5 (T2, S2-S3)
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -47,6 +47,7 @@ const expectIsoString = (value: unknown, label = 'updatedAt'): void => {
 }
 
 const droppedIdsFor = (table: string, version: number): readonly number[] => {
+  if (version >= 23) return []
   if (table === 'bodyWeight' && version >= 3) return [FIXTURE.droppedDuplicateIds.bodyWeight]
   if (table === 'bodyMeasurements' && version >= 4) {
     return [FIXTURE.droppedDuplicateIds.bodyMeasurements]
@@ -230,6 +231,9 @@ const assertTablePreserved = async (
     if (table === 'activeProgram' && originalRow.id === 1) {
       expectedKeys.add('routineSlug')
       expect(finalRow!.routineSlug).toBe(FIXTURE.catalogRoutineSlug)
+      // v25: el singleton gana updatedAt; para filas viejas se deriva de createdAt.
+      expectedKeys.add('updatedAt')
+      expect(finalRow!.updatedAt).toBe(originalRow.createdAt)
     }
 
     expect(Object.keys(finalRow!).sort(), `${table}/${String(key)} claves`).toEqual(
@@ -242,7 +246,7 @@ beforeEach(reset)
 afterEach(reset)
 
 it.each(HISTORICAL_VERSIONS)(
-  'cadena real v%i → v24 conserva datos, sincroniza y es idempotente',
+  'cadena real v%i → v25 conserva datos, sincroniza y es idempotente',
   async (version) => {
     const fixture = await seedLegacy(version)
 
@@ -259,20 +263,22 @@ it.each(HISTORICAL_VERSIONS)(
     )
 
     await db.open()
-    expect(db.verno).toBe(24)
+    expect(db.verno).toBe(25)
     expect(db.verno).toBe(SCHEMA_VERSION)
     expect(db.tables.map((table) => table.name).sort()).toEqual([...ALL_TABLES].sort())
 
     const expectedDropped =
-      version >= 4
-        ? {
-            bodyWeight: FIXTURE.droppedDuplicateIds.bodyWeight,
-            bodyMeasurements: FIXTURE.droppedDuplicateIds.bodyMeasurements,
-            skinfolds: FIXTURE.droppedDuplicateIds.skinfolds,
-          }
-        : version === 3
-          ? { bodyWeight: FIXTURE.droppedDuplicateIds.bodyWeight }
-          : null
+      version >= 23
+        ? null
+        : version >= 4
+          ? {
+              bodyWeight: FIXTURE.droppedDuplicateIds.bodyWeight,
+              bodyMeasurements: FIXTURE.droppedDuplicateIds.bodyMeasurements,
+              skinfolds: FIXTURE.droppedDuplicateIds.skinfolds,
+            }
+          : version === 3
+            ? { bodyWeight: FIXTURE.droppedDuplicateIds.bodyWeight }
+            : null
     const metaRows = (await db.table('meta').toArray()) as Row[]
     const metaByKey = new Map(metaRows.map((row) => [row.key as string, row]))
     const originalMeta = fixture.meta ?? []
@@ -282,8 +288,13 @@ it.each(HISTORICAL_VERSIONS)(
       expect(await normalizeRow(finalMeta!)).toEqual(await normalizeRow(row))
     }
     const unresolved = metaByKey.get(META_KEYS.migrationV23Unresolved)
-    expect(unresolved, 'meta.migrationV23Unresolved').toBeDefined()
-    expect(JSON.parse(unresolved!.value as string)).toEqual({ workouts: 1 })
+    if (version < 23) {
+      expect(unresolved, 'meta.migrationV23Unresolved').toBeDefined()
+      expect(JSON.parse(unresolved!.value as string)).toEqual({ workouts: 1 })
+    } else {
+      // Una base v23/v24 ya migró antes: no vuelve a escribir los contadores de v23.
+      expect(unresolved, 'meta.migrationV23Unresolved').toBeUndefined()
+    }
     if (expectedDropped) {
       const dropped = metaByKey.get(META_KEYS.migrationV23Dropped)
       expect(dropped, 'meta.migrationV23Dropped').toBeDefined()
@@ -291,10 +302,22 @@ it.each(HISTORICAL_VERSIONS)(
     } else {
       expect(metaByKey.has(META_KEYS.migrationV23Dropped)).toBe(false)
     }
+    const finalPlans = (await db.table('periodizationPlans').toArray()) as Row[]
+    const activePlans = finalPlans.filter((plan) => plan.isActive === true)
+    expect(activePlans, 'exactamente un plan activo (C8)').toHaveLength(finalPlans.length > 0 ? 1 : 0)
+    const expectedPointerKey = META_KEYS['periodization.activeUid']
+    const expectedPointer = activePlans[0]?.uid as string | undefined
+    if (expectedPointer !== undefined) {
+      const pointer = metaByKey.get(expectedPointerKey)
+      expect(pointer, 'meta.periodization.activeUid').toBeDefined()
+      expect(pointer!.value).toBe(expectedPointer)
+      expectIsoString(pointer!.updatedAt, 'periodization.activeUid.updatedAt')
+    }
     const expectedMetaKeys = new Set<string>([
       ...originalMeta.map((row) => row.key as string),
-      META_KEYS.migrationV23Unresolved,
+      ...(version < 23 ? [META_KEYS.migrationV23Unresolved] : []),
       ...(expectedDropped ? [META_KEYS.migrationV23Dropped] : []),
+      ...(expectedPointer !== undefined ? [expectedPointerKey] : []),
     ])
     expect([...metaByKey.keys()].sort()).toEqual([...expectedMetaKeys].sort())
 
@@ -340,7 +363,7 @@ it.each(HISTORICAL_VERSIONS)(
     const beforeReopen = await canonicalDatabase(db)
     db.close()
     await db.open()
-    expect(db.verno).toBe(24)
+    expect(db.verno).toBe(25)
     expect(await canonicalDatabase(db)).toEqual(beforeReopen)
   },
 )

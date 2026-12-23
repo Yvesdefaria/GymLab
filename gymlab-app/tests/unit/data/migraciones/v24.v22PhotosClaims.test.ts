@@ -1,5 +1,5 @@
-// Propósito: Una base v22 con fotos Blob y achievementClaims sube a v24 conservando blobs y claims idénticos.
-// Cubre: F148.5 (T2, S2-S3)
+// Propósito: Una base v22 con fotos Blob y achievementClaims sube a v25 conservando blobs y claims idénticos.
+// Cubre: F148.5 (T2, S2-S3) · F150 U2
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -38,13 +38,13 @@ const seedV22 = async (): Promise<Record<string, Row[]>> => {
 beforeEach(reset)
 afterEach(reset)
 
-it('v22 → v24 conserva fotos Blob y achievementClaims exactos', async () => {
+it('v22 → v25 conserva fotos Blob y achievementClaims exactos', async () => {
   const fixture = await seedV22()
   const originalPhotos = fixture.progressPhotos
   const originalClaims = fixture.achievementClaims
 
   await db.open()
-  expect(db.verno).toBe(24)
+  expect(db.verno).toBe(25)
 
   const photos = (await db.table('progressPhotos').toArray()) as Row[]
   const claims = (await db.table('achievementClaims').toArray()) as Row[]

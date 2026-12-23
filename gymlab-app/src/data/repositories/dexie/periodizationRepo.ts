@@ -1,19 +1,115 @@
 import { db } from './db'
 import { nextId } from './base'
+import { PERIODIZATION_ACTIVE_UID_META_KEY } from '@/domain/metaKeys'
+import type { PeriodizationPlanRow } from '@/domain/types'
 import type { PeriodizationRepository } from '../types'
 
+// C8 (F150 U2): el plan activo es un puntero único en meta (`periodization.activeUid`);
+// el booleano `isActive` de cada fila se deriva del puntero. Mientras el puntero no haya
+// existido nunca (copia vieja restaurada), se conserva el comportamiento anterior por
+// `isActive`. Un puntero explícito a `null` significa «ningún plan activo» y bloquea el
+// fallback legacy.
+type ActivePointer = { exists: false } | { exists: true; uid?: string }
+
+const readActivePointer = async (): Promise<ActivePointer> => {
+  const row = await db.meta.get(PERIODIZATION_ACTIVE_UID_META_KEY)
+  if (!row) return { exists: false }
+  const value = row.value
+  const uid =
+    typeof value === 'string' && value !== '' && value !== 'null' ? value : undefined
+  return { exists: true, uid }
+}
+
+const writeActivePointer = (uid: string | null): Promise<unknown> =>
+  db.meta.put({
+    key: PERIODIZATION_ACTIVE_UID_META_KEY,
+    // `null` explícito = ninguno; se guarda tal cual (meta admite valores string/nulos).
+    value: uid as unknown as string,
+  })
+
+const deriveActive = (
+  plans: PeriodizationPlanRow[],
+  pointer: ActivePointer,
+): PeriodizationPlanRow[] => {
+  if (pointer.exists) {
+    return plans.map((plan) => ({
+      ...plan,
+      isActive: pointer.uid !== undefined && plan.uid === pointer.uid,
+    }))
+  }
+  // Copia vieja sin puntero (nunca existió): si quedaron dos activos, gana el más
+  // reciente, igual que la migración v25.
+  const actives = plans.filter((plan) => Boolean(plan.isActive))
+  if (actives.length <= 1) return plans
+  const winner = actives.reduce((a, b) =>
+    String(b.updatedAt ?? b.createdAt ?? '') > String(a.updatedAt ?? a.createdAt ?? '') ? b : a,
+  )
+  return plans.map((plan) => ({ ...plan, isActive: plan === winner }))
+}
+
+const readState = async (): Promise<{
+  plans: PeriodizationPlanRow[]
+  pointer: ActivePointer
+}> =>
+  db.transaction('r', [db.periodizationPlans, db.meta], async () => ({
+    plans: await db.periodizationPlans.toArray(),
+    pointer: await readActivePointer(),
+  }))
+
+const setActiveInternal = async (id: number): Promise<void> => {
+  await db.transaction('rw', [db.periodizationPlans, db.meta], async () => {
+    const target = await db.periodizationPlans.get(id)
+    // C8: activar/desactivar escribe solo el puntero. `isActive` se deriva al leer y no
+    // se reescribe en los planes (evita pisar ediciones remotas y sellar updatedAt).
+    await writeActivePointer(target?.uid ?? null)
+  })
+}
+
 export const periodizationRepo: PeriodizationRepository = {
-  getAll: () => db.periodizationPlans.toArray(),
-  getActive: () => db.periodizationPlans.where('isActive').equals(1).first(),
+  getAll: async () => {
+    const { plans, pointer } = await readState()
+    return deriveActive(plans, pointer)
+  },
+  getActive: async () => {
+    const { plans, pointer } = await readState()
+    return deriveActive(plans, pointer).find((plan) => plan.isActive)
+  },
   async create(plan) {
     const id = await nextId(db.periodizationPlans)
-    await db.periodizationPlans.add({ ...plan, id, createdAt: new Date().toISOString() })
+    // El flag almacenado nace inactivo: el puntero es la única fuente de verdad.
+    await db.periodizationPlans.add({
+      ...plan,
+      id,
+      isActive: false,
+      createdAt: new Date().toISOString(),
+    })
+    if (plan.isActive) await setActiveInternal(id)
     return id
   },
-  update: (id, changes) => db.periodizationPlans.where('id').equals(id).modify(changes),
-  delete: (id) => db.periodizationPlans.where('id').equals(id).delete(),
-  async setActive(id) {
-    await db.periodizationPlans.toCollection().modify({ isActive: false })
-    await db.periodizationPlans.where('id').equals(id).modify({ isActive: true })
+  async update(id, changes) {
+    const { isActive, ...rest } = changes
+    if (Object.keys(rest).length > 0) {
+      await db.periodizationPlans.where('id').equals(id).modify(rest)
+    }
+    if (isActive === true) {
+      await setActiveInternal(id)
+    } else if (isActive === false) {
+      const { plans, pointer } = await readState()
+      const current = deriveActive(plans, pointer).find((plan) => plan.id === id)
+      if (current?.isActive) await writeActivePointer(null)
+    }
   },
+  async delete(id) {
+    await db.transaction('rw', [db.periodizationPlans, db.meta], async () => {
+      const plans = await db.periodizationPlans.toArray()
+      const pointer = await readActivePointer()
+      const target = plans.find((plan) => plan.id === id)
+      const wasActive = Boolean(
+        target && deriveActive(plans, pointer).find((plan) => plan.id === id)?.isActive,
+      )
+      await db.periodizationPlans.where('id').equals(id).delete()
+      if (wasActive) await writeActivePointer(null)
+    })
+  },
+  setActive: (id) => setActiveInternal(id),
 }

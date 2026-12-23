@@ -2,7 +2,7 @@
 // cada versión nueva se agrega al final sin modificar las anteriores.
 import type { GymLabDB } from './schema'
 import { SYNC_TABLES } from './schema'
-import { META_KEYS } from '@/domain/metaKeys'
+import { META_KEYS, PERIODIZATION_ACTIVE_UID_META_KEY, SYNCED_META_KEYS } from '@/domain/metaKeys'
 import { NEW_SYNCABLE_TABLES } from '@/domain/syncableTables'
 import { dedupeByLocalDate, PER_DAY_DEDUPE_ON_MIGRATION } from '@/domain/perDayTables'
 import { backfillCatalogRefs } from '@/data/migrations/backfillCatalogRefs'
@@ -578,4 +578,80 @@ db.version(24).stores({
   bodyMeasurements: 'id, &localDate, &uid, updatedAt',
   skinfolds: 'id, &localDate, &uid, updatedAt',
 })
+
+// v25: F150 U2 — singletons con marca de edición (C3/C7) y puntero único al plan activo
+// (C8). Conserva filas y campos: rellena updatedAt, deriva isActive y solo elimina un
+// puntero colgante que apunte a un plan inexistente sin plan activo al que caer.
+db.version(25)
+  .stores({
+    meta: 'key, updatedAt',
+    activeProgram: 'id, routineId, updatedAt',
+  })
+  .upgrade(async (tx) => {
+    const now = new Date().toISOString()
+    const metaTable = tx.table('meta')
+    const syncedMeta = new Set<string>(SYNCED_META_KEYS)
+    for (const row of (await metaTable.toArray()) as Record<string, unknown>[]) {
+      if (typeof row.key !== 'string' || !syncedMeta.has(row.key)) continue
+      if (typeof row.updatedAt === 'string' && row.updatedAt !== '') continue
+      await metaTable.update(row.key, { updatedAt: now })
+    }
+
+    const programTable = tx.table('activeProgram')
+    for (const row of (await programTable.toArray()) as Record<string, unknown>[]) {
+      if (typeof row.updatedAt === 'string' && row.updatedAt !== '') continue
+      const fallback =
+        typeof row.createdAt === 'string' && row.createdAt !== '' ? row.createdAt : now
+      await programTable.update(row.id, { updatedAt: fallback })
+    }
+
+    // C8: un solo plan activo. El puntero existente manda si apunta a un plan vivo; si
+    // falta o está colgante, se deriva del isActive heredado (el más reciente gana) y se
+    // normalizan los booleanos. Un puntero colgante sin activos se elimina.
+    const planTable = tx.table('periodizationPlans')
+    const plans = (await planTable.toArray()) as Record<string, unknown>[]
+    const pointerKey = PERIODIZATION_ACTIVE_UID_META_KEY
+    const pointerRow = (await metaTable.get(pointerKey)) as Record<string, unknown> | undefined
+    const pointer =
+      typeof pointerRow?.value === 'string' && pointerRow.value !== '' ? pointerRow.value : undefined
+    const byUid = new Map(
+      plans
+        .filter((plan) => typeof plan.uid === 'string' && plan.uid !== '')
+        .map((plan) => [plan.uid as string, plan]),
+    )
+    let winnerUid = pointer !== undefined && byUid.has(pointer) ? pointer : undefined
+    if (winnerUid === undefined) {
+      const actives = plans.filter(
+        (plan) => Boolean(plan.isActive) && typeof plan.uid === 'string' && plan.uid !== '',
+      )
+      if (actives.length > 0) {
+        const winner = actives.reduce((a, b) =>
+          String(b.updatedAt ?? b.createdAt ?? '') > String(a.updatedAt ?? a.createdAt ?? '')
+            ? b
+            : a,
+        )
+        winnerUid = winner.uid as string
+      }
+    }
+    if (winnerUid === undefined) {
+      if (pointerRow) await metaTable.delete(pointerKey)
+      return
+    }
+
+    if (pointerRow) {
+      if (pointerRow.value !== winnerUid) {
+        await metaTable.update(pointerKey, { value: winnerUid, updatedAt: now })
+      } else if (typeof pointerRow.updatedAt !== 'string' || pointerRow.updatedAt === '') {
+        await metaTable.update(pointerKey, { updatedAt: now })
+      }
+    } else {
+      await metaTable.put({ key: pointerKey, value: winnerUid, updatedAt: now })
+    }
+    for (const plan of plans) {
+      const shouldBeActive = plan.uid === winnerUid
+      if (plan.isActive !== shouldBeActive) {
+        await planTable.update(plan.id, { isActive: shouldBeActive })
+      }
+    }
+  })
 }

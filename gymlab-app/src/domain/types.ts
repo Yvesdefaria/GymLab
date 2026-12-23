@@ -381,6 +381,8 @@ export interface ActiveProgram {
   startDate: string
   weekdays: number[]
   createdAt: string
+  // F150 U2: marca de edición para C7 (las filas viejas la reciben en v25).
+  updatedAt?: string
   deloadActive?: boolean
   deloadUntil?: string | null
   // Cada X semanas se sugiere una deload programada (periodización automática).
@@ -428,6 +430,8 @@ export interface StreakResult {
 export interface MetaRow {
   key: string
   value: string
+  // F150 U2: solo las claves sincronizadas llevan marca de edición (C3/C7).
+  updatedAt?: string
 }
 
 /** Social stubs — local-first; remoteId/syncedAt for future Supabase */

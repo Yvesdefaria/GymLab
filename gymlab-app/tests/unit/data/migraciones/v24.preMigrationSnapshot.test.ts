@@ -1,4 +1,4 @@
-// Propósito: La copia previa que se toma antes de v22 → v24 contiene todas las filas de las 30 tablas, incluidas fotos Blob, claims y duplicados por día.
+// Propósito: La copia previa que se toma antes de v22 → v25 contiene todas las filas de las 30 tablas, incluidas fotos Blob, claims y duplicados por día.
 // Cubre: F148.5 (T2, S2-S3)
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -44,7 +44,7 @@ const seedV22 = async (): Promise<Record<string, Row[]>> => {
 beforeEach(reset)
 afterEach(reset)
 
-it('la copia previa a v22 → v24 guarda todas las filas de todas las tablas', async () => {
+it('la copia previa a v22 → v25 guarda todas las filas de todas las tablas', async () => {
   const fixture = await seedV22()
   expect(Object.keys(fixture).sort()).toEqual([...ALL_TABLES].sort())
 

@@ -2,7 +2,8 @@
 // Cubre todas las tablas del registro (30), con Blob real en progressPhotos y
 // duplicados por día en peso/medidas/pliegues para verificar el dedupe de v23.
 import { ALL_TABLES } from '@/domain/tableRegistry'
-import { ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
+import { dedupeByLocalDate, PER_DAY_TABLES } from '@/domain/perDayTables'
+import { NEW_SYNCABLE_TABLES, ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
 import { storesForVersion } from './historicalSchemas'
 
 export type Row = Record<string, unknown>
@@ -37,10 +38,13 @@ const withSyncFields = (table: string, rows: Row[], version: number): Row[] => {
   const style = version >= 21 ? 'v7' : 'v4'
   return rows.map((row, index) => ({
     ...row,
-    uid: makeUid(table, index + 1, style),
+    uid: row.uid ?? makeUid(table, index + 1, style),
     updatedAt:
+      (row.updatedAt as string | undefined) ??
       (row.createdAt as string | undefined) ??
       (row.startedAt as string | undefined) ??
+      (row.testedAt as string | undefined) ??
+      (row.localDate as string | undefined) ??
       '2026-06-15T12:00:00.000Z',
   }))
 }
@@ -654,12 +658,52 @@ export const fixtureRowsForVersion = (version: number): Record<string, Row[]> =>
   const stores = storesForVersion(version)
   const out: Record<string, Row[]> = {}
   for (const table of Object.keys(stores)) {
-    const rows = rowsForTable(table, version)
+    let rows = rowsForTable(table, version)
     if (rows.length === 0) throw new Error(`fixture vacío para ${table} en v${version}`)
-    out[table] =
-      (ORIGINAL_SYNC_TABLES as readonly string[]).includes(table) && version >= 18
-        ? withSyncFields(table, rows, version)
-        : rows
+    const isOriginal = (ORIGINAL_SYNC_TABLES as readonly string[]).includes(table)
+    const isNew = (NEW_SYNCABLE_TABLES as readonly string[]).includes(table)
+    if ((version >= 18 && isOriginal) || (version >= 23 && isNew)) {
+      rows = withSyncFields(table, rows, version)
+    }
+    // Una base v23/v24 real ya pasó la migración de identidad y v23 dejó una fila
+    // por día en las tablas que v24 vuelve únicas.
+    if (version >= 23 && (PER_DAY_TABLES as readonly string[]).includes(table)) {
+      rows = dedupeByLocalDate(
+        rows as { id?: number; localDate?: string; updatedAt?: string; createdAt?: string }[],
+      ).kept as Row[]
+    }
+    out[table] = rows
+  }
+  if (version >= 23) {
+    // Una base v23/v24 real ya pasó backfillCatalogRefs: los entrenos y el programa
+    // del catálogo llevan routineSlug/dayIndex.
+    const slugById = new Map(
+      (out.routines ?? [])
+        .filter((r) => typeof r.id === 'number' && r.id < 10000 && typeof r.slug === 'string')
+        .map((r) => [r.id as number, r.slug as string]),
+    )
+    const dayById = new Map(
+      (out.routineDays ?? [])
+        .filter((d) => typeof d.id === 'number' && typeof d.dayIndex === 'number')
+        .map((d) => [d.id as number, d as { routineId: number; dayIndex: number }]),
+    )
+    const withCatalogRefs = (table: 'workouts' | 'activeProgram') =>
+      (out[table] ?? []).map((row) => {
+        const next = { ...row }
+        const routineId = next.routineId
+        if (typeof routineId === 'number' && routineId < 10000) {
+          const slug = slugById.get(routineId)
+          if (slug) next.routineSlug ??= slug
+          const dayId = next.routineDayId
+          if (table === 'workouts' && typeof dayId === 'number' && next.dayIndex === undefined) {
+            const day = dayById.get(dayId)
+            if (day && day.routineId === routineId) next.dayIndex = day.dayIndex
+          }
+        }
+        return next
+      })
+    out.workouts = withCatalogRefs('workouts')
+    out.activeProgram = withCatalogRefs('activeProgram')
   }
   return out
 }

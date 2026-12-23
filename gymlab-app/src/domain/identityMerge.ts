@@ -19,12 +19,11 @@
 //   del destino, los días viejos de la fuente no entran; si gana la de la fuente, sus días
 //   reemplazan a los del destino (`deletes` + inserciones).
 import { CUSTOM_ID_BASE } from './catalogRefs'
-import { SYNCED_META_KEYS } from './metaKeys'
-import { SUPPLEMENT_SEED } from './supplements'
+import { PERIODIZATION_ACTIVE_UID_META_KEY, SYNCED_META_KEYS } from './metaKeys'
+import { identityKindOf, recordIdentity } from './recordIdentity'
 import {
   EXCLUDED_TABLES,
   MERGED_TABLES,
-  PER_DAY_TABLES,
   type MergeHandlers,
   type MergedTableName,
 } from './tableRegistry'
@@ -53,7 +52,6 @@ export interface MergePlan {
 }
 
 // Orden de proceso (padres antes que hijos), listas y políticas: domain/tableRegistry.
-const PER_DAY = new Set<string>(PER_DAY_TABLES)
 const SYNCED_META = new Set<string>(SYNCED_META_KEYS)
 // Rutinas propias, sus días e ítems usan ids desde CUSTOM_ID_BASE (routineRepo).
 const CUSTOM_ID_TABLES = new Set(['routines', 'routineDays', 'routineItems'])
@@ -64,16 +62,6 @@ const stamp = (r: Row): string => str(r.updatedAt) ?? ''
 // El destino gana los empates: la fuente solo reemplaza si es estrictamente más reciente.
 const sourceWins = (src: Row, dst: Row, at: (r: Row) => string = stamp): boolean => at(src) > at(dst)
 const label = (r: Row): string => str(r.uid) ?? `#${String(r.id)}`
-// Los 8 suplementos de la siembra no tienen slug ni id estable entre dispositivos:
-// su identidad seed es nombre + dosis + frecuencia por defecto. Un suplemento propio
-// homónimo (otra dosis/frecuencia) no es seed y se fusiona solo por uid.
-const SEED_SUPPLEMENTS_BY_NAME = new Map(SUPPLEMENT_SEED.map((s) => [s.name, s]))
-const seedSupplementKey = (r: Row): string | undefined => {
-  const name = str(r.name)
-  const seed = name === undefined ? undefined : SEED_SUPPLEMENTS_BY_NAME.get(name)
-  if (!seed) return undefined
-  return str(r.dose) === seed.dose && str(r.frequency) === seed.frequency ? name : undefined
-}
 
 // Si hay dos filas con la misma clave (archivo manipulado), queda la más reciente.
 const newestBy = (rows: Row[], keyOf: (r: Row) => string | undefined, at: (r: Row) => string = stamp): Row[] => {
@@ -239,7 +227,7 @@ const mergeByUid = (
   remap: Remap = (r) => r,
   naturalKey?: (r: Row) => string | undefined,
 ) => {
-  const perDay = PER_DAY.has(table)
+  const perDay = identityKindOf(table) === 'local_date'
   const targetRows = rowsOf(ctx.target, table)
   const byUid = new Map(targetRows.filter((r) => str(r.uid)).map((r) => [r.uid as string, r]))
   const byDay = perDay ? new Map(targetRows.filter((r) => str(r.localDate)).map((r) => [r.localDate as string, r])) : null
@@ -407,10 +395,11 @@ const remapReplacedDayWorkouts = (ctx: Ctx, dayMap: Map<number, number>) => {
 }
 
 const mergeClaims = (ctx: Ctx) => {
-  const present = new Set(rowsOf(ctx.target, 'achievementClaims').map((r) => r.claimKey))
-  for (const src of newestBy(rowsOf(ctx.source, 'achievementClaims'), (r) => str(r.claimKey))) {
-    if (!str(src.claimKey)) continue
-    if (present.has(src.claimKey)) {
+  const present = new Set(rowsOf(ctx.target, 'achievementClaims').map((r) => recordIdentity('achievementClaims', r)))
+  for (const src of newestBy(rowsOf(ctx.source, 'achievementClaims'), (r) => recordIdentity('achievementClaims', r))) {
+    const key = recordIdentity('achievementClaims', src)
+    if (!key) continue
+    if (present.has(key)) {
       count(ctx, 'achievementClaims', 'kept')
       continue
     }
@@ -451,17 +440,122 @@ const mergeExerciseNotes = (ctx: Ctx) => {
   }
 }
 
-// Meta sin fecha de cambio: solo claves sincronizadas (C3) que el destino no tiene.
+const isPointerMetaRow = (row: Row): boolean =>
+  recordIdentity('meta', row) === PERIODIZATION_ACTIVE_UID_META_KEY
+
+const pointerUidOf = (row: Row | undefined): string | undefined => {
+  if (!row) return undefined
+  const value = row.value
+  if (typeof value !== 'string' || value === '' || value === 'null') return undefined
+  return value
+}
+
+const pointerStateOf = (
+  row: Row | undefined,
+  validUids: Set<string>,
+): { kind: 'none' } | { kind: 'uid'; uid: string } | { kind: 'dangling' } => {
+  if (!row) return { kind: 'dangling' }
+  const value = row.value
+  if (value === null || value === 'null') return { kind: 'none' }
+  const uid = pointerUidOf(row)
+  if (uid !== undefined && validUids.has(uid)) return { kind: 'uid', uid }
+  return { kind: 'dangling' }
+}
+
+const finalPeriodizationRows = (ctx: Ctx): Row[] => {
+  const written = new Map((ctx.plan.writes.periodizationPlans ?? []).map((r) => [r.id, r]))
+  return [
+    ...rowsOf(ctx.target, 'periodizationPlans').filter((r) => !written.has(r.id)),
+    ...written.values(),
+  ]
+}
+
+// Meta: solo claves sincronizadas (C3). Las claves comunes conservan la del destino si
+// existe; el puntero del plan activo (C8) se fusiona por C7 (`updatedAt` más reciente,
+// empate: destino) pero solo si apunta a un plan vivo tras el merge. Si el ganador está
+// colgante, se cae al puntero válido del otro lado, al plan legacy más reciente o a
+// «ninguno» explícito.
 const mergeMeta = (ctx: Ctx) => {
-  const present = new Set(rowsOf(ctx.target, 'meta').map((r) => r.key))
+  const pointerKey = PERIODIZATION_ACTIVE_UID_META_KEY
+  const targetByKey = new Map<string, Row>()
+  for (const row of rowsOf(ctx.target, 'meta')) {
+    const key = recordIdentity('meta', row)
+    if (key && !targetByKey.has(key)) targetByKey.set(key, row)
+  }
+  const targetPointer = targetByKey.get(pointerKey)
+  const sourcePointer = newestBy(
+    rowsOf(ctx.source, 'meta').filter(isPointerMetaRow),
+    () => pointerKey,
+  )[0]
+
+  if (targetPointer || sourcePointer) {
+    const finalPlans = finalPeriodizationRows(ctx)
+    const validUids = new Set(
+      finalPlans.map((row) => str(row.uid)).filter((uid): uid is string => uid !== undefined),
+    )
+    const winnerIsSource =
+      sourcePointer !== undefined &&
+      (targetPointer === undefined || sourceWins(sourcePointer, targetPointer))
+    const winner = winnerIsSource ? sourcePointer : targetPointer
+    const other = winnerIsSource ? targetPointer : sourcePointer
+    const winnerState = pointerStateOf(winner, validUids)
+    let chosen: Row | undefined
+    let chosenFrom: 'source' | 'target' | 'generated' | undefined
+
+    if (winnerState.kind === 'uid' || winnerState.kind === 'none') {
+      chosen = winner
+      chosenFrom = winnerIsSource ? 'source' : 'target'
+    } else {
+      const otherState = pointerStateOf(other, validUids)
+      if (other && (otherState.kind === 'uid' || otherState.kind === 'none')) {
+        chosen = other
+        chosenFrom = other === sourcePointer ? 'source' : 'target'
+      } else {
+        const activePlans = finalPlans.filter(
+          (row) => row.isActive === true && str(row.uid) !== undefined,
+        )
+        if (activePlans.length > 0) {
+          const plan = activePlans.reduce((a, b) => (stamp(b) > stamp(a) ? b : a))
+          const uid = str(plan.uid)!
+          const updatedAt =
+            str(plan.updatedAt) ?? str(plan.createdAt) ?? str(winner?.updatedAt)
+          chosen = updatedAt
+            ? { key: pointerKey, value: uid, updatedAt }
+            : { key: pointerKey, value: uid }
+        } else {
+          const updatedAt = str(winner?.updatedAt)
+          chosen = updatedAt
+            ? { key: pointerKey, value: null, updatedAt }
+            : { key: pointerKey, value: null }
+        }
+        chosenFrom = 'generated'
+      }
+    }
+
+    if (chosenFrom === 'source' && chosen) {
+      write(ctx, 'meta', chosen)
+      count(ctx, 'meta', targetPointer ? 'replaced' : 'inserted')
+      targetByKey.set(pointerKey, chosen)
+    } else if (chosenFrom === 'generated' && chosen) {
+      write(ctx, 'meta', chosen)
+      count(ctx, 'meta', targetPointer ? 'replaced' : 'inserted')
+      targetByKey.set(pointerKey, chosen)
+    } else if (chosenFrom === 'target' && sourcePointer) {
+      count(ctx, 'meta', 'kept')
+    }
+  }
+
   for (const src of rowsOf(ctx.source, 'meta')) {
-    const key = str(src.key)
-    if (!key || !SYNCED_META.has(key)) continue
-    if (present.has(key)) count(ctx, 'meta', 'kept')
-    else {
+    const key = recordIdentity('meta', src)
+    if (!key || !SYNCED_META.has(key) || key === pointerKey) continue
+    const dst = targetByKey.get(key)
+    if (!dst) {
       write(ctx, 'meta', src)
       count(ctx, 'meta', 'inserted')
+      targetByKey.set(key, src)
+      continue
     }
+    count(ctx, 'meta', 'kept')
   }
 }
 
@@ -480,13 +574,29 @@ const mergePhotos = (ctx: Ctx) => {
   }
 }
 
-// Un solo plan de periodización activo (C8): queda activo el más reciente.
+// Un solo plan de periodización activo (C8): si hay puntero (incluido `null` = ninguno),
+// manda el puntero y se derivan los flags; si el puntero nunca existió (datos viejos),
+// queda activo el más reciente de los marcados, como antes.
 const keepSingleActivePlan = (ctx: Ctx) => {
+  const pointerRow =
+    (ctx.plan.writes.meta ?? []).find(isPointerMetaRow) ??
+    rowsOf(ctx.target, 'meta').find(isPointerMetaRow)
+
   const written = new Map((ctx.plan.writes.periodizationPlans ?? []).map((r) => [r.id, r]))
-  const finalRows = [
-    ...rowsOf(ctx.target, 'periodizationPlans').filter((r) => !written.has(r.id)),
-    ...written.values(),
-  ]
+  const finalRows = finalPeriodizationRows(ctx)
+
+  if (pointerRow) {
+    const pointerUid = pointerUidOf(pointerRow)
+    for (const row of finalRows) {
+      const shouldBeActive = pointerUid !== undefined && str(row.uid) === pointerUid
+      if (Boolean(row.isActive) === shouldBeActive) continue
+      const fromSource = written.get(row.id)
+      if (fromSource) fromSource.isActive = shouldBeActive
+      else write(ctx, 'periodizationPlans', { ...row, isActive: shouldBeActive })
+    }
+    return
+  }
+
   const active = finalRows.filter((r) => r.isActive === true)
   if (active.length <= 1) return
   const winner = active.reduce((a, b) => (stamp(b) > stamp(a) ? b : a))
@@ -552,7 +662,13 @@ const MERGE_HANDLERS: MergeHandlers<MergeHandler> = {
   dailySteps: (ctx) => mergeByUid(ctx, 'dailySteps', rowsOf(ctx.source, 'dailySteps')),
   benchmarkResults: (ctx) => mergeByUid(ctx, 'benchmarkResults', rowsOf(ctx.source, 'benchmarkResults')),
   supplements: (ctx) =>
-    mergeByUid(ctx, 'supplements', rowsOf(ctx.source, 'supplements'), (r) => r, seedSupplementKey),
+    mergeByUid(
+      ctx,
+      'supplements',
+      rowsOf(ctx.source, 'supplements'),
+      (r) => r,
+      (r) => recordIdentity('supplements', r),
+    ),
   workoutTemplates: (ctx) =>
     mergeByUid(
       ctx,
@@ -561,7 +677,6 @@ const MERGE_HANDLERS: MergeHandlers<MergeHandler> = {
     ),
   periodizationPlans: (ctx) => {
     mergeByUid(ctx, 'periodizationPlans', rowsOf(ctx.source, 'periodizationPlans'))
-    keepSingleActivePlan(ctx)
   },
   achievementClaims: mergeClaims,
   profile: (ctx) => mergeSingleton(ctx, 'profile', stamp),
@@ -603,6 +718,9 @@ export const planIdentityMerge = (source: TableRows, target: TableRows): MergePl
     customFoodIdByKey: new Map(),
   }
   for (const table of MERGED_TABLES) MERGE_HANDLERS[table](ctx)
+  // `meta` es la última tabla del pipeline: después de fusionar el puntero C8 se
+  // derivan los flags de los planes con el puntero ya resuelto.
+  keepSingleActivePlan(ctx)
   // Con bloqueantes no se escribe nada: el plan no lleva escrituras ni borrados.
   if (plan.blockers.length > 0) {
     plan.writes = {}

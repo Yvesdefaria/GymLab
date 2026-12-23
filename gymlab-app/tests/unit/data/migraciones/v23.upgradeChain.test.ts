@@ -1,6 +1,6 @@
-// Propósito: Cadena completa v17 → v24 (propuesto por el verificador independiente).
+// Propósito: Cadena completa v17 → v25 (propuesto por el verificador independiente).
 // Cubre: F148.5
-// F148.5 (b, c): cadena completa v17 → v24 (propuesto por el verificador independiente).
+// F148.5 (b, c): cadena completa v17 → v25 (propuesto por el verificador independiente).
 // Cubre: índices exactos tras v23, payloads intactos en las 17 tablas, uid v7 único y
 // `updatedAt` con la fecha del dato (los hooks ya no re-estampan durante migraciones).
 import 'fake-indexeddb/auto'
@@ -61,7 +61,7 @@ describe('v23 sobre una base v17', () => {
     legacy.close()
 
     await db.open()
-    expect(db.verno).toBe(24)
+    expect(db.verno).toBe(25)
     const seen = new Set<string>()
     for (const name of [...ORIGINAL_SYNC_TABLES, ...NEW_SYNCABLE_TABLES]) {
       const rows = (await db.table(name).toArray()) as unknown as Record<string, unknown>[]
@@ -69,7 +69,12 @@ describe('v23 sobre una base v17', () => {
       // (d): el entreno apunta a la rutina 5000 del catálogo → gana su slug.
       if (name === 'workouts') expect(routineSlug).toBe('r')
       else expect(routineSlug).toBeUndefined()
-      expect(rest, name).toEqual(ROWS[name][0])
+      if (name === 'periodizationPlans') {
+        // v25 (C8): `isActive` se normaliza a booleano derivado del puntero.
+        expect(rest, name).toEqual({ ...ROWS[name][0], isActive: true })
+      } else {
+        expect(rest, name).toEqual(ROWS[name][0])
+      }
       expect(isUidV7(uid as string), name).toBe(true)
       expect(seen.has(uid as string), name).toBe(false)
       seen.add(uid as string)

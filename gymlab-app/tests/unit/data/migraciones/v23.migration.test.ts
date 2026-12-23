@@ -97,7 +97,12 @@ describe('migración v23', () => {
         if (expectedUpdatedAt) expect(row.updatedAt).toBe(expectedUpdatedAt)
         else expect(typeof row.updatedAt).toBe('string')
         const { uid: _uid, updatedAt: _updatedAt, ...rest } = row
-        expect(rest).toEqual(original)
+        if (table === 'periodizationPlans') {
+          // v25 (C8): `isActive` se normaliza a booleano derivado del puntero.
+          expect(rest).toEqual({ ...original, isActive: true })
+        } else {
+          expect(rest).toEqual(original)
+        }
       })
     }
   })

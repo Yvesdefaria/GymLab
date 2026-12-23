@@ -74,7 +74,7 @@ const metaKeyLiteralsOutsideRegistry = (): string[] => {
   return hits
 }
 
-// Oráculo independiente de las 33 claves de `meta` en uso (Fase 160 T6).
+// Oráculo independiente de las 34 claves de `meta` en uso (Fase 160 T6 + F150 U2).
 const EXPECTED_META_KEYS = [
   'accountCohort',
   'achievementClaimsActivatedAt',
@@ -98,6 +98,7 @@ const EXPECTED_META_KEYS = [
   'onboardingAnswers',
   'onboardingDone',
   'palette',
+  'periodization.activeUid',
   'profileName',
   'routineFavorites',
   'sectionTipsSeen',
@@ -114,6 +115,7 @@ const EXPECTED_META_KEYS = [
 const EXPECTED_SYNCED = [
   'profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal', 'strideLengthCm',
   'onboardingAnswers', 'onboardingDone', 'exerciseFavorites', 'routineFavorites',
+  'periodization.activeUid',
 ].sort()
 
 const EXPECTED_CARRIED = [
@@ -126,7 +128,7 @@ const EXPECTED_USER_DATA = [
 ].sort()
 
 describe('claves de meta', () => {
-  it('el registro META_KEYS cubre las 33 claves y cada valor es su propio nombre', () => {
+  it('el registro META_KEYS cubre las 34 claves y cada valor es su propio nombre', () => {
     expect([...Object.values(META_KEYS)].sort()).toEqual(EXPECTED_META_KEYS)
     for (const [key, value] of Object.entries(META_KEYS)) expect(value, key).toBe(key)
   })
@@ -171,7 +173,7 @@ describe('claves de meta', () => {
   })
 
   it('los datos del usuario en meta sí viajan', () => {
-    for (const k of ['profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal', 'onboardingAnswers']) {
+    for (const k of ['profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal', 'onboardingAnswers', 'periodization.activeUid']) {
       expect(isSyncedMetaKey(k), k).toBe(true)
     }
   })
