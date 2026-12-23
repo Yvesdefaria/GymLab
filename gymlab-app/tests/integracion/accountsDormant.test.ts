@@ -180,6 +180,29 @@ describe('T4 · módulos de cuentas inactivos', () => {
       supabaseSdkLoaded = true
       return { createClient: () => ({}) }
     })
+    // F148.4 T3: el plugin de almacenamiento seguro y el listener appUrlOpen de auth
+    // tampoco se tocan al arrancar con el interruptor apagado.
+    let secureStoragePluginLoaded = false
+    vi.doMock('@aparajita/capacitor-secure-storage', () => {
+      secureStoragePluginLoaded = true
+      return {
+        SecureStorage: {
+          getItem: async () => null,
+          setItem: async () => undefined,
+          removeItem: async () => undefined,
+        },
+      }
+    })
+    const appEvents: string[] = []
+    vi.doMock('@capacitor/app', () => ({
+      App: {
+        addListener: async (event: string) => {
+          appEvents.push(event)
+          return { remove: async () => undefined }
+        },
+        getLaunchUrl: async () => undefined,
+      },
+    }))
 
     const fixture = {
       app: 'GymLab',
@@ -267,6 +290,8 @@ describe('T4 · módulos de cuentas inactivos', () => {
       expect(decideOnce).not.toHaveBeenCalled()
       expect(authRepoLoaded).toBe(false)
       expect(supabaseSdkLoaded).toBe(false)
+      expect(secureStoragePluginLoaded).toBe(false)
+      expect(appEvents).not.toContain('appUrlOpen')
       const cohortWrites = metaPut.mock.calls
         .map(([row]) => row.key)
         .filter((key) => key === 'accountCohort')
@@ -287,6 +312,8 @@ describe('T4 · módulos de cuentas inactivos', () => {
       vi.doUnmock('@/app/router')
       vi.doUnmock('@/data/repositories/authRepo')
       vi.doUnmock('@supabase/supabase-js')
+      vi.doUnmock('@aparajita/capacitor-secure-storage')
+      vi.doUnmock('@capacitor/app')
       vi.resetModules()
     }
   }, 45_000)

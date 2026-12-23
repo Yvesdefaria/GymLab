@@ -4,11 +4,15 @@
 import type { Session as SupabaseSession, SupabaseClient, SupportedStorage } from '@supabase/supabase-js'
 import {
   AuthError,
+  authRedirectTo,
+  extractAuthCallbackCode,
   isValidEmail,
   normalizeEmail,
   type AuthProvider,
   type AuthSession,
 } from '@/domain/auth'
+import { getLaunchUrl, isNative, onUrlOpen } from '@/platform'
+import { SecureStorageError, secureSessionStorage } from '@/platform/secureStorage'
 import type { AuthRepository } from './types'
 
 export interface AuthRepoEnv {
@@ -18,7 +22,7 @@ export interface AuthRepoEnv {
 
 export interface AuthRepoDeps {
   // Almacenamiento de la sesión del SDK. En web se usa el default (localStorage);
-  // punto de inyección para el almacenamiento seguro de Android (T3, no implementado acá).
+  // en nativo se inyecta el almacenamiento seguro (T3, platform/secureStorage).
   storage?: SupportedStorage
   // Lectura de configuración; por defecto VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.
   readEnv?: () => AuthRepoEnv
@@ -31,7 +35,12 @@ const readViteEnv = (): AuthRepoEnv => ({
   anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
 })
 
-const defaultRedirectTo = (): string => `${window.location.origin}/`
+const defaultRedirectTo = (): string => authRedirectTo(isNative(), window.location.origin)
+
+// F148.4 T3: en nativo la sesión (incluido el refresh token) vive en el almacenamiento
+// seguro; si falla se propaga SecureStorageError y nunca se cae a localStorage/IndexedDB.
+const resolveStorage = (injected?: SupportedStorage): SupportedStorage | undefined =>
+  injected ?? secureSessionStorage() ?? undefined
 
 // Una clave secreta (`sb_secret_…`) o service_role nunca debe llegar al cliente: si alguien
 // la pone por error en VITE_SUPABASE_ANON_KEY, se trata como no configurado.
@@ -108,6 +117,10 @@ export const mapAuthError = (error: unknown): AuthError => {
   return new AuthError('unknown')
 }
 
+// El fallo del almacenamiento seguro conserva su error tipado; el resto se mapea.
+const asAuthError = (error: unknown): AuthError | SecureStorageError =>
+  error instanceof SecureStorageError ? error : mapAuthError(error)
+
 const methodOf = (session: SupabaseSession): AuthProvider => {
   const metadata = session.user.app_metadata as { provider?: unknown } | undefined
   return metadata?.provider === 'google' ? 'google' : 'email'
@@ -129,6 +142,28 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
   const readEnv = deps.readEnv ?? readViteEnv
   const redirectTo = deps.redirectTo ?? defaultRedirectTo
   let clientPromise: Promise<SupabaseClient> | null = null
+  let callbackAttached = false
+  const handledCodes = new Set<string>()
+
+  // S8 (PKCE): el code del enlace se canjea una sola vez por código; URLs ajenas se
+  // ignoran y nunca se registra la URL ni el código.
+  const handleCallbackUrl = (client: SupabaseClient, url?: string | null): void => {
+    const code = extractAuthCallbackCode(url)
+    if (!code || handledCodes.has(code)) return
+    handledCodes.add(code)
+    void Promise.resolve(client.auth.exchangeCodeForSession(code)).catch(() => undefined)
+  }
+
+  const attachNativeCallback = (client: SupabaseClient): void => {
+    if (callbackAttached || !isNative()) return
+    callbackAttached = true
+    // Arranque en frío desde el enlace: la URL llega como launch URL.
+    void getLaunchUrl()
+      .then((result) => handleCallbackUrl(client, result?.url))
+      .catch(() => undefined)
+    // App ya corriendo (singleTask): onNewIntent → appUrlOpen.
+    void onUrlOpen((event) => handleCallbackUrl(client, event.url)).catch(() => undefined)
+  }
 
   const loadClient = (): Promise<SupabaseClient> => {
     const env = readEnv()
@@ -136,18 +171,21 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
     if (!clientPromise) {
       const url = env.url!.trim()
       const anonKey = env.anonKey!.trim()
+      const storage = resolveStorage(deps.storage)
       clientPromise = import('@supabase/supabase-js')
-        .then(({ createClient }) =>
-          createClient(url, anonKey, {
+        .then(({ createClient }) => {
+          const client = createClient(url, anonKey, {
             auth: {
               flowType: 'pkce',
               persistSession: true,
               autoRefreshToken: true,
               detectSessionInUrl: true,
-              ...(deps.storage ? { storage: deps.storage } : {}),
+              ...(storage ? { storage } : {}),
             },
-          }),
-        )
+          })
+          attachNativeCallback(client)
+          return client
+        })
         .catch((error: unknown) => {
           // Si el SDK no se pudo cargar, el próximo uso reintenta.
           clientPromise = null
@@ -160,38 +198,54 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): AuthRepos
   return {
     async getSession() {
       const client = await loadClient()
-      const { data, error } = await client.auth.getSession()
-      if (error) throw mapAuthError(error)
-      return data.session ? toAuthSession(data.session) : null
+      try {
+        const { data, error } = await client.auth.getSession()
+        if (error) throw mapAuthError(error)
+        return data.session ? toAuthSession(data.session) : null
+      } catch (error) {
+        throw asAuthError(error)
+      }
     },
 
     async signInWithGoogle() {
       const client = await loadClient()
-      const { error } = await client.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: redirectTo() },
-      })
-      if (error) throw mapAuthError(error)
+      try {
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: redirectTo() },
+        })
+        if (error) throw mapAuthError(error)
+      } catch (error) {
+        throw asAuthError(error)
+      }
     },
 
     async sendMagicLink(email, options = {}) {
       const normalized = normalizeEmail(email)
       if (!isValidEmail(normalized)) throw new AuthError('invalid-email')
       const client = await loadClient()
-      const { error } = await client.auth.signInWithOtp({
-        email: normalized,
-        options: {
-          emailRedirectTo: redirectTo(),
-          shouldCreateUser: options.createIfMissing !== false,
-        },
-      })
-      if (error) throw mapAuthError(error)
+      try {
+        const { error } = await client.auth.signInWithOtp({
+          email: normalized,
+          options: {
+            emailRedirectTo: redirectTo(),
+            shouldCreateUser: options.createIfMissing !== false,
+          },
+        })
+        if (error) throw mapAuthError(error)
+      } catch (error) {
+        throw asAuthError(error)
+      }
     },
 
     async signOut() {
       const client = await loadClient()
-      const { error } = await client.auth.signOut()
-      if (error) throw mapAuthError(error)
+      try {
+        const { error } = await client.auth.signOut()
+        if (error) throw mapAuthError(error)
+      } catch (error) {
+        throw asAuthError(error)
+      }
     },
 
     onSessionChange(listener) {

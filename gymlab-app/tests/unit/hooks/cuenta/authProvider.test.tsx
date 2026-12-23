@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '@/hooks/AuthProvider'
 import { useAuth } from '@/hooks/authContext'
 import { AuthError } from '@/domain/auth'
+import { SecureStorageError } from '@/platform/secureStorage'
 import { makeFakeAuthRepo, SESSION_A } from '../../../helpers/cuenta/fakeAuthRepo'
 
 const wrapperFor = (repo: ReturnType<typeof makeFakeAuthRepo>['repo'], apply = vi.fn()) => {
@@ -84,6 +85,24 @@ describe('AuthProvider (F148.4 T2)', () => {
 
     await waitFor(() => expect(repo.getSession).toHaveBeenCalled())
     expect(result.current.configured).toBe(true)
+  })
+
+  it('si el almacenamiento seguro falla al arrancar queda sin sesión (signed out) sin romper', async () => {
+    const getSession = vi.fn(async () => {
+      throw new SecureStorageError()
+    })
+    const { repo } = makeFakeAuthRepo({ getSession })
+    const apply = vi.fn()
+    const { Wrapper } = wrapperFor(repo, apply)
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(getSession).toHaveBeenCalled())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(result.current.session).toBeNull()
+    expect(result.current.configured).toBe(true)
+    expect(apply).not.toHaveBeenCalled()
   })
 
   it('signOut vuelve a la sesión nula y aplica la base anónima aunque el proveedor no emita el evento', async () => {

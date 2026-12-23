@@ -77,6 +77,19 @@ describe.runIf(existsSync(DIST))('F148.4 T1 · bundle sin Supabase en entrada ni
   // (`auto.db.supabase`) en un chunk diferido: no es un cliente de GymLab. El contrato
   // ahora admite marcas de Supabase dentro de chunks diferidos (como el del SDK lazy de
   // authRepo), pero nunca en index.html, el entry ni los modulepreload.
+  it('index.html, la entrada y los modulepreload no contienen el plugin de almacenamiento seguro (solo chunk diferido)', () => {
+    const { html, files } = entryAndPreloadFiles()
+    const tokens = ['capacitor-secure-storage', '@aparajita']
+    const htmlHits = tokens
+      .filter((token) => html.toLowerCase().includes(token))
+      .map((token) => `index.html → ${token}`)
+    const hits = [...htmlHits, ...hitsIn(files, tokens)]
+    expect(
+      hits,
+      `F148.4 T3: la entrada/precarga publicada no debe traer el plugin de almacenamiento seguro: ${hits.join('; ')}`,
+    ).toEqual([])
+  })
+
   it('el build tiene chunks diferidos además de la entrada (donde puede vivir el SDK lazy)', () => {
     const { files } = entryAndPreloadFiles()
     const entrySet = new Set(files.map((file) => path.resolve(file)))

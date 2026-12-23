@@ -59,6 +59,35 @@ export const MAGIC_LINK_COOLDOWN_SECONDS = 60
 
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
 
+// F148.4 T3 (S8): en nativo el enlace por correo vuelve por el esquema propio
+// (registrado en AndroidManifest); en web, por la raíz del origen.
+export const NATIVE_AUTH_CALLBACK_URL = 'com.gymlab.app://auth-callback'
+
+const AUTH_CALLBACK_PROTOCOL = 'com.gymlab.app:'
+const AUTH_CALLBACK_HOST = 'auth-callback'
+
+export const authRedirectTo = (native: boolean, webOrigin: string): string =>
+  native ? NATIVE_AUTH_CALLBACK_URL : `${webOrigin}/`
+
+// Extrae el `code` PKCE solo del callback propio (host exacto `auth-callback` o la
+// forma canónica con host vacío). Cualquier otra URL se ignora sin tocarla.
+export const extractAuthCallbackCode = (url: string | null | undefined): string | null => {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== AUTH_CALLBACK_PROTOCOL) return null
+    const host = parsed.host.toLowerCase()
+    const path = parsed.pathname.toLowerCase().replace(/\/$/, '')
+    const isCallback =
+      host === AUTH_CALLBACK_HOST || (host === '' && path === `/${AUTH_CALLBACK_HOST}`)
+    if (!isCallback) return null
+    const code = parsed.searchParams.get('code')
+    return code ? code : null
+  } catch {
+    return null
+  }
+}
+
 // Validación deliberadamente simple: un @, algo antes, un dominio con punto, sin espacios.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
