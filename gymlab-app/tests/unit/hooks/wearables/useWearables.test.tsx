@@ -11,6 +11,8 @@ const {
   lastResultRef,
   refreshSpy,
   connectSpy,
+  openSettingsSpy,
+  openPlayStoreSpy,
   queryResultRef,
   workoutViewRef,
   loadOverviewSpy,
@@ -23,6 +25,8 @@ const {
   lastResultRef: { current: null as unknown },
   refreshSpy: vi.fn(async () => ({})),
   connectSpy: vi.fn(async () => ({})),
+  openSettingsSpy: vi.fn(async () => undefined),
+  openPlayStoreSpy: vi.fn(async () => undefined),
   queryResultRef: { current: null as unknown },
   workoutViewRef: { current: null as unknown },
   loadOverviewSpy: vi.fn(async () => queryResultRef.current),
@@ -61,6 +65,8 @@ vi.mock('@/data/wearableService', () => ({
     subscribeResults: () => () => undefined,
     refresh: refreshSpy,
     connect: connectSpy,
+    openHealthConnectSettings: openSettingsSpy,
+    showHealthConnectInPlayStore: openPlayStoreSpy,
   },
   getWearableStatus: () => statusState.value,
   getLastWearableResult: () => lastResultRef.current,
@@ -88,6 +94,14 @@ const overviewData = {
   unmatchedWatchSessions: [],
   sourceLabel: null,
   lastUpdatedAt: null,
+}
+
+const overviewPermissions = {
+  heartRate: true,
+  sleep: false,
+  restingHeartRate: true,
+  exercise: true,
+  calories: false,
 }
 
 const workoutView = {
@@ -121,6 +135,8 @@ beforeEach(() => {
   }
   refreshSpy.mockClear().mockResolvedValue({})
   connectSpy.mockClear().mockResolvedValue({})
+  openSettingsSpy.mockClear().mockResolvedValue(undefined)
+  openPlayStoreSpy.mockClear().mockResolvedValue(undefined)
   guardSpy.mockClear().mockImplementation(() => !readOnlyRef.value)
   readOnlyRef.value = false
   queryResultRef.current = overviewData
@@ -182,6 +198,38 @@ describe('useWearablesOverview', () => {
     expect(refreshSpy).not.toHaveBeenCalled()
   })
 
+  it('en solo lectura refresh tampoco llama al servicio ni explota', async () => {
+    readOnlyRef.value = true
+    const { result } = renderHook(() => useWearablesOverview())
+    await act(async () => {
+      await result.current.refresh()
+    })
+    expect(refreshSpy).not.toHaveBeenCalled()
+  })
+
+  it('expone statusKnown según haya resultado y las acciones de Health Connect/Play Store', async () => {
+    lastResultRef.current = null
+    const { result, unmount } = renderHook(() => useWearablesOverview())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.statusKnown).toBe(false)
+    unmount()
+
+    lastResultRef.current = { status: 'connected', permissions: { ...overviewPermissions } }
+    const second = renderHook(() => useWearablesOverview())
+    await waitFor(() => expect(second.result.current.loading).toBe(false))
+    expect(second.result.current.statusKnown).toBe(true)
+    await act(async () => {
+      await second.result.current.openHealthConnectSettings()
+      await second.result.current.openPlayStore()
+    })
+    expect(openSettingsSpy).toHaveBeenCalledTimes(1)
+    expect(openPlayStoreSpy).toHaveBeenCalledTimes(1)
+    openSettingsSpy.mockRejectedValueOnce(new Error('sin actividad'))
+    await act(async () => {
+      await expect(second.result.current.openHealthConnectSettings()).resolves.toBeUndefined()
+    })
+  })
+
   it('en web (unavailable) muestra el estado sin datos inventados', async () => {
     statusState.value = 'unavailable'
     const { result } = renderHook(() => useWearablesOverview())
@@ -211,6 +259,20 @@ describe('useWorkoutHeartRate', () => {
     expect(result.current.heartRate?.avgBpm).toBe(128)
     expect(result.current.watchCalories).toBe(210)
     expect(result.current.status).toBe('connected')
+  })
+
+  it('expone refresh protegido por solo lectura', async () => {
+    const { result } = renderHook(() => useWorkoutHeartRate(7))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(async () => {
+      await result.current.refresh()
+    })
+    expect(refreshSpy).toHaveBeenCalledTimes(1)
+    readOnlyRef.value = true
+    await act(async () => {
+      await result.current.refresh()
+    })
+    expect(refreshSpy).toHaveBeenCalledTimes(1)
   })
 
   it('sin workout devuelve vacío sin consultar', async () => {

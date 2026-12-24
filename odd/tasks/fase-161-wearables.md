@@ -33,7 +33,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T2 (S1–S7): mockups en `Desktop/design/gymlab-wearables/` (fuera del repo, donde los sirve el canvas) (pantalla Wearables y bloque de pulso en el detalle de sesión)
 - [x] T3 (S1, S4): lectura nativa Android — plugin Kotlin, manifest, contrato nativo, tests
 - [x] T4 (S4, S6, S7): dominio, puente TS, Dexie v27 y servicio de sincronización, tests
-- [ ] T5 (S2, S6, S8): pantalla Reloj, conexión y bloque de pulso en el detalle; i18n; e2e (depende de T4)
+- [x] T5 (S2, S6, S8): pantalla Reloj, conexión y bloque de pulso en el detalle; i18n; e2e (depende de T4)
 - [ ] T6: política en la app y web, Data safety, declaración de Health Connect, PLAN (depende de T5)
 - [ ] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
 - [ ] T8 (S3): B, pulso en vivo por Bluetooth (diseño propio, después)

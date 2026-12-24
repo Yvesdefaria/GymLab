@@ -11,6 +11,7 @@ import { SessionJournalSummary } from '@/components/journal/SessionJournalSummar
 import { SessionImageExport } from '@/components/session/SessionImageExport'
 import { WorkoutExerciseBlock } from '@/components/workout/WorkoutExerciseBlock'
 import { WorkoutNotePanel } from '@/components/workout/WorkoutNotePanel'
+import { WorkoutHeartRateBlock } from '@/components/wearables/WorkoutHeartRateBlock'
 import { useWorkout } from '@/hooks/useWorkouts'
 import { useSettings } from '@/hooks/useSettings'
 import { useSessionPhotoData } from '@/hooks/useSessionPhotoData'
@@ -145,6 +146,8 @@ export const WorkoutDetail = ({ workoutId }: WorkoutDetailProps) => {
             </p>
           </div>
         </div>
+
+        <WorkoutHeartRateBlock workoutId={workoutId} durationMin={durationMin} />
 
         {exerciseIds.length === 0 ? (
           <div className="border-t border-border/40 py-6 text-center">

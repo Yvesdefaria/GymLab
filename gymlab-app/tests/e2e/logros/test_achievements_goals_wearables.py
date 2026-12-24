@@ -183,12 +183,16 @@ def assert_wearables(page):
     page.goto(f"{base_url()}/wearables", wait_until="networkidle")
     page.wait_for_timeout(500)
 
-    expect(page.get_by_text("Nada que sincronizar todavía", exact=True)).to_be_visible()
-    for device in ["Apple Watch", "Garmin", "Fitbit", "Otro"]:
-        expect(page.get_by_text(device, exact=True)).to_have_count(1)
-    # Solo visual: sin enlaces nuevos ni controles en la lista de dispositivos.
+    # F161 T5: en web no hay Health Connect; la pantalla Reloj muestra el estado
+    # no disponible honesto (sin CTA de conectar ni datos inventados).
+    expect(page.get_by_role("heading", level=1, name="Reloj", exact=True)).to_be_visible()
+    expect(page.get_by_text("Disponible en la app para Android", exact=True)).to_be_visible()
+    expect(page.get_by_text("Apple Watch", exact=True)).to_have_count(1)
+    expect(page.get_by_text("Pronto", exact=True)).to_have_count(1)
+    assert page.get_by_role("button", name="Conectar").count() == 0
+    assert page.get_by_role("button", name="Abrir en Play Store").count() == 0
+    assert page.locator("[data-testid='wearables-devices']").count() == 0
     assert page.locator('a[href="/pasos"]').count() == 0
-    assert page.locator('[data-testid="wearables-devices"] button').count() == 0
 
 
 def assert_actividad(page, view_name, shot):

@@ -242,6 +242,8 @@ const makeHarness = (options: HarnessOptions = {}) => {
     getSourceLabels: vi.fn(async (sources: string[]) =>
       Object.fromEntries(sources.map((source) => [source, `Label ${source}`])),
     ),
+    openHealthConnectSettings: vi.fn(async () => undefined),
+    showHealthConnectInPlayStore: vi.fn(async () => undefined),
   }
 
   let now = NOW
@@ -330,6 +332,14 @@ describe('estados y connect', () => {
     expect(result.status).toBe('notConnected')
     expect(h.metaStore.has(WEARABLE_CONNECTED_META_KEY)).toBe(false)
     expect(h.bridge.readSleep).not.toHaveBeenCalled()
+  })
+
+  it('abre Health Connect y Play Store a través del puente', async () => {
+    const h = makeHarness()
+    await h.service.openHealthConnectSettings()
+    expect(h.bridge.openHealthConnectSettings).toHaveBeenCalledTimes(1)
+    await h.service.showHealthConnectInPlayStore()
+    expect(h.bridge.showHealthConnectInPlayStore).toHaveBeenCalledTimes(1)
   })
 
   it('notifica al suscriptor de estado cuando cambia', async () => {

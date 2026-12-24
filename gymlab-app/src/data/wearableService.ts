@@ -45,6 +45,8 @@ export interface WearableService {
   refresh(): Promise<WearableSyncResult>
   connect(): Promise<WearableSyncResult>
   hasConnected(): Promise<boolean>
+  openHealthConnectSettings(): Promise<void>
+  showHealthConnectInPlayStore(): Promise<void>
   runStartup(): Promise<void>
   runForeground(): Promise<void>
   reset(): void
@@ -201,6 +203,16 @@ export const createWearableService = (
     }
   }
 
+  const openHealthConnectSettings = async (): Promise<void> => {
+    const bridge = await deps.getBridge()
+    await bridge.openHealthConnectSettings()
+  }
+
+  const showHealthConnectInPlayStore = async (): Promise<void> => {
+    const bridge = await deps.getBridge()
+    await bridge.showHealthConnectInPlayStore()
+  }
+
   const runStartup = async (): Promise<void> => {
     try {
       if (!(await hasConnected())) return
@@ -247,6 +259,8 @@ export const createWearableService = (
     refresh,
     connect,
     hasConnected,
+    openHealthConnectSettings,
+    showHealthConnectInPlayStore,
     runStartup,
     runForeground,
     reset,

@@ -4,7 +4,7 @@
 // /mas debe aplicar la misma puerta que /perfil: un avatar restaurado por backup
 // no puede terminar como src remoto (beacon con IP/Referer).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import '@/i18n'
 
@@ -55,5 +55,13 @@ describe('MasPage avatar', () => {
     avatar.current = 'javascript:alert(1)'
     const { container } = renderMas()
     expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('expone Reloj con descripción honesta y sin promesa de marcas', () => {
+    const { container } = renderMas()
+    const link = screen.getByText('Reloj').closest('a')
+    expect(link?.getAttribute('href')).toBe('/wearables')
+    expect(screen.getByText('Pulso, sueño y entrenos desde Health Connect')).toBeTruthy()
+    expect(container.textContent).not.toMatch(/Apple Watch, Garmin, Fitbit/)
   })
 })

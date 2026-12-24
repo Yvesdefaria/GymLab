@@ -61,11 +61,17 @@ export const EMPTY_WEARABLES_OVERVIEW: WearablesOverviewData = {
 
 export interface UseWearablesOverviewResult extends WearablesOverviewData {
   status: WearableStatus
+  // El servicio arranca en notConnected; hasta el primer resultado no se puede
+  // afirmar qué permisos faltan (S4/S7).
+  statusKnown: boolean
   loading: boolean
+  readOnly: boolean
   permissions: WearablePermissions
   outcomes: Record<WearableDataType, WearableOutcome> | null
   connect: () => Promise<void>
   refresh: () => Promise<void>
+  openHealthConnectSettings: () => Promise<void>
+  openPlayStore: () => Promise<void>
 }
 
 export const useWearablesOverview = (): UseWearablesOverviewResult => {
@@ -95,20 +101,41 @@ export const useWearablesOverview = (): UseWearablesOverviewResult => {
     }
   }, [])
 
+  const openHealthConnectSettings = useCallback(async (): Promise<void> => {
+    try {
+      await wearableService.openHealthConnectSettings()
+    } catch {
+      // Sin actividad de ajustes disponible: la vista sigue usable.
+    }
+  }, [])
+
+  const openPlayStore = useCallback(async (): Promise<void> => {
+    try {
+      await wearableService.showHealthConnectInPlayStore()
+    } catch {
+      // Sin Play Store disponible: la vista sigue usable.
+    }
+  }, [])
+
   return {
     ...(data ?? EMPTY_WEARABLES_OVERVIEW),
     status,
+    statusKnown: lastResult !== null,
     loading: data === undefined,
+    readOnly: isUserDataReadOnly(),
     permissions: lastResult?.permissions ?? EMPTY_PERMISSIONS,
     outcomes: lastResult?.outcomes ?? null,
     connect,
     refresh,
+    openHealthConnectSettings,
+    openPlayStore,
   }
 }
 
 export interface UseWorkoutHeartRateResult extends WorkoutHeartRateView {
   status: WearableStatus
   loading: boolean
+  refresh: () => Promise<void>
 }
 
 const EMPTY_WORKOUT_VIEW: WorkoutHeartRateView = {
@@ -125,12 +152,21 @@ export const useWorkoutHeartRate = (
     () => (workoutId == null ? Promise.resolve(EMPTY_WORKOUT_VIEW) : loadWorkoutHeartRate(workoutId)),
     [workoutId],
   )
+  const refresh = useCallback(async (): Promise<void> => {
+    if (isUserDataReadOnly()) return
+    try {
+      await wearableService.refresh()
+    } catch {
+      // El fallo queda en el resultado del servicio; el bloque sigue usable.
+    }
+  }, [])
   if (workoutId == null) {
-    return { ...EMPTY_WORKOUT_VIEW, status, loading: false }
+    return { ...EMPTY_WORKOUT_VIEW, status, loading: false, refresh }
   }
   return {
     ...(data ?? EMPTY_WORKOUT_VIEW),
     status,
     loading: data === undefined,
+    refresh,
   }
 }

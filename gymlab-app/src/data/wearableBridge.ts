@@ -41,6 +41,8 @@ export interface WearableBridge {
   readRestingHeartRate(range: WearableRange): Promise<WearableRestingHeartRateRead>
   readExerciseSessions(range: WearableRange): Promise<WearableExerciseRead>
   getSourceLabels(sources: string[]): Promise<Record<string, string>>
+  openHealthConnectSettings(): Promise<void>
+  showHealthConnectInPlayStore(): Promise<void>
 }
 
 interface GymLabHealthWearablePlugin {
@@ -94,6 +96,8 @@ const createNullBridge = (): WearableBridge => ({
   readRestingHeartRate: async () => ({ granted: false, records: [] }),
   readExerciseSessions: async () => ({ granted: false, sessions: [] }),
   getSourceLabels: async (sources) => Object.fromEntries(sources.map((source) => [source, source])),
+  openHealthConnectSettings: async () => undefined,
+  showHealthConnectInPlayStore: async () => undefined,
 })
 
 const createAndroidBridge = (): WearableBridge => {
@@ -143,6 +147,16 @@ const createAndroidBridge = (): WearableBridge => {
     getSourceLabels: async (sources) => {
       const raw = await getPlugin().getSourceLabels({ sources: [...sources] })
       return normalizeLabels(raw?.labels)
+    },
+    // Abrir ajustes o Play Store es una acción de sistema de capacitor-health
+    // (no del plugin propio): se envuelve acá para que la UI no toque plugins.
+    openHealthConnectSettings: async () => {
+      const { Health } = await import('capacitor-health')
+      await Health.openHealthConnectSettings()
+    },
+    showHealthConnectInPlayStore: async () => {
+      const { Health } = await import('capacitor-health')
+      await Health.showHealthConnectInPlayStore()
     },
   }
 }

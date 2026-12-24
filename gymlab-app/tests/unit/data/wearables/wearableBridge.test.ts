@@ -25,6 +25,8 @@ const { platform, plugin, registerPluginSpy } = vi.hoisted(() => {
 
 vi.mock('@/platform', () => ({ platformName: () => platform.value }))
 vi.mock('@capacitor/core', () => ({ registerPlugin: registerPluginSpy }))
+const healthPlugin = { openHealthConnectSettings: vi.fn(), showHealthConnectInPlayStore: vi.fn() }
+vi.mock('capacitor-health', () => ({ Health: healthPlugin }))
 
 const { getWearableBridge } = await import('@/data/wearableBridge')
 
@@ -40,6 +42,8 @@ beforeEach(() => {
   platform.value = 'android'
   for (const spy of Object.values(plugin)) spy.mockReset()
   registerPluginSpy.mockClear()
+  healthPlugin.openHealthConnectSettings.mockReset().mockResolvedValue(undefined)
+  healthPlugin.showHealthConnectInPlayStore.mockReset().mockResolvedValue(undefined)
 })
 
 describe('wearableBridge — puente nulo', () => {
@@ -78,6 +82,10 @@ describe('wearableBridge — puente nulo', () => {
       'com.a': 'com.a',
       'com.b': 'com.b',
     })
+    expect(await bridge.openHealthConnectSettings()).toBeUndefined()
+    expect(await bridge.showHealthConnectInPlayStore()).toBeUndefined()
+    expect(healthPlugin.openHealthConnectSettings).not.toHaveBeenCalled()
+    expect(healthPlugin.showHealthConnectInPlayStore).not.toHaveBeenCalled()
   })
 })
 
@@ -142,6 +150,10 @@ describe('wearableBridge — Android', () => {
     expect(plugin.readRestingHeartRate).toHaveBeenCalledWith({ startMs: 1000, endMs: 2000 })
     expect(plugin.readExerciseSessions).toHaveBeenCalledWith({ startMs: 1000, endMs: 2000 })
     expect(plugin.getSourceLabels).toHaveBeenCalledWith({ sources: ['com.a'] })
+    expect(await bridge.openHealthConnectSettings()).toBeUndefined()
+    expect(await bridge.showHealthConnectInPlayStore()).toBeUndefined()
+    expect(healthPlugin.openHealthConnectSettings).toHaveBeenCalledTimes(1)
+    expect(healthPlugin.showHealthConnectInPlayStore).toHaveBeenCalledTimes(1)
   })
 
   it('normaliza respuestas parciales del plugin a booleanos y listas seguras', async () => {
