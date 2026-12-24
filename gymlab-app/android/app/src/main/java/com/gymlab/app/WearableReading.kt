@@ -242,9 +242,10 @@ object WearableReading {
         else -> OTHER_EXERCISE_TYPE
     }
 
-    // Calorías de la sesión: solo registros del mismo origen que la sesión.
-    // Prefiere total; si no hay, usa activo; si no hay dato o es cero, null
-    // (nunca 0, que se confundiría con dato ausente).
+    // Calorías de la sesión: solo registros del mismo origen que la sesión, con al
+    // menos 50 % de su duración dentro de la sesión (se prorratea lo que sobresale).
+    // Si los aceptados cubren menos del 80 % de la sesión, null: un total diario no
+    // se reparte. Prefiere total; si no sirve, usa activo con la misma regla.
     fun caloriesForSession(
         sessionStartMs: Long,
         sessionEndMs: Long,
@@ -257,20 +258,76 @@ object WearableReading {
         return sumOverlapping(active, sessionStartMs, sessionEndMs, source)
     }
 
+    private data class AcceptedCalories(
+        val from: Long,
+        val to: Long,
+        val ratePerMs: Double,
+        val durationMs: Long,
+    )
+
     private fun sumOverlapping(
         records: List<WearableCaloriesInterval>,
         sessionStartMs: Long,
         sessionEndMs: Long,
         source: String,
     ): Double? {
-        val sum = records
-            .filter {
-                it.source == source &&
-                    it.calories > 0.0 &&
-                    it.endMs > sessionStartMs &&
-                    it.startMs < sessionEndMs
+        val sessionMs = sessionEndMs - sessionStartMs
+        if (sessionMs <= 0L) return null
+        val accepted = records.mapNotNull { record ->
+            val duration = record.endMs - record.startMs
+            if (record.source != source || record.calories <= 0.0 || duration <= 0L) {
+                return@mapNotNull null
             }
-            .sumOf { it.calories }
-        return sum.takeIf { it > 0.0 }
+            val from = maxOf(record.startMs, sessionStartMs)
+            val to = minOf(record.endMs, sessionEndMs)
+            val overlap = to - from
+            if (overlap <= 0L) return@mapNotNull null
+            // Un registro diario u horario lejano a la sesión queda fuera.
+            if (overlap * 2 < duration) return@mapNotNull null
+            AcceptedCalories(
+                from = from,
+                to = to,
+                ratePerMs = record.calories / duration.toDouble(),
+                durationMs = duration,
+            )
+        }
+        if (accepted.isEmpty()) return null
+        if (unionLength(accepted) * 5 < sessionMs * 4) return null
+
+        val boundaries = accepted.flatMap { listOf(it.from, it.to) }.distinct().sorted()
+        var total = 0.0
+        for (index in 0 until boundaries.size - 1) {
+            val from = boundaries[index]
+            val to = boundaries[index + 1]
+            if (to <= from) continue
+            val covering = accepted.filter { it.from <= from && it.to >= to }
+            if (covering.isEmpty()) continue
+            // Tramos solapados (duplicados o reintentos) se cuentan una vez: gana el
+            // registro más específico (menor ventana).
+            val chosen = covering.minWithOrNull(
+                compareBy<AcceptedCalories> { it.durationMs }.thenByDescending { it.ratePerMs },
+            ) ?: continue
+            total += chosen.ratePerMs * (to - from).toDouble()
+        }
+        return total.takeIf { it > 0.0 }
+    }
+
+    private fun unionLength(records: List<AcceptedCalories>): Long {
+        val sorted = records.sortedWith(compareBy({ it.from }, { it.to }))
+        var total = 0L
+        var currentStart = sorted.first().from
+        var currentEnd = sorted.first().to
+        for (index in 1 until sorted.size) {
+            val item = sorted[index]
+            if (item.from <= currentEnd) {
+                if (item.to > currentEnd) currentEnd = item.to
+            } else {
+                total += currentEnd - currentStart
+                currentStart = item.from
+                currentEnd = item.to
+            }
+        }
+        total += currentEnd - currentStart
+        return total
     }
 }

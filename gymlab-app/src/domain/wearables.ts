@@ -174,8 +174,9 @@ const parseMs = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-// Ventana efectiva de un entreno terminado: tope de 12 h para sesiones olvidadas.
-export const workoutHeartRateWindow = (workout: {
+// Intervalo real de un entreno terminado, sin tope: lo usa la asociación de un
+// entreno del reloj.
+const workoutInterval = (workout: {
   startedAt: string
   finishedAt: string | null
 }): WearableRange | null => {
@@ -183,9 +184,20 @@ export const workoutHeartRateWindow = (workout: {
   const startMs = parseMs(workout.startedAt)
   const finishMs = parseMs(workout.finishedAt)
   if (startMs === null || finishMs === null || finishMs <= startMs) return null
+  return { startMs, endMs: finishMs }
+}
+
+// Ventana de lectura de pulso: tope de 12 h para sesiones olvidadas. No limita la
+// asociación de un entreno del reloj.
+export const workoutHeartRateWindow = (workout: {
+  startedAt: string
+  finishedAt: string | null
+}): WearableRange | null => {
+  const interval = workoutInterval(workout)
+  if (!interval) return null
   return {
-    startMs,
-    endMs: Math.min(finishMs, startMs + MAX_WORKOUT_HEART_RATE_MS),
+    startMs: interval.startMs,
+    endMs: Math.min(interval.endMs, interval.startMs + MAX_WORKOUT_HEART_RATE_MS),
   }
 }
 
@@ -376,7 +388,7 @@ const associatedCandidates = (
   workout: { startedAt: string; finishedAt: string | null },
   sessions: readonly WearableWatchSession[],
 ): WearableWatchSession[] => {
-  const window = workoutHeartRateWindow(workout)
+  const window = workoutInterval(workout)
   if (!window) return []
   return sessions.filter((session) => {
     const other = watchWindow(session)
@@ -388,7 +400,7 @@ const pickAssociated = (
   candidates: readonly WearableWatchSession[],
   workout: { startedAt: string; finishedAt: string | null },
 ): WearableWatchSession | null => {
-  const window = workoutHeartRateWindow(workout)
+  const window = workoutInterval(workout)
   if (!window || candidates.length === 0) return null
   return candidates.reduce((best, candidate) => {
     const candidateRatio = overlapRatio(window, watchWindow(candidate)!)
@@ -419,18 +431,69 @@ export const isWatchSessionAssociated = (
   const other = watchWindow(session)
   if (!other) return false
   return workouts.some((workout) => {
-    const window = workoutHeartRateWindow(workout)
+    const window = workoutInterval(workout)
     return window !== null && overlapRatio(window, other) >= 0.5
   })
+}
+
+const watchSessionPriority = (a: WearableWatchSession, b: WearableWatchSession): number => {
+  const aCalories = a.calories !== null ? 1 : 0
+  const bCalories = b.calories !== null ? 1 : 0
+  if (aCalories !== bCalories) return bCalories - aCalories
+  if (a.source !== b.source) return alphabetic(a.source, b.source)
+  if (a.startMs !== b.startMs) return a.startMs - b.startMs
+  return alphabetic(a.sessionKey, b.sessionKey)
+}
+
+// Mismo entreno escrito por dos apps (solape >= 50 % del más corto, orígenes
+// distintos): se lista una sola vez; gana el que trae calorías y, en empate, el
+// paquete alfabéticamente menor. Solo afecta la vista, no las filas guardadas.
+const dedupeWatchSessions = (
+  sessions: readonly WearableWatchSession[],
+): WearableWatchSession[] => {
+  if (sessions.length <= 1) return [...sessions]
+  const parent = sessions.map((_, index) => index)
+  const find = (index: number): number => {
+    let current = index
+    while (parent[current] !== current) {
+      parent[current] = parent[parent[current]!]!
+      current = parent[current]!
+    }
+    return current
+  }
+  const union = (a: number, b: number): void => {
+    const rootA = find(a)
+    const rootB = find(b)
+    if (rootA !== rootB) parent[rootB] = rootA
+  }
+  for (let i = 0; i < sessions.length; i += 1) {
+    const first = sessions[i]!
+    const firstWindow = watchWindow(first)
+    if (!firstWindow) continue
+    for (let j = i + 1; j < sessions.length; j += 1) {
+      const second = sessions[j]!
+      if (first.source === second.source) continue
+      const secondWindow = watchWindow(second)
+      if (secondWindow && overlapRatio(firstWindow, secondWindow) >= 0.5) union(i, j)
+    }
+  }
+  const winners = new Map<number, WearableWatchSession>()
+  for (let index = 0; index < sessions.length; index += 1) {
+    const root = find(index)
+    const session = sessions[index]!
+    const current = winners.get(root)
+    if (!current || watchSessionPriority(session, current) < 0) winners.set(root, session)
+  }
+  return [...winners.values()]
 }
 
 export const unmatchedWatchSessions = (
   sessions: readonly WearableWatchSession[],
   workouts: readonly { startedAt: string; finishedAt: string | null }[],
 ): WearableWatchSession[] =>
-  sessions
-    .filter((session) => !isWatchSessionAssociated(session, workouts))
-    .sort((a, b) => b.startMs - a.startMs || alphabetic(a.sessionKey, b.sessionKey))
+  dedupeWatchSessions(
+    sessions.filter((session) => !isWatchSessionAssociated(session, workouts)),
+  ).sort((a, b) => b.startMs - a.startMs || alphabetic(a.sessionKey, b.sessionKey))
 
 export const labelForSource = (labels: Record<string, string>, source: string): string =>
   nonEmpty(labels[source]) ?? source

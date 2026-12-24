@@ -299,13 +299,18 @@ const insertFresh = (ctx: Ctx, table: string, src: Row, remapped: Row) => {
   return id
 }
 
+type NaturalMergeDecision = { write: true; row: Row } | { write: false }
+
 // Tablas de salud sin uid de sync: identidad natural (localDate, sessionKey, workoutUid)
 // y gana el updatedAt más reciente; el id local del destino se conserva si ya existe.
+// `mergeExisting` opcional permite conservar datos por grupo/calidad sin cambiar el
+// comportamiento por defecto de las demás tablas.
 const mergeByNaturalKey = (
   ctx: Ctx,
   table: string,
   sourceRows: Row[],
   keyOf: (row: Row) => string | undefined,
+  mergeExisting?: (src: Row, dst: Row) => NaturalMergeDecision,
 ) => {
   const targetByKey = new Map(
     newestBy(rowsOf(ctx.target, table), keyOf)
@@ -320,8 +325,12 @@ const mergeByNaturalKey = (
     }
     const match = targetByKey.get(key)
     if (match) {
-      if (sourceWins(src, match)) {
-        write(ctx, table, { ...src, id: match.id })
+      let decision: NaturalMergeDecision
+      if (mergeExisting) decision = mergeExisting(src, match)
+      else if (sourceWins(src, match)) decision = { write: true, row: src }
+      else decision = { write: false }
+      if (decision.write) {
+        write(ctx, table, { ...decision.row, id: match.id })
         record(ctx, table, src.id, 'replaced')
       } else {
         record(ctx, table, src.id, 'kept')
@@ -331,6 +340,62 @@ const mergeByNaturalKey = (
     const id = insertFresh(ctx, table, src, src)
     targetByKey.set(key, { ...src, id })
   }
+}
+
+const WEARABLE_DAY_GROUPS = [
+  ['sleepStartMs', 'sleepEndMs', 'sleepAsleepMinutes', 'sleepSource'],
+  ['restingHeartRate', 'restingHeartRateAt', 'restingHeartRateSource'],
+] as const
+
+const hasAnyField = (row: Row, fields: readonly string[]): boolean =>
+  fields.some((field) => row[field] !== null && row[field] !== undefined)
+
+const copyFields = (target: Row, source: Row, fields: readonly string[]): void => {
+  for (const field of fields) target[field] = source[field] ?? null
+}
+
+// Días del reloj: sueño y pulso en reposo son grupos independientes; si el ganador
+// por updatedAt no trae un grupo, el del otro lado se conserva (en ambos sentidos).
+const mergeWearableDayRow = (src: Row, dst: Row): NaturalMergeDecision => {
+  const srcWins = sourceWins(src, dst)
+  const winner = srcWins ? src : dst
+  const loser = srcWins ? dst : src
+  const merged: Row = { ...winner }
+  let copied = false
+  for (const fields of WEARABLE_DAY_GROUPS) {
+    if (hasAnyField(winner, fields) || !hasAnyField(loser, fields)) continue
+    copyFields(merged, loser, fields)
+    copied = true
+  }
+  if (srcWins) return { write: true, row: merged }
+  return copied ? { write: true, row: merged } : { write: false }
+}
+
+// Sesiones del reloj: un `calories` null nunca borra unas calorías conocidas del otro lado.
+const mergeWearableSessionRow = (src: Row, dst: Row): NaturalMergeDecision => {
+  const srcWins = sourceWins(src, dst)
+  const winner = srcWins ? src : dst
+  const loser = srcWins ? dst : src
+  const merged: Row = { ...winner }
+  let copied = false
+  if (
+    (merged.calories === null || merged.calories === undefined) &&
+    num(loser.calories) !== undefined
+  ) {
+    merged.calories = loser.calories
+    copied = true
+  }
+  if (srcWins) return { write: true, row: merged }
+  return copied ? { write: true, row: merged } : { write: false }
+}
+
+// Pulso por entreno: un resumen más pobre (menos muestras) nunca reemplaza a uno más rico.
+const mergeWorkoutHeartRateRow = (src: Row, dst: Row): NaturalMergeDecision => {
+  const srcCount = num(src.sampleCount) ?? 0
+  const dstCount = num(dst.sampleCount) ?? 0
+  if (srcCount < dstCount) return { write: false }
+  if (srcCount > dstCount) return { write: true, row: src }
+  return sourceWins(src, dst) ? { write: true, row: src } : { write: false }
 }
 
 // Rutinas, días e ítems se procesan en tres handlers para que cada tabla tenga su
@@ -720,15 +785,47 @@ const MERGE_HANDLERS: MergeHandlers<MergeHandler> = {
   progressPhotos: mergePhotos,
   meta: mergeMeta,
   wearableDays: (ctx) =>
-    mergeByNaturalKey(ctx, 'wearableDays', rowsOf(ctx.source, 'wearableDays'), (row) => str(row.localDate)),
+    mergeByNaturalKey(
+      ctx,
+      'wearableDays',
+      rowsOf(ctx.source, 'wearableDays'),
+      (row) => str(row.localDate),
+      mergeWearableDayRow,
+    ),
   wearableSessions: (ctx) =>
-    mergeByNaturalKey(ctx, 'wearableSessions', rowsOf(ctx.source, 'wearableSessions'), (row) =>
-      str(row.sessionKey),
+    mergeByNaturalKey(
+      ctx,
+      'wearableSessions',
+      rowsOf(ctx.source, 'wearableSessions'),
+      (row) => str(row.sessionKey),
+      mergeWearableSessionRow,
     ),
-  workoutHeartRates: (ctx) =>
-    mergeByNaturalKey(ctx, 'workoutHeartRates', rowsOf(ctx.source, 'workoutHeartRates'), (row) =>
-      str(row.workoutUid),
-    ),
+  workoutHeartRates: (ctx) => {
+    const sourceRows = rowsOf(ctx.source, 'workoutHeartRates')
+    // Solo se puede descartar pulso huérfano si la fuente trae el inventario de
+    // entrenos; una fuente parcial (sin tabla `workouts`) conserva su pulso.
+    const hasWorkoutInventory = Object.prototype.hasOwnProperty.call(ctx.source, 'workouts')
+    const validWorkoutUids = new Set(
+      hasWorkoutInventory
+        ? [...rowsOf(ctx.target, 'workouts'), ...rowsOf(ctx.source, 'workouts')]
+            .map((row) => str(row.uid))
+            .filter((uid): uid is string => uid !== undefined)
+        : [],
+    )
+    const rows = hasWorkoutInventory
+      ? sourceRows.filter((row) => {
+          const uid = str(row.workoutUid)
+          return uid !== undefined && validWorkoutUids.has(uid)
+        })
+      : sourceRows
+    mergeByNaturalKey(
+      ctx,
+      'workoutHeartRates',
+      rows,
+      (row) => str(row.workoutUid),
+      mergeWorkoutHeartRateRow,
+    )
+  },
 }
 
 // Orden y cobertura en runtime de los handlers (paridad con MERGED_TABLES en tests).

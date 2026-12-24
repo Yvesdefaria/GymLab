@@ -14,6 +14,7 @@ import {
   statusFromPermissions,
   summarizeWorkoutHeartRate,
   unmatchedWatchSessions,
+  isWatchSessionAssociated,
   watchCaloriesForWorkout,
   watchSessionForWorkout,
   workoutHeartRateWindow,
@@ -305,6 +306,64 @@ describe('entrenos del reloj y asociación por solape', () => {
   it('las calorías del reloj salen de la sesión asociada sin sumar orígenes', () => {
     expect(watchCaloriesForWorkout(w, sessions)).toBe(220)
     expect(watchCaloriesForWorkout(w, sessions.filter((session) => session.id === 's2'))).toBeNull()
+  })
+
+  it('el tope de 12 h no recorta la asociación de un entreno del reloj', () => {
+    const longWorkout = workout(
+      new Date(at(16, 12)).toISOString(),
+      new Date(at(17, 3)).toISOString(),
+    )
+    const late = normalizeWatchSessions([
+      {
+        id: 'late',
+        startMs: at(17, 1),
+        endMs: at(17, 2),
+        type: 'walking',
+        title: null,
+        calories: 80,
+        source: 'com.reloj',
+      },
+    ])[0]!
+    expect(isWatchSessionAssociated(late, [longWorkout])).toBe(true)
+    expect(watchSessionForWorkout(longWorkout, [late])?.id).toBe('late')
+    expect(unmatchedWatchSessions([late], [longWorkout])).toEqual([])
+  })
+})
+
+describe('entrenos del reloj repetidos por dos apps', () => {
+  const at = (hour: number, minute = 0) =>
+    new Date(2026, 11, 20, hour, minute, 0).getTime()
+  const watch = (
+    id: string,
+    source: string,
+    calories: number | null,
+    startMs: number,
+    endMs: number,
+  ) =>
+    normalizeWatchSessions([
+      { id, startMs, endMs, type: 'walking', title: null, calories, source },
+    ])[0]!
+
+  it('lista una vez el mismo entreno de dos orígenes y prefiere el que trae calorías', () => {
+    const noCalories = watch('a', 'com.alfa', null, at(10), at(11))
+    const withCalories = watch('b', 'com.zeta', 120, at(10, 10), at(10, 50))
+    expect(unmatchedWatchSessions([noCalories, withCalories], []).map((s) => s.sessionKey)).toEqual([
+      'com.zeta:b',
+    ])
+  })
+
+  it('en empate gana el paquete alfabéticamente menor', () => {
+    const zeta = watch('z', 'com.zeta', null, at(10), at(11))
+    const alfa = watch('a', 'com.alfa', null, at(10, 15), at(10, 45))
+    expect(unmatchedWatchSessions([zeta, alfa], []).map((s) => s.sessionKey)).toEqual([
+      'com.alfa:a',
+    ])
+  })
+
+  it('no deduplica si el solape es menor al 50 % del más corto', () => {
+    const a = watch('a', 'com.alfa', 100, at(10), at(11))
+    const b = watch('b', 'com.beta', 100, at(10, 31), at(11, 31))
+    expect(unmatchedWatchSessions([a, b], [])).toHaveLength(2)
   })
 })
 

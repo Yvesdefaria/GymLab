@@ -289,4 +289,147 @@ class WearableReadingTest {
             0.0001,
         )
     }
+
+    @Test
+    fun calorias_rechazan_registro_diario_y_no_reparten_el_total() {
+        val day = WearableCaloriesInterval(0, minutes(1440), 2400.0, "com.watch")
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(630)
+        assertNull(
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                listOf(day),
+                emptyList(),
+            ),
+        )
+    }
+
+    @Test
+    fun calorias_registros_por_minuto_dentro_de_la_sesion_suman() {
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(630)
+        val total = (0 until 30).map { index ->
+            WearableCaloriesInterval(
+                sessionStart + minutes(index.toLong()),
+                sessionStart + minutes(index + 1L),
+                1.0,
+                "com.watch",
+            )
+        }
+        assertEquals(
+            30.0,
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                total,
+                emptyList(),
+            )!!,
+            0.0001,
+        )
+    }
+
+    @Test
+    fun calorias_registro_que_sobresale_se_prorratea() {
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(645)
+        val hourly = listOf(
+            WearableCaloriesInterval(minutes(600), minutes(660), 100.0, "com.watch"),
+        )
+        assertEquals(
+            75.0,
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                hourly,
+                emptyList(),
+            )!!,
+            0.0001,
+        )
+    }
+
+    @Test
+    fun calorias_cobertura_menor_al_ochenta_por_ciento_es_null() {
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(645)
+        val partial = listOf(
+            WearableCaloriesInterval(minutes(600), minutes(630), 90.0, "com.watch"),
+        )
+        assertNull(
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                partial,
+                emptyList(),
+            ),
+        )
+    }
+
+    @Test
+    fun calorias_registros_solapados_duplicados_no_suman_dos_veces() {
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(660)
+        val duplicate = WearableCaloriesInterval(sessionStart, sessionEnd, 100.0, "com.watch")
+        assertEquals(
+            100.0,
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                listOf(duplicate, duplicate.copy()),
+                emptyList(),
+            )!!,
+            0.0001,
+        )
+    }
+
+    @Test
+    fun calorias_total_rechazado_cae_a_activo_con_la_misma_regla() {
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(630)
+        val daily = listOf(
+            WearableCaloriesInterval(0, minutes(1440), 2400.0, "com.watch"),
+        )
+        val active = (0 until 30).map { index ->
+            WearableCaloriesInterval(
+                sessionStart + minutes(index.toLong()),
+                sessionStart + minutes(index + 1L),
+                2.0,
+                "com.watch",
+            )
+        }
+        assertEquals(
+            60.0,
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                daily,
+                active,
+            )!!,
+            0.0001,
+        )
+    }
+
+    @Test
+    fun calorias_ignoran_origenes_distintos() {
+        val sessionStart = minutes(600)
+        val sessionEnd = minutes(660)
+        val other = listOf(
+            WearableCaloriesInterval(sessionStart, sessionEnd, 100.0, "com.other"),
+        )
+        assertNull(
+            WearableReading.caloriesForSession(
+                sessionStart,
+                sessionEnd,
+                "com.watch",
+                other,
+                other,
+            ),
+        )
+    }
 }
