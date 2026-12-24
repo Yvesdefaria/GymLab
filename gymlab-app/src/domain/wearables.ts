@@ -445,46 +445,39 @@ const watchSessionPriority = (a: WearableWatchSession, b: WearableWatchSession):
   return alphabetic(a.sessionKey, b.sessionKey)
 }
 
-// Mismo entreno escrito por dos apps (solape >= 50 % del más corto, orígenes
+// Mismo entreno escrito por varias apps (solape >= 50 % del más corto, orígenes
 // distintos): se lista una sola vez; gana el que trae calorías y, en empate, el
-// paquete alfabéticamente menor. Solo afecta la vista, no las filas guardadas.
+// paquete alfabéticamente menor. Cada grupo admite un entreno por origen y se arma
+// desde el mayor solape, así dos entrenos separados de una app nunca se funden a
+// través de otra. Solo afecta la vista, no las filas guardadas.
 const dedupeWatchSessions = (
   sessions: readonly WearableWatchSession[],
 ): WearableWatchSession[] => {
-  if (sessions.length <= 1) return [...sessions]
-  const parent = sessions.map((_, index) => index)
-  const find = (index: number): number => {
-    let current = index
-    while (parent[current] !== current) {
-      parent[current] = parent[parent[current]!]!
-      current = parent[current]!
+  const ordered = [...sessions].sort(watchSessionPriority)
+  const pairs: { a: WearableWatchSession; b: WearableWatchSession; ratio: number }[] = []
+  ordered.forEach((a, index) => {
+    const window = watchWindow(a)
+    if (!window) return
+    for (const b of ordered.slice(index + 1)) {
+      const other = watchWindow(b)
+      if (!other || a.source === b.source) continue
+      const ratio = overlapRatio(window, other)
+      if (ratio >= 0.5) pairs.push({ a, b, ratio })
     }
-    return current
+  })
+  // sort es estable: a igual solape decide el orden de prioridad, no el de llegada.
+  pairs.sort((first, second) => second.ratio - first.ratio)
+
+  const groupOf = new Map(ordered.map((session) => [session, [session]]))
+  for (const { a, b } of pairs) {
+    const groupA = groupOf.get(a)!
+    const groupB = groupOf.get(b)!
+    const sharesSource = groupA.some((x) => groupB.some((y) => x.source === y.source))
+    if (groupA === groupB || sharesSource) continue
+    const merged = [...groupA, ...groupB]
+    for (const session of merged) groupOf.set(session, merged)
   }
-  const union = (a: number, b: number): void => {
-    const rootA = find(a)
-    const rootB = find(b)
-    if (rootA !== rootB) parent[rootB] = rootA
-  }
-  for (let i = 0; i < sessions.length; i += 1) {
-    const first = sessions[i]!
-    const firstWindow = watchWindow(first)
-    if (!firstWindow) continue
-    for (let j = i + 1; j < sessions.length; j += 1) {
-      const second = sessions[j]!
-      if (first.source === second.source) continue
-      const secondWindow = watchWindow(second)
-      if (secondWindow && overlapRatio(firstWindow, secondWindow) >= 0.5) union(i, j)
-    }
-  }
-  const winners = new Map<number, WearableWatchSession>()
-  for (let index = 0; index < sessions.length; index += 1) {
-    const root = find(index)
-    const session = sessions[index]!
-    const current = winners.get(root)
-    if (!current || watchSessionPriority(session, current) < 0) winners.set(root, session)
-  }
-  return [...winners.values()]
+  return [...new Set(groupOf.values())].map((group) => [...group].sort(watchSessionPriority)[0]!)
 }
 
 export const unmatchedWatchSessions = (

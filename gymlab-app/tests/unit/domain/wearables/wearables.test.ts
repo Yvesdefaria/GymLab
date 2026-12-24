@@ -352,6 +352,18 @@ describe('entrenos del reloj repetidos por dos apps', () => {
     ])
   })
 
+  it('dos entrenos separados de la misma app no se funden por un tercero de otra app', () => {
+    const first = watch('1', 'com.alfa', 40, at(12), at(12, 40))
+    const bridge = watch('2', 'com.zeta', null, at(12, 20), at(13))
+    const second = watch('3', 'com.alfa', 45, at(12, 40), at(13, 20))
+    for (const order of [[first, bridge, second], [second, bridge, first]]) {
+      expect(unmatchedWatchSessions(order, []).map((s) => s.sessionKey)).toEqual([
+        'com.alfa:3',
+        'com.alfa:1',
+      ])
+    }
+  })
+
   it('en empate gana el paquete alfabéticamente menor', () => {
     const zeta = watch('z', 'com.zeta', null, at(10), at(11))
     const alfa = watch('a', 'com.alfa', null, at(10, 15), at(10, 45))
