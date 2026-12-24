@@ -137,6 +137,134 @@
             "available": { "type": "boolean", "required": true },
             "hours": { "type": "array", "items": "number", "required": false }
           }
+        },
+        "getWearableStatus": {
+          "request": {},
+          "response": {
+            "available": { "type": "boolean", "required": true },
+            "granted": {
+              "type": "object",
+              "required": true,
+              "fields": {
+                "heartRate": { "type": "boolean", "required": true },
+                "sleep": { "type": "boolean", "required": true },
+                "restingHeartRate": { "type": "boolean", "required": true },
+                "exercise": { "type": "boolean", "required": true },
+                "calories": { "type": "boolean", "required": true }
+              }
+            }
+          }
+        },
+        "requestWearablePermissions": {
+          "request": {},
+          "response": {
+            "available": { "type": "boolean", "required": true },
+            "granted": {
+              "type": "object",
+              "required": true,
+              "fields": {
+                "heartRate": { "type": "boolean", "required": true },
+                "sleep": { "type": "boolean", "required": true },
+                "restingHeartRate": { "type": "boolean", "required": true },
+                "exercise": { "type": "boolean", "required": true },
+                "calories": { "type": "boolean", "required": true }
+              }
+            }
+          }
+        },
+        "readHeartRate": {
+          "request": {
+            "startMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+            "endMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true }
+          },
+          "response": {
+            "granted": { "type": "boolean", "required": true },
+            "samples": {
+              "type": "array",
+              "items": "object",
+              "required": true,
+              "fields": {
+                "t": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "bpm": { "type": "number", "format": "integer", "unit": "bpm", "required": true },
+                "source": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
+        "readSleep": {
+          "request": {
+            "startMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+            "endMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true }
+          },
+          "response": {
+            "granted": { "type": "boolean", "required": true },
+            "sessions": {
+              "type": "array",
+              "items": "object",
+              "required": true,
+              "fields": {
+                "id": { "type": "string", "required": true },
+                "startMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "endMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "asleepMinutes": { "type": "number", "format": "integer", "unit": "minutes", "required": true },
+                "source": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
+        "readRestingHeartRate": {
+          "request": {
+            "startMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+            "endMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true }
+          },
+          "response": {
+            "granted": { "type": "boolean", "required": true },
+            "records": {
+              "type": "array",
+              "items": "object",
+              "required": true,
+              "fields": {
+                "t": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "bpm": { "type": "number", "format": "integer", "unit": "bpm", "required": true },
+                "source": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
+        "readExerciseSessions": {
+          "request": {
+            "startMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+            "endMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true }
+          },
+          "response": {
+            "granted": { "type": "boolean", "required": true },
+            "sessions": {
+              "type": "array",
+              "items": "object",
+              "required": true,
+              "fields": {
+                "id": { "type": "string", "required": true },
+                "startMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "endMs": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "type": { "type": "string", "required": true },
+                "title": { "type": "string", "required": true, "nullable": true },
+                "calories": { "type": "number", "format": "float", "unit": "kcal", "required": true, "nullable": true },
+                "source": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
+        "getSourceLabels": {
+          "request": {
+            "sources": { "type": "array", "items": "string", "required": true }
+          },
+          "response": {
+            "labels": {
+              "type": "object",
+              "additionalProperties": "string",
+              "required": true
+            }
+          }
         }
       }
     }

@@ -4,22 +4,28 @@
     <!-- F84d-followup: el worker de WorkManager lee pasos con la app en background.
          Sin este permiso (y sin el grant de Health Connect) `aggregate` falla. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- F161 T3 (S1, S4, S9): wearables leen pulso, sueño, pulso en reposo, entrenos
+         y calorías de cualquier origen que escriba en Health Connect (sin marca ni
+         paquete fijo en la lógica; el paquete solo da la etiqueta visible). -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
     <!-- F135.1 (S4 actualizada 2026-12-15): mientras el widget en vivo está activo, el
          servicio en primer plano de tipo health corre siempre y se actualiza desde el
          primer paso (sin transiciones de actividad de Play services). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- La app solo lee pasos. El plugin capacitor-health declara 13 permisos de
-         lectura en su manifest; se eliminan los 12 que no usamos para que el
-         manifest fusionado coincida con la declaracion de Health Connect y con
+    <!-- La app lee pasos (widget) y los datos de wearables (pulso, sueño, pulso en
+         reposo, entrenos y calorías). El plugin capacitor-health declara 13 permisos
+         de lectura en su manifest; se eliminan los 8 que no usamos para que el
+         manifest fusionado coincida con la declaración de Health Connect y con
          Data Safety. -->
-    <uses-permission android:name="android.permission.health.READ_EXERCISE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_FLOORS_CLIMBED" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_HEART_RATE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_HEIGHT" tools:node="remove" />
@@ -156,6 +162,15 @@
          puede resolver el proveedor de salud y la lectura de pasos no funciona. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- F161 T3 (S9): etiquetas de cualquier origen que escriba en Health Connect.
+             Se pide visibilidad por acción genérica, no por lista de marcas. -->
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
     </queries>
 
     <!-- Permissions -->

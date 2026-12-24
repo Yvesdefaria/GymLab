@@ -62,7 +62,13 @@ class NativePluginsContractTest {
             "GymLabWidget" to setOf("update"),
             "GymLabLiveSteps" to setOf("setLanguage"),
             "GymLabSettings" to setOf("setTelemetryConsent"),
-            "GymLabHealth" to emptySet(),
+            "GymLabHealth" to setOf(
+                "readHeartRate",
+                "readSleep",
+                "readRestingHeartRate",
+                "readExerciseSessions",
+                "getSourceLabels",
+            ),
         )
         for ((name, rawSpec) in plugins) {
             val methods = (rawSpec as Map<String, Any?>).obj("methods")
@@ -141,6 +147,107 @@ class NativePluginsContractTest {
         assertEquals(
             setOf(GymLabHealthPlugin.FIELD_AVAILABLE, GymLabHealthPlugin.FIELD_HOURS),
             healthMethods.obj("readStepsByHour").obj("response").keys,
+        )
+
+        val wearableStatusKeys = setOf(
+            GymLabHealthPlugin.FIELD_AVAILABLE,
+            GymLabHealthPlugin.FIELD_GRANTED,
+        )
+        val wearableGrantedKeys = setOf(
+            GymLabHealthPlugin.FIELD_HEART_RATE,
+            GymLabHealthPlugin.FIELD_SLEEP,
+            GymLabHealthPlugin.FIELD_RESTING_HEART_RATE,
+            GymLabHealthPlugin.FIELD_EXERCISE,
+            GymLabHealthPlugin.FIELD_CALORIES,
+        )
+        for (method in listOf("getWearableStatus", "requestWearablePermissions")) {
+            val response = healthMethods.obj(method).obj("response")
+            assertEquals(wearableStatusKeys, response.keys)
+            assertEquals(wearableGrantedKeys, response.obj("granted").obj("fields").keys)
+        }
+
+        val rangeRequest = setOf(
+            GymLabHealthPlugin.FIELD_START_MS,
+            GymLabHealthPlugin.FIELD_END_MS,
+        )
+        for (method in listOf(
+            "readHeartRate",
+            "readSleep",
+            "readRestingHeartRate",
+            "readExerciseSessions",
+        )) {
+            assertEquals(rangeRequest, healthMethods.obj(method).obj("request").keys)
+        }
+
+        val heartRateResponse = healthMethods.obj("readHeartRate").obj("response")
+        assertEquals(
+            setOf(GymLabHealthPlugin.FIELD_GRANTED, GymLabHealthPlugin.FIELD_SAMPLES),
+            heartRateResponse.keys,
+        )
+        assertEquals(
+            setOf(
+                GymLabHealthPlugin.FIELD_T,
+                GymLabHealthPlugin.FIELD_BPM,
+                GymLabHealthPlugin.FIELD_SOURCE,
+            ),
+            heartRateResponse.obj("samples").obj("fields").keys,
+        )
+
+        val sleepResponse = healthMethods.obj("readSleep").obj("response")
+        assertEquals(
+            setOf(GymLabHealthPlugin.FIELD_GRANTED, GymLabHealthPlugin.FIELD_SESSIONS),
+            sleepResponse.keys,
+        )
+        assertEquals(
+            setOf(
+                GymLabHealthPlugin.FIELD_ID,
+                GymLabHealthPlugin.FIELD_START_MS,
+                GymLabHealthPlugin.FIELD_END_MS,
+                GymLabHealthPlugin.FIELD_ASLEEP_MINUTES,
+                GymLabHealthPlugin.FIELD_SOURCE,
+            ),
+            sleepResponse.obj("sessions").obj("fields").keys,
+        )
+
+        val restingResponse = healthMethods.obj("readRestingHeartRate").obj("response")
+        assertEquals(
+            setOf(GymLabHealthPlugin.FIELD_GRANTED, GymLabHealthPlugin.FIELD_RECORDS),
+            restingResponse.keys,
+        )
+        assertEquals(
+            setOf(
+                GymLabHealthPlugin.FIELD_T,
+                GymLabHealthPlugin.FIELD_BPM,
+                GymLabHealthPlugin.FIELD_SOURCE,
+            ),
+            restingResponse.obj("records").obj("fields").keys,
+        )
+
+        val exerciseResponse = healthMethods.obj("readExerciseSessions").obj("response")
+        assertEquals(
+            setOf(GymLabHealthPlugin.FIELD_GRANTED, GymLabHealthPlugin.FIELD_SESSIONS),
+            exerciseResponse.keys,
+        )
+        assertEquals(
+            setOf(
+                GymLabHealthPlugin.FIELD_ID,
+                GymLabHealthPlugin.FIELD_START_MS,
+                GymLabHealthPlugin.FIELD_END_MS,
+                GymLabHealthPlugin.FIELD_TYPE,
+                GymLabHealthPlugin.FIELD_TITLE,
+                GymLabHealthPlugin.FIELD_CALORIES,
+                GymLabHealthPlugin.FIELD_SOURCE,
+            ),
+            exerciseResponse.obj("sessions").obj("fields").keys,
+        )
+
+        assertEquals(
+            setOf(GymLabHealthPlugin.FIELD_SOURCES),
+            healthMethods.obj("getSourceLabels").obj("request").keys,
+        )
+        assertEquals(
+            setOf(GymLabHealthPlugin.FIELD_LABELS),
+            healthMethods.obj("getSourceLabels").obj("response").keys,
         )
     }
 }
