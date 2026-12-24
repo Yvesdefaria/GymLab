@@ -523,8 +523,8 @@ share: {
       permisos: {
         titulo: 'Device permissions',
         cuerpo: [
-          'The app requests permissions only for the features that need them: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps, physical activity and health foreground service permission only if you turn on the "Live widget", local notifications for rest-timer alerts, reminders and the live widget notification, and camera or gallery access when you choose a photo.',
-          'These permissions are used only for the stated purposes and are never sent off-device. You can revoke them at any time from your system settings.',
+          'The app requests permissions only for the features that need them: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps and, on Android, separate Health Connect permissions to read heart rate, sleep, resting heart rate, workouts and calories only if you connect a watch from the Watch screen and grant each one, physical activity and health foreground service permission only if you turn on the "Live widget", local notifications for rest-timer alerts, reminders and the live widget notification, and camera or gallery access when you choose a photo.',
+          'These permissions are used only for the stated purposes and are never sent off-device. You can revoke them at any time from your system settings: if you revoke a health permission, the app stops making new reads of that data and keeps what was already stored.',
         ],
       },
       responsabilidad: {
@@ -595,11 +595,12 @@ share: {
       salud: {
         titulo: 'Health and physical activity (Health Connect and HealthKit)',
         cuerpo: [
-          'GymLab reads your daily step count from your device\'s health store: Health Connect on Android and HealthKit on iOS. It is the only health data the app accesses; it does not read heart rate, sleep, weight or any other clinical record. On Android, if you turn on "Live widget" in Settings › Permissions, it also reads your phone\'s step counter and step detector (physical activity permission) to update the widget and the notification right away.',
+          'GymLab reads your daily step count from your device\'s health store: Health Connect on Android and HealthKit on iOS. On Android, when you tap "Connect" on the Watch screen and grant each permission, GymLab reads your heart rate, sleep, resting heart rate, workouts and calories (active and total) shared by your watch app from Health Connect; it only reads, it never writes to Health Connect. This watch feature is Android-only for now; iPhone and Apple Watch are pending. On Android, if you turn on "Live widget" in Settings › Permissions, it also reads your phone\'s step counter and step detector (physical activity permission) to update the widget and the notification right away.',
           'Reading happens on your device and the result is stored only in your local storage (IndexedDB and, for live sensor readings, the app\'s internal storage on the phone). It is not sent to GymLab servers, not shared with third parties and not used for advertising or profiling.',
-          'GymLab does not use this data for any purpose other than showing your steps, streaks and achievements. It is not sold or transferred.',
-          'The permission is requested through the system dialog and you can revoke it at any time from Health Connect (Android) or system Settings (iOS). If you revoke it, the app stops reading steps and everything else keeps working; steps already stored stay on your device and you can delete them from the app.',
+          'GymLab does not use this data for any purpose other than showing it to you in the app: steps, streaks and achievements, and on the Watch screen the pulse of your sessions, sleep, resting heart rate and watch workouts. It is not used for advertising, profiling or recommendations, and it is not sold or transferred.',
+          'Each permission is requested through the system dialog and you can revoke it at any time from Health Connect (Android) or system Settings (iOS). If you revoke the steps permission or any of the watch permissions (heart rate, sleep, resting heart rate, workouts or calories), the app stops making new reads of that data and everything else keeps working; what was already stored on your device is kept.',
           'On Android, GymLab also requests background health read access to update the steps widget while the app is closed. That permission is granted and revoked from Health Connect. The "Live widget" is optional and off by default: if you turn it on in Settings › Permissions, the app asks for the physical activity permission and keeps a foreground service with the "Today\'s steps" notification while it is on. You can turn it off whenever you want in Settings › Permissions or revoke the permission from your system settings, and the widget goes back to updating every 15–30 min.',
+          'The first watch data read covers up to 30 days back. Watch data is stored only on your device (IndexedDB) and in the backup files you export, and it is excluded from the cloud sync planned for accounts. It is deleted when you factory reset the app, uninstall it or clear its data. Telemetry never includes these values.',
         ],
       },
       compras: {
@@ -634,7 +635,7 @@ share: {
       permisos: {
         titulo: 'Device permissions',
         cuerpo: [
-          'GymLab requests only the permissions its features need: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps, physical activity and health foreground service permission only if you turn on the "Live widget", local notifications for rest-timer alerts, reminders and the live widget notification, and camera or gallery access only when you choose a photo.',
+          'GymLab requests only the permissions its features need: access to the health store (Health Connect on Android, HealthKit on iOS) to read steps and, on Android, separate Health Connect permissions to read heart rate, sleep, resting heart rate, workouts and calories only if you tap "Connect" on the Watch screen and grant each one, physical activity and health foreground service permission only if you turn on the "Live widget", local notifications for rest-timer alerts, reminders and the live widget notification, and camera or gallery access only when you choose a photo.',
           'None of these permissions sends data off-device. You can revoke them at any time from your system settings: the app keeps working, except for the specific feature that depends on each permission.',
         ],
       },

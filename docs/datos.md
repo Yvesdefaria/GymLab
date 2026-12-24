@@ -4,7 +4,7 @@
 > persiste. Si una pantalla calcula un número, debe salir de la función listada acá; si
 > cambia una fórmula, cambia este contrato y su test en el mismo commit.
 >
-> **Estado.** 2026-10-28. Cubre los cálculos de entrenamiento, recuperación y salud.
+> **Estado.** 2026-12-24. Cubre los cálculos de entrenamiento, recuperación y salud.
 > Los hallazgos abiertos están al final, con la corrección deseada.
 
 ---
@@ -121,10 +121,12 @@ exerciseAlias, socialProfiles, posts, postMedia,        # social stub (sin uso)
 bodyWeight, bodyMeasurements, skinfolds, exerciseNotes,
 dailySteps, sessionJournals, benchmarkResults,
 foods, mealEntries, supplements,
-progressPhotos, workoutTemplates, periodizationPlans, achievementClaims
+progressPhotos, workoutTemplates, periodizationPlans, achievementClaims,
+wearableDays, wearableSessions, workoutHeartRates   # F161 v27 (salud del reloj, solo dispositivo + copia)
 ```
 
-- **30 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social ni `progressPhotos`.
+- **33 tablas**. El sync de F150 cubre las tablas de usuario + `meta`; no viajan catálogo, `prs`, `exerciseAlias`, social, `progressPhotos` ni las tres de wearables (`sync: null` en `domain/tableRegistry.ts`).
+- **F161 (Dexie v27)**: `wearableDays`, `wearableSessions` y `workoutHeartRates` guardan sueño, pulso en reposo, entrenos del reloj y pulso por sesión. Se leen de Health Connect (Android, solo lectura) y viven solo en el dispositivo y en la copia de seguridad (`backup: true`); no entran en la sincronización con Supabase ni en la puntuación de recuperación.
 - **F158/T2/T4 implementado**: `achievementClaims` (v22, índice único `claimKey`) ya está en el schema y en `ALL_TABLES`; `achievementClaimRepo` hace inserción idempotente; el backup/restore ya restaura claims en replace y los une por clave natural en merge, reconstruyendo legacy desde el meta si el archivo es viejo. La tabla no está en `SYNC_TABLES` porque `backfillUidV7` (v21) itera esa lista y la tabla nace en v22; el repo setea `uid`/`updatedAt`.
 
 - Fechas de negocio en **local** `YYYY-MM-DD`.

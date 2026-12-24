@@ -138,8 +138,10 @@
 > reboots and app updates and stops when the feature is disabled or on factory
 > reset. If the permission is denied or revoked, the app keeps working and the
 > widget falls back to its best-effort 15–30 minute refresh. Health Connect
-> access remains limited to reading steps (`READ_STEPS`) and background read
-> access for the widget.
+> access is read-only: it covers steps (`READ_STEPS`) and background read access
+> for the steps widget, plus, only after the user taps "Connect" on the Watch
+> screen and grants each permission, heart rate, sleep, resting heart rate,
+> workouts and calories (active and total); all of it stays on the device.
 
 ### ES (referencia)
 
@@ -156,8 +158,11 @@
 > servicio sobrevive a reinicios del teléfono y actualizaciones de la app, y se
 > detiene cuando la función se desactiva o con el reset de fábrica. Si el permiso
 > se niega o se revoca, la app sigue funcionando y el widget vuelve al refresco
-> best-effort cada 15–30 min. El acceso a Health Connect sigue limitado a leer
-> pasos (`READ_STEPS`) y a la lectura en segundo plano para el widget.
+> best-effort cada 15–30 min. El acceso a Health Connect es de solo lectura:
+> cubre pasos (`READ_STEPS`) y la lectura en segundo plano para el widget de
+> pasos y, solo si el usuario toca «Conectar» en la pantalla Reloj y concede
+> cada permiso, frecuencia cardíaca, sueño, pulso en reposo, entrenos y
+> calorías (activas y totales); todo queda en el dispositivo.
 
 ---
 

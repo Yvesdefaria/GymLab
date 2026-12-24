@@ -23,7 +23,7 @@ type Props = {
 
 const bigClass =
   'mt-2 font-display text-6xl font-light leading-none tracking-tight tabular-nums text-fg'
-const smallUnitClass = 'font-body text-[15px] font-normal text-muted'
+const smallUnitClass = 'font-body text-[15px] font-normal tracking-normal text-muted'
 
 export const WearableOverviewHero = ({
   latestSession,

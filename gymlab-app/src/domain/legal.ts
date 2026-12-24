@@ -27,5 +27,5 @@ export const PRIVACIDAD_SECTIONS = [
 ] as const
 
 // Fechas mostradas al inicio de cada artículo; se actualizan al editar contenido.
-export const TERMINOS_UPDATED = '15/12/2026'
-export const PRIVACIDAD_UPDATED = '15/12/2026'
+export const TERMINOS_UPDATED = '24/12/2026'
+export const PRIVACIDAD_UPDATED = '24/12/2026'

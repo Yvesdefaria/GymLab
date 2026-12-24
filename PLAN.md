@@ -101,7 +101,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 **Objetivo**: que política, términos y declaraciones digan lo que el código hace, y nada más.
 
 - [ ] **Data safety (contenido)**: que `docs/play/PLAY-STORE-DATA-SAFETY.md` declare exactamente lo que sale del dispositivo. **Hecho el 2026-12-11 para el heatmap**: el doc ya explica que el código activa `enable_heatmaps` con `autocapture` apagado y que las coordenadas entran en *App interactions*. Falta confirmar la declaración en Play Console (carga: F130) y sumar `$set_once` si algún día se usa `identify()` (F148.9).
-- [ ] **Health apps (contenido)**: sin cambios por estas fases (pasos + Health Connect); la declaración ya está redactada en `docs/play/PLAY-STORE-DATA-SAFETY.md`. La **carga** en Play Console es de F130.
+- [ ] **Health apps (contenido)**: actualizado por F161 T6 (pasos + datos del reloj de Health Connect: 8 permisos y justificación por tipo en `docs/play/PLAY-STORE-DATA-SAFETY.md`); la **carga** de la declaración actualizada en Play Console es del owner/F130.
 - [ ] **Política de privacidad con el heatmap**: **hecho en la app (es/en, 2026-12-11)** — la política explica el mapa de calor de toques y qué no se envía. **La web (`WebGymLab`) queda DIFERIDA A PROPÓSITO** (decisión del usuario, 2026-12-11): no se toca ahora porque el proyecto sigue cambiando; la alineación de la política web se hace **al final**, cuando el estado del producto esté cerrado y se sepa exactamente qué recolecta la versión publicada. No implementar antes de eso.
 - [ ] **Titular de la política**: nombre/razón social y NIF del responsable en la política de la app y de la web (dato del owner; GDPR, más urgente con cuentas — C13).
 - **iOS / HealthKit**: el texto de HealthKit se mantiene (iOS se publicará); su revisión contra la implementación vive en Mejoras → «Release iOS».
@@ -272,7 +272,7 @@ Nada de esto rompe la app hoy: son deudas medidas al cerrar las olas (2026-12-21
 - **Widget** (F84d): contrato único en `WidgetRender.java` (prefs `gymlab_widget` `{steps, goal, date, strideCm, updatedAt}`, guarda de día, `saveSnapshot`, `refreshAll` redibuja los dos widgets). Dos escritores: la web (`widgetBridge.ts` + `useWidgetSyncHost`, debounce 1 s, empuja también meta y zancada) y el worker nativo (`WidgetSyncWorker` → `HealthStepsReader`, `aggregate` nativo, nunca escribe 0, no toca la meta).
 - **Notificaciones**: todas pasan por `src/data/localNotificationsBackend.ts` (`@capacitor/local-notifications`: descanso y recordatorios). No hay canal propio, ni notificación fija, ni servicio en primer plano en la app.
 - **Ajustes › Permisos** (`src/components/settings/PermissionsSection.tsx`): tres filas (salud, lectura en segundo plano para el widget, notificaciones) + «no volver a preguntar». El permiso de segundo plano se pide una sola vez (`healthSyncController.ts`).
-- **Manifest**: `READ_STEPS` llega fusionado desde el plugin `capacitor-health` (el manifest propio quita los otros 12 permisos de salud); `READ_HEALTH_DATA_IN_BACKGROUND` está en el propio; `FOREGROUND_SERVICE` (androidx.work) y `POST_NOTIFICATIONS` (local-notifications) ya llegan fusionados.
+- **Manifest**: `READ_STEPS` llega fusionado desde el plugin `capacitor-health` (el manifest propio quita los 8 permisos que no se usan; F161 suma los 6 de datos del reloj); `READ_HEALTH_DATA_IN_BACKGROUND` está en el propio; `FOREGROUND_SERVICE` (androidx.work) y `POST_NOTIFICATIONS` (local-notifications) ya llegan fusionados.
 - **Otro podómetro**: el modo cardio usa `DeviceMotionEvent` en la web (`useCardioTracking.ts`), solo con la app abierta; no se toca.
 - **Spec previa en conflicto**: `odd/tasks/f84d-widget-refresco-fondo.md` S10 («No se agrega notificación permanente ni foreground service») queda **reemplazada** por la decisión de esta fase.
 
@@ -319,7 +319,7 @@ Nada de esto rompe la app hoy: son deudas medidas al cerrar las olas (2026-12-21
 - [x] **135.3 — Total del día y reconciliación**: la fórmula de arriba, idempotente y monótona dentro del día. Releer Health Connect al arrancar el servicio, cada ~5 min mientras corre y al encender la pantalla. Probar: arranque a mitad del día, datos del reloj que llegan tarde, doble conteo con el conteo propio de Health Connect, cruce de medianoche y cambio de zona horaria. **Hecho** (`25eaab7a` + `ecdb6508`: el ancla es la primera lectura posterior a la referencia, nunca cuenta dos veces).
 - [x] **135.4 — Widget + notificación**: render solo con pantalla encendida (instantáneo al encenderla, luego cada 1–2 s), estados del widget, deep link a `/pasos`, copy es/en en «tú». La app sigue bien si la notificación se descarta o no tiene permiso. **Hecho** (`792f52c6`): render 1,5 s con pantalla encendida, base de Health Connect o snapshot, piso frente al push web, idioma. Verificador: el código compartido del widget con el servicio apagado es idéntico byte a byte al anterior.
 - [x] **135.5 — Ajustes → Permisos**: cuarta fila en `PermissionsSection.tsx` para `ACTIVITY_RECOGNITION` + estado del podómetro, con el mismo patrón de «pedir una vez» y «no volver a preguntar», y una guía para fabricantes que matan procesos (Realme/OPPO/Xiaomi: actividad en segundo plano, inicio automático), como hace Pacer. **Hecho** (`29777288`; reset de fábrica lo apaga `ae0905f7`): fila verificada en emulador (4.ª fila, «Este teléfono no tiene sensor de pasos.»).
-- [ ] **135.6 — Play Console y textos legales**: declaración del servicio de salud (uso «step counter», video del flujo), `ACTIVITY_RECOGNITION` y Data safety. Quedan desactualizados y hay que corregirlos: `docs/play/PLAY-STORE-DATA-SAFETY.md` (permisos, tabla y verificación del manifest fusionado) y la política dentro de la app (`src/i18n/locales/{es,en}/features.ts`, «datos de salud = solo pasos»). **Parcial** (`27094a5a`): `docs/play/PLAY-STORE-DATA-SAFETY.md` actualizado y borrador listo para pegar en `docs/play/play-fgs-health-declaration.md` (incluye guion del video). Falta solo: que el owner lo cargue en Play Console. Los textos de la política dentro de la app ya están aprobados y aplicados (`552de1ca`, es/en 15/12/2026: actividad física, servicio en primer plano de salud y lecturas del sensor en almacenamiento interno); comprobado en `src/i18n/locales/es/features.ts:449,519-525,560` (2026-12-18).
+- [ ] **135.6 — Play Console y textos legales**: declaración del servicio de salud (uso «step counter», video del flujo), `ACTIVITY_RECOGNITION` y Data safety. Quedan desactualizados y hay que corregirlos: `docs/play/PLAY-STORE-DATA-SAFETY.md` (permisos, tabla y verificación del manifest fusionado) y la política dentro de la app (`src/i18n/locales/{es,en}/features.ts`, «datos de salud = solo pasos»). **Parcial** (`27094a5a`): `docs/play/PLAY-STORE-DATA-SAFETY.md` actualizado y borrador listo para pegar en `docs/play/play-fgs-health-declaration.md` (incluye guion del video). Falta solo: que el owner lo cargue en Play Console. Los textos de la política dentro de la app ya están aprobados y aplicados (`552de1ca`, es/en 15/12/2026: actividad física, servicio en primer plano de salud y lecturas del sensor en almacenamiento interno); comprobado en `src/i18n/locales/es/features.ts:449,519-525,560` (2026-12-18). **Actualizado F161 T6 (2026-12-24)**: la política in-app y la estática ya cubren los datos del reloj, y `docs/play/PLAY-STORE-DATA-SAFETY.md` quedó alineado; siguen pendientes la carga en Play Console y el deploy de la política pública.
 - [x] **135.7 — Cierre**: extendidos `WidgetRenderTest.java` (23/23, +3: render/snapshot y piso en vivo), `useWidgetHosts.test.tsx` (9/9, +4: push en primer plano y deep link a `/pasos`) y `useHealthSync*.test.ts` (`useHealthSync` 17/17 + `useHealthSyncHost` 9/9, +9: backoff/recuperación, primer plano y arranque único); JVM 122/122, web 3064 + 1 skipped, `tsc -b` 0, `oxlint` 0. **Auditoría pre-push (2026-12-18)**: `c7195c38` (`LiveStepsAuditFixesTest` 12; 134 tests Android en verde) y `1ed3c318` (`permissionsSectionLiveWidget` 20/20, `restoreBackup` 10/10, `migrationSnapshot.findings` 7/7; web 3067 + 1 skipped, `tsc -b` 0, `oxlint` 0). Teléfono real y batería 24 h: ver T10 (S10) en «Pendiente de revisar».
 
 ### Pendiente de revisar (actualizado 2026-12-18, cierre pre-push)
@@ -625,6 +625,38 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
   - Al aplicar el pull, remapear referencias al catálogo por `slug` + `dayIndex` (C2).
 - [ ] **150.4 — Colisiones**: resolución automática por las reglas de la tabla; solo ante una colisión real que no cubra ninguna regla se ofrece el flujo de elección de 148.6.
 - [ ] **150.5 — Prueba de dos dispositivos**: ambos offline, ambos escriben (incluido un borrado contra una edición) y reconectan. Comparar la misma proyección normalizada de datos de usuario por `uid`/clave natural y sus relaciones. Excluir `client_updated_at`, ids locales, cursores, outbox y estado propio del dispositivo; no exigir igualdad byte a byte de las bases Dexie. Verificar además que no queden FKs huérfanas ni tombstones que resuciten.
+
+---
+
+## Fase 161 — Wearables (datos del reloj por Health Connect) — EN CURSO (2026-12-24): T1–T6 hechos; faltan T7 (emulador y reloj real) y T8 (pulso en vivo por Bluetooth)
+
+**Objetivo**: leer de Health Connect (Android, solo lectura) los datos del reloj para mostrar el pulso de las sesiones, el sueño, el pulso en reposo y los entrenos del reloj, sin tocar rachas, logros ni historial y sin sacar los datos del dispositivo.
+
+**Leé antes**: `odd/tasks/fase-161-wearables.md` (S1–S9, diseño aprobado 2026-12-22 y Log L1–L7).
+
+**Decisiones vigentes**: solo Android por ahora (Apple Watch pendiente); cualquier origen que escriba en Health Connect sirve (sin marca ni paquete fijo, S9); permisos parciales con dato ausente explícito, nunca 0; pulso de sesión calculado con `HeartRateRecord` entre `startedAt` y `finishedAt`; entrenos del reloj sin pareja solo en Wearables (S6); sueño y pulso en reposo solo se muestran y la recuperación no cambia (S7); tablas de salud (Dexie v27) solo en el dispositivo + copia, fuera de Supabase; primera lectura de 30 días y relectura de 3.
+
+**Tareas**
+
+- [x] **T1 (S1–S5)** — mapa del código, compatibilidad por marca y diseño aprobado por el dueño
+- [x] **T2 (S1–S7)** — mockups en `Desktop/design/gymlab-wearables/` (fuera del repo)
+- [x] **T3 (S1, S4)** — lectura nativa Android: plugin Kotlin, manifest, contrato y tests
+- [x] **T4 (S4, S6, S7)** — dominio, puente TS, Dexie v27 y servicio de sincronización, tests
+- [x] **T5 (S2, S6, S8)** — pantalla Reloj, conexión, bloque de pulso en el detalle e i18n; e2e
+- [x] **T6 (S4, S7, S9)** — política in-app y web (ES/EN, 2026-12-24), Data safety, declaración de Health Connect y este PLAN (hecho; el envío/deploy es del owner, ver abajo)
+- [ ] **T7** — prueba en emulador con datos de Health Connect + verificación independiente
+- [ ] **T8 (S3)** — pulso en vivo por Bluetooth (0x180D, diseño propio, después)
+
+**Acciones del owner (bloquean el release)**
+
+- [ ] Enviar en Play Console la declaración actualizada de **Data safety** y **Health Connect** (8 permisos de lectura y justificación por tipo en `docs/play/PLAY-STORE-DATA-SAFETY.md` 5.1) — **antes de publicar este build**.
+- [ ] Aprobar y desplegar la **política de privacidad pública** actualizada (`docs/legal/privacidad.html`, 24/12/2026) en `https://gymlab.dev/privacidad` — **antes de publicar este build**; la versión publicada (29/10/2026) no menciona los datos del reloj.
+- [ ] **Probar con un reloj real** (T7): conectar en la pantalla Reloj, conceder permisos por tipo, ver pulso, sueño, pulso en reposo y entrenos, y comprobar revocación y borrado.
+- [ ] Cargar la declaración del servicio en primer plano `health` y su video (`docs/play/play-fgs-health-declaration.md`) — sigue de F135.
+
+**Bloques antes de publicar**: declaración de Play Console actualizada, deploy de la política pública y prueba con un reloj real (T7). Re-verificar además el manifest fusionado y `dumpsys package` (T7) y revisar la política vigente de Google Play Health Connect (no verificada el 2026-12-24).
+
+**Límites conocidos**: la app del reloj debe escribir en Health Connect (GymLab solo lee; si no comparte nada, no hay datos); Apple Watch/iOS pendiente (puente nulo, falta lector Swift); los entrenos solo del reloj no tienen bpm si el reloj no escribe `HeartRateRecord` en ese rango; la política pública y la declaración de Play siguen pendientes del owner hasta el release.
 
 ---
 
