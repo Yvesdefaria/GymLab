@@ -12,7 +12,9 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - **S6**: entrenos del reloj sin pareja: «Solo verlos en Wearables»; «No cuentan para racha, logros ni historial; evita duplicados».
 - **S7**: sueño y pulso en reposo: «De momento solo mostrarlos»; la puntuación de recuperación sigue igual.
 
-## Diseño propuesto (pendiente de aprobar con mockups)
+- **S8**: mockup elegido «01 · Última sesión primero»; 04 (pulso en el detalle de sesión) y 05 (conexión) van con él. Fuente: `Desktop/design/gymlab-wearables/` (fuera del repo).
+
+## Diseño (aprobado 2026-12-22)
 
 - Lectura con plugin Kotlin propio (`GymLabHealthPlugin`), detrás de una interfaz compartida: `capacitor-health` no trae sueño ni pulso en reposo, omite en silencio los datos sin permiso y no pagina. iOS necesitará su propio lector Swift; hoy no tiene HealthKit enlazado.
 - Permisos parciales admitidos; dato ausente = estado explícito, nunca 0.
@@ -26,9 +28,34 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 
 ## Tasks
 
-- [ ] T1 (S1–S5): mapa del código, compatibilidad por marca y diseño aprobado por el dueño
+- [x] T1 (S1–S5): mapa del código, compatibilidad por marca y diseño aprobado por el dueño
 - [x] T2 (S1–S7): mockups en `Desktop/design/gymlab-wearables/` (fuera del repo, donde los sirve el canvas) (pantalla Wearables y bloque de pulso en el detalle de sesión)
-- [ ] Resto de tareas: se definen al aprobar el diseño
+- [ ] T3 (S1, S4): lectura nativa Android — plugin Kotlin, manifest, contrato nativo, tests
+- [ ] T4 (S4, S6, S7): dominio, puente TS, Dexie v27 y servicio de sincronización, tests
+- [ ] T5 (S2, S6, S8): pantalla Reloj, conexión y bloque de pulso en el detalle; i18n; e2e (depende de T4)
+- [ ] T6: política en la app y web, Data safety, declaración de Health Connect, PLAN (depende de T5)
+- [ ] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
+- [ ] T8 (S3): B, pulso en vivo por Bluetooth (diseño propio, después)
+
+## Contrato nativo (T3 lo implementa, T4 lo consume)
+
+Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza por falta de permiso: responde `granted: false` con lista vacía. Un fallo de lectura real sí rechaza. Todas las lecturas paginan hasta el final.
+
+- `getWearableStatus()` y `requestWearablePermissions()` → `{ available: boolean, granted: { heartRate, sleep, restingHeartRate, exercise, calories: boolean } }`. `request` abre un solo diálogo con lo que falte; cancelar no es error.
+- `readHeartRate({ startMs, endMs })` → `{ granted, samples: { t, bpm, source }[] }`, orden ascendente.
+- `readSleep({ startMs, endMs })` → `{ granted, sessions: { id, startMs, endMs, asleepMinutes, source }[] }`; `asleepMinutes` descuenta los tramos despierto cuando hay fases; sin fases = duración.
+- `readRestingHeartRate({ startMs, endMs })` → `{ granted, records: { t, bpm, source }[] }`.
+- `readExerciseSessions({ startMs, endMs })` → `{ granted, sessions: { id, startMs, endMs, type, title: string|null, calories: number|null, source }[] }`; `type` es una cadena estable en minúsculas (`walking`, `running`, `strength_training`, …, `other`); `calories` null si falta permiso o dato.
+- `getSourceLabels({ sources: string[] })` → `{ labels: Record<string, string> }`; si el paquete no es visible devuelve el propio nombre de paquete.
+
+## Reglas de datos (T4)
+
+- Nunca se mezclan ni suman orígenes: por sesión gana el origen con más muestras; por noche, el sueño más largo; empate → orden alfabético del paquete.
+- Noche = fecha local del despertar. Pulso en reposo del día = último registro del día.
+- Curva con ≥ 10 muestras y al menos 1 cada 5 min de media; si no, `sparse` (puntos). Se guardan como mucho 120 puntos por sesión; medio, máximo y cantidad se calculan antes de reducir.
+- Un entreno del reloj está asociado si solapa ≥ 50 % de la duración del más corto con un `Workout` terminado; si no, va a «Entrenos solo del reloj». Nunca crea ni cambia filas de `workouts`, rachas o logros.
+- Las tablas nuevas son solo del dispositivo + copia de seguridad: **no** entran en la sincronización con Supabase (datos de salud).
+- Primera lectura 30 días; luego incremental releyendo los últimos 3 días (los relojes escriben con retraso). Idempotente: releer lo mismo no escribe.
 
 ## Log
 
@@ -37,3 +64,4 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - **L3** (2026-12-22, respuestas): reloj «no recuerdo la marca, fue un reloj inteligente sin marca de amazon»; sin pareja → solo verlos en Wearables; recuperación → de momento solo mostrarlos.
 - **L4** (2026-12-22): dueño: «fitcloudpro». Evidencia: su política (19-12-2025, https://fitcloud.pro/fitcloudpro-privacy) dice que escribe en Health Connect «steps, sleep, heart rate, blood pressure, blood oxygen, body temperature, and other data types»; no nombra entrenos, pulso en reposo ni calorías. Un usuario de Home Assistant (oct-2025) reporta que el pulso llega de forma esporádica. Falta comprobarlo en el teléfono del dueño.
 - **L5** (2026-12-22): mockups en `Desktop/design/gymlab-wearables/`: 01-ultima-sesion (recomendado), 02-noche-primero, 03-que-llega, 04-detalle-sesion y 05-conexion (comunes a las tres). Sin desborde a 360 px. Falta que el dueño elija.
+- **L6** (2026-12-22): dueño elige «01 · Última sesión primero (recomendada)». Decisiones técnicas: contrato nativo propio y tablas de salud fuera de la sincronización con Supabase.
