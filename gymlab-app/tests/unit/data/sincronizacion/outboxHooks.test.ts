@@ -438,7 +438,11 @@ describe('borrado en cascada de un entreno', () => {
 
     await deleteWorkoutSession(1, {
       transaction: <T>(scope: () => Promise<T>) =>
-        db.transaction('rw', [db.workouts, db.workoutSets, db.sessionJournals, db.prs], scope),
+        db.transaction(
+          'rw',
+          [db.workouts, db.workoutSets, db.sessionJournals, db.prs, db.workoutHeartRates],
+          scope,
+        ),
       workoutSets: {
         getByWorkout: (workoutId: number) =>
           db.workoutSets.where('workoutId').equals(workoutId).toArray(),
@@ -448,7 +452,14 @@ describe('borrado en cascada de un entreno', () => {
           db.workoutSets.where('workoutId').equals(workoutId).delete(),
       },
       sessionJournals: { delete: (id: number) => db.sessionJournals.delete(id) },
-      workouts: { delete: (id: number) => db.workouts.delete(id) },
+      workouts: {
+        getById: (id: number) => db.workouts.get(id),
+        delete: (id: number) => db.workouts.delete(id),
+      },
+      heartRates: {
+        deleteHeartRateByWorkoutUid: (uid: string) =>
+          db.workoutHeartRates.where('workoutUid').equals(uid).delete(),
+      },
       prs: { upsert: async () => undefined, deleteByExercise: async () => undefined },
     } as never)
 

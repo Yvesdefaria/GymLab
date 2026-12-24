@@ -44,6 +44,7 @@ const makeHarness = () => {
     sets: [] as WorkoutSet[],
     journals: new Set<number>(),
     prs: new Map<number, PRRecord>(),
+    heartRates: new Set<string>(),
   }
   let inTransaction = false
   let transactionCalls = 0
@@ -77,9 +78,19 @@ const makeHarness = () => {
       },
     },
     workouts: {
+      getById: async (id) =>
+        state.workouts.has(id)
+          ? ({ id, uid: `uid-${id}` } as never)
+          : undefined,
       delete: async (id) => {
         guard('deleteWorkout')
         state.workouts.delete(id)
+      },
+    },
+    heartRates: {
+      deleteHeartRateByWorkoutUid: async (uid) => {
+        guard('deleteHeartRate')
+        state.heartRates.delete(uid)
       },
     },
     prs: {

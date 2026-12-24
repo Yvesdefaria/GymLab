@@ -370,6 +370,48 @@ export const populatedTables = (): Record<string, unknown[]> => ({
       updatedAt: FIXTURE_T1,
     },
   ],
+  wearableDays: [
+    {
+      id: 1,
+      localDate: '2026-05-01',
+      sleepStartMs: Date.parse('2026-04-30T23:00:00.000Z'),
+      sleepEndMs: Date.parse('2026-05-01T06:30:00.000Z'),
+      sleepAsleepMinutes: 420,
+      sleepSource: 'com.reloj',
+      restingHeartRate: 58,
+      restingHeartRateAt: Date.parse('2026-05-01T07:00:00.000Z'),
+      restingHeartRateSource: 'com.reloj',
+      updatedAt: FIXTURE_T1,
+    },
+  ],
+  wearableSessions: [
+    {
+      id: 1,
+      externalId: 's1',
+      sessionKey: 'com.reloj:s1',
+      startMs: Date.parse(FIXTURE_T0),
+      endMs: Date.parse(FIXTURE_T1),
+      localDate: '2026-05-01',
+      type: 'strength_training',
+      title: 'Pesas',
+      calories: 200,
+      source: 'com.reloj',
+      updatedAt: FIXTURE_T1,
+    },
+  ],
+  workoutHeartRates: [
+    {
+      id: 1,
+      workoutUid: 'w-uid-1',
+      source: 'com.reloj',
+      avgBpm: 130,
+      maxBpm: 165,
+      sampleCount: 12,
+      curveKind: 'curve',
+      points: [{ t: Date.parse(FIXTURE_T0), bpm: 130 }],
+      updatedAt: FIXTURE_T1,
+    },
+  ],
 })
 
 // Datos distintos que ya estaban en el destino antes de sobrescribir.

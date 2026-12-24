@@ -299,6 +299,40 @@ const insertFresh = (ctx: Ctx, table: string, src: Row, remapped: Row) => {
   return id
 }
 
+// Tablas de salud sin uid de sync: identidad natural (localDate, sessionKey, workoutUid)
+// y gana el updatedAt más reciente; el id local del destino se conserva si ya existe.
+const mergeByNaturalKey = (
+  ctx: Ctx,
+  table: string,
+  sourceRows: Row[],
+  keyOf: (row: Row) => string | undefined,
+) => {
+  const targetByKey = new Map(
+    newestBy(rowsOf(ctx.target, table), keyOf)
+      .map((row) => [keyOf(row), row] as const)
+      .filter((entry): entry is [string, Row] => entry[0] !== undefined),
+  )
+  for (const src of newestBy(sourceRows, keyOf)) {
+    const key = keyOf(src)
+    if (key === undefined) {
+      ctx.plan.blockers.push(`${table} ${label(src)}: sin clave`)
+      continue
+    }
+    const match = targetByKey.get(key)
+    if (match) {
+      if (sourceWins(src, match)) {
+        write(ctx, table, { ...src, id: match.id })
+        record(ctx, table, src.id, 'replaced')
+      } else {
+        record(ctx, table, src.id, 'kept')
+      }
+      continue
+    }
+    const id = insertFresh(ctx, table, src, src)
+    targetByKey.set(key, { ...src, id })
+  }
+}
+
 // Rutinas, días e ítems se procesan en tres handlers para que cada tabla tenga su
 // entrada tipada en MERGE_HANDLERS; el estado compartido vive en ctx.
 const mergeRoutines: MergeHandler = (ctx) => {
@@ -685,6 +719,16 @@ const MERGE_HANDLERS: MergeHandlers<MergeHandler> = {
   exerciseNotes: mergeExerciseNotes,
   progressPhotos: mergePhotos,
   meta: mergeMeta,
+  wearableDays: (ctx) =>
+    mergeByNaturalKey(ctx, 'wearableDays', rowsOf(ctx.source, 'wearableDays'), (row) => str(row.localDate)),
+  wearableSessions: (ctx) =>
+    mergeByNaturalKey(ctx, 'wearableSessions', rowsOf(ctx.source, 'wearableSessions'), (row) =>
+      str(row.sessionKey),
+    ),
+  workoutHeartRates: (ctx) =>
+    mergeByNaturalKey(ctx, 'workoutHeartRates', rowsOf(ctx.source, 'workoutHeartRates'), (row) =>
+      str(row.workoutUid),
+    ),
 }
 
 // Orden y cobertura en runtime de los handlers (paridad con MERGED_TABLES en tests).

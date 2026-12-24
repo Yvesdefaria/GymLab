@@ -1,4 +1,4 @@
-// Propósito: La copia previa que se toma antes de v22 → v25 contiene todas las filas de las 30 tablas, incluidas fotos Blob, claims y duplicados por día.
+// Propósito: La copia previa que se toma antes de v22 → v27 contiene todas las filas de las tablas legacy, incluidas fotos Blob, claims y duplicados por día.
 // Cubre: F148.5 (T2, S2-S3)
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -12,7 +12,6 @@ import {
   listSnapshots,
   loadSnapshotBackupFile,
 } from '@/data/maintenance/snapshot'
-import { ALL_TABLES } from '@/domain/tableRegistry'
 import { storesForVersion } from '../../../helpers/migraciones/historicalSchemas'
 import {
   fixtureRowsForVersion,
@@ -44,9 +43,10 @@ const seedV22 = async (): Promise<Record<string, Row[]>> => {
 beforeEach(reset)
 afterEach(reset)
 
-it('la copia previa a v22 → v25 guarda todas las filas de todas las tablas', async () => {
+it('la copia previa a v22 → v27 guarda todas las filas de todas las tablas', async () => {
   const fixture = await seedV22()
-  expect(Object.keys(fixture).sort()).toEqual([...ALL_TABLES].sort())
+  const fixtureTables = Object.keys(fixture).sort()
+  expect(fixtureTables).toEqual(Object.keys(storesForVersion(22)).sort())
 
   expect(await ensurePreMigrationSnapshot(SCHEMA_VERSION)).toBe('created')
   const meta = await latestSnapshotMeta()
@@ -55,13 +55,13 @@ it('la copia previa a v22 → v25 guarda todas las filas de todas las tablas', a
   expect(meta!.toVersion).toBe(SCHEMA_VERSION)
 
   const expectedCounts = Object.fromEntries(
-    ALL_TABLES.map((table) => [table, fixture[table].length]),
+    fixtureTables.map((table) => [table, fixture[table].length]),
   )
   expect(meta!.tableCounts).toEqual(expectedCounts)
 
   const snapshot = await latestSnapshot()
   expect(snapshot).not.toBeNull()
-  expect(Object.keys(snapshot!.tables).sort()).toEqual([...ALL_TABLES].sort())
+  expect(Object.keys(snapshot!.tables).sort()).toEqual(fixtureTables)
 
   const originalCanonical = await canonicalTableMap(fixture)
   const snapshotCanonical = await canonicalTableMap(snapshot!.tables as Record<string, Row[]>)

@@ -1,4 +1,4 @@
-// Propósito: Paridad del registro único de tablas: oráculo literal independiente de las 30 tablas, listas derivadas y cobertura de handlers de merge.
+// Propósito: Paridad del registro único de tablas: oráculo literal independiente de las 33 tablas, listas derivadas y cobertura de handlers de merge.
 // Cubre: Fase 160 T5 (S6) · Ejecutar: npx vitest run tests/unit/domain/migraciones/tableRegistry.test.ts
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -51,6 +51,9 @@ const TABLE_ORACLE = [
   'workoutTemplates',
   'periodizationPlans',
   'achievementClaims',
+  'wearableDays',
+  'wearableSessions',
+  'workoutHeartRates',
 ] as const
 
 const MERGED_ORACLE = [
@@ -76,6 +79,9 @@ const MERGED_ORACLE = [
   'exerciseNotes',
   'progressPhotos',
   'meta',
+  'wearableDays',
+  'wearableSessions',
+  'workoutHeartRates',
 ] as const
 
 const EXCLUDED_ORACLE = [
@@ -136,6 +142,9 @@ const USER_DATA_ORACLE = [
   'periodizationPlans',
   'workoutTemplates',
   'posts',
+  'wearableDays',
+  'wearableSessions',
+  'workoutHeartRates',
 ] as const
 
 const opened: GymLabDB[] = []
@@ -156,7 +165,7 @@ afterEach(async () => {
 })
 
 describe('paridad de listas de tablas (oráculo literal)', () => {
-  it('las 30 tablas del schema real coinciden con el oráculo', async () => {
+  it('las 33 tablas del schema real coinciden con el oráculo', async () => {
     const real = await openDb('table-registry-schema')
     expect(real.tables.map(({ name }) => name).sort()).toEqual(
       [...TABLE_ORACLE, ...SYNC_STATE_TABLES].sort(),
@@ -186,7 +195,7 @@ describe('paridad de listas de tablas (oráculo literal)', () => {
 })
 
 describe('registro único de tablas (tableRegistry)', () => {
-  it('TABLE_POLICY cubre exactamente las 30 tablas del schema real', async () => {
+  it('TABLE_POLICY cubre exactamente las 33 tablas del schema real', async () => {
     const real = await openDb('table-registry-keys')
     expect(Object.keys(registry.TABLE_POLICY).sort()).toEqual([...TABLE_ORACLE].sort())
     expect(Object.keys(registry.TABLE_POLICY).sort())
@@ -286,6 +295,19 @@ describe('registro único de tablas (tableRegistry)', () => {
         progressPhotos: [{ id: 1, localDate: '2026-01-01', createdAt: OLD, updatedAt: OLD }],
       },
       meta: { meta: [{ key: 'stepsGoal', value: '8000' }] },
+      wearableDays: {
+        wearableDays: [
+          { id: 1, localDate: '2026-01-01', sleepAsleepMinutes: 420, sleepSource: 'pkg', updatedAt: OLD },
+        ],
+      },
+      wearableSessions: {
+        wearableSessions: [
+          { id: 1, externalId: 's1', sessionKey: 'pkg:s1', source: 'pkg', updatedAt: OLD },
+        ],
+      },
+      workoutHeartRates: {
+        workoutHeartRates: [{ id: 1, workoutUid: 'w', avgBpm: 120, updatedAt: OLD }],
+      },
     }
     expect(Object.keys(fixtures).sort()).toEqual([...MERGED_ORACLE].sort())
     for (const [table, source] of Object.entries(fixtures)) {

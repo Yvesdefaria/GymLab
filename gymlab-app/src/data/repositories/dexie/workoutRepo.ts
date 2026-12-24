@@ -28,5 +28,14 @@ export const workoutRepo: WorkoutRepository = {
     return id
   },
   update: (id, changes) => db.workouts.where('id').equals(id).modify(changes),
-  delete: (id) => db.workouts.where('id').equals(id).delete(),
+  // Fase 161: borrar un workout borra también su fila de pulso (por uid estable).
+  delete: async (id) => {
+    const workout = await db.workouts.get(id)
+    return db.transaction('rw', [db.workouts, db.workoutHeartRates], async () => {
+      await db.workouts.where('id').equals(id).delete()
+      if (workout?.uid) {
+        await db.workoutHeartRates.where('workoutUid').equals(workout.uid).delete()
+      }
+    })
+  },
 }

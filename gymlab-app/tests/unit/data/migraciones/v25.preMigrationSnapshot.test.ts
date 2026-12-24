@@ -1,4 +1,4 @@
-// Propósito: La copia previa a v24 → v25 se toma antes de abrir la base y conserva todas las filas de las 30 tablas sin los campos que agrega v25.
+// Propósito: La copia previa a v24 → v25 se toma antes de abrir la base y conserva todas las filas legacy sin los campos que agrega v25.
 // Cubre: F150 U2 (S4, riesgo datos guardados) · Ejecutar: npx vitest run tests/unit/data/migraciones/v25.preMigrationSnapshot.test.ts
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -10,7 +10,6 @@ import {
   latestSnapshotMeta,
   listSnapshots,
 } from '@/data/maintenance/snapshot'
-import { ALL_TABLES } from '@/domain/tableRegistry'
 import { storesForVersion } from '../../../helpers/migraciones/historicalSchemas'
 import { fixtureRowsForVersion, type Row } from '../../../helpers/migraciones/historicalFixtures'
 import { canonicalTableMap } from '../../../helpers/migraciones/migrationCompare'
@@ -39,9 +38,10 @@ const seedV24 = async (): Promise<Record<string, Row[]>> => {
 beforeEach(reset)
 afterEach(reset)
 
-it('la copia previa a v24 → v25 guarda todas las filas antes de migrar', async () => {
+it('la copia previa a v24 → v27 guarda todas las filas antes de migrar', async () => {
   const fixture = await seedV24()
-  expect(Object.keys(fixture).sort()).toEqual([...ALL_TABLES].sort())
+  const fixtureTables = Object.keys(fixture).sort()
+  expect(fixtureTables).toEqual(Object.keys(storesForVersion(24)).sort())
 
   expect(await ensurePreMigrationSnapshot(25)).toBe('created')
   const meta = await latestSnapshotMeta()
@@ -49,7 +49,7 @@ it('la copia previa a v24 → v25 guarda todas las filas antes de migrar', async
   expect(meta!.fromVersion).toBe(24)
   expect(meta!.toVersion).toBe(25)
   expect(meta!.tableCounts).toEqual(
-    Object.fromEntries(ALL_TABLES.map((table) => [table, fixture[table].length])),
+    Object.fromEntries(fixtureTables.map((table) => [table, fixture[table].length])),
   )
 
   const snapshot = await latestSnapshot()
@@ -62,6 +62,6 @@ it('la copia previa a v24 → v25 guarda todas las filas antes de migrar', async
   expect(await listSnapshots()).toHaveLength(1)
 
   await db.open()
-  expect(db.verno).toBe(26)
+  expect(db.verno).toBe(27)
   expect((await db.table('activeProgram').get(1))?.updatedAt).toBe(fixture.activeProgram[0].createdAt)
 })

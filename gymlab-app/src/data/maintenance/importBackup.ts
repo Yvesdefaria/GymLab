@@ -14,7 +14,7 @@ import type { AchievementClaimRepository, MetaRepository } from '@/data/reposito
 import type { BackupFile } from './backupFormat'
 import type { MaintenancePort, RawRow } from './port'
 import { parseTelemetryConsent, pinTelemetryConsent } from './telemetryConsent'
-import { defaultPostImportSteps, runPostImportSteps, type ImportStep } from './postImport'
+import { defaultPostImportSteps, pruneOrphanHeartRates, runPostImportSteps, type ImportStep } from './postImport'
 import { syncCaptureEnabled } from '@/data/sync/gate'
 
 const hasTable = (backup: BackupFile, name: string): boolean =>
@@ -98,6 +98,7 @@ export const importBackup = async (
       }
 
       await runPostImportSteps(tx, steps)
+      if (hasTable(backup, 'workouts')) await pruneOrphanHeartRates(tx)
 
       if (syncRestore && before) {
         const after = await syncRestore.readSyncRestoreSnapshot(tx)

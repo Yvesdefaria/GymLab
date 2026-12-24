@@ -664,4 +664,13 @@ db.version(26).stores({
   syncCursors: 'tableName',
   syncState: 'key',
 })
+
+// v27: Fase 161 T4 — datos del reloj por Health Connect (F161). Tres tablas nuevas
+// solo del dispositivo + copia de seguridad: no sincronizan ni encolan outbox.
+// Aditiva: no modifica tablas existentes ni requiere upgrade de datos.
+db.version(27).stores({
+  wearableDays: 'id, &localDate, updatedAt',
+  wearableSessions: 'id, &sessionKey, startMs, localDate, source, updatedAt',
+  workoutHeartRates: 'id, &workoutUid, updatedAt',
+})
 }

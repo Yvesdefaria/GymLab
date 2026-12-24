@@ -10,6 +10,15 @@ import { useOnboardingStatus } from './useOnboardingStatus'
 import { stepsService } from '@/data/steps/stepsService'
 import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 
+// Fase 161 T4: el host de salud reutiliza el mismo arranque/foreground para el sync
+// wearable, sin acoplar el de pasos. El chunk de hooks/servicio es diferido y solo
+// corre si el usuario ya conectó alguna vez (el servicio lo verifica antes de leer).
+const runWearableAuto = (kind: 'startup' | 'foreground'): void => {
+  void import('@/hooks/useWearables')
+    .then(({ runWearableAutoSync }) => runWearableAutoSync(kind))
+    .catch(() => undefined)
+}
+
 // ¿El onboarding ya quedó atrás? `done === undefined` = Dexie todavía cargando: esperar
 // para no decidir con datos parciales.
 export const shouldRunStartupSync = (done: boolean | undefined, workoutCount: number): boolean => {
@@ -26,6 +35,7 @@ export const useHealthSyncHost = () => {
     if (started.current || isUserDataReadOnly() || !shouldRunStartupSync(done, workoutCount)) return
     started.current = true
     void stepsService.runStartupHealth()
+    if (isNative()) runWearableAuto('startup')
   }, [done, workoutCount])
 
   useEffect(() => {
@@ -36,6 +46,7 @@ export const useHealthSyncHost = () => {
       if (isActive && !isUserDataReadOnly()) {
         stepsService.resetHealthSyncSessionCaches()
         void stepsService.refreshHealth()
+        runWearableAuto('foreground')
       }
     }).catch(() => undefined)
     return () => {

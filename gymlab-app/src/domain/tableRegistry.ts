@@ -35,6 +35,9 @@ export type TableName =
   | 'workoutTemplates'
   | 'periodizationPlans'
   | 'achievementClaims'
+  | 'wearableDays'
+  | 'wearableSessions'
+  | 'workoutHeartRates'
 
 // Etapa en la que la tabla recibió identidad de sync: las 7 originales (v18/v21),
 // las 10 que suma v23 y achievementClaims (nació con uid/updatedAt en v22).
@@ -93,6 +96,9 @@ export const TABLE_POLICY = {
   workoutTemplates: { backup: true, mergeOrder: 15, sync: { group: 'v23', order: 16 }, perDay: null, userDataOrder: 13, seeded: 'none' },
   periodizationPlans: { backup: true, mergeOrder: 16, sync: { group: 'v23', order: 15 }, perDay: null, userDataOrder: 12, seeded: 'none' },
   achievementClaims: { backup: true, mergeOrder: 17, sync: { group: 'v22', order: 18 }, perDay: null, userDataOrder: null, seeded: 'none' },
+  wearableDays: { backup: true, mergeOrder: 23, sync: null, perDay: null, userDataOrder: 15, seeded: 'none' },
+  wearableSessions: { backup: true, mergeOrder: 24, sync: null, perDay: null, userDataOrder: 16, seeded: 'none' },
+  workoutHeartRates: { backup: true, mergeOrder: 25, sync: null, perDay: null, userDataOrder: 17, seeded: 'none' },
 } as const satisfies Record<TableName, TablePolicy>
 
 type PolicyOf<N extends TableName> = (typeof TABLE_POLICY)[N]

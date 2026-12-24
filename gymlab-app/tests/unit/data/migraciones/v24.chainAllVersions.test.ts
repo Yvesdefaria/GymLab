@@ -247,7 +247,7 @@ beforeEach(reset)
 afterEach(reset)
 
 it.each(HISTORICAL_VERSIONS)(
-  'cadena real v%i → v26 conserva datos, sincroniza y es idempotente',
+  'cadena real v%i → v27 conserva datos, sincroniza y es idempotente',
   async (version) => {
     const fixture = await seedLegacy(version)
 
@@ -264,7 +264,7 @@ it.each(HISTORICAL_VERSIONS)(
     )
 
     await db.open()
-    expect(db.verno).toBe(26)
+    expect(db.verno).toBe(27)
     expect(db.verno).toBe(SCHEMA_VERSION)
     expect(db.tables.map((table) => table.name).sort()).toEqual(
       [...ALL_TABLES, ...SYNC_STATE_TABLES].sort(),
@@ -366,7 +366,7 @@ it.each(HISTORICAL_VERSIONS)(
     const beforeReopen = await canonicalDatabase(db)
     db.close()
     await db.open()
-    expect(db.verno).toBe(26)
+    expect(db.verno).toBe(27)
     expect(await canonicalDatabase(db)).toEqual(beforeReopen)
   },
 )

@@ -14,6 +14,8 @@ const {
   runStartupSpy,
   refreshSpy,
   resetCachesSpy,
+  wearableStartupSpy,
+  wearableForegroundSpy,
   addListenerCalls,
   addListenerImplRef,
 } = vi.hoisted(() => ({
@@ -22,6 +24,8 @@ const {
   runStartupSpy: vi.fn(async () => undefined),
   refreshSpy: vi.fn(async () => undefined),
   resetCachesSpy: vi.fn(),
+  wearableStartupSpy: vi.fn(async () => undefined),
+  wearableForegroundSpy: vi.fn(async () => undefined),
   addListenerCalls: [] as Array<{ event: string; cb: unknown }>,
   addListenerImplRef: {
     current: (_event: string, _cb: unknown) =>
@@ -45,6 +49,20 @@ vi.mock('@/data/steps/stepsService', () => ({
     refreshHealth: refreshSpy,
     resetHealthSyncSessionCaches: resetCachesSpy,
   },
+}))
+vi.mock('@/hooks/useWearables', () => ({
+  runWearableAutoSync: (kind: 'startup' | 'foreground') =>
+    kind === 'startup' ? wearableStartupSpy() : wearableForegroundSpy(),
+}))
+vi.mock('@/data/wearableService', () => ({
+  wearableService: {
+    runStartup: wearableStartupSpy,
+    runForeground: wearableForegroundSpy,
+  },
+  getWearableStatus: () => 'notConnected',
+  getLastWearableResult: () => null,
+  subscribeWearableStatus: () => () => undefined,
+  subscribeWearableResults: () => () => undefined,
 }))
 
 import { useHealthSyncHost, shouldRunStartupSync } from '@/hooks/useHealthSyncHost'
@@ -81,6 +99,8 @@ describe('useHealthSyncHost — arranque y primer plano (F135.7, S3)', () => {
     runStartupSpy.mockReset().mockResolvedValue(undefined)
     refreshSpy.mockReset().mockResolvedValue(undefined)
     resetCachesSpy.mockReset()
+    wearableStartupSpy.mockReset().mockResolvedValue(undefined)
+    wearableForegroundSpy.mockReset().mockResolvedValue(undefined)
     addListenerCalls.length = 0
     addListenerImplRef.current = () =>
       Promise.resolve({ remove: async () => undefined })
@@ -156,7 +176,29 @@ describe('useHealthSyncHost — arranque y primer plano (F135.7, S3)', () => {
     nativeState.value = false
     renderHook(() => useHealthSyncHost())
     await flush()
+    await flush()
     expect(addListenerCalls).toEqual([])
+    expect(wearableStartupSpy).not.toHaveBeenCalled()
+  })
+
+  it('reutiliza el host para el sync wearable en arranque y foreground (auto, sin tocar pasos)', async () => {
+    renderHook(() => useHealthSyncHost())
+    await flush()
+    await flush()
+    expect(runStartupSpy).toHaveBeenCalledTimes(1)
+    expect(wearableStartupSpy).toHaveBeenCalledTimes(1)
+    const onState = addListenerCalls[0].cb as (state: { isActive: boolean }) => void
+    await act(async () => {
+      onState({ isActive: false })
+    })
+    expect(wearableForegroundSpy).not.toHaveBeenCalled()
+    await act(async () => {
+      onState({ isActive: true })
+    })
+    await flush()
+    await flush()
+    expect(refreshSpy).toHaveBeenCalledTimes(1)
+    expect(wearableForegroundSpy).toHaveBeenCalledTimes(1)
   })
 
   it('el cleanup quita el listener de primer plano', async () => {

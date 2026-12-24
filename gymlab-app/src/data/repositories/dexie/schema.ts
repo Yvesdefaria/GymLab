@@ -43,6 +43,11 @@ import type {
   PeriodizationPlanRow,
   AchievementClaimRow,
 } from '@/domain/types'
+import type {
+  WearableDayRecord,
+  WearableSessionRecord,
+  WorkoutHeartRateRecord,
+} from '@/domain/wearables'
 
 export type GymLabDB = Dexie & {
   exercises: EntityTable<Exercise, 'id'>
@@ -75,6 +80,10 @@ export type GymLabDB = Dexie & {
   workoutTemplates: EntityTable<WorkoutTemplate, 'id'>
   periodizationPlans: EntityTable<PeriodizationPlanRow, 'id'>
   achievementClaims: EntityTable<AchievementClaimRow, 'id'>
+  // Fase 161 T4 (v27): datos de salud del dispositivo + copia, fuera de Supabase.
+  wearableDays: EntityTable<WearableDayRecord, 'id'>
+  wearableSessions: EntityTable<WearableSessionRecord, 'id'>
+  workoutHeartRates: EntityTable<WorkoutHeartRateRecord, 'id'>
   syncOutbox: Table<SyncOutboxRow, number>
   syncTombstones: Table<SyncTombstoneRow, [string, string]>
   syncCursors: Table<SyncCursorRow, string>

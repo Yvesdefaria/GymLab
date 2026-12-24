@@ -1,4 +1,4 @@
-// Propósito: v25 → v26 es aditiva: crea syncOutbox/syncTombstones/syncCursors/syncState vacías, conserva todas las filas y campos de las 30 tablas, toma la copia previa 25→26 completa y la migración no encola nada con hooks y cuenta activa.
+// Propósito: v25 → v26/v27 es aditiva: crea sync y wearables vacías, conserva todas las filas y campos de las tablas legacy, toma la copia previa completa y la migración no encola nada con hooks y cuenta activa.
 // Cubre: F150 U3 (riesgo datos guardados, diseño §4.1) · Ejecutar: npx vitest run tests/unit/data/migraciones/v26.migration.test.ts
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
@@ -48,18 +48,19 @@ afterEach(async () => {
   await reset()
 })
 
-describe('migración v25 → v26', () => {
-  it('crea las tablas de sync vacías y conserva datos y campos byte-a-byte', async () => {
+describe('migración v25 → v26/v27', () => {
+  it('crea las tablas de sync/wearables vacías y conserva datos y campos byte-a-byte', async () => {
     const fixture = await seedLegacy(DB_NAME, 25)
-    expect(Object.keys(fixture).sort()).toEqual([...ALL_TABLES].sort())
+    const fixtureTables = Object.keys(fixture).sort()
+    expect(fixtureTables).toEqual(Object.keys(storesForVersion(25)).sort())
 
-    expect(await ensurePreMigrationSnapshot(26)).toBe('created')
+    expect(await ensurePreMigrationSnapshot(SCHEMA_VERSION)).toBe('created')
     const meta = await latestSnapshotMeta()
     expect(meta).not.toBeNull()
     expect(meta!.fromVersion).toBe(25)
-    expect(meta!.toVersion).toBe(26)
+    expect(meta!.toVersion).toBe(SCHEMA_VERSION)
     expect(meta!.tableCounts).toEqual(
-      Object.fromEntries(ALL_TABLES.map((table) => [table, fixture[table].length])),
+      Object.fromEntries(fixtureTables.map((table) => [table, fixture[table].length])),
     )
     const snapshot = await latestSnapshot()
     expect(await canonicalTableMap(snapshot!.tables as Record<string, Row[]>)).toEqual(
@@ -67,7 +68,7 @@ describe('migración v25 → v26', () => {
     )
 
     await db.open()
-    expect(db.verno).toBe(26)
+    expect(db.verno).toBe(27)
     expect(db.verno).toBe(SCHEMA_VERSION)
     expect(db.tables.map((table) => table.name).sort()).toEqual(
       [...ALL_TABLES, ...SYNC_STATE_TABLES].sort(),
@@ -109,7 +110,7 @@ describe('migración v25 → v26', () => {
     )
     db.close()
     await db.open()
-    expect(db.verno).toBe(26)
+    expect(db.verno).toBe(27)
     const afterReopen = await canonicalTableMap(
       Object.fromEntries(
         await Promise.all(
@@ -125,7 +126,7 @@ describe('migración v25 → v26', () => {
     const name = dbNameFor(randomUUID())
     await seedLegacy(name, 24)
     const account = await openDbWithHooks(name)
-    expect(account.verno).toBe(26)
+    expect(account.verno).toBe(27)
     expect(await account.table('syncOutbox').count()).toBe(0)
     expect(await account.table('syncTombstones').count()).toBe(0)
     expect(await account.table('workouts').count()).toBeGreaterThan(0)

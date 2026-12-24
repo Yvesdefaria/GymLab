@@ -44,7 +44,7 @@ it('v22 → v25 conserva fotos Blob y achievementClaims exactos', async () => {
   const originalClaims = fixture.achievementClaims
 
   await db.open()
-  expect(db.verno).toBe(26)
+  expect(db.verno).toBe(27)
 
   const photos = (await db.table('progressPhotos').toArray()) as Row[]
   const claims = (await db.table('achievementClaims').toArray()) as Row[]

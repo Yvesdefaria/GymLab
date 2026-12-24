@@ -231,6 +231,16 @@ describe('contrato de plugins locales', () => {
     const bridge = await health.getHealthBridge()
     await bridge.fetchStepsByHour(toLocalDateStr())
 
+    const wearables = await import('@/data/wearableBridge')
+    const wearableBridge = await wearables.getWearableBridge()
+    await wearableBridge.getStatus()
+    await wearableBridge.requestPermissions()
+    await wearableBridge.readHeartRate({ startMs: 1, endMs: 2 })
+    await wearableBridge.readSleep({ startMs: 1, endMs: 2 })
+    await wearableBridge.readRestingHeartRate({ startMs: 1, endMs: 2 })
+    await wearableBridge.readExerciseSessions({ startMs: 1, endMs: 2 })
+    await wearableBridge.getSourceLabels(['com.test'])
+
     assertPluginCallsMatchContract('GymLabHealth')
   })
 })

@@ -1,5 +1,5 @@
-// Filas realistas para cada tabla existente en cada versión histórica v1..v22.
-// Cubre todas las tablas del registro (30), con Blob real en progressPhotos y
+// Filas realistas para cada tabla existente en cada versión histórica v1..v27.
+// Cubre todas las tablas del registro (33), con Blob real en progressPhotos y
 // duplicados por día en peso/medidas/pliegues para verificar el dedupe de v23.
 import { ALL_TABLES } from '@/domain/tableRegistry'
 import { dedupeByLocalDate, PER_DAY_TABLES } from '@/domain/perDayTables'
@@ -648,6 +648,84 @@ const rowsForTable = (table: string, version: number): Row[] => {
           criteriaVersion: '1',
           createdAt: '2026-12-07T10:00:00.000Z',
           updatedAt: '2026-12-07T10:00:00.000Z',
+        },
+      ]
+    case 'syncOutbox':
+      return [
+        {
+          seq: 1,
+          tableName: 'workouts',
+          recordKey: makeUid('workouts', 1, 'v7'),
+          uid: makeUid('workouts', 1, 'v7'),
+          op: 'upsert',
+          clientUpdatedAt: '2026-06-15T12:00:00.000Z',
+          status: 'pending',
+          attempts: 0,
+          createdAt: '2026-06-15T12:00:00.000Z',
+        },
+      ]
+    case 'syncTombstones':
+      return [
+        {
+          tableName: 'workouts',
+          recordKey: 'tombstone-1',
+          deletedAt: '2026-06-15T12:00:00.000Z',
+        },
+      ]
+    case 'syncCursors':
+      return [{ tableName: 'workouts', revision: 3 }]
+    case 'syncState':
+      return [
+        {
+          key: 'state',
+          deviceId: 'device-1',
+          lastSyncAt: '2026-06-15T12:00:00.000Z',
+          status: 'idle',
+        },
+      ]
+    case 'wearableDays':
+      return [
+        {
+          id: 1,
+          localDate: '2026-06-10',
+          sleepStartMs: Date.parse('2026-06-09T23:00:00.000Z'),
+          sleepEndMs: Date.parse('2026-06-10T06:30:00.000Z'),
+          sleepAsleepMinutes: 420,
+          sleepSource: 'com.reloj',
+          restingHeartRate: 58,
+          restingHeartRateAt: Date.parse('2026-06-10T07:00:00.000Z'),
+          restingHeartRateSource: 'com.reloj',
+          updatedAt: '2026-06-10T08:00:00.000Z',
+        },
+      ]
+    case 'wearableSessions':
+      return [
+        {
+          id: 1,
+          externalId: 's1',
+          sessionKey: 'com.reloj:s1',
+          startMs: Date.parse('2026-06-10T10:00:00.000Z'),
+          endMs: Date.parse('2026-06-10T10:30:00.000Z'),
+          localDate: '2026-06-10',
+          type: 'walking',
+          title: null,
+          calories: 120,
+          source: 'com.reloj',
+          updatedAt: '2026-06-10T11:00:00.000Z',
+        },
+      ]
+    case 'workoutHeartRates':
+      return [
+        {
+          id: 1,
+          workoutUid: makeUid('workouts', 1, 'v7'),
+          source: 'com.reloj',
+          avgBpm: 128,
+          maxBpm: 160,
+          sampleCount: 12,
+          curveKind: 'curve',
+          points: [{ t: Date.parse('2026-06-10T10:05:00.000Z'), bpm: 128 }],
+          updatedAt: '2026-06-10T11:00:00.000Z',
         },
       ]
     default:

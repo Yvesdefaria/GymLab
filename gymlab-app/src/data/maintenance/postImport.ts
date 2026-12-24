@@ -45,6 +45,25 @@ const migrateJournalNotesStep: ImportStep = {
   run: (tx) => migrateJournalNotesToWorkouts(tx),
 }
 
+// Fase 161 T4: si la copia reemplazó workouts, limpia pulso de reloj huérfano (su fila
+// de workout ya no existe). Solo se llama cuando el archivo trae la tabla workouts:
+// una copia vieja sin tabla de workouts conserva el pulso local.
+export const pruneOrphanHeartRates = async (tx: MaintenanceTx): Promise<void> => {
+  const workoutRows = await tx.table('workouts').toArray()
+  const valid = new Set(
+    workoutRows
+      .map((row) => row.uid)
+      .filter((uid): uid is string => typeof uid === 'string' && uid !== ''),
+  )
+  const heartRates = tx.table('workoutHeartRates')
+  const rows = await heartRates.toArray()
+  const orphanIds = rows
+    .filter((row) => typeof row.workoutUid !== 'string' || !valid.has(row.workoutUid))
+    .map((row) => row.id)
+    .filter((id): id is number => typeof id === 'number')
+  if (orphanIds.length > 0) await heartRates.bulkDelete(orphanIds)
+}
+
 export const defaultPostImportSteps: readonly ImportStep[] = [
   backfillCatalogRefsStep,
   rebuildPrsStep,

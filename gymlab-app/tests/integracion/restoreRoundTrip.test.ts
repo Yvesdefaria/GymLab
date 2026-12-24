@@ -28,7 +28,7 @@ const exportPopulatedSource = async () => {
   await db.open()
   await seedTables(db, populatedTables())
   const exported = await exportBackup()
-  // La fuente está realmente poblada: las 30 tablas tienen al menos una fila.
+  // La fuente está realmente poblada: las 33 tablas tienen al menos una fila.
   expect(Object.keys(exported.tables).sort()).toEqual([...ALL_TABLES].sort())
   for (const table of ALL_TABLES) {
     expect((exported.tables[table] ?? []).length, `fuente vacía en ${table}`).toBeGreaterThan(0)
@@ -59,7 +59,7 @@ describe('T3 · ida y vuelta de la copia completa', () => {
     expect(photo.frontBlob).toBeInstanceOf(Blob)
     expect(Array.from(new Uint8Array(await photo.frontBlob!.arrayBuffer()))).toEqual(PHOTO_BYTES)
 
-    // La copia previa guardada antes de sobrescribir contiene la base vacía en las 30 tablas.
+    // La copia previa guardada antes de sobrescribir contiene la base vacía en las 33 tablas.
     const safety = await latestRestoreCopy()
     expect(safety).not.toBeNull()
     expect(Object.keys(safety!.tables).sort()).toEqual([...ALL_TABLES].sort())
@@ -97,7 +97,7 @@ describe('T3 · ida y vuelta de la copia completa', () => {
   it('el JSON exportable de la copia (sin datos no serializables) también restaura todas las tablas', async () => {
     const source = await exportPopulatedSource()
     const parsed = JSON.parse(JSON.stringify(source)) as BackupFile
-    expect(parsed.schemaVersion).toBe(26)
+    expect(parsed.schemaVersion).toBe(27)
     await clearMainDb()
     await restoreBackup('overwrite', parsed)
     const restored = await exportBackup()

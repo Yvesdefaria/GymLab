@@ -74,7 +74,7 @@ const metaKeyLiteralsOutsideRegistry = (): string[] => {
   return hits
 }
 
-// Oráculo independiente de las 34 claves de `meta` en uso (Fase 160 T6 + F150 U2).
+// Oráculo independiente de las 37 claves de `meta` en uso (Fase 160 T6 + F150 U2 + F161 T4).
 const EXPECTED_META_KEYS = [
   'accountCohort',
   'achievementClaimsActivatedAt',
@@ -110,6 +110,9 @@ const EXPECTED_META_KEYS = [
   'tourDone',
   'tourPending',
   'unlockedAchievements',
+  'wearableConnected',
+  'wearableLastSyncAt',
+  'wearableLastSyncByType',
 ].sort()
 
 const EXPECTED_SYNCED = [
@@ -120,7 +123,7 @@ const EXPECTED_SYNCED = [
 
 const EXPECTED_CARRIED = [
   'settings', 'theme', 'palette', 'tourDone', 'tourPending', 'sectionTipsSeen',
-  'healthBackgroundPrompt', 'healthPermissionAskedAt',
+  'healthBackgroundPrompt', 'healthPermissionAskedAt', 'wearableConnected',
 ].sort()
 
 const EXPECTED_USER_DATA = [
@@ -128,7 +131,7 @@ const EXPECTED_USER_DATA = [
 ].sort()
 
 describe('claves de meta', () => {
-  it('el registro META_KEYS cubre las 34 claves y cada valor es su propio nombre', () => {
+  it('el registro META_KEYS cubre las 37 claves y cada valor es su propio nombre', () => {
     expect([...Object.values(META_KEYS)].sort()).toEqual(EXPECTED_META_KEYS)
     for (const [key, value] of Object.entries(META_KEYS)) expect(value, key).toBe(key)
   })

@@ -92,7 +92,7 @@ const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: stri
   { key: 'sessionValidatedPrefix', value: STORAGE_KEYS.sessionValidatedPrefix, owner: 'data/sessionRevalidation.ts' },
 ]
 
-// Las 30 tablas del schema Dexie. El orden replica la declaración de
+// Las 33 tablas del schema Dexie. El orden replica la declaración de
 // db.ts (referencia de auditoría); las aserciones comparan como conjunto (sort),
 // así que el orden de esta lista no es normativo. El harness de abajo construye
 // las tablas en este orden para ejercitar el wipe sin IndexedDB.
@@ -127,6 +127,9 @@ const EXPECTED_TABLES = [
   'workoutTemplates',
   'periodizationPlans',
   'achievementClaims',
+  'wearableDays',
+  'wearableSessions',
+  'workoutHeartRates',
   ...SYNC_STATE_TABLES,
 ]
 
@@ -248,7 +251,7 @@ describe('performFactoryReset', () => {
     expect(await Dexie.exists(BACKUP_DB_NAME)).toBe(false)
   })
 
-  it('limpia dentro de una única transacción las 30 tablas reales de Dexie', async () => {
+  it('limpia dentro de una única transacción las 33 tablas reales de Dexie', async () => {
     const h = makeHarness()
     await performFactoryReset(h.deps)
     // La verdad de runtime: db.tables (nunca ALL_TABLES, que es del backup).
