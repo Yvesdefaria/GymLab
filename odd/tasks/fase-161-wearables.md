@@ -36,6 +36,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T5 (S2, S6, S8): pantalla Reloj, conexión y bloque de pulso en el detalle; i18n; e2e (depende de T4)
 - [x] T6: política en la app y web, Data safety, declaración de Health Connect, PLAN (depende de T5)
 - [ ] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
+- [ ] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
 - [ ] T8 (S3): B, pulso en vivo por Bluetooth (diseño propio, después)
 
 ## Contrato nativo (T3 lo implementa, T4 lo consume)
@@ -55,6 +56,10 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - Noche = fecha local del despertar. Pulso en reposo del día = último registro del día.
 - Curva con ≥ 10 muestras y al menos 1 cada 5 min de media; si no, `sparse` (puntos). Se guardan como mucho 120 puntos por sesión; medio, máximo y cantidad se calculan antes de reducir.
 - Un entreno del reloj está asociado si solapa ≥ 50 % de la duración del más corto con un `Workout` terminado; si no, va a «Entrenos solo del reloj». Nunca crea ni cambia filas de `workouts`, rachas o logros.
+- Calorías de un entreno: solo registros del mismo origen con ≥ 50 % de su duración dentro de la sesión, prorrateando lo que sobresale; si los aceptados cubren < 80 % de la sesión, `null`. Un total diario nunca se reparte.
+- El mismo entreno escrito por dos apps (solape ≥ 50 % del más corto, orígenes distintos) se lista una vez: gana el que trae calorías; empate → orden alfabético del paquete.
+- Al combinar una copia, los días del reloj se fusionan por grupo (sueño, pulso en reposo): un grupo ausente nunca borra el que existe. El pulso de un entreno inexistente no se importa.
+- El tope de 12 h limita la lectura de pulso, no la asociación de un entreno del reloj.
 - Las tablas nuevas son solo del dispositivo + copia de seguridad: **no** entran en la sincronización con Supabase (datos de salud).
 - Primera lectura 30 días; luego incremental releyendo los últimos 3 días (los relojes escriben con retraso). Idempotente: releer lo mismo no escribe.
 
@@ -67,3 +72,4 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - **L5** (2026-12-22): mockups en `Desktop/design/gymlab-wearables/`: 01-ultima-sesion (recomendado), 02-noche-primero, 03-que-llega, 04-detalle-sesion y 05-conexion (comunes a las tres). Sin desborde a 360 px. Falta que el dueño elija.
 - **L6** (2026-12-22): dueño elige «01 · Última sesión primero (recomendada)». Decisiones técnicas: contrato nativo propio y tablas de salud fuera de la sincronización con Supabase.
 - **L7** (2026-12-22): dueño: «pero vamos a hacerlo para fitcloudpro? no debe ser cualquier reloj en cualquier android? o se van sumando opciones hasta cubrir todo?» → S9.
+- **L8** (2026-12-24, verificación T7 sobre `7f67fbb8`): emulador E2E con app falsa desconocida, migración v26→v27 idéntica en 33 tablas, 3649 tests, 159 Gradle, smoke 10/10 y logros 8/8. Bloqueantes: calorías diarias atribuidas a una caminata; «Añadir» copia borraba el sueño. Avisos: pulso huérfano al combinar, entreno duplicado por dos apps, tope de 12 h aplicado a la asociación. Se corrigen los cinco (T7b). El presupuesto EN 118→123 lo decidió el agente por los textos nuevos; el dueño no lo pidió.
