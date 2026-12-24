@@ -13,6 +13,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - **S7**: sueño y pulso en reposo: «De momento solo mostrarlos»; la puntuación de recuperación sigue igual.
 
 - **S8**: mockup elegido «01 · Última sesión primero»; 04 (pulso en el detalle de sesión) y 05 (conexión) van con él. Fuente: `Desktop/design/gymlab-wearables/` (fuera del repo).
+- **S9**: «no debe ser cualquier reloj en cualquier android?» → sí: ninguna lógica depende de una marca o app concreta; vale cualquier origen que escriba en Health Connect, también uno desconocido. FitCloudPro es solo el reloj de prueba. Los nombres de paquete solo sirven para mostrar la etiqueta.
 
 ## Diseño (aprobado 2026-12-22)
 
@@ -65,3 +66,4 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - **L4** (2026-12-22): dueño: «fitcloudpro». Evidencia: su política (19-12-2025, https://fitcloud.pro/fitcloudpro-privacy) dice que escribe en Health Connect «steps, sleep, heart rate, blood pressure, blood oxygen, body temperature, and other data types»; no nombra entrenos, pulso en reposo ni calorías. Un usuario de Home Assistant (oct-2025) reporta que el pulso llega de forma esporádica. Falta comprobarlo en el teléfono del dueño.
 - **L5** (2026-12-22): mockups en `Desktop/design/gymlab-wearables/`: 01-ultima-sesion (recomendado), 02-noche-primero, 03-que-llega, 04-detalle-sesion y 05-conexion (comunes a las tres). Sin desborde a 360 px. Falta que el dueño elija.
 - **L6** (2026-12-22): dueño elige «01 · Última sesión primero (recomendada)». Decisiones técnicas: contrato nativo propio y tablas de salud fuera de la sincronización con Supabase.
+- **L7** (2026-12-22): dueño: «pero vamos a hacerlo para fitcloudpro? no debe ser cualquier reloj en cualquier android? o se van sumando opciones hasta cubrir todo?» → S9.
