@@ -35,8 +35,8 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T4 (S4, S6, S7): dominio, puente TS, Dexie v27 y servicio de sincronización, tests
 - [x] T5 (S2, S6, S8): pantalla Reloj, conexión y bloque de pulso en el detalle; i18n; e2e (depende de T4)
 - [x] T6: política en la app y web, Data safety, declaración de Health Connect, PLAN (depende de T5)
-- [ ] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
-- [ ] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
+- [x] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
+- [x] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
 - [ ] T8 (S3): B, pulso en vivo por Bluetooth (diseño propio, después)
 
 ## Contrato nativo (T3 lo implementa, T4 lo consume)
@@ -73,3 +73,4 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - **L6** (2026-12-22): dueño elige «01 · Última sesión primero (recomendada)». Decisiones técnicas: contrato nativo propio y tablas de salud fuera de la sincronización con Supabase.
 - **L7** (2026-12-22): dueño: «pero vamos a hacerlo para fitcloudpro? no debe ser cualquier reloj en cualquier android? o se van sumando opciones hasta cubrir todo?» → S9.
 - **L8** (2026-12-24, verificación T7 sobre `7f67fbb8`): emulador E2E con app falsa desconocida, migración v26→v27 idéntica en 33 tablas, 3649 tests, 159 Gradle, smoke 10/10 y logros 8/8. Bloqueantes: calorías diarias atribuidas a una caminata; «Añadir» copia borraba el sueño. Avisos: pulso huérfano al combinar, entreno duplicado por dos apps, tope de 12 h aplicado a la asociación. Se corrigen los cinco (T7b). El presupuesto EN 118→123 lo decidió el agente por los textos nuevos; el dueño no lo pidió.
+- **L9** (2026-12-24): commits: T3 `c27bc9cc`, T4 `4881e1fc`, T5 `8f6c0929`, T6 `7f67fbb8`, T7b `a4db2f51` + arreglo de duplicados encadenados. Reverificación en emulador: los cinco hallazgos corregidos; apareció un sexto (un entreno real podía ocultarse al fundir tres solapados), corregido con test de regresión y sin repetir el emulador. Final: 453 archivos / 3673 tests, 166 Gradle, auditoría, build y presupuesto OK. **Pendiente**: reloj real del dueño (FitCloudPro), exportar/importar por la pantalla del teléfono, declaración de Play y política pública antes de publicar, T8.

@@ -628,7 +628,7 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 
 ---
 
-## Fase 161 — Wearables (datos del reloj por Health Connect) — EN CURSO (2026-12-24): T1–T6 hechos; faltan T7 (emulador y reloj real) y T8 (pulso en vivo por Bluetooth)
+## Fase 161 — Wearables (datos del reloj por Health Connect) — EN CURSO (2026-12-24): T1–T7 hechos (T7 en emulador); faltan la prueba con un reloj real y T8 (pulso en vivo por Bluetooth)
 
 **Objetivo**: leer de Health Connect (Android, solo lectura) los datos del reloj para mostrar el pulso de las sesiones, el sueño, el pulso en reposo y los entrenos del reloj, sin tocar rachas, logros ni historial y sin sacar los datos del dispositivo.
 
@@ -644,7 +644,7 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 - [x] **T4 (S4, S6, S7)** — dominio, puente TS, Dexie v27 y servicio de sincronización, tests
 - [x] **T5 (S2, S6, S8)** — pantalla Reloj, conexión, bloque de pulso en el detalle e i18n; e2e
 - [x] **T6 (S4, S7, S9)** — política in-app y web (ES/EN, 2026-12-24), Data safety, declaración de Health Connect y este PLAN (hecho; el envío/deploy es del owner, ver abajo)
-- [ ] **T7** — prueba en emulador con datos de Health Connect + verificación independiente
+- [x] **T7** — prueba en emulador con datos de Health Connect + verificación independiente (seis hallazgos corregidos; `odd/tasks/fase-161-wearables.md` L8–L9)
 - [ ] **T8 (S3)** — pulso en vivo por Bluetooth (0x180D, diseño propio, después)
 
 **Acciones del owner (bloquean el release)**
