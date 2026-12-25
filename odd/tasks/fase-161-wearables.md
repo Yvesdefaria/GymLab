@@ -41,6 +41,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
 - [x] T8a (S3, S9, S10): mockups del pulso en vivo aprobados por el dueño
 - [x] T8b: plugin Kotlin propio (0x180D/0x2A37), servicio TS, interfaz, guardado al terminar, textos legales
+- [ ] T8b-fix: corregir los hallazgos de T8c (L13)
 - [ ] T8c: verificación (transporte simulado; Bluetooth real solo con un reloj físico)
 
 ## Contrato nativo (T3 lo implementa, T4 lo consume)
@@ -75,7 +76,7 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 
 Sin eventos: la app consulta. Nunca expone la dirección MAC. No rechaza por permiso, Bluetooth apagado ni cancelación; un fallo inesperado sí rechaza.
 
-- `getLiveStatus()` → `{ supported: boolean, bluetoothOn: boolean, permission: boolean, device: { name: string } | null, state }`; `state` = `idle | connecting | connected | lost`.
+- `getLiveStatus()` → `{ supported: boolean, bluetoothOn: boolean, permission: boolean, device: { name: string } | null, state }`; `state` = `idle | connecting | connected | lost | noHeartRate` (`noHeartRate`: el dispositivo no ofrece 0x180D; no reintenta hasta un `startLive` nuevo o volver a vincular).
 - `pairDevice({ showAll: boolean })` → `{ result, device: { name } | null }`; `result` = `paired | cancelled | notFound | bluetoothOff | locationOff | permissionDenied | unsupported`. `showAll: false` filtra por el servicio 0x180D.
 - `unpairDevice()` → `{ device: null }`: desconecta, olvida el dispositivo y su asociación, y vacía el búfer.
 - `startLive()` / `stopLive()` → `{ state }`. Idempotentes. Entre ambos reintenta la conexión con espera creciente; con la actividad en pausa se desconecta y al volver reconecta (S10).
@@ -86,6 +87,11 @@ Sin eventos: la app consulta. Nunca expone la dirección MAC. No rechaza por per
 - Vincular con `CompanionDeviceManager` en todas las versiones; permisos: solo `BLUETOOTH_CONNECT` (12+) y `BLUETOOTH` con `maxSdkVersion=30`. Ningún permiso de ubicación ni `BLUETOOTH_SCAN`. `uses-feature` de Bluetooth y companion con `required=false`.
 - Se conecta solo con un entreno activo a la vista (o en la pantalla Reloj para probar); al salir, terminar o descartar se detiene.
 - Sin muestras durante 10 s → «—» y «Sin señal»; nunca se muestra un número viejo.
+- «Sin señal» manda sobre «conectando»: pasados 10 s sin muestras se ve «—» aunque el plugin siga reintentando. «Conectando» solo antes de la primera muestra y durante 10 s como mucho.
+- Sin entreno activo no hay indicador en la cabecera.
+- Dispositivo sin pulso: se dice claro («Este dispositivo no comparte el pulso») y se ofrece vincular otro.
+- Cancelar la búsqueda muestra también la ayuda para cuando el reloj no aparece.
+- Las calorías se atribuyen a la app que las escribió, nunca a «Bluetooth».
 - El valor por segundo solo vuelve a pintar el indicador, no la página.
 - Las muestras del entreno en curso sobreviven a que Android cierre la app; se descartan al descartar el entreno y nunca pasan a otro.
 - Al terminar se guarda en `workoutHeartRates` con `source: 'live:bluetooth'`, sin MAC ni nombre del dispositivo. Entre fuentes gana la que cubre más minutos distintos de la sesión (no la que tiene más muestras); empate → más muestras. Nunca se mezclan.
@@ -107,3 +113,4 @@ Sin eventos: la app consulta. Nunca expone la dirección MAC. No rechaza por per
 - **L10** (2026-12-24): «tu sigue con tu trabajo» → T8. Decisiones en S10. Técnica: vincular con `CompanionDeviceManager` en todas las versiones (evita ubicación y `BLUETOOTH_SCAN`; solo `BLUETOOTH_CONNECT` en Android 12+), plugin propio en vez de `@capacitor-community/bluetooth-le` porque su manifest añade ubicación.
 - **L11** (2026-12-24): mockups del pulso en vivo en `Desktop/design/gymlab-wearables/`: 06 cabecera (recomendado), 07 contadores, 08 descanso; 09 vincular, común. Falta que el dueño elija.
 - **L12** (2026-12-24): dueño elige «06 · En la cabecera (recomendada)».
+- **L13** (2026-12-25, T8c sobre `14f9e32f`, emulador API 37 con periférico BLE virtual Bumble 0.0.236 por netsim): bloqueantes: `readLive` rechazaba siempre (`call.getLong` no acepta enteros JSON cortos, `GymLabHeartRatePlugin.kt:224`); «conectando» tapaba «sin señal». Menores: botón muerto en la cabecera tras terminar; «Dispositivo vinculado.» seguía tras desvincular. Avisos a corregir: dispositivo sin pulso, ayuda al cancelar, reloj del teléfono atrasado descarta muestras, RR mal formado descarta el pulso, calorías atribuidas a Bluetooth. Con la línea corregida en una copia pasaron conexión, reconexión, segundo plano, cierre forzado, guardado, descarte y restablecimiento. `test_session_share_layout` ya fallaba en `bb09b459`.
