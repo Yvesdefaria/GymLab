@@ -1,5 +1,5 @@
-// Propósito: cruza el contrato JSON de plugins con las anotaciones @CapacitorPlugin/@PluginMethod (reflexión) y las constantes de payload de los 4 plugins locales, pineando también GymLabSettings y GymLabHealth.
-// Cubre: Fase 160 T7 (S6)
+// Propósito: cruza el contrato JSON de plugins con las anotaciones @CapacitorPlugin/@PluginMethod (reflexión) y las constantes de payload de los 5 plugins locales, pineando también GymLabSettings, GymLabHealth y GymLabHeartRate.
+// Cubre: Fase 160 T7 (S6), Fase 161 T8b (S3, S10, S11)
 package com.gymlab.app
 
 import com.getcapacitor.PluginMethod
@@ -15,10 +15,16 @@ class NativePluginsContractTest {
     private val snapshotFields = ContractJson.resource("widget-snapshot.json").obj("fields")
 
     @Test
-    fun contrato_versionado_y_cuatro_plugins_existentes() {
+    fun contrato_versionado_y_cinco_plugins_existentes() {
         assertEquals(1L, pluginsContract["version"])
         assertEquals(
-            setOf("GymLabWidget", "GymLabLiveSteps", "GymLabSettings", "GymLabHealth"),
+            setOf(
+                "GymLabWidget",
+                "GymLabLiveSteps",
+                "GymLabSettings",
+                "GymLabHealth",
+                "GymLabHeartRate",
+            ),
             plugins.keys,
         )
     }
@@ -40,6 +46,10 @@ class NativePluginsContractTest {
         assertEquals(
             "GymLabHealth",
             requireNotNull(GymLabHealthPlugin::class.java.getAnnotation(CapacitorPlugin::class.java)).name,
+        )
+        assertEquals(
+            "GymLabHeartRate",
+            requireNotNull(GymLabHeartRatePlugin::class.java.getAnnotation(CapacitorPlugin::class.java)).name,
         )
     }
 
@@ -69,6 +79,7 @@ class NativePluginsContractTest {
                 "readExerciseSessions",
                 "getSourceLabels",
             ),
+            "GymLabHeartRate" to setOf("pairDevice", "readLive"),
         )
         for ((name, rawSpec) in plugins) {
             val methods = (rawSpec as Map<String, Any?>).obj("methods")
@@ -248,6 +259,62 @@ class NativePluginsContractTest {
         assertEquals(
             setOf(GymLabHealthPlugin.FIELD_LABELS),
             healthMethods.obj("getSourceLabels").obj("response").keys,
+        )
+
+        val liveHeartMethods = plugins.obj("GymLabHeartRate").obj("methods")
+        val deviceFields = setOf(GymLabHeartRatePlugin.FIELD_NAME)
+        val liveHeartStatus = liveHeartMethods.obj("getLiveStatus").obj("response")
+        assertEquals(
+            setOf(
+                GymLabHeartRatePlugin.FIELD_SUPPORTED,
+                GymLabHeartRatePlugin.FIELD_BLUETOOTH_ON,
+                GymLabHeartRatePlugin.FIELD_PERMISSION,
+                GymLabHeartRatePlugin.FIELD_DEVICE,
+                GymLabHeartRatePlugin.FIELD_STATE,
+            ),
+            liveHeartStatus.keys,
+        )
+        assertEquals(deviceFields, liveHeartStatus.obj("device").obj("fields").keys)
+
+        assertEquals(
+            setOf(GymLabHeartRatePlugin.FIELD_SHOW_ALL),
+            liveHeartMethods.obj("pairDevice").obj("request").keys,
+        )
+        val pairResponse = liveHeartMethods.obj("pairDevice").obj("response")
+        assertEquals(
+            setOf(GymLabHeartRatePlugin.FIELD_RESULT, GymLabHeartRatePlugin.FIELD_DEVICE),
+            pairResponse.keys,
+        )
+        assertEquals(deviceFields, pairResponse.obj("device").obj("fields").keys)
+
+        val unpairResponse = liveHeartMethods.obj("unpairDevice").obj("response")
+        assertEquals(setOf(GymLabHeartRatePlugin.FIELD_DEVICE), unpairResponse.keys)
+        assertEquals(deviceFields, unpairResponse.obj("device").obj("fields").keys)
+
+        for (method in listOf("startLive", "stopLive")) {
+            assertEquals(
+                setOf(GymLabHeartRatePlugin.FIELD_STATE),
+                liveHeartMethods.obj(method).obj("response").keys,
+            )
+        }
+
+        val readLive = liveHeartMethods.obj("readLive")
+        assertEquals(
+            setOf(GymLabHeartRatePlugin.FIELD_AFTER_SEQ),
+            readLive.obj("request").keys,
+        )
+        val readLiveResponse = readLive.obj("response")
+        assertEquals(
+            setOf(GymLabHeartRatePlugin.FIELD_STATE, GymLabHeartRatePlugin.FIELD_SAMPLES),
+            readLiveResponse.keys,
+        )
+        assertEquals(
+            setOf(
+                GymLabHeartRatePlugin.FIELD_SEQ,
+                GymLabHeartRatePlugin.FIELD_T,
+                GymLabHeartRatePlugin.FIELD_BPM,
+            ),
+            readLiveResponse.obj("samples").obj("fields").keys,
         )
     }
 }

@@ -17,6 +17,16 @@
          servicio en primer plano de tipo health corre siempre y se actualiza desde el
          primer paso (sin transiciones de actividad de Play services). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- F161 T8b (S3, S10, S11): pulso en vivo (0x180D/0x2A37) solo con la app en
+         pantalla, sin servicio en segundo plano. Se vincula con CompanionDeviceManager
+         en todas las versiones: no se declaran permisos de escaneo ni de ubicación. En
+         Android 12+ solo se pide BLUETOOTH_CONNECT al vincular; hasta Android 11
+         alcanza el permiso legado BLUETOOTH. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- La app lee pasos (widget) y los datos de wearables (pulso, sueño, pulso en

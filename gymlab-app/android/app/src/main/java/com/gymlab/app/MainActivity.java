@@ -17,6 +17,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GymLabSettingsPlugin.class);
         // F135.1: plugin local del widget en vivo (servicio, notificación y transiciones).
         registerPlugin(GymLabLiveStepsPlugin.class);
+        // F161 T8b (S3, S10, S11): pulso en vivo por Bluetooth (0x180D/0x2A37).
+        registerPlugin(GymLabHeartRatePlugin.class);
         super.onCreate(savedInstanceState);
 
         // F84d-followup: el refresco del widget sobrevive a la app cerrada. Se agenda

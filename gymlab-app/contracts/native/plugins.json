@@ -267,6 +267,88 @@
           }
         }
       }
+    },
+    "GymLabHeartRate": {
+      "capacitorName": "GymLabHeartRate",
+      "androidClass": "com.gymlab.app.GymLabHeartRatePlugin",
+      "methods": {
+        "getLiveStatus": {
+          "request": {},
+          "response": {
+            "supported": { "type": "boolean", "required": true },
+            "bluetoothOn": { "type": "boolean", "required": true },
+            "permission": { "type": "boolean", "required": true },
+            "device": {
+              "type": "object",
+              "required": true,
+              "nullable": true,
+              "fields": {
+                "name": { "type": "string", "required": true }
+              }
+            },
+            "state": { "type": "string", "required": true }
+          }
+        },
+        "pairDevice": {
+          "request": {
+            "showAll": { "type": "boolean", "required": true }
+          },
+          "response": {
+            "result": { "type": "string", "required": true },
+            "device": {
+              "type": "object",
+              "required": true,
+              "nullable": true,
+              "fields": {
+                "name": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
+        "unpairDevice": {
+          "request": {},
+          "response": {
+            "device": {
+              "type": "object",
+              "required": true,
+              "nullable": true,
+              "fields": {
+                "name": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
+        "startLive": {
+          "request": {},
+          "response": {
+            "state": { "type": "string", "required": true }
+          }
+        },
+        "stopLive": {
+          "request": {},
+          "response": {
+            "state": { "type": "string", "required": true }
+          }
+        },
+        "readLive": {
+          "request": {
+            "afterSeq": { "type": "number", "format": "integer", "required": true }
+          },
+          "response": {
+            "state": { "type": "string", "required": true },
+            "samples": {
+              "type": "array",
+              "items": "object",
+              "required": true,
+              "fields": {
+                "seq": { "type": "number", "format": "integer", "required": true },
+                "t": { "type": "number", "format": "integer", "unit": "epoch-ms", "required": true },
+                "bpm": { "type": "number", "format": "integer", "unit": "bpm", "required": true }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
