@@ -39,7 +39,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T6: política en la app y web, Data safety, declaración de Health Connect, PLAN (depende de T5)
 - [x] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
 - [x] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
-- [ ] T8a (S3, S9, S10): mockups del pulso en vivo aprobados por el dueño
+- [x] T8a (S3, S9, S10): mockups del pulso en vivo aprobados por el dueño
 - [ ] T8b: plugin Kotlin propio (0x180D/0x2A37), servicio TS, interfaz, guardado al terminar, textos legales
 - [ ] T8c: verificación (transporte simulado; Bluetooth real solo con un reloj físico)
 
@@ -67,6 +67,32 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - Las tablas nuevas son solo del dispositivo + copia de seguridad: **no** entran en la sincronización con Supabase (datos de salud).
 - Primera lectura 30 días; luego incremental releyendo los últimos 3 días (los relojes escriben con retraso). Idempotente: releer lo mismo no escribe.
 
+## Pulso en vivo (T8b)
+
+- **S11**: mockup elegido «06 · En la cabecera»; 09 (vincular) va con él. Sin dispositivo vinculado la sesión queda igual que hoy.
+
+### Contrato nativo: plugin nuevo `GymLabHeartRate`
+
+Sin eventos: la app consulta. Nunca expone la dirección MAC. No rechaza por permiso, Bluetooth apagado ni cancelación; un fallo inesperado sí rechaza.
+
+- `getLiveStatus()` → `{ supported: boolean, bluetoothOn: boolean, permission: boolean, device: { name: string } | null, state }`; `state` = `idle | connecting | connected | lost`.
+- `pairDevice({ showAll: boolean })` → `{ result, device: { name } | null }`; `result` = `paired | cancelled | notFound | bluetoothOff | locationOff | permissionDenied | unsupported`. `showAll: false` filtra por el servicio 0x180D.
+- `unpairDevice()` → `{ device: null }`: desconecta, olvida el dispositivo y su asociación, y vacía el búfer.
+- `startLive()` / `stopLive()` → `{ state }`. Idempotentes. Entre ambos reintenta la conexión con espera creciente; con la actividad en pausa se desconecta y al volver reconecta (S10).
+- `readLive({ afterSeq: number })` → `{ state, samples: { seq, t, bpm }[] }`; búfer nativo acotado, `seq` creciente durante el proceso. Se descartan 0 lpm, valores fuera de 25–250 y muestras con contacto detectado como ausente.
+
+### Reglas
+
+- Vincular con `CompanionDeviceManager` en todas las versiones; permisos: solo `BLUETOOTH_CONNECT` (12+) y `BLUETOOTH` con `maxSdkVersion=30`. Ningún permiso de ubicación ni `BLUETOOTH_SCAN`. `uses-feature` de Bluetooth y companion con `required=false`.
+- Se conecta solo con un entreno activo a la vista (o en la pantalla Reloj para probar); al salir, terminar o descartar se detiene.
+- Sin muestras durante 10 s → «—» y «Sin señal»; nunca se muestra un número viejo.
+- El valor por segundo solo vuelve a pintar el indicador, no la página.
+- Las muestras del entreno en curso sobreviven a que Android cierre la app; se descartan al descartar el entreno y nunca pasan a otro.
+- Al terminar se guarda en `workoutHeartRates` con `source: 'live:bluetooth'`, sin MAC ni nombre del dispositivo. Entre fuentes gana la que cubre más minutos distintos de la sesión (no la que tiene más muestras); empate → más muestras. Nunca se mezclan.
+- La curva se corta donde faltan más de 2 min de datos en vivo; el hueco no se une con una línea.
+- El restablecimiento de fábrica también desvincula.
+- Un fallo del Bluetooth nunca bloquea ni retrasa guardar el entreno.
+
 ## Log
 
 - **L1** (2026-12-22, pedido original): «hay un apartado de reloj inteligente, que dice coming soon, vamos a intentar hacer funcionar esa parte de la app, para que sea capaz de conectar con ese tipo de dispositivo, empieza por los relojes normales, apple para despues, si es lo mismo hazlo a la vez»
@@ -80,3 +106,4 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - **L9** (2026-12-24): commits: T3 `c27bc9cc`, T4 `4881e1fc`, T5 `8f6c0929`, T6 `7f67fbb8`, T7b `a4db2f51` + arreglo de duplicados encadenados. Reverificación en emulador: los cinco hallazgos corregidos; apareció un sexto (un entreno real podía ocultarse al fundir tres solapados), corregido con test de regresión y sin repetir el emulador. Final: 453 archivos / 3673 tests, 166 Gradle, auditoría, build y presupuesto OK. **Pendiente**: reloj real del dueño (FitCloudPro), exportar/importar por la pantalla del teléfono, declaración de Play y política pública antes de publicar, T8.
 - **L10** (2026-12-24): «tu sigue con tu trabajo» → T8. Decisiones en S10. Técnica: vincular con `CompanionDeviceManager` en todas las versiones (evita ubicación y `BLUETOOTH_SCAN`; solo `BLUETOOTH_CONNECT` en Android 12+), plugin propio en vez de `@capacitor-community/bluetooth-le` porque su manifest añade ubicación.
 - **L11** (2026-12-24): mockups del pulso en vivo en `Desktop/design/gymlab-wearables/`: 06 cabecera (recomendado), 07 contadores, 08 descanso; 09 vincular, común. Falta que el dueño elija.
+- **L12** (2026-12-24): dueño elige «06 · En la cabecera (recomendada)».
