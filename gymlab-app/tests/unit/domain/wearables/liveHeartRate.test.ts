@@ -78,6 +78,9 @@ describe('normalización del contrato nativo', () => {
       result: 'unsupported',
       device: null,
     })
+    expect(normalizeLiveStatus({ state: 'noHeartRate', device: { name: 'Reloj' } }).state).toBe(
+      'noHeartRate',
+    )
   })
 })
 
@@ -85,23 +88,77 @@ describe('captura compacta de muestras', () => {
   it('agrupa por cubos de 10 s, descarta 0/fuera de 25–250, anteriores al inicio y más allá de 12 h', () => {
     let capture = startLiveCapture(START_ISO)
     capture = appendLiveSamplesToCapture(capture, [
-      sample(-1_000, 120),
-      sample(1_000, 0),
-      sample(2_000, 24),
-      sample(3_000, 251),
-      sample(4_000, 100, 1),
-      sample(5_000, 140, 2),
-      sample(9_999, 120, 3),
-      sample(10_000, 130, 4),
-      sample(MAX_WORKOUT_HEART_RATE_MS + 1, 150, 5),
+      sample(-1_000, 120, 1),
+      sample(1_000, 0, 2),
+      sample(2_000, 24, 3),
+      sample(3_000, 251, 4),
+      sample(4_000, 100, 5),
+      sample(5_000, 140, 6),
+      sample(9_999, 120, 7),
+      sample(10_000, 130, 8),
+      sample(MAX_WORKOUT_HEART_RATE_MS + 1, 150, 9),
     ])
     expect(capture.buckets).toEqual([
       { t: START_MS, sum: 360, count: 3, max: 140 },
       { t: START_MS + LIVE_CAPTURE_BUCKET_MS, sum: 130, count: 1, max: 130 },
     ])
     expect(capture.lastT).toBe(START_MS + 10_000)
+    expect(capture.lastSeq).toBe(8)
     // Releer las mismas muestras (reanudación tras matar la app) no duplica.
-    expect(appendLiveSamplesToCapture(capture, [sample(5_000, 140, 2)])).toBe(capture)
+    expect(appendLiveSamplesToCapture(capture, [sample(5_000, 140, 6)])).toBe(capture)
+  })
+
+  it('ordena y deduplica por seq nativo: una muestra repetida con otro valor no duplica ni altera', () => {
+    let capture = startLiveCapture(START_ISO)
+    capture = appendLiveSamplesToCapture(capture, [
+      sample(20_000, 130, 2),
+      sample(10_000, 120, 1),
+      sample(10_500, 199, 1),
+      sample(10_000, 120, 1),
+    ])
+    expect(capture.buckets).toEqual([
+      { t: START_MS + 10_000, sum: 120, count: 1, max: 120 },
+      { t: START_MS + 20_000, sum: 130, count: 1, max: 130 },
+    ])
+    expect(capture.lastSeq).toBe(2)
+  })
+
+  it('reloj del teléfono atrasado a mitad del entreno: conserva las muestras, sin duraciones negativas y con minutos honestos', () => {
+    let capture = startLiveCapture(START_ISO)
+    capture = appendLiveSamplesToCapture(capture, [sample(30 * MIN, 120, 1)])
+    // El reloj retrocede una hora: la muestra 2 sigue siendo más nueva por seq.
+    capture = appendLiveSamplesToCapture(capture, [sample(20 * MIN, 130, 2)])
+    expect(capture.buckets).toEqual([
+      { t: START_MS + 30 * MIN, sum: 250, count: 2, max: 130 },
+    ])
+    expect(capture.lastT).toBe(START_MS + 30 * MIN)
+    // El reloj sigue avanzando desde su nueva hora: el tiempo transcurrido real cuenta.
+    capture = appendLiveSamplesToCapture(capture, [sample(21 * MIN, 140, 3)])
+    // Releer muestras viejas del búfer nativo tras el retroceso no las duplica.
+    capture = appendLiveSamplesToCapture(capture, [
+      sample(30 * MIN, 120, 1),
+      sample(20 * MIN, 130, 2),
+      sample(21 * MIN, 140, 3),
+    ])
+    const summary = buildLiveHeartRateSummary(
+      START_ISO,
+      new Date(START_MS + 60 * MIN).toISOString(),
+      capture,
+    )!
+    expect(summary.sampleCount).toBe(3)
+    expect(summary.coveredMinutes).toBe(2)
+    const times = summary.points.map((point) => point.t)
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    expect(summary.points[0]!.t).toBe(START_MS + 30 * MIN)
+    expect(summary.points[summary.points.length - 1]!.t).toBe(START_MS + 31 * MIN)
+  })
+
+  it('un proceso nativo nuevo con seq reiniciado acepta muestras posteriores sin perderlas', () => {
+    let capture = startLiveCapture(START_ISO)
+    capture = appendLiveSamplesToCapture(capture, [sample(10_000, 120, 50)])
+    capture = appendLiveSamplesToCapture(capture, [sample(20_000, 130, 1)])
+    expect(capture.buckets.reduce((total, bucket) => total + bucket.count, 0)).toBe(2)
+    expect(capture.lastSeq).toBe(1)
   })
 
   it('trim acota a la ventana de 12 h y descarta cubos inválidos', () => {
@@ -115,6 +172,9 @@ describe('captura compacta de muestras', () => {
         { t: START_MS + LIVE_CAPTURE_BUCKET_MS, sum: -5, count: 1, max: 100 },
       ],
       lastT: START_MS + MAX_WORKOUT_HEART_RATE_MS + 5000,
+      lastSeq: 9,
+      lastRawT: START_MS + MAX_WORKOUT_HEART_RATE_MS + 5000,
+      maxRawT: START_MS + MAX_WORKOUT_HEART_RATE_MS + 5000,
     })
     expect(capture).not.toBeNull()
     expect(capture!.buckets.map((bucket) => bucket.t)).toEqual([
@@ -122,7 +182,17 @@ describe('captura compacta de muestras', () => {
       START_MS + MAX_WORKOUT_HEART_RATE_MS,
     ])
     expect(capture!.lastT).toBe(START_MS + MAX_WORKOUT_HEART_RATE_MS)
-    expect(trimLiveCapture({ startedAt: 'no-es-fecha', buckets: [], lastT: null })).toBeNull()
+    expect(capture!.lastSeq).toBe(9)
+    expect(
+      trimLiveCapture({
+        startedAt: 'no-es-fecha',
+        buckets: [],
+        lastT: null,
+        lastSeq: null,
+        lastRawT: null,
+        maxRawT: null,
+      }),
+    ).toBeNull()
   })
 })
 
@@ -244,5 +314,12 @@ describe('estado visible del chip', () => {
     expect(chipStateOf(snapshot({ bpm: 128 }), true)).toBe('value')
     expect(chipStateOf(snapshot({ bpm: null, stale: true }), true)).toBe('noSignal')
     expect(chipStateOf(snapshot({ state: 'lost', bpm: null }), true)).toBe('noSignal')
+    expect(chipStateOf(snapshot({ state: 'connecting', bpm: null, stale: true }), true)).toBe(
+      'noSignal',
+    )
+    expect(chipStateOf(snapshot({ state: 'idle', active: false, stale: false }), true)).toBe('hidden')
+    expect(chipStateOf(snapshot({ state: 'noHeartRate', bpm: null, stale: true }), true)).toBe(
+      'noHeartRate',
+    )
   })
 })

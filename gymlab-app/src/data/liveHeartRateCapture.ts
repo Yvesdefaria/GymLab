@@ -25,6 +25,9 @@ interface StoredCapture {
   s: string
   b: [number, number, number, number][]
   l?: number
+  n?: number
+  r?: number
+  m?: number
 }
 
 const defaultStorage = (): LiveHeartRateCaptureStorage | null => {
@@ -46,6 +49,21 @@ export const encodeLiveHeartRateCapture = (capture: LiveHeartRateCapture): strin
     b: capture.buckets.map((bucket) => [bucket.t, bucket.sum, bucket.count, bucket.max]),
   }
   if (capture.lastT !== null) stored.l = capture.lastT
+  if (capture.lastSeq !== null && Number.isFinite(capture.lastSeq)) stored.n = capture.lastSeq
+  if (
+    capture.lastRawT !== null &&
+    Number.isFinite(capture.lastRawT) &&
+    capture.lastRawT !== capture.lastT
+  ) {
+    stored.r = capture.lastRawT
+  }
+  if (
+    capture.maxRawT !== null &&
+    Number.isFinite(capture.maxRawT) &&
+    capture.maxRawT !== capture.lastRawT
+  ) {
+    stored.m = capture.maxRawT
+  }
   return JSON.stringify(stored)
 }
 
@@ -63,10 +81,20 @@ export const decodeLiveHeartRateCapture = (
       const [t, sum, count, max] = entry
       buckets.push({ t: Number(t), sum: Number(sum), count: Number(count), max: Number(max) })
     }
+    const lastT = typeof parsed.l === 'number' && Number.isFinite(parsed.l) ? parsed.l : null
+    const lastRawT =
+      typeof parsed.r === 'number' && Number.isFinite(parsed.r) ? parsed.r : lastT
     return trimLiveCapture({
       startedAt: parsed.s,
       buckets,
-      lastT: typeof parsed.l === 'number' && Number.isFinite(parsed.l) ? parsed.l : null,
+      lastT,
+      lastSeq:
+        typeof parsed.n === 'number' && Number.isFinite(parsed.n) && parsed.n >= 0
+          ? parsed.n
+          : null,
+      lastRawT,
+      maxRawT:
+        typeof parsed.m === 'number' && Number.isFinite(parsed.m) ? parsed.m : lastRawT,
     })
   } catch {
     return null

@@ -115,6 +115,23 @@ describe('LiveHeartRateChip', () => {
     )
     fireEvent.click(noSignal)
     expect(live.service.reconnect).toHaveBeenCalledTimes(1)
+
+    // Sin señal manda sobre conectar: a los 10 s se ve «—» aunque el plugin siga reintentando.
+    act(() => {
+      live.emit({ state: 'connecting', bpm: null, stale: true })
+    })
+    expect(screen.getByRole('button', { name: 'Sin señal del reloj. Reconectar' })).toBeTruthy()
+
+    // Dispositivo sin 0x180D: texto claro y reintento solo si el usuario toca.
+    act(() => {
+      live.emit({ state: 'noHeartRate', bpm: null, stale: true })
+    })
+    const noHeartRate = screen.getByRole('button', { name: 'Este dispositivo no comparte el pulso' })
+    expect(noHeartRate.textContent).toContain('—')
+    expect(screen.getByRole('status').textContent).toBe('Este dispositivo no comparte el pulso.')
+    live.service.reconnect.mockClear()
+    fireEvent.click(noHeartRate)
+    expect(live.service.reconnect).toHaveBeenCalledTimes(1)
   })
 
   it('detiene el servicio al desmontar', () => {

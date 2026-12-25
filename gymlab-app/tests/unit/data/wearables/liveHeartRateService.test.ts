@@ -188,6 +188,42 @@ describe('sondeo y señal', () => {
     await h.service.stop()
     expect(h.storage.setItem).not.toHaveBeenCalled()
   })
+
+  it('un dispositivo sin 0x180D queda en noHeartRate sin reconectar en bucle', async () => {
+    const h = setup()
+    h.bridge.startLive.mockResolvedValue({ state: 'connecting' })
+    h.bridge.readLive.mockResolvedValue({ state: 'noHeartRate', samples: [] })
+    await h.service.startWorkout(START_ISO)
+    expect(h.service.getSnapshot()).toMatchObject({
+      state: 'noHeartRate',
+      bpm: null,
+      active: true,
+    })
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(h.bridge.startLive).toHaveBeenCalledTimes(1)
+    expect(h.service.getSnapshot()).toMatchObject({ state: 'noHeartRate', bpm: null })
+    expect(h.bridge.readLive.mock.calls.length).toBeGreaterThan(1)
+    await h.service.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('si el reloj retrocede, el último valor sale de la muestra de mayor seq y no de la hora mayor', async () => {
+    const h = setup()
+    h.bridge.readLive
+      .mockResolvedValueOnce({
+        state: 'connected',
+        samples: [{ seq: 1, t: NOW + 30 * 60_000, bpm: 120 }],
+      })
+      .mockResolvedValueOnce({
+        state: 'connected',
+        samples: [{ seq: 2, t: NOW + 20 * 60_000, bpm: 130 }],
+      })
+      .mockResolvedValue({ state: 'connected', samples: [] })
+    await h.service.startWorkout(START_ISO)
+    expect(h.service.getSnapshot()).toMatchObject({ bpm: 120, lastSampleAt: NOW + 30 * 60_000 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(h.service.getSnapshot()).toMatchObject({ bpm: 130, lastSampleAt: NOW + 20 * 60_000 })
+  })
 })
 
 describe('vinculación', () => {
@@ -237,6 +273,9 @@ describe('captura para el entreno', () => {
       startedAt: START_ISO,
       buckets: [{ t: NOW, sum: 130, count: 1, max: 130 }],
       lastT: NOW + 1000,
+      lastSeq: 1,
+      lastRawT: NOW + 1000,
+      maxRawT: NOW + 1000,
     })
     await h.service.stop()
 

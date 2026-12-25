@@ -8,6 +8,7 @@ enum class LiveConnectionState(val wire: String) {
     CONNECTING("connecting"),
     CONNECTED("connected"),
     LOST("lost"),
+    NO_HEART_RATE("noHeartRate"),
 }
 
 sealed class LiveConnectionEffect {
@@ -73,6 +74,10 @@ class LiveConnectionMachine {
         if (!started || paused) return emptyList()
         paused = true
         val effects = mutableListOf<LiveConnectionEffect>()
+        if (state == LiveConnectionState.NO_HEART_RATE) {
+            cancelRetryInto(effects)
+            return effects
+        }
         closeCurrentInto(effects)
         cancelRetryInto(effects)
         retryIndex = 0
@@ -83,6 +88,7 @@ class LiveConnectionMachine {
     fun resume(hasDevice: Boolean, canConnect: Boolean): List<LiveConnectionEffect> {
         if (!started || !paused) return emptyList()
         paused = false
+        if (state == LiveConnectionState.NO_HEART_RATE) return emptyList()
         if (!hasDevice) {
             state = LiveConnectionState.IDLE
             return emptyList()
@@ -121,11 +127,17 @@ class LiveConnectionMachine {
         return emptyList()
     }
 
-    // El dispositivo no expone 0x180D (p. ej. tras vincular con showAll): nunca queda
-    // "connected"; se cierra el GATT, queda lost y se reintenta con espera creciente.
+    // El dispositivo no expone 0x180D (p. ej. tras vincular con showAll): se cierra
+    // el GATT y queda noHeartRate. No reintenta hasta un startLive nuevo (o vincular
+    // otro dispositivo), así no hay bucle de reconexión.
     fun onServiceMissing(attempt: Long): List<LiveConnectionEffect> {
         if (!isCurrentAttempt(attempt)) return emptyList()
-        return failCurrent(attempt)
+        val effects = mutableListOf<LiveConnectionEffect>()
+        closeCurrentInto(effects)
+        cancelRetryInto(effects)
+        retryIndex = 0
+        state = LiveConnectionState.NO_HEART_RATE
+        return effects
     }
 
     fun onDisconnected(attempt: Long): List<LiveConnectionEffect> {

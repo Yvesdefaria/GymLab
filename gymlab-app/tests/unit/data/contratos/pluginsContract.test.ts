@@ -12,6 +12,7 @@ interface FieldSchema {
   unit?: string
   items?: string
   required?: boolean
+  values?: string[]
 }
 
 interface MethodSchema {
@@ -261,5 +262,13 @@ describe('contrato de plugins locales', () => {
     await bridge.readLive({ afterSeq: 0 })
 
     assertPluginCallsMatchContract('GymLabHeartRate')
+  })
+
+  it('el contrato declara los estados de pulso en vivo, incluido noHeartRate', () => {
+    const methods = pluginsContract.plugins.GymLabHeartRate.methods
+    const states = ['idle', 'connecting', 'connected', 'lost', 'noHeartRate']
+    for (const method of ['getLiveStatus', 'startLive', 'stopLive', 'readLive']) {
+      expect(methods[method]!.response.state!.values).toEqual(states)
+    }
   })
 })

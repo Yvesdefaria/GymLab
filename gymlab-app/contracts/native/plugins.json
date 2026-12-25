@@ -286,7 +286,11 @@
                 "name": { "type": "string", "required": true }
               }
             },
-            "state": { "type": "string", "required": true }
+            "state": {
+              "type": "string",
+              "required": true,
+              "values": ["idle", "connecting", "connected", "lost", "noHeartRate"]
+            }
           }
         },
         "pairDevice": {
@@ -321,13 +325,21 @@
         "startLive": {
           "request": {},
           "response": {
-            "state": { "type": "string", "required": true }
+            "state": {
+              "type": "string",
+              "required": true,
+              "values": ["idle", "connecting", "connected", "lost", "noHeartRate"]
+            }
           }
         },
         "stopLive": {
           "request": {},
           "response": {
-            "state": { "type": "string", "required": true }
+            "state": {
+              "type": "string",
+              "required": true,
+              "values": ["idle", "connecting", "connected", "lost", "noHeartRate"]
+            }
           }
         },
         "readLive": {
@@ -335,7 +347,11 @@
             "afterSeq": { "type": "number", "format": "integer", "required": true }
           },
           "response": {
-            "state": { "type": "string", "required": true },
+            "state": {
+              "type": "string",
+              "required": true,
+              "values": ["idle", "connecting", "connected", "lost", "noHeartRate"]
+            },
             "samples": {
               "type": "array",
               "items": "object",

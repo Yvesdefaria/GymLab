@@ -23,7 +23,12 @@ export const LIVE_BPM_MAX = 250
 export const LIVE_CAPTURE_MAX_BUCKETS =
   Math.floor(MAX_WORKOUT_HEART_RATE_MS / LIVE_CAPTURE_BUCKET_MS) + 1
 
-export type LiveHeartRateConnectionState = 'idle' | 'connecting' | 'connected' | 'lost'
+export type LiveHeartRateConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'lost'
+  | 'noHeartRate'
 export type LiveHeartRatePairOutcome =
   | 'paired'
   | 'cancelled'
@@ -67,6 +72,13 @@ export interface LiveHeartRateCapture {
   startedAt: string
   buckets: LiveHeartRateBucket[]
   lastT: number | null
+  lastSeq: number | null
+  // Hora recibida sin corregir de la última muestra aceptada; junto con lastT
+  // mantiene la línea de tiempo monótona aunque el reloj del teléfono retroceda.
+  lastRawT: number | null
+  // Hora cruda máxima vista: distingue un proceso nativo reiniciado (seq vuelve a 1)
+  // de la relectura de muestras viejas después de un retroceso del reloj.
+  maxRawT: number | null
 }
 
 export interface LiveHeartRateSnapshot {
@@ -82,13 +94,14 @@ export interface LiveHeartRateSnapshot {
   lastSampleAt: number | null
 }
 
-export type LiveHeartRateChipState = 'hidden' | 'connecting' | 'value' | 'noSignal'
+export type LiveHeartRateChipState = 'hidden' | 'connecting' | 'value' | 'noSignal' | 'noHeartRate'
 
 const STATES: readonly LiveHeartRateConnectionState[] = [
   'idle',
   'connecting',
   'connected',
   'lost',
+  'noHeartRate',
 ]
 
 const PAIR_OUTCOMES: readonly LiveHeartRatePairOutcome[] = [
@@ -166,8 +179,14 @@ export const startLiveCapture = (startedAt: string): LiveHeartRateCapture => ({
   startedAt,
   buckets: [],
   lastT: null,
+  lastSeq: null,
+  lastRawT: null,
+  maxRawT: null,
 })
 
+// El `seq` nativo manda para ordenar y deduplicar; la hora cruda se mapea a una
+// línea de tiempo monótona para que un retroceso del reloj del teléfono no
+// descarte muestras ni invente duraciones negativas o minutos no cubiertos.
 export const appendLiveSamplesToCapture = (
   capture: LiveHeartRateCapture,
   samples: readonly LiveHeartRateSample[],
@@ -178,21 +197,41 @@ export const appendLiveSamplesToCapture = (
   const ordered = samples
     .filter(
       (sample) =>
+        finiteNumber(sample.seq) &&
         finiteNumber(sample.t) &&
-        isValidLiveBpm(sample.bpm) &&
-        sample.t >= startMs &&
-        sample.t <= maxT,
+        isValidLiveBpm(sample.bpm),
     )
-    .sort((a, b) => a.t - b.t)
+    .sort((a, b) => a.seq - b.seq)
   if (ordered.length === 0) return capture
 
   const byStart = new Map<number, LiveHeartRateBucket>()
   for (const bucket of capture.buckets) byStart.set(bucket.t, { ...bucket })
-  let lastT = capture.lastT
+  let lastT = finiteNumber(capture.lastT) ? capture.lastT : null
+  let lastRawT = capture.lastRawT
+  if (!finiteNumber(lastRawT)) lastRawT = lastT
+  let maxRawT = finiteNumber(capture.maxRawT) ? capture.maxRawT : lastRawT
+  let lastSeq = finiteNumber(capture.lastSeq) ? capture.lastSeq : null
+  let previousSeq: number | null = null
   let changed = false
   for (const sample of ordered) {
-    if (lastT !== null && sample.t <= lastT) continue
-    const offset = sample.t - startMs
+    if (previousSeq !== null && sample.seq === previousSeq) continue
+    previousSeq = sample.seq
+    if (lastSeq !== null && sample.seq <= lastSeq) {
+      // Un proceso nativo nuevo reinicia el seq en 1: si la hora cruda supera todo
+      // lo visto es una muestra nueva; si no, es una repetición vieja.
+      if (!(lastT !== null && maxRawT !== null && sample.t > maxRawT)) continue
+    }
+    let effectiveT: number
+    if (lastT === null || lastRawT === null) {
+      if (sample.t < startMs) continue
+      effectiveT = sample.t
+    } else {
+      // Si el reloj retrocede (delta negativo) la muestra se ancla al último
+      // instante efectivo; las siguientes avanzan con la nueva hora del reloj.
+      effectiveT = lastT + Math.max(0, sample.t - lastRawT)
+    }
+    if (effectiveT > maxT) continue
+    const offset = Math.max(0, effectiveT - startMs)
     const bucketT = startMs + Math.floor(offset / LIVE_CAPTURE_BUCKET_MS) * LIVE_CAPTURE_BUCKET_MS
     const current = byStart.get(bucketT)
     if (current) {
@@ -202,7 +241,10 @@ export const appendLiveSamplesToCapture = (
     } else {
       byStart.set(bucketT, { t: bucketT, sum: sample.bpm, count: 1, max: sample.bpm })
     }
-    lastT = sample.t
+    lastT = effectiveT
+    lastRawT = sample.t
+    maxRawT = maxRawT === null ? sample.t : Math.max(maxRawT, sample.t)
+    lastSeq = sample.seq
     changed = true
   }
   if (!changed) return capture
@@ -219,7 +261,7 @@ export const appendLiveSamplesToCapture = (
         finiteNumber(bucket.max),
     )
     .sort((a, b) => a.t - b.t)
-  return { startedAt: capture.startedAt, buckets, lastT }
+  return { startedAt: capture.startedAt, buckets, lastT, lastSeq, lastRawT, maxRawT }
 }
 
 const mergeBuckets = (buckets: readonly LiveHeartRateBucket[]): LiveHeartRateBucket[] => {
@@ -265,7 +307,17 @@ export const trimLiveCapture = (capture: LiveHeartRateCapture): LiveHeartRateCap
   } else if (lastBucketT !== null) {
     lastT = lastBucketT
   }
-  return { startedAt: capture.startedAt, buckets, lastT }
+  const lastSeq =
+    finiteNumber(capture.lastSeq) && capture.lastSeq >= 0 ? capture.lastSeq : null
+  const lastRawT = finiteNumber(capture.lastRawT)
+    ? capture.lastRawT
+    : lastT !== null
+      ? lastT
+      : null
+  const maxRawT = finiteNumber(capture.maxRawT)
+    ? capture.maxRawT
+    : lastRawT
+  return { startedAt: capture.startedAt, buckets, lastT, lastSeq, lastRawT, maxRawT }
 }
 
 const reducePointsPreservingBreaks = (
@@ -358,15 +410,16 @@ export const chipStateOf = (
   statusKnown: boolean = snapshot.statusKnown,
 ): LiveHeartRateChipState => {
   if (!statusKnown || !snapshot.supported || snapshot.device === null) return 'hidden'
+  // Sin entreno activo (terminado o descartado) no queda un chip muerto en la cabecera.
+  if (!snapshot.active) return 'hidden'
+  if (snapshot.state === 'noHeartRate') return 'noHeartRate'
+  // «Sin señal» manda sobre «conectando»: pasados 10 s sin muestras se ve «—»
+  // aunque el plugin siga reintentando.
+  if (snapshot.stale) return 'noSignal'
   if (snapshot.state === 'connecting') return 'connecting'
-  if (snapshot.state === 'connected' && snapshot.bpm !== null && !snapshot.stale) return 'value'
-  if (
-    !snapshot.stale &&
-    snapshot.state === 'connected' &&
-    snapshot.bpm === null
-  ) {
-    return 'connecting'
+  if (snapshot.state === 'connected') {
+    return snapshot.bpm !== null ? 'value' : 'connecting'
   }
-  if (!snapshot.stale && snapshot.state === 'idle' && snapshot.active) return 'connecting'
+  if (snapshot.state === 'idle') return 'connecting'
   return 'noSignal'
 }

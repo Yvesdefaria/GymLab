@@ -90,6 +90,9 @@ const cloneCapture = (capture: LiveHeartRateCapture): LiveHeartRateCapture => ({
   startedAt: capture.startedAt,
   buckets: capture.buckets.map((bucket) => ({ ...bucket })),
   lastT: capture.lastT,
+  lastSeq: capture.lastSeq,
+  lastRawT: capture.lastRawT,
+  maxRawT: capture.maxRawT,
 })
 
 export const createLiveHeartRateService = (
@@ -231,13 +234,12 @@ export const createLiveHeartRateService = (
       }
       let newest: LiveHeartRateSample | null = null
       for (const sample of samples) {
-        if (!newest || sample.t > newest.t) newest = sample
+        // El seq nativo ordena las muestras aunque el reloj del teléfono retroceda.
+        if (!newest || sample.seq > newest.seq) newest = sample
       }
       if (newest) {
-        if (lastSampleAt === null || newest.t >= lastSampleAt) {
-          lastBpm = newest.bpm
-          lastSampleAt = newest.t
-        }
+        lastBpm = newest.bpm
+        lastSampleAt = newest.t
       }
       if (
         activeMode === 'workout' &&

@@ -221,7 +221,7 @@ class GymLabHeartRatePlugin : Plugin() {
 
     @PluginMethod
     fun readLive(call: PluginCall) {
-        val afterSeq = call.getLong(FIELD_AFTER_SEQ)
+        val afterSeq = PluginArguments.nonNegativeLong(call, FIELD_AFTER_SEQ)
         if (afterSeq == null) {
             call.reject("$FIELD_AFTER_SEQ es requerido")
             return
@@ -679,7 +679,8 @@ class GymLabHeartRatePlugin : Plugin() {
         val service = gatt.getService(heartRateServiceUuid)
         val characteristic = service?.getCharacteristic(heartRateMeasurementUuid)
         if (service == null || characteristic == null) {
-            // Vinculado con showAll a un dispositivo sin 0x180D: estado honesto 'lost'.
+            // Vinculado con showAll a un dispositivo sin 0x180D: estado honesto
+            // 'noHeartRate', sin reintentos en bucle.
             applyEffects(machine.onServiceMissing(attempt))
             return
         }

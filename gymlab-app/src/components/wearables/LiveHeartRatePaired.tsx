@@ -25,13 +25,16 @@ export const LiveHeartRatePaired = ({ snapshot, onUnpair }: Props) => {
   const [failed, setFailed] = useState(false)
   const name = snapshot.device?.name ?? ''
   const connected = snapshot.state === 'connected' && snapshot.bpm !== null && !snapshot.stale
-  const connecting = snapshot.state === 'connecting' || snapshot.state === 'idle'
+  const noHeartRate = snapshot.state === 'noHeartRate'
+  const connecting = !noHeartRate && (snapshot.state === 'connecting' || snapshot.state === 'idle')
   const statusText = connected
     ? t('wearables.livePairedStatus', { name })
-    : connecting
-      ? t('wearables.liveConnectingStatus', { name })
-      : t('wearables.liveNoSignalStatus', { name })
-  const noSignal = !connected && !connecting
+    : noHeartRate
+      ? t('wearables.liveNoHeartRateStatus', { name })
+      : connecting
+        ? t('wearables.liveConnectingStatus', { name })
+        : t('wearables.liveNoSignalStatus', { name })
+  const noSignal = !connected && !connecting && !noHeartRate
 
   const confirmUnpair = async (): Promise<void> => {
     setBusy(true)
@@ -53,7 +56,7 @@ export const LiveHeartRatePaired = ({ snapshot, onUnpair }: Props) => {
         <p className="mt-2 flex items-baseline gap-2">
           <Heart
             className={`size-7 shrink-0 self-center fill-current ${
-              noSignal ? 'text-muted' : 'text-accent'
+              noSignal || noHeartRate ? 'text-muted' : 'text-accent'
             }`}
             aria-hidden
           />
@@ -73,6 +76,9 @@ export const LiveHeartRatePaired = ({ snapshot, onUnpair }: Props) => {
           )}
         </p>
         <p className="mt-2 text-[13px] text-muted">{statusText}</p>
+        {noHeartRate && (
+          <p className="mt-1 text-sm text-fg">{t('wearables.liveNoHeartRateTitle')}</p>
+        )}
         {noSignal && (
           <p className="mt-1 text-sm text-fg">{t('wearables.liveNoSignalTitle')}</p>
         )}
@@ -96,6 +102,17 @@ export const LiveHeartRatePaired = ({ snapshot, onUnpair }: Props) => {
       </section>
 
       <section className="mt-4 border-t border-border/40 pt-4">
+        {noHeartRate && (
+          <Button
+            variant="primary"
+            size="md"
+            className="mb-2 w-full"
+            onClick={() => void confirmUnpair()}
+            disabled={busy}
+          >
+            {t('wearables.livePairAnother')}
+          </Button>
+        )}
         <Button
           variant="outline"
           size="md"

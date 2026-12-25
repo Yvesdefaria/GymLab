@@ -148,21 +148,58 @@ class LiveHeartRateConnectionTest {
     }
 
     @Test
-    fun dispositivo_sin_servicio_0x180d_termina_en_lost_y_reintenta() {
+    fun dispositivo_sin_servicio_0x180d_queda_no_heart_rate_y_no_reintenta() {
         val machine = LiveConnectionMachine()
         val attempt = machine.firstAttempt()
         val effects = machine.onServiceMissing(attempt)
-        assertEquals(LiveConnectionState.LOST, machine.state)
-        assertEquals(
-            listOf(
-                LiveConnectionEffect.CloseGatt(attempt),
-                LiveConnectionEffect.ScheduleRetry(1_000L),
-            ),
-            effects,
-        )
+        assertEquals(LiveConnectionState.NO_HEART_RATE, machine.state)
+        assertEquals("noHeartRate", machine.state.wire)
+        assertEquals(listOf(LiveConnectionEffect.CloseGatt(attempt)), effects)
         assertFalse(machine.isCurrentAttempt(attempt))
+        assertFalse(machine.retryScheduled)
+        assertEquals(emptyList<LiveConnectionEffect>(), machine.retryDue(hasDevice = true, canConnect = true))
+        assertEquals(LiveConnectionState.NO_HEART_RATE, machine.state)
         assertEquals(emptyList<LiveConnectionEffect>(), machine.onNotificationsEnabled(attempt))
-        assertEquals(LiveConnectionState.LOST, machine.state)
+        assertEquals(emptyList<LiveConnectionEffect>(), machine.onDisconnected(attempt))
+        assertEquals(emptyList<LiveConnectionEffect>(), machine.onGattFailure(attempt, 133))
+        assertEquals(LiveConnectionState.NO_HEART_RATE, machine.state)
+    }
+
+    @Test
+    fun no_heart_rate_solo_reintenta_con_un_start_live_nuevo() {
+        val machine = LiveConnectionMachine()
+        val attempt = machine.firstAttempt()
+        machine.onServiceMissing(attempt)
+        assertEquals(
+            listOf(LiveConnectionEffect.Connect(2)),
+            machine.start(hasDevice = true, canConnect = true),
+        )
+        assertEquals(LiveConnectionState.CONNECTING, machine.state)
+        assertEquals(2L, machine.currentAttempt)
+    }
+
+    @Test
+    fun pausa_y_reanudacion_conservan_no_heart_rate_sin_reconectar() {
+        val machine = LiveConnectionMachine()
+        val attempt = machine.firstAttempt()
+        machine.onServiceMissing(attempt)
+        assertEquals(emptyList<LiveConnectionEffect>(), machine.pause())
+        assertEquals(LiveConnectionState.NO_HEART_RATE, machine.state)
+        assertTrue(machine.paused)
+        assertEquals(emptyList<LiveConnectionEffect>(), machine.resume(hasDevice = true, canConnect = true))
+        assertEquals(LiveConnectionState.NO_HEART_RATE, machine.state)
+        assertFalse(machine.paused)
+        assertEquals(listOf(LiveConnectionEffect.Connect(2)), machine.start(hasDevice = true, canConnect = true))
+    }
+
+    @Test
+    fun stop_limpia_no_heart_rate() {
+        val machine = LiveConnectionMachine()
+        val attempt = machine.firstAttempt()
+        machine.onServiceMissing(attempt)
+        assertEquals(emptyList<LiveConnectionEffect>(), machine.stop())
+        assertEquals(LiveConnectionState.IDLE, machine.state)
+        assertFalse(machine.started)
     }
 
     @Test

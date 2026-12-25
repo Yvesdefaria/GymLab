@@ -55,14 +55,10 @@ export const LiveHeartRatePairing = ({ busy, onPair }: Props) => {
       </section>
 
       <section className="mt-4 border-t border-border/40 pt-4">
-        <p className="text-sm font-medium text-fg">{t('wearables.liveNotFoundTitle')}</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted">
-          {t('wearables.liveNotFoundBody')}
-        </p>
         <Button
           variant="outline"
           size="md"
-          className="mt-3 w-full"
+          className="w-full"
           onClick={() => onPair(true)}
           disabled={busy}
         >

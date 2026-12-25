@@ -29,15 +29,38 @@ export const WorkoutHeartRateBlock = ({ workoutId, durationMin = null }: Props) 
     watchCalories !== null
       ? t('wearables.watchCalories', { calories: formatNumber(watchCalories, lang) })
       : null
-  const rawSourceLabel = heartRate?.sourceLabel ?? watchSession?.sourceLabel ?? null
-  const sourceLabel =
-    rawSourceLabel === LIVE_HEART_RATE_SOURCE
+  const pulseSourceLabel = heartRate
+    ? heartRate.sourceLabel === LIVE_HEART_RATE_SOURCE
       ? t('wearables.sourceBluetooth')
-      : rawSourceLabel
+      : heartRate.sourceLabel
+    : null
+  // Las calorías son de la app que escribió el entreno del reloj, nunca del pulso
+  // en vivo por Bluetooth.
+  const caloriesSourceLabel =
+    watchSession && watchSession.sourceLabel !== LIVE_HEART_RATE_SOURCE
+      ? watchSession.sourceLabel
+      : null
+  const sameSource =
+    heartRate !== null &&
+    heartRate.source !== LIVE_HEART_RATE_SOURCE &&
+    pulseSourceLabel !== null &&
+    caloriesSourceLabel !== null &&
+    pulseSourceLabel === caloriesSourceLabel
+  const pulseSourceLine =
+    heartRate !== null &&
+    pulseSourceLabel !== null &&
+    (heartRate.source === LIVE_HEART_RATE_SOURCE ||
+      (caloriesLine !== null &&
+        caloriesSourceLabel !== null &&
+        caloriesSourceLabel !== pulseSourceLabel))
+      ? pulseSourceLabel
+      : null
   const sourceCalories = caloriesLine
-    ? sourceLabel
-      ? `${sourceLabel} · ${caloriesLine}`
-      : caloriesLine
+    ? sameSource
+      ? `${pulseSourceLabel} · ${caloriesLine}`
+      : caloriesSourceLabel
+        ? `${caloriesSourceLabel} · ${caloriesLine}`
+        : caloriesLine
     : null
 
   return (
@@ -72,6 +95,9 @@ export const WorkoutHeartRateBlock = ({ workoutId, durationMin = null }: Props) 
               showSparseHint
             />
           </div>
+          {pulseSourceLine && (
+            <p className="mt-2 text-[11px] text-muted">{pulseSourceLine}</p>
+          )}
           {sourceCalories && (
             <p className="mt-2 text-[11px] text-muted">{sourceCalories}</p>
           )}

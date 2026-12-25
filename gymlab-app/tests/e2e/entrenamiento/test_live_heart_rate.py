@@ -24,6 +24,7 @@ FAKE_TRANSPORT_JS = """
     device: { name: 'HR Watch 4F2A' },
     state: 'connecting',
     lost: false,
+    noHeartRate: false,
     bpm: 128,
     seq: 0,
     startCalls: 0,
@@ -56,6 +57,10 @@ FAKE_TRANSPORT_JS = """
     startLive: async () => {
       state.startCalls += 1;
       if (!state.device) return { state: 'idle' };
+      if (state.noHeartRate) {
+        state.state = 'noHeartRate';
+        return { state: state.state };
+      }
       state.state = state.lost ? 'lost' : 'connected';
       return { state: state.state };
     },
@@ -66,6 +71,10 @@ FAKE_TRANSPORT_JS = """
     },
     readLive: async ({ afterSeq }) => {
       if (!state.device) return { state: 'idle', samples: [] };
+      if (state.noHeartRate) {
+        state.state = 'noHeartRate';
+        return { state: 'noHeartRate', samples: [] };
+      }
       if (state.lost) {
         state.state = 'lost';
         return { state: 'lost', samples: [] };
@@ -310,6 +319,36 @@ def run_reloj_flow(browser):
             path=os.path.join(SHOT_DIR, "vivo-reloj-unpaired-night-360.png"),
             full_page=True,
         )
+
+        # Cancelar la búsqueda muestra también la ayuda de «¿No aparece tu reloj?».
+        page.evaluate("() => { window.__gymlabHeartRateFake.pairResult = 'cancelled'; }")
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        expect(page.get_by_role("status")).to_contain_text(
+            "No se vinculó ningún dispositivo."
+        )
+        expect(page.get_by_role("status")).to_contain_text("¿No aparece tu reloj?")
+        page.evaluate("() => { window.__gymlabHeartRateFake.pairResult = 'paired'; }")
+
+        # Dispositivo sin 0x180D: noHeartRate claro, sin bucle de reconexión y con vincular otro.
+        page.evaluate(
+            "() => { const s = window.__gymlabHeartRateFake; s.noHeartRate = true; s.startCalls = 0; }"
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        expect(
+            page.get_by_text("Este dispositivo no comparte el pulso", exact=True)
+        ).to_be_visible(timeout=6000)
+        expect(page.get_by_text("HR Watch 4F2A · no comparte el pulso")).to_be_visible()
+        expect(page.get_by_text("Sin señal de tu reloj")).to_have_count(0)
+        starts = page.evaluate("() => window.__gymlabHeartRateFake.startCalls")
+        page.wait_for_timeout(2500)
+        assert (
+            page.evaluate("() => window.__gymlabHeartRateFake.startCalls") == starts
+        ), "el dispositivo sin pulso no debe reconectar en bucle"
+        page.get_by_role("button", name="Vincular otro dispositivo").click()
+        expect(page.get_by_role("button", name="Vincular dispositivo")).to_be_visible(
+            timeout=6000
+        )
+        page.evaluate("() => { window.__gymlabHeartRateFake.noHeartRate = false; }")
     except Exception as error:  # noqa: BLE001
         errors.append(str(error))
     finally:

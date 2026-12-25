@@ -56,10 +56,8 @@ object HeartRateMeasurementParser {
 
         val rrIntervals = ArrayList<Double>()
         if ((flags and 0x10) != 0) {
-            val remaining = payload.size - offset
-            // El bit RR declara uno o más intervalos: sin bytes o con bytes impares
-            // el payload está truncado.
-            if (remaining < 2 || remaining % 2 != 0) return null
+            // Firmware defectuoso: el bit RR puede venir sin bytes o con uno
+            // sobrante. El bpm ya es válido y se conservan los intervalos completos.
             while (offset + 1 < payload.size) {
                 val raw = (payload[offset].toInt() and 0xFF) or
                     ((payload[offset + 1].toInt() and 0xFF) shl 8)

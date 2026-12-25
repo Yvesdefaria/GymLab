@@ -23,14 +23,19 @@ export const LiveHeartRateChip = ({ startedAt }: Props) => {
     ? t('wearables.chipAriaValue', { bpm: formatNumber(snapshot.bpm!, lang) })
     : state === 'connecting'
       ? t('wearables.chipAriaConnecting')
-      : t('wearables.chipAriaNoSignal')
+      : state === 'noHeartRate'
+        ? t('wearables.chipAriaNoHeartRate')
+        : t('wearables.chipAriaNoSignal')
   const statusText =
     state === 'value'
       ? t('wearables.chipStatusConnected')
       : state === 'connecting'
         ? t('wearables.chipStatusConnecting')
-        : t('wearables.chipStatusNoSignal')
-  const muted = state === 'noSignal'
+        : state === 'noHeartRate'
+          ? t('wearables.chipStatusNoHeartRate')
+          : t('wearables.chipStatusNoSignal')
+  const muted = state === 'noSignal' || state === 'noHeartRate'
+  const retryable = state === 'noSignal' || state === 'noHeartRate'
 
   return (
     <>
@@ -38,7 +43,7 @@ export const LiveHeartRateChip = ({ startedAt }: Props) => {
         type="button"
         aria-label={label}
         data-live-heart-rate-state={state}
-        onClick={state === 'noSignal' ? () => void reconnect() : undefined}
+        onClick={retryable ? () => void reconnect() : undefined}
         className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border px-2.5 transition-colors ${
           muted ? 'text-muted' : 'text-fg'
         }`}

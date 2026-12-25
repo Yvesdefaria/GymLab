@@ -46,6 +46,23 @@ describe('codec compacto de captura', () => {
     expect(decodeLiveHeartRateCapture(encoded)).toEqual(capture)
   })
 
+  it('ida y vuelta conserva el reloj atrasado (hora cruda y máxima) para seguir sin duplicar', () => {
+    let capture = appendLiveSamplesToCapture(startLiveCapture(START_ISO), [
+      { seq: 1, t: START_MS + 30 * 60_000, bpm: 120 },
+    ])
+    capture = appendLiveSamplesToCapture(capture, [
+      { seq: 2, t: START_MS + 20 * 60_000, bpm: 130 },
+    ])
+    const decoded = decodeLiveHeartRateCapture(encodeLiveHeartRateCapture(capture))!
+    expect(decoded).toEqual(capture)
+    const replayed = appendLiveSamplesToCapture(decoded, [
+      { seq: 1, t: START_MS + 30 * 60_000, bpm: 120 },
+      { seq: 2, t: START_MS + 20 * 60_000, bpm: 130 },
+      { seq: 3, t: START_MS + 21 * 60_000, bpm: 140 },
+    ])
+    expect(replayed.buckets.reduce((total, bucket) => total + bucket.count, 0)).toBe(3)
+  })
+
   it('rechaza JSON corrupto, versión desconocida o cubos inválidos sin lanzar', () => {
     expect(decodeLiveHeartRateCapture(null)).toBeNull()
     expect(decodeLiveHeartRateCapture('no-json')).toBeNull()
@@ -95,10 +112,14 @@ describe('lectura/escritura segura', () => {
         { t: START_MS + 13 * 60 * 60 * 1000, sum: 110, count: 1, max: 110 },
       ],
       lastT: START_MS + 13 * 60 * 60 * 1000,
+      lastSeq: 2,
+      lastRawT: START_MS + 13 * 60 * 60 * 1000,
+      maxRawT: START_MS + 13 * 60 * 60 * 1000,
     }
     expect(saveLiveHeartRateCapture(storage, capture)).toBe(true)
     const loaded = loadLiveHeartRateCapture(storage, START_ISO)!
     expect(loaded.buckets).toHaveLength(1)
     expect(loaded.lastT).toBe(START_MS)
+    expect(loaded.lastSeq).toBe(2)
   })
 })

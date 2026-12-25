@@ -303,6 +303,15 @@ class NativePluginsContractTest {
             setOf(GymLabHeartRatePlugin.FIELD_AFTER_SEQ),
             readLive.obj("request").keys,
         )
+        val stateValues = listOf("idle", "connecting", "connected", "lost", "noHeartRate")
+        assertEquals(
+            stateValues,
+            LiveConnectionState.values().map { it.wire },
+        )
+        for (method in listOf("getLiveStatus", "startLive", "stopLive", "readLive")) {
+            val stateField = liveHeartMethods.obj(method).obj("response").obj("state")
+            assertEquals("$method.state values", stateValues, stateField["values"])
+        }
         val readLiveResponse = readLive.obj("response")
         assertEquals(
             setOf(GymLabHeartRatePlugin.FIELD_STATE, GymLabHeartRatePlugin.FIELD_SAMPLES),

@@ -15,10 +15,10 @@ public class GymLabWidgetPlugin extends Plugin {
 
     @PluginMethod
     public void update(PluginCall call) {
-        Integer steps = call.getInt(FIELD_STEPS);
-        Integer goal = call.getInt(FIELD_GOAL);
+        Integer steps = PluginArguments.nonNegativeInt(call, FIELD_STEPS);
+        Integer goal = PluginArguments.nonNegativeInt(call, FIELD_GOAL);
         String date = call.getString(FIELD_DATE);
-        Double strideCm = call.getDouble(FIELD_STRIDE_CM);
+        Double strideCm = PluginArguments.nonNegativeDouble(call, FIELD_STRIDE_CM);
         if (steps == null || goal == null || date == null) {
             call.reject("steps, goal and date are required");
             return;

@@ -101,6 +101,11 @@ describe('puente Android', () => {
       state: 'connected',
       samples: [{ seq: 1, t: 1000, bpm: 128 }],
     })
+    plugin.readLive.mockResolvedValueOnce({ state: 'noHeartRate', samples: [] })
+    expect(await bridge.readLive({ afterSeq: 7 })).toEqual({
+      state: 'noHeartRate',
+      samples: [],
+    })
 
     expect(plugin.pairDevice).toHaveBeenCalledWith({ showAll: true })
     expect(plugin.readLive).toHaveBeenCalledWith({ afterSeq: 7 })

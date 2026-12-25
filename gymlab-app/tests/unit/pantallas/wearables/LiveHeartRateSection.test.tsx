@@ -127,6 +127,55 @@ describe('LiveHeartRateSection', () => {
     await waitFor(() => expect(pair).toHaveBeenCalledWith(true))
   })
 
+  it('al cancelar la búsqueda muestra en contexto la ayuda de cuando el reloj no aparece', async () => {
+    const pair = vi.fn(async () => ({ result: 'cancelled' as const, device: null }))
+    hoisted.live = makeLive({ pair })
+    render(<LiveHeartRateSection />)
+    fireEvent.click(screen.getByRole('button', { name: 'Vincular dispositivo' }))
+    const status = await screen.findByRole('status')
+    expect(status.textContent).toContain('No se vinculó ningún dispositivo.')
+    expect(status.textContent).toContain('¿No aparece tu reloj?')
+    expect(status.textContent).toContain('Comprueba que está emitiendo el pulso')
+    expect(screen.getByRole('button', { name: 'Mostrar todos los dispositivos' })).toBeTruthy()
+  })
+
+  it('un dispositivo sin 0x180D dice que no comparte el pulso y ofrece vincular otro', async () => {
+    const unpair = vi.fn(async () => true)
+    hoisted.live = makeLive({
+      snapshot: snapshot({
+        device: { name: 'HR Watch 4F2A' },
+        state: 'noHeartRate',
+        bpm: null,
+        stale: true,
+      }),
+      unpair,
+    })
+    render(<LiveHeartRateSection />)
+    expect(screen.getByText('HR Watch 4F2A · no comparte el pulso')).toBeTruthy()
+    expect(screen.getByText('Este dispositivo no comparte el pulso')).toBeTruthy()
+    expect(screen.queryByText('Sin señal de tu reloj')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Vincular otro dispositivo' }))
+    await waitFor(() => expect(unpair).toHaveBeenCalledTimes(1))
+  })
+
+  it('limpia los resultados viejos en cada cambio de estado, también al desvincular', async () => {
+    const pair = vi.fn(async () => ({ result: 'paired' as const, device: { name: 'HR Watch 4F2A' } }))
+    hoisted.live = makeLive({ pair })
+    const { rerender } = render(<LiveHeartRateSection />)
+    fireEvent.click(screen.getByRole('button', { name: 'Vincular dispositivo' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain('Dispositivo vinculado.'),
+    )
+    hoisted.live = makeLive({
+      snapshot: snapshot({ device: { name: 'HR Watch 4F2A' }, state: 'connecting' }),
+    })
+    rerender(<LiveHeartRateSection />)
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    hoisted.live = makeLive({ snapshot: snapshot({ device: null, state: 'idle' }) })
+    rerender(<LiveHeartRateSection />)
+    expect(screen.queryByText('Dispositivo vinculado.')).toBeNull()
+  })
+
   it('vinculado muestra nombre, valor en vivo y desvincula con confirmación', async () => {
     const unpair = vi.fn(async () => true)
     hoisted.live = makeLive({

@@ -181,7 +181,7 @@ describe('WorkoutHeartRateBlock', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('etiqueta el origen live:bluetooth como Bluetooth y no muestra el valor crudo', () => {
+  it('etiqueta el pulso live:bluetooth como Bluetooth y atribuye las calorías a la app que las escribió', () => {
     hoisted.view = makeView({
       status: 'connected',
       heartRate: {
@@ -210,8 +210,63 @@ describe('WorkoutHeartRateBlock', () => {
       },
     })
     renderBlock()
-    expect(screen.getByText(/Bluetooth · 210 kcal según el reloj/)).toBeTruthy()
+    expect(screen.getByText('Bluetooth')).toBeTruthy()
+    expect(screen.getByText('Reloj de prueba · 210 kcal según el reloj')).toBeTruthy()
+    expect(screen.queryByText(/Bluetooth · 210 kcal/)).toBeNull()
     expect(screen.queryByText(/live:bluetooth/)).toBeNull()
+  })
+
+  it('muestra la etiqueta Bluetooth del pulso en vivo aunque no haya calorías', () => {
+    hoisted.view = makeView({
+      status: 'connected',
+      heartRate: {
+        workoutUid: 'w-7',
+        source: 'live:bluetooth',
+        sourceLabel: 'live:bluetooth',
+        avgBpm: 131,
+        maxBpm: 160,
+        sampleCount: 30,
+        coveredMinutes: 20,
+        curveKind: 'curve',
+        points: makePoints(12),
+      },
+    })
+    renderBlock()
+    expect(screen.getByText('Bluetooth')).toBeTruthy()
+    expect(screen.queryByText(/live:bluetooth/)).toBeNull()
+  })
+
+  it('separa la etiqueta del pulso y la de las calorías cuando las escribió otra app', () => {
+    hoisted.view = makeView({
+      status: 'connected',
+      heartRate: {
+        workoutUid: 'w-7',
+        source: 'com.a',
+        sourceLabel: 'App Pulso',
+        avgBpm: 131,
+        maxBpm: 160,
+        sampleCount: 30,
+        curveKind: 'curve',
+        points: makePoints(12),
+      },
+      watchCalories: 300,
+      watchSession: {
+        id: 's1',
+        sessionKey: 'com.b:s1',
+        startMs: 1,
+        endMs: 2,
+        localDate: '2026-12-21',
+        type: 'strength_training',
+        title: 'Pesas',
+        calories: 300,
+        source: 'com.b',
+        sourceLabel: 'App Calorías',
+      },
+    })
+    renderBlock()
+    expect(screen.getByText('App Pulso')).toBeTruthy()
+    expect(screen.getByText('App Calorías · 300 kcal según el reloj')).toBeTruthy()
+    expect(screen.queryByText(/App Pulso · 300 kcal/)).toBeNull()
   })
 
   it('muestra el pulso guardado aunque el estado actual sea sin conectar', () => {

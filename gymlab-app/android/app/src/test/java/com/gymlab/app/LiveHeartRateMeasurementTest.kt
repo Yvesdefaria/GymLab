@@ -65,19 +65,29 @@ class LiveHeartRateMeasurementTest {
     }
 
     @Test
-    fun payload_truncado_se_descarta() {
+    fun payload_corto_para_bpm_se_rechaza() {
         // Solo flags, sin byte de valor.
         assertNull(HeartRateMeasurementParser.parse(bytes(0x00)))
         // Formato de 16 bits con un solo byte de valor.
         assertNull(HeartRateMeasurementParser.parse(bytes(0x01, 0x48)))
         // Energía declarada sin sus dos bytes.
         assertNull(HeartRateMeasurementParser.parse(bytes(0x08, 70, 0x01)))
-        // RR declarado sin ningún intervalo.
-        assertNull(HeartRateMeasurementParser.parse(bytes(0x10, 70)))
-        // RR con un byte impar.
-        assertNull(HeartRateMeasurementParser.parse(bytes(0x10, 70, 0x00)))
-        // RR con tres bytes incompletos.
-        assertNull(HeartRateMeasurementParser.parse(bytes(0x10, 70, 0x00, 0x04, 0x00)))
+    }
+
+    @Test
+    fun bpm_valido_sobrevive_a_rr_ausente_o_parcial() {
+        // RR declarado sin ningún intervalo: el bpm vale igual.
+        val noRr = HeartRateMeasurementParser.parse(bytes(0x10, 70))
+        assertEquals(70, noRr?.bpm)
+        assertEquals(emptyList<Double>(), noRr?.rrIntervalsMs)
+        // RR con un byte impar: se ignora el byte incompleto.
+        val oneByteRr = HeartRateMeasurementParser.parse(bytes(0x10, 70, 0x00))
+        assertEquals(70, oneByteRr?.bpm)
+        assertEquals(emptyList<Double>(), oneByteRr?.rrIntervalsMs)
+        // RR con tres bytes: se conserva el intervalo completo y se ignora el sobrante.
+        val partialRr = HeartRateMeasurementParser.parse(bytes(0x10, 70, 0x00, 0x04, 0x00))
+        assertEquals(70, partialRr?.bpm)
+        assertEquals(listOf(1000.0), partialRr?.rrIntervalsMs)
     }
 
     @Test

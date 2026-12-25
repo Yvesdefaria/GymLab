@@ -336,8 +336,8 @@ class GymLabHealthPlugin : Plugin() {
     }
 
     private fun callRange(call: PluginCall): Pair<Long, Long>? {
-        val startMs = call.getLong(FIELD_START_MS)
-        val endMs = call.getLong(FIELD_END_MS)
+        val startMs = PluginArguments.nonNegativeLong(call, FIELD_START_MS)
+        val endMs = PluginArguments.nonNegativeLong(call, FIELD_END_MS)
         if (startMs == null || endMs == null || endMs <= startMs) {
             call.reject("$FIELD_START_MS y $FIELD_END_MS son requeridos ($FIELD_END_MS > $FIELD_START_MS)")
             return null
