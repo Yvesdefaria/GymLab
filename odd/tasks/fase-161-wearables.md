@@ -42,7 +42,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T8a (S3, S9, S10): mockups del pulso en vivo aprobados por el dueño
 - [x] T8b: plugin Kotlin propio (0x180D/0x2A37), servicio TS, interfaz, guardado al terminar, textos legales
 - [x] T8b-fix: corregir los hallazgos de T8c (L13)
-- [ ] T8c: verificación (transporte simulado; Bluetooth real solo con un reloj físico)
+- [x] T8c: verificación (transporte simulado; Bluetooth real solo con un reloj físico)
 
 ## Contrato nativo (T3 lo implementa, T4 lo consume)
 
@@ -114,3 +114,4 @@ Sin eventos: la app consulta. Nunca expone la dirección MAC. No rechaza por per
 - **L11** (2026-12-24): mockups del pulso en vivo en `Desktop/design/gymlab-wearables/`: 06 cabecera (recomendado), 07 contadores, 08 descanso; 09 vincular, común. Falta que el dueño elija.
 - **L12** (2026-12-24): dueño elige «06 · En la cabecera (recomendada)».
 - **L13** (2026-12-25, T8c sobre `14f9e32f`, emulador API 37 con periférico BLE virtual Bumble 0.0.236 por netsim): bloqueantes: `readLive` rechazaba siempre (`call.getLong` no acepta enteros JSON cortos, `GymLabHeartRatePlugin.kt:224`); «conectando» tapaba «sin señal». Menores: botón muerto en la cabecera tras terminar; «Dispositivo vinculado.» seguía tras desvincular. Avisos a corregir: dispositivo sin pulso, ayuda al cancelar, reloj del teléfono atrasado descarta muestras, RR mal formado descarta el pulso, calorías atribuidas a Bluetooth. Con la línea corregida en una copia pasaron conexión, reconexión, segundo plano, cierre forzado, guardado, descarte y restablecimiento. `test_session_share_layout` ya fallaba en `bb09b459`.
+- **L14** (2026-12-25, T8c repetido sobre `7556b0ff` sin parchear): todos los hallazgos corregidos, sin defectos nuevos; la numeración que reinicia tras `am kill` no pierde muestras. 3784 tests (un timeout de `repositoriesFacades` con el emulador arrancando; solo, pasa), 218 Gradle. Commits T8: `ae7e81b8`, `14f9e32f`, `7556b0ff`. Sin verificar: Android 8–11 (no hay AVD) y reloj real. Avisos menores aceptados: «Dispositivo vinculado.» casi no se ve; «Vincular otro dispositivo» desvincula y pide un segundo toque; reloj atrasado + cierre forzado pierde muestras hasta alcanzar la hora anterior.
