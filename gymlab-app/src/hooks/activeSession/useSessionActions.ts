@@ -7,6 +7,7 @@ import type { ActiveWorkoutState } from '@/store/activeWorkout/types'
 import { playBoxingBellSound } from '@/lib/feedback'
 import { haptics } from '@/lib/haptics'
 import { guardUserDataWrite } from '@/hooks/readOnlyGuard'
+import { clearLiveHeartRateCaptureStorage } from '@/lib/liveHeartRateCaptureStorage'
 import type { Exercise } from '@/domain/types'
 import type { LastCompletedExercise, SessionSettings } from './types'
 
@@ -141,9 +142,18 @@ export const useSessionActions = ({
     confirmLeaveConfirm: () => {
       setConfirmLeave(false)
       if (!guardUserDataWrite('workout')) return
+      // F161 T8b: descartar el entreno invalida y limpia ya su captura de pulso;
+      // el servicio se descarta en diferido (chunk lazy) y sin romper la salida.
+      const startedAt = useActiveWorkoutStore.getState().startedAt
+      clearLiveHeartRateCaptureStorage()
       // F136.7: la hoja promete descartar el progreso; sin este reset la sesión
       // seguía viva y la home ofrecía «Continuar entreno» con 0 series.
       useActiveWorkoutStore.getState().reset()
+      void import('@/data/liveHeartRateService')
+        .then(({ liveHeartRateService }) =>
+          liveHeartRateService.discardWorkout(startedAt ?? undefined),
+        )
+        .catch(() => undefined)
       navigate('/')
     },
     cancelLeave: () => setConfirmLeave(false),

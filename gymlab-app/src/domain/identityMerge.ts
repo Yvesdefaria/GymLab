@@ -21,6 +21,7 @@
 import { CUSTOM_ID_BASE } from './catalogRefs'
 import { PERIODIZATION_ACTIVE_UID_META_KEY, SYNCED_META_KEYS } from './metaKeys'
 import { identityKindOf, recordIdentity } from './recordIdentity'
+import { compareHeartRateQuality, sanitizeWorkoutHeartRateRow } from './heartRateQuality'
 import {
   EXCLUDED_TABLES,
   MERGED_TABLES,
@@ -389,12 +390,13 @@ const mergeWearableSessionRow = (src: Row, dst: Row): NaturalMergeDecision => {
   return copied ? { write: true, row: merged } : { write: false }
 }
 
-// Pulso por entreno: un resumen más pobre (menos muestras) nunca reemplaza a uno más rico.
+// Pulso por entreno (F161 T8b): gana la fuente que cubre más minutos distintos de
+// la sesión, con empate por muestras; filas legacy sin coveredMinutes caen a
+// muestras. Una relectura más pobre nunca reemplaza a una más rica.
 const mergeWorkoutHeartRateRow = (src: Row, dst: Row): NaturalMergeDecision => {
-  const srcCount = num(src.sampleCount) ?? 0
-  const dstCount = num(dst.sampleCount) ?? 0
-  if (srcCount < dstCount) return { write: false }
-  if (srcCount > dstCount) return { write: true, row: src }
+  const quality = compareHeartRateQuality(src, dst)
+  if (quality < 0) return { write: false }
+  if (quality > 0) return { write: true, row: src }
   return sourceWins(src, dst) ? { write: true, row: src } : { write: false }
 }
 
@@ -801,7 +803,9 @@ const MERGE_HANDLERS: MergeHandlers<MergeHandler> = {
       mergeWearableSessionRow,
     ),
   workoutHeartRates: (ctx) => {
-    const sourceRows = rowsOf(ctx.source, 'workoutHeartRates')
+    const sourceRows = rowsOf(ctx.source, 'workoutHeartRates').map((row) =>
+      sanitizeWorkoutHeartRateRow(row),
+    )
     // Solo se puede descartar pulso huérfano si la fuente trae el inventario de
     // entrenos; una fuente parcial (sin tabla `workouts`) conserva su pulso.
     const hasWorkoutInventory = Object.prototype.hasOwnProperty.call(ctx.source, 'workouts')

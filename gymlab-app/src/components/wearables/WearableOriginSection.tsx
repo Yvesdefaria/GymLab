@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { AppLanguage } from '@/contracts/language'
 import { toLocalDateStr } from '@/domain/dates'
 import { formatDate } from '@/lib/intl'
+import { LIVE_HEART_RATE_SOURCE } from '@/domain/liveHeartRate'
 import { Button } from '@/components/ui/Button'
 
 type Props = {
@@ -15,6 +16,9 @@ type Props = {
 export const WearableOriginSection = ({ sourceLabel, lastUpdatedAt, onOpenPermissions }: Props) => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
+
+  const displaySourceLabel =
+    sourceLabel === LIVE_HEART_RATE_SOURCE ? t('wearables.sourceBluetooth') : sourceLabel
 
   const updatedLabel = (() => {
     if (!lastUpdatedAt) return t('wearables.neverUpdated')
@@ -36,7 +40,7 @@ export const WearableOriginSection = ({ sourceLabel, lastUpdatedAt, onOpenPermis
       <div className="mt-1 flex min-h-[52px] items-center justify-between gap-3 py-2">
         <div className="min-w-0">
           <p className="truncate text-sm text-fg">
-            {sourceLabel ?? t('wearables.originUnknown')}
+            {displaySourceLabel ?? t('wearables.originUnknown')}
           </p>
           <p className="mt-0.5 text-[11px] text-muted">{updatedLabel}</p>
         </div>

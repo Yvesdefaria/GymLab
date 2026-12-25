@@ -90,6 +90,7 @@
     <ul>
       <li><strong>Datos de entrenamiento</strong> (series, repeticiones, pesos, rutinas, récords, peso corporal, medidas, calorías): se almacenan localmente en tu dispositivo mediante almacenamiento local (IndexedDB). <strong>No se envían a ningún servidor de GymLab</strong>.</li>
       <li><strong>Datos del reloj</strong> (frecuencia cardíaca, sueño, pulso en reposo, entrenos y calorías): en Android se leen de Health Connect solo si tocas «Conectar» en la pantalla Reloj y concedes cada permiso; se guardan solo en tu dispositivo (IndexedDB) y en las copias de seguridad que tú exportes, y quedan fuera de la sincronización en la nube prevista. La primera lectura abarca hasta 30 días atrás. La telemetría nunca incluye estos valores.</li>
+      <li><strong>Pulso en vivo (Bluetooth)</strong>: usa Bluetooth solo para conectar con el dispositivo que vinculas (reloj, pulsera o banda compatible); no pide permiso de ubicación ni usa Bluetooth para otra cosa. Las muestras se guardan solo en tu dispositivo mientras entrenas y, al terminar, en la sesión guardada en tu teléfono; no salen del dispositivo.</li>
       <li><strong>Sin cuenta de usuario</strong>: no necesitas registrarte y no creamos perfiles ni cuentas con tus datos personales.</li>
     </ul>
     <p>Estos datos se eliminan por completo cuando restableces la app a fábrica, desinstalas GymLab o borras los datos de la aplicación desde los ajustes de tu dispositivo.</p>
@@ -138,6 +139,7 @@
     <p>La aplicación puede solicitar acceso a:</p>
     <ul>
       <li><strong>Salud</strong> (Health Connect en Android, HealthKit en iOS): para leer el recuento de pasos y, en Android, cuando tocas «Conectar» en la pantalla Reloj y concedes cada permiso, para leer frecuencia cardíaca, sueño, pulso en reposo, entrenos y calorías (activas y totales) que comparta la app de tu reloj. Solo lectura: GymLab nunca escribe en Health Connect. En iPhone y Apple Watch esta función está pendiente.</li>
+      <li><strong>Bluetooth</strong>: solo para el pulso en vivo, únicamente para conectar con el dispositivo que vinculas; GymLab no pide permiso de ubicación ni usa Bluetooth para otra cosa. Las muestras se guardan solo en tu dispositivo y en la sesión de tu teléfono.</li>
       <li><strong>Actividad física y servicio en primer plano de salud</strong>: solo si activas «Widget en vivo» en Ajustes › Permisos, para leer el contador y el detector de pasos del teléfono y mantener la notificación del widget mientras esté activado.</li>
       <li><strong>Notificaciones locales</strong>: para avisos de descanso, recordatorios y la notificación del widget en vivo.</li>
       <li><strong>Cámara o galería</strong>: solo cuando eliges una foto.</li>

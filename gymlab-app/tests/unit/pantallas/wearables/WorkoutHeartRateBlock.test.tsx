@@ -181,6 +181,39 @@ describe('WorkoutHeartRateBlock', () => {
     expect(container.firstChild).toBeNull()
   })
 
+  it('etiqueta el origen live:bluetooth como Bluetooth y no muestra el valor crudo', () => {
+    hoisted.view = makeView({
+      status: 'connected',
+      heartRate: {
+        workoutUid: 'w-7',
+        source: 'live:bluetooth',
+        sourceLabel: 'live:bluetooth',
+        avgBpm: 131,
+        maxBpm: 160,
+        sampleCount: 30,
+        coveredMinutes: 20,
+        curveKind: 'curve',
+        points: makePoints(12),
+      },
+      watchCalories: 210,
+      watchSession: {
+        id: 's1',
+        sessionKey: 'com.reloj:s1',
+        startMs: 1,
+        endMs: 2,
+        localDate: '2026-12-21',
+        type: 'strength_training',
+        title: 'Pesas',
+        calories: 210,
+        source: 'com.reloj',
+        sourceLabel: 'Reloj de prueba',
+      },
+    })
+    renderBlock()
+    expect(screen.getByText(/Bluetooth · 210 kcal según el reloj/)).toBeTruthy()
+    expect(screen.queryByText(/live:bluetooth/)).toBeNull()
+  })
+
   it('muestra el pulso guardado aunque el estado actual sea sin conectar', () => {
     hoisted.view = makeView({
       status: 'notConnected',

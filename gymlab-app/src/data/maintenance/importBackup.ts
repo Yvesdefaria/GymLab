@@ -6,6 +6,7 @@ import { dedupeByLocalDate, isPerDayTable } from '@/domain/perDayTables'
 import { ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY } from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
 import { SETTINGS_META_KEY } from '@/domain/settings'
+import { sanitizeWorkoutHeartRateRow } from '@/domain/heartRateQuality'
 import { ensureAchievementClaimsBootstrapped } from '@/data/achievementClaimsBootstrap'
 import { achievementClaimRepo } from '@/data/repositories/dexie/achievementClaimRepo'
 import { metaRepo } from '@/data/repositories/dexie/metaRepo'
@@ -71,6 +72,15 @@ export const importBackup = async (
         if (name === 'meta') rows = pinTelemetryConsent(rows, currentConsent)
         // F148.5 (c): una fila por día — un backup viejo puede traer duplicados.
         if (isPerDayTable(name)) rows = dedupeByLocalDate(rows as { localDate?: string }[]).kept
+        // F161 T8b: coveredMinutes es opcional; un valor inválido en la copia se
+        // descarta para no envenenar la fusión por cobertura.
+        if (name === 'workoutHeartRates') {
+          rows = rows.map((row) =>
+            row && typeof row === 'object'
+              ? sanitizeWorkoutHeartRateRow(row as Record<string, unknown>)
+              : row,
+          )
+        }
         const table = tx.table(name)
         await table.clear()
         if (rows.length > 0) await table.bulkAdd(rows as RawRow[])

@@ -40,7 +40,7 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
 - [x] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
 - [x] T8a (S3, S9, S10): mockups del pulso en vivo aprobados por el dueño
-- [ ] T8b: plugin Kotlin propio (0x180D/0x2A37), servicio TS, interfaz, guardado al terminar, textos legales
+- [x] T8b: plugin Kotlin propio (0x180D/0x2A37), servicio TS, interfaz, guardado al terminar, textos legales
 - [ ] T8c: verificación (transporte simulado; Bluetooth real solo con un reloj físico)
 
 ## Contrato nativo (T3 lo implementa, T4 lo consume)

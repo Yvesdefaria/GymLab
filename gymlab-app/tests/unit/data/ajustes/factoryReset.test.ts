@@ -66,6 +66,7 @@ const { SESSION_CLOCK_HIGHEST_KEY } = await import('@/data/sessionClock')
 const { LOG_FLAG_KEY } = await import('@/contracts/logger')
 const { CARRIED_MARKER_PREFIX } = await import('@/data/deviceMetaCarry')
 const { LEGACY_LINKED_STORAGE_KEY } = await import('@/data/bootGateLinked')
+const { LIVE_HEART_RATE_CAPTURE_STORAGE_KEY } = await import('@/lib/liveHeartRateCaptureStorage')
 
 type StorageKey = keyof typeof STORAGE_KEYS
 
@@ -90,6 +91,7 @@ const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: stri
   { key: 'devAccountsUi', value: STORAGE_KEYS.devAccountsUi, owner: 'contracts/featureFlags.ts' },
   { key: 'legacyLinked', value: LEGACY_LINKED_STORAGE_KEY, owner: 'data/bootGateLinked.ts' },
   { key: 'sessionValidatedPrefix', value: STORAGE_KEYS.sessionValidatedPrefix, owner: 'data/sessionRevalidation.ts' },
+  { key: 'liveHeartRateCapture', value: LIVE_HEART_RATE_CAPTURE_STORAGE_KEY, owner: 'lib/liveHeartRateCaptureStorage.ts' },
 ]
 
 // Las 33 tablas del schema Dexie. El orden replica la declaración de
@@ -276,6 +278,7 @@ describe('performFactoryReset', () => {
       'gymLab-plannerConfig',
       'gymlab.legacyPopupsSeen',
       'gymlab.legacyLinked',
+      'gymlab.liveHeartRateCapture',
     ])
     expect(RESET_SESSION_STORAGE_KEYS).toEqual(['gymLab-preloadReload'])
   })

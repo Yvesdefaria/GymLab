@@ -9,6 +9,7 @@ import { WearableOverviewHero } from '@/components/wearables/WearableOverviewHer
 import { WearableTodaySection } from '@/components/wearables/WearableTodaySection'
 import { WearableWatchOnlySection } from '@/components/wearables/WearableWatchOnlySection'
 import { WearableOriginSection } from '@/components/wearables/WearableOriginSection'
+import { LiveHeartRateSection } from '@/components/wearables/LiveHeartRateSection'
 import {
   WearableLoading,
   WearableMissingPermissions,
@@ -125,6 +126,7 @@ export const WearableSyncView = () => {
             )}
           </div>
         )}
+        <LiveHeartRateSection />
       </div>
     </div>
   )

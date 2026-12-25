@@ -24,12 +24,33 @@ import type {
 const hoisted = vi.hoisted(() => ({
   platform: 'android' as 'android' | 'ios' | 'web',
   overview: null as unknown as UseWearablesOverviewResult,
+  live: {
+    snapshot: {
+      statusKnown: true,
+      supported: false,
+      bluetoothOn: false,
+      permission: false,
+      device: null,
+      state: 'idle',
+      active: false,
+      bpm: null,
+      stale: false,
+      lastSampleAt: null,
+    },
+    pair: async () => ({ result: 'unsupported', device: null }),
+    unpair: async () => false,
+    reconnect: async () => undefined,
+  },
 }))
 
 vi.mock('@/platform', () => ({ platformName: () => hoisted.platform }))
 vi.mock('@/hooks/useWearables', () => ({
   useWearablesOverview: () => hoisted.overview,
   useWorkoutHeartRate: () => ({}),
+}))
+vi.mock('@/hooks/useLiveHeartRate', () => ({
+  useLiveHeartRateTest: () => hoisted.live,
+  useLiveHeartRateWorkout: () => ({ snapshot: hoisted.live.snapshot, reconnect: async () => undefined }),
 }))
 
 import { WearableSyncView } from '@/pages/WearableSyncView'

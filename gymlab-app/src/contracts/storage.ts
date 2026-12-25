@@ -26,6 +26,8 @@ export const STORAGE_KEYS = {
   // F149.2: última validación online de la sesión por cuenta (prefijo + id); vive en
   // el dispositivo, fuera de Dexie, y se borra al cerrar sesión de esa cuenta.
   sessionValidatedPrefix: 'gymlab.sessionValidated.',
+  // F161 T8b: captura compacta del pulso en vivo del entreno activo.
+  liveHeartRateCapture: 'gymlab.liveHeartRateCapture',
 } as const
 
 export type StorageKey = keyof typeof STORAGE_KEYS
@@ -66,6 +68,8 @@ export const STORAGE_KEY_POLICY = {
   legacyLinked: { area: 'local', onReset: true },
   // F149.2: estado de autenticación del dispositivo por cuenta, no es dato del usuario.
   sessionValidatedPrefix: { area: 'local', onReset: false },
+  // F161 T8b: datos del entreno activo; el reset de fábrica los borra.
+  liveHeartRateCapture: { area: 'local', onReset: true },
 } as const satisfies Record<StorageKey, StorageKeyPolicy>
 
 const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]

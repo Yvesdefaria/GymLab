@@ -11,6 +11,8 @@ import {
 import { dexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import { clearLiveStepsData } from '@/data/liveStepsBridge'
 import { getLocalNotificationsBackend } from '@/data/localNotificationsBackend'
+import { invalidateLiveHeartRateCaptureStorage } from '@/lib/liveHeartRateCaptureStorage'
+import { waitAtMost } from '@/lib/waitAtMost'
 import type { MaintenancePort, MaintenanceTableName, MaintenanceTx } from './port'
 import { deleteAllSnapshots } from './snapshot'
 
@@ -46,6 +48,10 @@ export interface FactoryResetDeps {
 // El reset de stores es orquestación de UI: lo inyecta el composition root
 // (store/resetStores) para que data no dependa de store (F144.4).
 export type FactoryResetDataDeps = Omit<FactoryResetDeps, 'resetStores'>
+
+// El desvinculado de Bluetooth es diferido; si su chunk no carga, el reset sigue
+// igual después de esta espera acotada.
+export const RESET_HEART_RATE_UNPAIR_WAIT_MS = 1000
 
 // Best-effort por paso (112.followups-3): con la DB ya wipeada, un paso que lanza
 // no debe abortar el wipe — quedar a mitad de camino es peor que un paso fallido.
@@ -130,6 +136,15 @@ export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void>
   } catch {
     // sin plugin o fallo nativo: el reset continúa.
   }
+  // 1c) Pulso en vivo (F161 T8b): olvida el dispositivo Bluetooth vinculado.
+  //     Chunk diferido y best-effort: un fallo o un chunk que no carga nunca
+  //     aborta ni cuelga el wipe.
+  await waitAtMost(
+    import('@/data/liveHeartRateBridge')
+      .then(({ clearLiveHeartRatePairing }) => clearLiveHeartRatePairing())
+      .catch(() => undefined),
+    RESET_HEART_RATE_UNPAIR_WAIT_MS,
+  )
   // 2) Dexie: una sola transacción sobre db.tables (las 28 del schema). Si falla,
   //    nada quedó a medias todavía (los stores se resetean después).
   await deps.transaction(async () => {
@@ -137,6 +152,9 @@ export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void>
       await table.clear()
     }
   })
+  // 2a) Pulso en vivo: invalida la captura y su época antes de seguir; un volcado
+  //     tardío de un servicio viejo ya no puede reescribir la clave tras el wipe.
+  bestEffort(() => invalidateLiveHeartRateCaptureStorage())
   // 2b) Copias previas a migraciones (F148.7 Q10): otra base de IndexedDB. Best-effort y
   //     con tope de tiempo: si otra pestaña la tiene abierta, el borrado quedaría esperando
   //     y el reset no puede colgarse con la DB principal ya wipeada. Un fallo o el tope se
@@ -160,6 +178,9 @@ export const performFactoryReset = async (deps: FactoryResetDeps): Promise<void>
   deps.resetStores()
   // 4) Claves de localStorage/sessionStorage que Dexie no toca.
   deps.clearStorage()
+  // 4b) Segunda invalidación tras el barrido: si algo volcó entre medio, se borra
+  //     y la época sigue subiendo para bloquear writers rezagados.
+  bestEffort(() => invalidateLiveHeartRateCaptureStorage())
   // 5) Reload: providers.boot() re-siembra y el onboarding vuelve solo (spec §4.3.5).
   deps.reload()
 }

@@ -2,6 +2,7 @@
 // tablas son del dispositivo y de la copia de seguridad: no participan del sync.
 import type { Table } from 'dexie'
 import { db } from './db'
+import { compareHeartRateQuality } from '@/domain/heartRateQuality'
 import type {
   WearableDayRecord,
   WearableSessionRecord,
@@ -261,9 +262,10 @@ export const wearableRepo: WearableRepository = {
       const writes: WorkoutHeartRateRecord[] = []
       for (const [uid, row] of unique) {
         const current = byUid.get(uid)
-        // Una relectura más pobre (app de origen podó muestras) no pisa un resumen
-        // más rico del mismo workout.
-        if (current && row.sampleCount < current.sampleCount) continue
+        // F161 T8b: entre fuentes gana la que cubre más minutos distintos de la
+        // sesión; empate por muestras. Filas legacy sin coveredMinutes comparan por
+        // muestras como antes. Una relectura más pobre no pisa a la mejor.
+        if (current && compareHeartRateQuality(row, current) < 0) continue
         const candidate: WorkoutHeartRateRecord = current
           ? { ...current, ...row, updatedAt: now }
           : { ...row, id: ++nextId, updatedAt: now }

@@ -60,9 +60,25 @@ export const HeartRateChart = ({
     y: yOf(point.bpm),
     bpm: point.bpm,
   }))
-  const linePath = coords
-    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-    .join(' ')
+  // F161 T8b: en pulso en vivo un hueco > 2 min corta la curva en segmentos;
+  // el hueco nunca se une con una línea.
+  const segments: { x: number; y: number; bpm: number }[][] = []
+  let currentSegment: { x: number; y: number; bpm: number }[] = []
+  coords.forEach((point, index) => {
+    if (index > 0 && points[index]?.breakBefore) {
+      if (currentSegment.length > 0) segments.push(currentSegment)
+      currentSegment = []
+    }
+    currentSegment.push(point)
+  })
+  if (currentSegment.length > 0) segments.push(currentSegment)
+  const pathOf = (segment: { x: number; y: number; bpm: number }[]): string =>
+    segment
+      .map(
+        (point, index) =>
+          `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`,
+      )
+      .join(' ')
   const highlight = coords.reduce((best, point) =>
     point.bpm > best.bpm ? point : best,
   )
@@ -110,14 +126,17 @@ export const HeartRateChart = ({
         })}
         {curveKind === 'curve' ? (
           <>
-            <path
-              d={linePath}
-              fill="none"
-              stroke="var(--color-cta)"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+            {segments.map((segment, index) => (
+              <path
+                key={index}
+                d={pathOf(segment)}
+                fill="none"
+                stroke="var(--color-cta)"
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            ))}
             <circle cx={highlight.x} cy={highlight.y} r="4" fill="var(--color-accent-soft)" />
             <text
               x={highlightOnLeft ? highlight.x - 7 : highlight.x + 7}

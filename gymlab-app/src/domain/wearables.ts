@@ -73,6 +73,8 @@ export interface WearableExerciseSession {
 export interface WearableHeartRatePoint {
   t: number
   bpm: number
+  // F161 T8b: en pulso en vivo marca el primer punto tras un hueco > 2 min.
+  breakBefore?: boolean
 }
 
 export interface WorkoutHeartRateSummary {
@@ -80,6 +82,9 @@ export interface WorkoutHeartRateSummary {
   avgBpm: number
   maxBpm: number
   sampleCount: number
+  // F161 T8b: minutos distintos de la sesión con al menos una muestra. Opcional
+  // para que las filas guardadas antes del campo sigan siendo válidas sin migrar.
+  coveredMinutes?: number
   curveKind: WearableCurveKind
   points: WearableHeartRatePoint[]
 }
@@ -201,9 +206,21 @@ export const workoutHeartRateWindow = (workout: {
   }
 }
 
-const pickSourceWithMostSamples = <T extends { source: string }>(
+const distinctMinutes = (
+  samples: readonly { t: number }[],
+  windowStartMs: number,
+): number => {
+  const minutes = new Set<number>()
+  for (const sample of samples) {
+    minutes.add(Math.floor((sample.t - windowStartMs) / 60_000))
+  }
+  return minutes.size
+}
+
+const pickSourceWithMostSamples = <T extends { source: string; t: number }>(
   samples: readonly T[],
-): { source: string; samples: T[] } | null => {
+  windowStartMs: number,
+): { source: string; samples: T[]; coveredMinutes: number } | null => {
   const bySource = new Map<string, T[]>()
   for (const sample of samples) {
     const source = nonEmpty(sample.source) ?? 'unknown'
@@ -211,14 +228,18 @@ const pickSourceWithMostSamples = <T extends { source: string }>(
     if (list) list.push(sample)
     else bySource.set(source, [sample])
   }
-  let winner: { source: string; samples: T[] } | null = null
+  let winner: { source: string; samples: T[]; coveredMinutes: number } | null = null
   for (const [source, list] of bySource) {
+    const covered = distinctMinutes(list, windowStartMs)
     if (
       winner === null ||
-      list.length > winner.samples.length ||
-      (list.length === winner.samples.length && alphabetic(source, winner.source) < 0)
+      covered > winner.coveredMinutes ||
+      (covered === winner.coveredMinutes &&
+        (list.length > winner.samples.length ||
+          (list.length === winner.samples.length &&
+            alphabetic(source, winner.source) < 0)))
     ) {
-      winner = { source, samples: list }
+      winner = { source, samples: list, coveredMinutes: covered }
     }
   }
   return winner
@@ -250,7 +271,7 @@ export const summarizeWorkoutHeartRate = (
       sample.t >= window.startMs &&
       sample.t <= window.endMs,
   )
-  const chosen = pickSourceWithMostSamples(inside)
+  const chosen = pickSourceWithMostSamples(inside, window.startMs)
   if (!chosen) return null
 
   const ordered = chosen.samples
@@ -270,6 +291,7 @@ export const summarizeWorkoutHeartRate = (
     avgBpm: Math.round(total / count),
     maxBpm,
     sampleCount: count,
+    coveredMinutes: chosen.coveredMinutes,
     curveKind,
     points: reducePoints(ordered, MAX_HEART_RATE_POINTS),
   }
@@ -490,6 +512,15 @@ export const unmatchedWatchSessions = (
 
 export const labelForSource = (labels: Record<string, string>, source: string): string =>
   nonEmpty(labels[source]) ?? source
+
+// F161 T8b: comparación/validación de resúmenes de pulso; el módulo mínimo vive
+// en heartRateQuality para no arrastrar este archivo al bundle de arranque desde
+// la importación de copias. Se re-exporta para conservar la API histórica.
+export {
+  compareHeartRateQuality,
+  coveredMinutesOf,
+  sanitizeWorkoutHeartRateRow,
+} from './heartRateQuality'
 
 export interface WearableSyncRange extends WearableRange {
   kind: 'first' | 'incremental'

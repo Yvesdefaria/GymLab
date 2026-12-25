@@ -4,8 +4,8 @@
 > No es asesoramiento legal. Las respuestas deben reflejar el build que se publica,
 > no una versión futura.
 >
-> Build de referencia: **1.0.0 (versionCode 1)** + F135 (widget en vivo) + F161 (wearables por Health Connect), Android, AAB y APK release firmados.
-> Última revisión: **2026-12-24** (F161 T6: lectura de datos del reloj por Health Connect).
+> Build de referencia: **1.0.0 (versionCode 1)** + F135 (widget en vivo) + F161 (wearables por Health Connect y pulso en vivo por Bluetooth), Android, AAB y APK release firmados.
+> Última revisión: **2026-12-25** (F161 T8b: pulso en vivo por Bluetooth; sin permiso de ubicación).
 >
 > **Antes de publicar este build, el owner debe enviar la declaración actualizada (Data safety + Health Connect) en Play Console y desplegar la política de privacidad pública actualizada (`https://gymlab.dev/privacidad`).** Sin eso, la declaración publicada no reflejaría los datos de salud del reloj. Ver 7.4, 7.8 y 10.
 
@@ -31,7 +31,8 @@ Para el formulario de Data Safety, la consecuencia práctica es:
 | ¿Se accede a salud? | **Sí**, de forma local: pasos (Health Connect y, si se activa el «Widget en vivo», sensor de pasos del teléfono) y, en Android, datos del reloj leídos de Health Connect (frecuencia cardíaca, sueño, pulso en reposo, entrenos y calorías) |
 | ¿Se usan datos de salud para publicidad, perfiles o recomendaciones? | **No** |
 | ¿Se accede a actividad física? | **Sí**, permiso `android.permission.ACTIVITY_RECOGNITION` opcional (apagado por defecto) para el podómetro en vivo (local) |
-| ¿Se accede a ubicación? | **No** (ver bloqueante de GPS más abajo) |
+| ¿Se accede a ubicación? | **No** (ni GPS ni permiso de ubicación para Bluetooth; ver bloqueante de GPS más abajo) |
+| ¿Se accede a Bluetooth? | **Sí**, solo para conectar con el dispositivo de pulso en vivo que el usuario vincula; sin permiso de ubicación ni `BLUETOOTH_SCAN` |
 
 **No seleccionar** en Data Safety: Health and fitness, Personal info, Photos, Files
 and docs, Financial info, Messages, Contacts, Calendar, Audio, Web browsing, Precise
@@ -81,6 +82,7 @@ actualizada. Están detallados en 7.4, 7.8 y 10.
 | Peso corporal, medidas, pliegues, composición | IndexedDB | No |
 | Nutrición, calorías, pasos, rachas, logros | IndexedDB | No |
 | Datos del reloj: frecuencia cardíaca, sueño, pulso en reposo, entrenos y calorías | IndexedDB (`wearableDays`, `wearableSessions`, `workoutHeartRates`) | No (solo en la copia JSON que exporte el usuario) |
+| Pulso en vivo: captura temporal del entreno activo y resumen al terminar | `localStorage` (`gymlab.liveHeartRateCapture`) y `workoutHeartRates` (`source: 'live:bluetooth'`, `coveredMinutes`) | No |
 | Fotos de progreso | IndexedDB; galería solo si el usuario toca “Guardar” | No por la app |
 | Diario, notas, benchmark, ajustes | IndexedDB / localStorage | No |
 | Lecturas del sensor de pasos en vivo (podómetro F135) | SharedPreferences (`gymlab_live_steps`, `gymlab_live_steps_samples`) | No |
@@ -230,6 +232,7 @@ teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) con el permiso
 | `POST_NOTIFICATIONS` | Descanso, recordatorios y notificación «Pasos de hoy» | No |
 | `SCHEDULE_EXACT_ALARM` | Timers/recordatorios exactos | No |
 | `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE` | Widget/worker y arranque del servicio en vivo tras reinicio o actualización | No |
+| `BLUETOOTH_CONNECT` (Android 12+) y `BLUETOOTH` (`maxSdkVersion=30`) | Pulso en vivo: conectar con el dispositivo Bluetooth que el usuario vincula; sin permiso de ubicación ni `BLUETOOTH_SCAN` | Salud local (pulso) |
 | `VIBRATE` | Feedback | No |
 
 > Verificado el 2026-10-29 para F135: el manifest fusionado tenía `READ_STEPS` +
@@ -241,8 +244,10 @@ teléfono (`TYPE_STEP_COUNTER` y `TYPE_STEP_DETECTOR`) con el permiso
 > `play-services-location` (sin API de transiciones de actividad). El detalle y cómo
 > re-verificar están en 5.2.
 
-**No hay** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `CAMERA`,
-`RECORD_AUDIO`, contactos, calendario ni SMS.
+**No hay** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `BLUETOOTH_SCAN`,
+`CAMERA`, `RECORD_AUDIO`, contactos, calendario ni SMS. Sin permiso de ubicación
+para el pulso en vivo (el buscador del sistema en Android 8 a 11 puede pedir la
+ubicación del sistema activada, pero la app no solicita ni usa ese permiso).
 
 ---
 
@@ -352,6 +357,13 @@ PostHog y Sentry descartan la IP; no se declara **Approximate location**.
 | Lectura en segundo plano | `READ_HEALTH_DATA_IN_BACKGROUND` | Actualizar el widget de pasos con la app cerrada (permiso de acceso, no un tipo de dato adicional) | No |
 
 Los datos se leen solo tras tocar «Conectar» en la pantalla Reloj y conceder cada permiso; la primera lectura abarca hasta 30 días atrás y no se usan para publicidad, perfiles ni recomendaciones.
+
+### 5.1.1 Pulso en vivo por Bluetooth (F161 T8b, no usa Health Connect)
+
+- **Plugin y permiso**: `GymLabHeartRate` (`src/data/liveHeartRateBridge.ts`, `src/data/liveHeartRateService.ts`) usa `CompanionDeviceManager` en Android 8+ y solo pide `BLUETOOTH_CONNECT` (Android 12+) o `BLUETOOTH` con `maxSdkVersion=30`. **Sin permiso de ubicación** y sin `BLUETOOTH_SCAN`; `uses-feature` de Bluetooth/companion con `required=false`.
+- **Uso**: exclusivamente para conectar con el reloj, la pulsera o la banda que el usuario vincula y leer el pulso (servicio 0x180D/0x2A37). No se guarda ni se expone la dirección MAC ni el nombre del dispositivo; la asociación vive en prefs privadas. Se conecta solo con GymLab en pantalla (entreno activo o prueba en Reloj) y se detiene al salir, terminar, descartar o pasar a segundo plano.
+- **Datos**: la captura temporal del entreno activo se guarda en `localStorage` (`gymlab.liveHeartRateCapture`, cubos de 10 s, tope 12 h, volcado cada 30 s) y al terminar en `workoutHeartRates` con `source: 'live:bluetooth'` y `coveredMinutes`. Los valores no salen del dispositivo; no hay llamadas de telemetría con estos datos.
+- **Borrado**: el reset de fábrica desvincula el dispositivo a través del puente y borra la captura; descartar o terminar el entreno también la limpia. Los documentos `docs/legal/privacidad.html` y la política in-app lo declaran.
 
 ### 5.2 Permisos eliminados (8 en el manifest fuente; falta re-verificar el fusionado)
 
@@ -585,7 +597,8 @@ Test: `cardio.test.ts` (web true; Android/iOS false).
 | `src/domain/cardio.ts` + `tests/unit/domain/cardio.test.ts` | `isGpsModeAvailable`: web true; Android/iOS false |
 | `src/config/contact.ts` | `gymlab@gymlab.dev` |
 | `src/i18n/locales/es/features.ts` | Política in-app F161 T6: salud y permisos con datos del reloj; telemetría pseudónima y OFF por defecto |
-| `docs/legal/privacidad.html` | Copia estática actualizada (24/12/2026): datos del reloj, permisos, borrado, pseudónimos y email canónico |
+| `docs/legal/privacidad.html` | Copia estática actualizada (24/12/2026): datos del reloj, pulso en vivo por Bluetooth sin permiso de ubicación, permisos, borrado, pseudónimos y email canónico |
+| `src/data/liveHeartRateBridge.ts`, `src/data/liveHeartRateService.ts`, `src/data/liveHeartRateCapture.ts` | `GymLabHeartRate`: `BLUETOOTH_CONNECT`/`BLUETOOTH` sin ubicación; captura local y guardado `live:bluetooth` con `coveredMinutes` |
 | `package.json` | Sin AdMob/Billing; Sentry/PostHog/Camera/Media/Share |
 
 ---

@@ -8,6 +8,7 @@ import { SHELL_MAX_W } from '@/components/layout/shellWidth'
 import { RestTimer } from '@/components/workout/RestTimer'
 import { SessionActionsSheet } from '@/components/workout/SessionActionsSheet'
 import { SessionHeaderNote } from '@/components/session/SessionHeaderNote'
+import { LazyLiveHeartRateChip } from '@/components/wearables/LazyLiveHeartRateChip'
 import { SessionProgress } from '@/components/workout/SessionProgress'
 import { WarmupFlow } from '@/components/warmup/WarmupFlow'
 import { ExercisePicker } from '@/components/workout/ExercisePicker'
@@ -126,14 +127,17 @@ export const EntrenamientoPage = () => {
         kicker={elapsed ? `${t('session.enCurso')} · ${elapsed}` : t('session.enCurso')}
         title={t('session.titulo')}
         actions={
-          <button
-            type="button"
-            onClick={() => setShowSessionActions(true)}
-            aria-label={t('session.masOpciones')}
-            className="flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:text-gold"
-          >
-            <MoreHorizontal className="size-5" aria-hidden />
-          </button>
+          <div className="flex items-center gap-1">
+            <LazyLiveHeartRateChip startedAt={startedAt} />
+            <button
+              type="button"
+              onClick={() => setShowSessionActions(true)}
+              aria-label={t('session.masOpciones')}
+              className="flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:text-gold"
+            >
+              <MoreHorizontal className="size-5" aria-hidden />
+            </button>
+          </div>
         }
       />
       {/* Con barra fija, el contenido suma espacio inferior para que no tape el último slide. */}

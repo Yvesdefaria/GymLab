@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
 import type { AppLanguage } from '@/contracts/language'
 import { useWorkoutHeartRate } from '@/hooks/useWearables'
+import { LIVE_HEART_RATE_SOURCE } from '@/domain/liveHeartRate'
 import { formatNumber } from '@/lib/intl'
 import { Button } from '@/components/ui/Button'
 import { HeartRateChart } from './HeartRateChart'
@@ -28,7 +29,11 @@ export const WorkoutHeartRateBlock = ({ workoutId, durationMin = null }: Props) 
     watchCalories !== null
       ? t('wearables.watchCalories', { calories: formatNumber(watchCalories, lang) })
       : null
-  const sourceLabel = heartRate?.sourceLabel ?? watchSession?.sourceLabel ?? null
+  const rawSourceLabel = heartRate?.sourceLabel ?? watchSession?.sourceLabel ?? null
+  const sourceLabel =
+    rawSourceLabel === LIVE_HEART_RATE_SOURCE
+      ? t('wearables.sourceBluetooth')
+      : rawSourceLabel
   const sourceCalories = caloriesLine
     ? sourceLabel
       ? `${sourceLabel} · ${caloriesLine}`

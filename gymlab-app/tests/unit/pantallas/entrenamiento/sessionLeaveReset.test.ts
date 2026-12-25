@@ -18,10 +18,10 @@ const readSource = (relative: string) =>
   stripComments(readFileSync(path.join(SRC, relative), 'utf8'))
 
 describe('F136.7 — salir sin guardar descarta la sesión', () => {
-  it('confirmLeaveConfirm resetea el store antes de navegar al home', () => {
+  it('confirmLeaveConfirm invalida la captura, resetea el store, descarta el servicio en diferido y navega al home', () => {
     const hook = readSource('hooks/activeSession/useSessionActions.ts')
     expect(hook).toMatch(
-      /confirmLeaveConfirm:\s*\(\)\s*=>\s*\{[\s\S]*?useActiveWorkoutStore\.getState\(\)\.reset\(\)[\s\S]*?navigate\('\/'\)/,
+      /confirmLeaveConfirm:\s*\(\)\s*=>\s*\{[\s\S]*?clearLiveHeartRateCaptureStorage\(\)[\s\S]*?useActiveWorkoutStore\.getState\(\)\.reset\(\)[\s\S]*?import\('@\/data\/liveHeartRateService'\)[\s\S]*?\.discardWorkout\([\s\S]*?navigate\('\/'\)/,
     )
   })
 })

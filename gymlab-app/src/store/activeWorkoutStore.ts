@@ -5,6 +5,7 @@ import { persist } from 'zustand/middleware'
 import type { ActiveExercise } from '@/domain/activeSession'
 import { playBoxingBellSound } from '@/lib/feedback'
 import { track } from '@/lib/telemetry'
+import { clearLiveHeartRateCaptureStorage } from '@/lib/liveHeartRateCaptureStorage'
 import { toSets } from './activeWorkout/helpers'
 import { createRestActions } from './activeWorkout/restActions'
 import { createSessionActions } from './activeWorkout/sessionActions'
@@ -73,6 +74,7 @@ export const useActiveWorkoutStore = create<ActiveWorkoutState>()(
       ...initialState,
 
       startWorkout: (routineId, routineDayId) => {
+        clearLiveHeartRateCaptureStorage()
         set({
           ...initialState,
           startedAt: new Date().toISOString(),
@@ -85,6 +87,7 @@ export const useActiveWorkoutStore = create<ActiveWorkoutState>()(
       },
 
       loadRoutineDay: (items: RoutineDayLoadItem[], routineId, routineDayId) => {
+        clearLiveHeartRateCaptureStorage()
         const exercises: ActiveExercise[] = items.map((it) => ({
           exerciseId: it.exerciseId,
           exerciseName: it.exerciseName,
@@ -117,7 +120,10 @@ export const useActiveWorkoutStore = create<ActiveWorkoutState>()(
       ...createRestActions(set, get),
       ...createUndoActions(set, get),
 
-      reset: () => set(initialState),
+      reset: () => {
+        clearLiveHeartRateCaptureStorage()
+        set(initialState)
+      },
     }),
     {
       name: ACTIVE_WORKOUT_STORAGE_KEY,

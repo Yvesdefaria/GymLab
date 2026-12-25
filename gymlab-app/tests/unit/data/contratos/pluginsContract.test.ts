@@ -145,10 +145,11 @@ describe('contrato de plugins locales', () => {
     resetBoundary()
   })
 
-  it('el contrato está versionado y enumera los cuatro plugins existentes', () => {
+  it('el contrato está versionado y enumera los cinco plugins existentes', () => {
     expect(pluginsContract.version).toBe(1)
     expect(Object.keys(pluginsContract.plugins).sort()).toEqual([
       'GymLabHealth',
+      'GymLabHeartRate',
       'GymLabLiveSteps',
       'GymLabSettings',
       'GymLabWidget',
@@ -172,10 +173,15 @@ describe('contrato de plugins locales', () => {
     const bridge = await health.getHealthBridge()
     await bridge.fetchStepsByHour(toLocalDateStr())
 
+    const heartRate = await import('@/data/liveHeartRateBridge')
+    const heartRateBridge = await heartRate.getLiveHeartRateBridge()
+    await heartRateBridge.getLiveStatus()
+
     expect(registerPluginSpy).toHaveBeenCalledWith('GymLabWidget')
     expect(registerPluginSpy).toHaveBeenCalledWith('GymLabLiveSteps')
     expect(registerPluginSpy).toHaveBeenCalledWith('GymLabSettings')
     expect(registerPluginSpy).toHaveBeenCalledWith('GymLabHealth')
+    expect(registerPluginSpy).toHaveBeenCalledWith('GymLabHeartRate')
     const registeredNames = registerPluginSpy.mock.calls.map(([name]) => name)
     expect(new Set(registeredNames)).toEqual(new Set(Object.keys(pluginsContract.plugins)))
   })
@@ -242,5 +248,18 @@ describe('contrato de plugins locales', () => {
     await wearableBridge.getSourceLabels(['com.test'])
 
     assertPluginCallsMatchContract('GymLabHealth')
+  })
+
+  it('GymLabHeartRate invoca todos los métodos del contrato de pulso en vivo', async () => {
+    const heartRate = await import('@/data/liveHeartRateBridge')
+    const bridge = await heartRate.getLiveHeartRateBridge()
+    await bridge.getLiveStatus()
+    await bridge.pairDevice({ showAll: false })
+    await bridge.unpairDevice()
+    await bridge.startLive()
+    await bridge.stopLive()
+    await bridge.readLive({ afterSeq: 0 })
+
+    assertPluginCallsMatchContract('GymLabHeartRate')
   })
 })

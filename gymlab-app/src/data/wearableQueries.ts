@@ -23,7 +23,14 @@ export interface WorkoutHeartRateView {
   heartRate:
     | (Pick<
         WorkoutHeartRateRecord,
-        'workoutUid' | 'source' | 'avgBpm' | 'maxBpm' | 'sampleCount' | 'curveKind' | 'points'
+        | 'workoutUid'
+        | 'source'
+        | 'avgBpm'
+        | 'maxBpm'
+        | 'sampleCount'
+        | 'coveredMinutes'
+        | 'curveKind'
+        | 'points'
       > & { sourceLabel: string })
     | null
   watchCalories: number | null
@@ -123,6 +130,9 @@ export const loadWorkoutHeartRate = async (
       avgBpm: heartRate.avgBpm,
       maxBpm: heartRate.maxBpm,
       sampleCount: heartRate.sampleCount,
+      ...(heartRate.coveredMinutes !== undefined
+        ? { coveredMinutes: heartRate.coveredMinutes }
+        : {}),
       curveKind: heartRate.curveKind,
       points,
       sourceLabel: labelForSource(labels, heartRate.source),
