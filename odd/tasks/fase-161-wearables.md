@@ -15,6 +15,8 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - **S8**: mockup elegido «01 · Última sesión primero»; 04 (pulso en el detalle de sesión) y 05 (conexión) van con él. Fuente: `Desktop/design/gymlab-wearables/` (fuera del repo).
 - **S9**: «no debe ser cualquier reloj en cualquier android?» → sí: ninguna lógica depende de una marca o app concreta; vale cualquier origen que escriba en Health Connect, también uno desconocido. FitCloudPro es solo el reloj de prueba. Los nombres de paquete solo sirven para mostrar la etiqueta.
 
+- **S10** (pulso en vivo, decisiones del dueño): «Solo con GymLab en pantalla» (sin servicio en segundo plano; al volver se reconecta y queda un hueco); «Sí, guardarlo» (en la sesión al terminar; con datos también en Health Connect gana la fuente más completa, sin mezclarlas); Android 8 a 11: «Buscador del sistema» (sin permiso de ubicación).
+
 ## Diseño (aprobado 2026-12-22)
 
 - Lectura con plugin Kotlin propio (`GymLabHealthPlugin`), detrás de una interfaz compartida: `capacitor-health` no trae sueño ni pulso en reposo, omite en silencio los datos sin permiso y no pagina. iOS necesitará su propio lector Swift; hoy no tiene HealthKit enlazado.
@@ -37,7 +39,9 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T6: política en la app y web, Data safety, declaración de Health Connect, PLAN (depende de T5)
 - [x] T7: prueba en emulador con datos de Health Connect + verificación independiente (depende de T3–T5)
 - [x] T7b: corregir los cinco hallazgos de T7 (ver L8) y repetir solo esas pruebas
-- [ ] T8 (S3): B, pulso en vivo por Bluetooth (diseño propio, después)
+- [ ] T8a (S3, S9, S10): mockups del pulso en vivo aprobados por el dueño
+- [ ] T8b: plugin Kotlin propio (0x180D/0x2A37), servicio TS, interfaz, guardado al terminar, textos legales
+- [ ] T8c: verificación (transporte simulado; Bluetooth real solo con un reloj físico)
 
 ## Contrato nativo (T3 lo implementa, T4 lo consume)
 
@@ -74,3 +78,5 @@ Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza po
 - **L7** (2026-12-22): dueño: «pero vamos a hacerlo para fitcloudpro? no debe ser cualquier reloj en cualquier android? o se van sumando opciones hasta cubrir todo?» → S9.
 - **L8** (2026-12-24, verificación T7 sobre `7f67fbb8`): emulador E2E con app falsa desconocida, migración v26→v27 idéntica en 33 tablas, 3649 tests, 159 Gradle, smoke 10/10 y logros 8/8. Bloqueantes: calorías diarias atribuidas a una caminata; «Añadir» copia borraba el sueño. Avisos: pulso huérfano al combinar, entreno duplicado por dos apps, tope de 12 h aplicado a la asociación. Se corrigen los cinco (T7b). El presupuesto EN 118→123 lo decidió el agente por los textos nuevos; el dueño no lo pidió.
 - **L9** (2026-12-24): commits: T3 `c27bc9cc`, T4 `4881e1fc`, T5 `8f6c0929`, T6 `7f67fbb8`, T7b `a4db2f51` + arreglo de duplicados encadenados. Reverificación en emulador: los cinco hallazgos corregidos; apareció un sexto (un entreno real podía ocultarse al fundir tres solapados), corregido con test de regresión y sin repetir el emulador. Final: 453 archivos / 3673 tests, 166 Gradle, auditoría, build y presupuesto OK. **Pendiente**: reloj real del dueño (FitCloudPro), exportar/importar por la pantalla del teléfono, declaración de Play y política pública antes de publicar, T8.
+- **L10** (2026-12-24): «tu sigue con tu trabajo» → T8. Decisiones en S10. Técnica: vincular con `CompanionDeviceManager` en todas las versiones (evita ubicación y `BLUETOOTH_SCAN`; solo `BLUETOOTH_CONNECT` en Android 12+), plugin propio en vez de `@capacitor-community/bluetooth-le` porque su manifest añade ubicación.
+- **L11** (2026-12-24): mockups del pulso en vivo en `Desktop/design/gymlab-wearables/`: 06 cabecera (recomendado), 07 contadores, 08 descanso; 09 vincular, común. Falta que el dueño elija.
