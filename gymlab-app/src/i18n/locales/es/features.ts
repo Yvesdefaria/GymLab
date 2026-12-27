@@ -402,7 +402,7 @@ share: {
     appleWatch: 'Apple Watch',
     soon: 'Pronto',
     connectTitle: 'Trae el pulso y el sueño de tu reloj',
-    connectBody: 'Funciona con relojes cuya app comparte datos con Health Connect, como Samsung Health, Garmin Connect, Fitbit o FitCloudPro.',
+    connectBody: 'Funciona con relojes cuya app comparte datos con Health Connect, como Samsung Health, Garmin Connect o Fitbit.',
     howItWorks: 'Cómo funciona',
     howStep1Title: '1. Tu reloj',
     howStep1Body: 'Se sincroniza con su propia app',

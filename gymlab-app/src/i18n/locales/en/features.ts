@@ -402,7 +402,7 @@ share: {
     appleWatch: 'Apple Watch',
     soon: 'Soon',
     connectTitle: 'Bring your watch’s heart rate and sleep',
-    connectBody: 'Works with watches whose app shares data with Health Connect, such as Samsung Health, Garmin Connect, Fitbit or FitCloudPro.',
+    connectBody: 'Works with watches whose app shares data with Health Connect, such as Samsung Health, Garmin Connect or Fitbit.',
     howItWorks: 'How it works',
     howStep1Title: '1. Your watch',
     howStep1Body: 'Syncs with its own app',
