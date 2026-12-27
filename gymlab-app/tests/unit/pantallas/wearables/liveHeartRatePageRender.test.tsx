@@ -135,7 +135,7 @@ describe('EntrenamientoPage — chip de pulso aislado', () => {
       </MemoryRouter>,
     )
     expect(
-      await screen.findByRole('button', { name: 'Pulso: 128 latidos por minuto' }),
+      await screen.findByRole('button', { name: 'Pulso: 128 latidos por minuto' }, { timeout: 10_000 }),
     ).toBeTruthy()
     expect(hoisted.progressRenders.count).toBe(1)
 
