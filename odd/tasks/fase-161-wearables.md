@@ -47,6 +47,8 @@ Rama `feat/f161-wearables` (apilada sobre `feat/f150-sync`, para no chocar versi
 - [x] T9c: verificación independiente de T9b y verlo en el teléfono del dueño
 - [x] T9 (S5): prueba con el teléfono y el reloj reales del dueño (app aparte `com.gymlab.app.f161test`, nunca `com.gymlab.app`)
 
+- [ ] T10 (S5): sueño, pulso en reposo y medición automática con el EF18; desinstalar la app de prueba
+
 ## Contrato nativo (T3 lo implementa, T4 lo consume)
 
 Plugin Capacitor existente `GymLabHealth`. Tiempos en epoch ms. Nunca rechaza por falta de permiso: responde `granted: false` con lista vacía. Un fallo de lectura real sí rechaza. Todas las lecturas paginan hasta el final.
@@ -130,3 +132,4 @@ Sin eventos: la app consulta. Nunca expone la dirección MAC. No rechaza por per
 - **L19** (2026-12-27): T9c independiente sobre `170ddc73` (emulador API 37, periféricos Bumble y app auxiliar que retiene la conexión): A1–A6 cumplidos, 3798 tests, 229 Gradle. Único bloqueante: T9b había acortado 15 textos en inglés sin pedido; restaurados (caben en el límite de 126 kB). Avisos aceptados: `pairConnected` con otro dispositivo ya vinculado y sesión activa sigue con el anterior hasta reiniciar (la app no lo permite); una referencia vieja aún vincula. Sin verificar: Android 8–11.
 - **L20** (2026-12-27): dueño: «hay alguna forma de usar este reloj? ya sea otra app que no sea fitcloudpro? o alguna alternativa?». Propuesto: Gadgetbridge (soporta FitCloud: AK75 Pro, AK86, AK102, Colmi i31, Swiss Military DOM 4; el EF18 no figura, se puede añadir como dispositivo de prueba; exporta pulso, sueño y pulso en reposo a Health Connect) o FitCloudPro → Google Fit → Health Connect. Espera su decisión; nada probado con el EF18.
 - **L21** (2026-12-27, teléfono y reloj reales): **pulso real del EF18 en GymLab** por EF18 → Gadgetbridge 2026.11.1 (F-Droid, añadido como AK102) → Health Connect → GymLab. 4 mediciones llegan al detalle de una sesión de prueba y a la pantalla Reloj (puntos sueltos con aviso, origen «Gadgetbridge»). Claves: vincular de nuevo pone el reloj a cero; en Gadgetbridge hay que encender «Sincronizar tras la sincronización del dispositivo» (apagado por defecto). Sin confirmar: que la medición automática del pulso se aplique al EF18 (al cambiarla registra `Preference ak102_cfg_36 not found`), el sueño y el pulso en reposo. La pantalla no se refrescó hasta recargar porque la sesión se insertó por fuera de Dexie; el caso de escritura tardía ya se verificó en el emulador (T7).
+- **L22** (2026-12-27): dueño: «ok, documenta lo ocurrido, y vamos a continuar por cuentas». F161 queda a la espera de T10; `GymLab test` sigue instalada en su teléfono.

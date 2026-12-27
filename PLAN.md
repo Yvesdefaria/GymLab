@@ -628,7 +628,7 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 
 ---
 
-## Fase 161 — Wearables (datos del reloj por Health Connect) — EN CURSO (2026-12-24): T1–T8 hechos y verificados en emulador; falta la prueba con un reloj real y lo de Play antes de publicar
+## Fase 161 — Wearables (datos del reloj por Health Connect) — EN CURSO (2026-12-24): T1–T9 hechos; pulso real del reloj del dueño visto en GymLab (2026-12-27); faltan sueño y medición automática, y lo de Play antes de publicar
 
 **Objetivo**: leer de Health Connect (Android, solo lectura) los datos del reloj para mostrar el pulso de las sesiones, el sueño, el pulso en reposo y los entrenos del reloj, sin tocar rachas, logros ni historial y sin sacar los datos del dispositivo.
 
@@ -646,6 +646,8 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 - [x] **T6 (S4, S7, S9)** — política in-app y web (ES/EN, 2026-12-24), Data safety, declaración de Health Connect y este PLAN (hecho; el envío/deploy es del owner, ver abajo)
 - [x] **T7** — prueba en emulador con datos de Health Connect + verificación independiente (seis hallazgos corregidos; `odd/tasks/fase-161-wearables.md` L8–L9)
 - [x] **T8 (S3)** — pulso en vivo por Bluetooth (0x180D): plugin propio `GymLabHeartRate`, vinculación con el buscador de Android, sin permiso de ubicación; solo con GymLab en pantalla. Verificado con un periférico BLE virtual (Bumble) en API 37; sin probar en Android 8–11 ni con un reloj real
+- [x] **T9** — teléfono y reloj reales (EF18, Android 17). Pulso real por EF18 → Gadgetbridge → Health Connect → GymLab. Hallazgos: el EF18 no ofrece 0x180D (sin pulso en vivo); FitCloudPro no escribe en Health Connect en Android 14+; al vincular se elige entre todos los aparatos y se ofrecen primero los ya conectados. Detalle: `odd/tasks/fase-161-wearables.md` L15–L21
+- [ ] **T10** — con el reloj del dueño: sueño, pulso en reposo y cada cuánto mide solo (tras una noche con el reloj puesto). Después desinstalar `com.gymlab.app.f161test` del teléfono
 
 **Acciones del owner (bloquean el release)**
 
