@@ -354,7 +354,7 @@ class GymLabHeartRatePlugin : Plugin() {
         }
         return AssociationRequest.Builder()
             .addDeviceFilter(filterBuilder.build())
-            .setSingleDevice(true)
+            .setSingleDevice(LiveHeartRatePairing.STOP_AT_FIRST_MATCH)
             .build()
     }
 

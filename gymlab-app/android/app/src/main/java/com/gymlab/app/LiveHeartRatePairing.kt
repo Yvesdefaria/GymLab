@@ -22,6 +22,10 @@ object LiveHeartRatePairing {
     const val HEART_RATE_MEASUREMENT_UUID = "00002a37-0000-1000-8000-00805f9b34fb"
     const val CCCD_UUID = "00002902-0000-1000-8000-00805f9b34fb"
 
+    // Con `true` Android corta la búsqueda en el primer dispositivo que coincide y no deja
+    // elegir: en un gimnasio ofrecería la banda de otra persona (visto en T9).
+    const val STOP_AT_FIRST_MATCH = false
+
     fun isSupported(
         sdkInt: Int,
         hasBluetoothAdapter: Boolean,

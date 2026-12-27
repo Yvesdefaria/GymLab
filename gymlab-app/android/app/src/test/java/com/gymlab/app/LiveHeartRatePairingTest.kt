@@ -47,6 +47,13 @@ class LiveHeartRatePairingTest {
         assertFalse(LiveHeartRatePairing.isSupported(36, true, true, false))
     }
 
+    // T9: si la búsqueda se detiene en el primero que coincide, en un gimnasio Android
+    // puede ofrecer solo la banda de otra persona; el usuario tiene que poder elegir.
+    @Test
+    fun la_busqueda_no_se_detiene_en_el_primer_dispositivo() {
+        assertFalse(LiveHeartRatePairing.STOP_AT_FIRST_MATCH)
+    }
+
     @Test
     fun permiso_es_connect_en_31_mas_y_bluetooth_legado_hasta_30() {
         assertTrue(LiveHeartRatePairing.hasBluetoothPermission(30, connectGranted = false, legacyGranted = true))
