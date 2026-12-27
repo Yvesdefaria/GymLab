@@ -3,15 +3,20 @@
 // señal obsoleta a los 10 s y captura compacta del entreno volcada cada 30 s.
 import {
   LIVE_CAPTURE_FLUSH_MS,
+  LIVE_CONNECTED_LIST_TIMEOUT_MS,
   LIVE_POLL_INTERVAL_MS,
   LIVE_SIGNAL_STALE_MS,
   appendLiveSamplesToCapture,
+  normalizeConnectedList,
+  normalizeConnectedPairResult,
   normalizeLiveState,
   normalizeLiveStatus,
   normalizePairResult,
   parseLiveStartedAt,
   startLiveCapture,
   trimLiveCapture,
+  type LiveConnectedList,
+  type LiveConnectedPairResult,
   type LiveHeartRateCapture,
   type LiveHeartRateConnectionState,
   type LiveHeartRateDevice,
@@ -38,6 +43,7 @@ export interface LiveHeartRateServiceDeps {
   getBridge?: () => Promise<HeartRateBridge>
   now?: () => number
   storage?: LiveHeartRateCaptureStorage | null
+  listTimeoutMs?: number
 }
 
 export interface LiveHeartRateService {
@@ -51,6 +57,8 @@ export interface LiveHeartRateService {
   stopTest(): Promise<void>
   reconnect(): Promise<void>
   pairDevice(showAll: boolean): Promise<LiveHeartRatePairResult>
+  listConnectedDevices(): Promise<LiveConnectedList | null>
+  pairConnected(ref: string): Promise<LiveConnectedPairResult>
   unpairDevice(): Promise<void>
   // Síncronos: al terminar/descartar no se espera al Bluetooth ni a storage.
   finishWorkout(): LiveHeartRateCapture | null
@@ -100,6 +108,7 @@ export const createLiveHeartRateService = (
 ): LiveHeartRateService => {
   const getBridgeFactory = overrides.getBridge ?? getLiveHeartRateBridge
   const now = overrides.now ?? Date.now
+  const listTimeoutMs = overrides.listTimeoutMs ?? LIVE_CONNECTED_LIST_TIMEOUT_MS
   const storage = (): LiveHeartRateCaptureStorage | null =>
     overrides.storage !== undefined ? overrides.storage : getDefaultLiveHeartRateCaptureStorage()
 
@@ -499,6 +508,57 @@ export const createLiveHeartRateService = (
     return result
   }
 
+  // El listado es de solo lectura para el servicio: no altera snapshot, timers ni
+  // la conexión en vivo. Cualquier fallo, método ausente o timeout devuelve null
+  // para que la UI caiga al buscador del sistema.
+  const listConnectedDevices = async (): Promise<LiveConnectedList | null> => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    try {
+      const pending = (async () => {
+        const bridge = await resolveBridge()
+        if (typeof bridge.listConnectedDevices !== 'function') {
+          throw new Error('listConnectedDevices no disponible')
+        }
+        return normalizeConnectedList(await bridge.listConnectedDevices())
+      })()
+      return await Promise.race([
+        pending,
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), listTimeoutMs)
+        }),
+      ])
+    } catch {
+      return null
+    } finally {
+      if (timer !== null) clearTimeout(timer)
+    }
+  }
+
+  const pairConnected = async (ref: string): Promise<LiveConnectedPairResult> => {
+    const bridge = await resolveBridge()
+    const raw = await bridge.pairConnected({ ref })
+    const result = normalizeConnectedPairResult(raw)
+    if (result.result === 'paired') {
+      try {
+        const status = normalizeLiveStatus(await bridge.getLiveStatus())
+        applyStatus(status)
+        if (status.device === null && result.device) {
+          device = result.device
+          statusKnown = true
+          supported = true
+        }
+      } catch {
+        if (result.device) {
+          statusKnown = true
+          supported = true
+          device = result.device
+        }
+      }
+      publish()
+    }
+    return result
+  }
+
   const unpairDevice = async (): Promise<void> => {
     generation += 1
     clearTimers()
@@ -603,6 +663,8 @@ export const createLiveHeartRateService = (
     stopTest,
     reconnect,
     pairDevice,
+    listConnectedDevices,
+    pairConnected,
     unpairDevice,
     finishWorkout,
     finishWorkoutRaw,

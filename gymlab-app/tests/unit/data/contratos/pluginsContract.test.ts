@@ -256,6 +256,8 @@ describe('contrato de plugins locales', () => {
     const bridge = await heartRate.getLiveHeartRateBridge()
     await bridge.getLiveStatus()
     await bridge.pairDevice({ showAll: false })
+    await bridge.listConnectedDevices()
+    await bridge.pairConnected({ ref: 'c1' })
     await bridge.unpairDevice()
     await bridge.startLive()
     await bridge.stopLive()

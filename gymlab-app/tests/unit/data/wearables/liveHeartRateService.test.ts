@@ -6,7 +6,7 @@ import { decodeLiveHeartRateCapture } from '@/data/liveHeartRateCapture'
 import type { LiveHeartRateCaptureStorage } from '@/data/liveHeartRateCapture'
 import type { HeartRateBridge } from '@/data/liveHeartRateBridge'
 import { LIVE_HEART_RATE_CAPTURE_STORAGE_KEY } from '@/lib/liveHeartRateCaptureStorage'
-import type { LiveHeartRateSample, LiveHeartRateStatus } from '@/domain/liveHeartRate'
+import { LIVE_CONNECTED_LIST_TIMEOUT_MS, type LiveHeartRateSample, type LiveHeartRateStatus } from '@/domain/liveHeartRate'
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z')
 const START_ISO = new Date(NOW).toISOString()
@@ -34,6 +34,15 @@ const makeBridge = (status: LiveHeartRateStatus = PAIRED) => ({
   getLiveStatus: vi.fn<HeartRateBridge['getLiveStatus']>(async () => status),
   pairDevice: vi.fn<HeartRateBridge['pairDevice']>(async () => ({
     result: 'cancelled',
+    device: null,
+  })),
+  listConnectedDevices: vi.fn<HeartRateBridge['listConnectedDevices']>(async () => ({
+    permission: true,
+    bluetoothOn: true,
+    devices: [],
+  })),
+  pairConnected: vi.fn<HeartRateBridge['pairConnected']>(async () => ({
+    result: 'notFound',
     device: null,
   })),
   unpairDevice: vi.fn<HeartRateBridge['unpairDevice']>(async () => ({ device: null })),
@@ -248,6 +257,83 @@ describe('vinculación', () => {
     await h.service.unpairDevice()
     expect(h.bridge.unpairDevice).toHaveBeenCalledTimes(1)
     expect(h.service.getSnapshot()).toMatchObject({ device: null, state: 'idle', active: false })
+  })
+})
+
+describe('ya conectados primero', () => {
+  it('lista dispositivos conectados sin perturbar una sesión en vivo activa', async () => {
+    const h = setup()
+    h.bridge.readLive.mockResolvedValueOnce({
+      state: 'connected',
+      samples: [{ seq: 1, t: NOW, bpm: 128 }],
+    })
+    await h.service.startWorkout(START_ISO)
+    const before = h.service.getSnapshot()
+    h.bridge.listConnectedDevices.mockResolvedValueOnce({
+      permission: true,
+      bluetoothOn: true,
+      devices: [{ ref: 'c1', name: 'EF18', heartRate: 'yes' }],
+    })
+    expect(await h.service.listConnectedDevices()).toEqual({
+      permission: true,
+      bluetoothOn: true,
+      devices: [{ ref: 'c1', name: 'EF18', heartRate: 'yes' }],
+    })
+    expect(h.service.getSnapshot()).toEqual(before)
+    expect(h.bridge.stopLive).not.toHaveBeenCalled()
+    expect(h.bridge.startLive).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(h.bridge.readLive).toHaveBeenCalledTimes(2)
+    await h.service.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('si falla, falta el método o se agota el tiempo devuelve null sin dejar timers', async () => {
+    const h = setup()
+    h.bridge.listConnectedDevices.mockRejectedValueOnce(new Error('falló'))
+    expect(await h.service.listConnectedDevices()).toBeNull()
+
+    ;(h.bridge as { listConnectedDevices?: unknown }).listConnectedDevices = undefined
+    expect(await h.service.listConnectedDevices()).toBeNull()
+
+    const h2 = setup()
+    let settled = false
+    h2.bridge.listConnectedDevices.mockImplementationOnce(() => new Promise(() => undefined))
+    const pending = h2.service.listConnectedDevices().then((value) => {
+      settled = true
+      return value
+    })
+    await vi.advanceTimersByTimeAsync(LIVE_CONNECTED_LIST_TIMEOUT_MS - 1)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await pending).toBeNull()
+    expect(settled).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('pairConnected empareja usando el ref, refresca el estado y acepta un dispositivo sin nombre', async () => {
+    const h = setup({
+      status: { supported: true, bluetoothOn: true, permission: true, device: null, state: 'idle' },
+    })
+    h.bridge.pairConnected.mockResolvedValueOnce({
+      result: 'paired',
+      device: { name: '' },
+    })
+    h.bridge.getLiveStatus.mockResolvedValueOnce({ ...PAIRED, device: { name: '' } })
+    expect(await h.service.pairConnected('c2')).toEqual({
+      result: 'paired',
+      device: { name: '' },
+    })
+    expect(h.bridge.pairConnected).toHaveBeenCalledWith({ ref: 'c2' })
+    expect(h.service.getSnapshot().device).toEqual({ name: '' })
+    expect(h.service.getSnapshot().statusKnown).toBe(true)
+
+    h.bridge.pairConnected.mockResolvedValueOnce({ result: 'notFound', device: null })
+    expect(await h.service.pairConnected('viejo')).toEqual({
+      result: 'notFound',
+      device: null,
+    })
   })
 })
 

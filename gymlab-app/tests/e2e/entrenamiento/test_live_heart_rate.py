@@ -14,6 +14,7 @@ from scripts.app_boot import boot_app
 PORT = os.environ.get("E2E_PORT", "5173")
 BASE = f"http://localhost:{PORT}"
 SHOT_DIR = os.path.join("tests", "screenshots", "f161-t8b")
+CONNECTED_SHOT_DIR = os.path.join("tests", "screenshots", "f161-t9b")
 
 FAKE_TRANSPORT_JS = """
 (() => {
@@ -31,6 +32,12 @@ FAKE_TRANSPORT_JS = """
     stopCalls: 0,
     lastShowAll: null,
     pairResult: 'paired',
+    pairCalls: 0,
+    listCalls: 0,
+    listError: false,
+    pairConnectedCalls: [],
+    pairConnectedResult: 'paired',
+    connectedList: { permission: true, bluetoothOn: true, devices: [] },
   };
   window.__gymlabHeartRateFake = state;
   window.__gymlabHeartRateTransport = {
@@ -42,12 +49,27 @@ FAKE_TRANSPORT_JS = """
       state: state.state,
     }),
     pairDevice: async ({ showAll }) => {
+      state.pairCalls += 1;
       state.lastShowAll = showAll;
       if (state.pairResult === 'paired') {
         state.device = { name: 'HR Watch 4F2A' };
         return { result: 'paired', device: state.device };
       }
       return { result: state.pairResult, device: null };
+    },
+    listConnectedDevices: async () => {
+      state.listCalls += 1;
+      if (state.listError) throw new Error('list failed');
+      return state.connectedList;
+    },
+    pairConnected: async ({ ref }) => {
+      state.pairConnectedCalls.push(ref);
+      if (state.pairConnectedResult === 'paired') {
+        const found = state.connectedList.devices.find((d) => d.ref === ref);
+        state.device = { name: found ? found.name : '' };
+        return { result: 'paired', device: state.device };
+      }
+      return { result: state.pairConnectedResult, device: null };
     },
     unpairDevice: async () => {
       state.device = null;
@@ -357,14 +379,259 @@ def run_reloj_flow(browser):
     return errors
 
 
+def assert_connected_screen_fits(page):
+    metrics = page.evaluate(
+        """() => ({
+            vw: window.innerWidth,
+            sw: document.documentElement.scrollWidth,
+        })"""
+    )
+    assert metrics["sw"] <= metrics["vw"] + 1, f"desborda horizontal a 360: {metrics}"
+
+
+def assert_offer_rows(page, names):
+    for name in names:
+        row = page.get_by_role("button", name=name, exact=True)
+        expect(row).to_be_visible()
+        box = row.bounding_box()
+        assert box is not None, f"fila {name} sin caja"
+        assert box["height"] >= 44, f"fila {name} altura {box['height']} < 44"
+        assert box["x"] >= -0.5 and box["x"] + box["width"] <= 360.5, f"fila {name} desborda: {box}"
+        assert row.get_attribute("disabled") is None
+
+
+def open_unpaired_reloj(browser):
+    context = browser.new_context(viewport={"width": 360, "height": 800})
+    context.add_init_script(FAKE_TRANSPORT_JS)
+    page = context.new_page()
+    boot_app(page, "es")
+    page.goto(f"{BASE}/wearables", wait_until="networkidle")
+    page.wait_for_timeout(400)
+    expect(page.get_by_role("heading", name="Pulso en vivo")).to_be_visible()
+    # El transporte falso arranca con un dispositivo vinculado: se desvincula por la UI
+    # para dejar la sección en su estado sin vincular sin recargar (recargar reinicia el init script).
+    if page.get_by_role("button", name="Desvincular").count() > 0:
+        page.get_by_role("button", name="Desvincular").click()
+        dialog = page.get_by_role("alertdialog", name="¿Desvincular el dispositivo?")
+        expect(dialog).to_be_visible()
+        dialog.get_by_role("button", name="Desvincular").click()
+    expect(page.get_by_role("button", name="Vincular dispositivo")).to_be_visible(timeout=6000)
+    page.evaluate("() => { window.__gymlabHeartRateFake.bpm = 128; }")
+    return context, page
+
+
+def run_connected_branches(browser):
+    errors = []
+    context = None
+    try:
+        # Rama 1: ya conectados que comparten pulso o no se pudo comprobar se ofrecen por nombre.
+        context, page = open_unpaired_reloj(browser)
+        console_errors = []
+        page.on(
+            "console",
+            lambda m: console_errors.append(f"console.{m.type}: {m.text}")
+            if m.type == "error"
+            else None,
+        )
+        page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
+        page.evaluate(
+            """() => {
+                const s = window.__gymlabHeartRateFake;
+                s.connectedList = {
+                    permission: true,
+                    bluetoothOn: true,
+                    devices: [
+                        { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+                        { ref: 'c2', name: '', heartRate: 'unknown' },
+                        { ref: 'c3', name: 'Auriculares', heartRate: 'no' },
+                    ],
+                };
+            }"""
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        assert_offer_rows(page, ["EF18", "Dispositivo sin nombre"])
+        expect(page.get_by_role("button", name="Auriculares", exact=True)).to_have_count(0)
+        expect(page.get_by_role("button", name="Buscar otro dispositivo")).to_be_visible()
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairCalls") == 0
+        assert_connected_screen_fits(page)
+
+        set_theme(page, "night")
+        page.screenshot(
+            path=os.path.join(CONNECTED_SHOT_DIR, "conectados-oferta-night-360.png"),
+            full_page=True,
+        )
+        set_theme(page, "day")
+        page.screenshot(
+            path=os.path.join(CONNECTED_SHOT_DIR, "conectados-oferta-day-360.png"),
+            full_page=True,
+        )
+        set_theme(page, "night")
+
+        # Elegir uno ofrecido guarda ese dispositivo y mantiene la prueba en vivo.
+        page.get_by_role("button", name="EF18", exact=True).click()
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairConnectedCalls") == ["c1"]
+        expect(page.get_by_text("EF18 · conectado")).to_be_visible(timeout=8000)
+        expect(page.get_by_text("lpm ahora")).to_be_visible(timeout=8000)
+        page.wait_for_timeout(400)
+        errors.extend(console_errors)
+        context.close()
+        context = None
+
+        # Rama 2: conectados pero ninguno comparte el pulso -> mensaje con nombre y sin búsqueda vacía.
+        context, page = open_unpaired_reloj(browser)
+        console_errors = []
+        page.on(
+            "console",
+            lambda m: console_errors.append(f"console.{m.type}: {m.text}")
+            if m.type == "error"
+            else None,
+        )
+        page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
+        page.evaluate(
+            """() => {
+                const s = window.__gymlabHeartRateFake;
+                s.pairResult = 'cancelled';
+                s.connectedList = {
+                    permission: true,
+                    bluetoothOn: true,
+                    devices: [
+                        { ref: 'n1', name: 'EF18', heartRate: 'no' },
+                        { ref: 'n2', name: 'Charge 6', heartRate: 'no' },
+                    ],
+                };
+            }"""
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        status = page.get_by_role("status").first
+        expect(status).to_contain_text(
+            "EF18 y Charge 6 están conectados a tu teléfono, pero no comparten el pulso por Bluetooth."
+        )
+        expect(page.get_by_role("button", name="Buscar otro dispositivo")).to_be_visible()
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairCalls") == 0
+        assert_connected_screen_fits(page)
+
+        set_theme(page, "night")
+        page.screenshot(
+            path=os.path.join(CONNECTED_SHOT_DIR, "conectados-ninguno-night-360.png"),
+            full_page=True,
+        )
+        set_theme(page, "day")
+        page.screenshot(
+            path=os.path.join(CONNECTED_SHOT_DIR, "conectados-ninguno-day-360.png"),
+            full_page=True,
+        )
+        set_theme(page, "night")
+
+        page.get_by_role("button", name="Buscar otro dispositivo").click()
+        expect(page.get_by_role("status").first).to_contain_text(
+            "No se vinculó ningún dispositivo."
+        )
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairCalls") == 1
+        assert page.evaluate("() => window.__gymlabHeartRateFake.lastShowAll") is False
+
+        # Singular para un solo conectado que no comparte.
+        page.evaluate(
+            """() => {
+                const s = window.__gymlabHeartRateFake;
+                s.pairResult = 'cancelled';
+                s.connectedList = {
+                    permission: true,
+                    bluetoothOn: true,
+                    devices: [{ ref: 'n1', name: 'EF18', heartRate: 'no' }],
+                };
+            }"""
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        expect(page.get_by_role("status").first).to_contain_text(
+            "EF18 está conectado a tu teléfono, pero no comparte el pulso por Bluetooth."
+        )
+        errors.extend(console_errors)
+        context.close()
+        context = None
+
+        # Rama 3: si el listado falla, se cae al buscador del sistema; permiso/Bluetooth no abren búsqueda.
+        context, page = open_unpaired_reloj(browser)
+        console_errors = []
+        page.on(
+            "console",
+            lambda m: console_errors.append(f"console.{m.type}: {m.text}")
+            if m.type == "error"
+            else None,
+        )
+        page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
+        page.evaluate(
+            """() => {
+                const s = window.__gymlabHeartRateFake;
+                s.listError = true;
+                s.pairResult = 'cancelled';
+            }"""
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        expect(page.get_by_role("status").first).to_contain_text(
+            "No se vinculó ningún dispositivo."
+        )
+        expect(page.get_by_role("status").first).to_contain_text("¿No aparece tu reloj?")
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairCalls") == 1
+        assert page.evaluate("() => window.__gymlabHeartRateFake.lastShowAll") is False
+        assert_connected_screen_fits(page)
+
+        set_theme(page, "night")
+        page.screenshot(
+            path=os.path.join(CONNECTED_SHOT_DIR, "conectados-caida-night-360.png"),
+            full_page=True,
+        )
+        set_theme(page, "day")
+        page.screenshot(
+            path=os.path.join(CONNECTED_SHOT_DIR, "conectados-caida-day-360.png"),
+            full_page=True,
+        )
+        set_theme(page, "night")
+
+        page.evaluate(
+            """() => {
+                const s = window.__gymlabHeartRateFake;
+                s.listError = false;
+                s.connectedList = { permission: false, bluetoothOn: true, devices: [] };
+            }"""
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        expect(page.get_by_role("status").first).to_contain_text(
+            "GymLab necesita permiso de Bluetooth"
+        )
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairCalls") == 1
+
+        page.evaluate(
+            """() => {
+                const s = window.__gymlabHeartRateFake;
+                s.connectedList = { permission: true, bluetoothOn: false, devices: [] };
+            }"""
+        )
+        page.get_by_role("button", name="Vincular dispositivo").click()
+        expect(page.get_by_role("status").first).to_contain_text(
+            "El Bluetooth está apagado."
+        )
+        assert page.evaluate("() => window.__gymlabHeartRateFake.pairCalls") == 1
+        errors.extend(console_errors)
+        context.close()
+        context = None
+    except Exception as error:  # noqa: BLE001
+        errors.append(str(error))
+    finally:
+        if context is not None:
+            context.close()
+    return errors
+
+
 def main():
     os.makedirs(SHOT_DIR, exist_ok=True)
+    os.makedirs(CONNECTED_SHOT_DIR, exist_ok=True)
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
             errors.extend(run_active_flow(browser))
             errors.extend(run_reloj_flow(browser))
+            errors.extend(run_connected_branches(browser))
         finally:
             browser.close()
     if errors:
@@ -372,7 +639,7 @@ def main():
         for error in errors:
             print(" -", error)
         return 1
-    print("OK: F161 T8b pulso en vivo (chip, sin señal, guardado y Reloj)")
+    print("OK: F161 T8b/T9b pulso en vivo (chip, sin señal, guardado, Reloj y ya conectados)")
     return 0
 
 

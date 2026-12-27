@@ -65,6 +65,9 @@ class GymLabHeartRatePlugin : Plugin() {
         const val FIELD_SEQ = "seq"
         const val FIELD_T = "t"
         const val FIELD_BPM = "bpm"
+        const val FIELD_REF = "ref"
+        const val FIELD_DEVICES = "devices"
+        const val FIELD_HEART_RATE = "heartRate"
 
         const val PREFS = "gymlab_heart_rate"
         const val KEY_ADDRESS = "address"
@@ -88,6 +91,18 @@ class GymLabHeartRatePlugin : Plugin() {
     private var gatt: BluetoothGatt? = null
     private var gattAttempt: Long = 0L
     private var retryRunnable: Runnable? = null
+
+    // T9b: estado de la comprobación de dispositivos ya conectados. Es independiente
+    // del GATT de la sesión en vivo (gatt/gattAttempt/machine) para no perturbarla.
+    private val connectedRefs = ConnectedRefRegistry()
+    private val listingRequests = ConnectedListingRequests()
+    private val permissionRequests = BluetoothPermissionRequests()
+    private val pendingListCalls = mutableListOf<PluginCall>()
+    private var listingRun: ConnectedListingRun? = null
+    private var probeClient: BluetoothGatt? = null
+    private var probeAttempt: Long = 0L
+    private var probeTimeout: Runnable? = null
+    private var probeServicesRequested: Boolean = false
 
     private val heartRateServiceUuid: UUID =
         UUID.fromString(LiveHeartRatePairing.HEART_RATE_SERVICE_UUID)
@@ -134,9 +149,11 @@ class GymLabHeartRatePlugin : Plugin() {
             retryRunnable?.let { worker.removeCallbacks(it) }
             retryRunnable = null
             closeCurrentGatt()
+            abortListingOnDestroy(worker)
             val call = pendingPairCall
             pendingPairCall = null
             pairing.reset()
+            permissionRequests.reset()
             if (call != null) {
                 resolveOnMain(call, pairResultObject(PairResult.CANCELLED, null))
             }
@@ -178,6 +195,29 @@ class GymLabHeartRatePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun listConnectedDevices(call: PluginCall) {
+        if (handler == null) {
+            call.reject("Plugin no inicializado")
+            return
+        }
+        post { beginListConnected(call) }
+    }
+
+    @PluginMethod
+    fun pairConnected(call: PluginCall) {
+        val ref = PluginArguments.string(call, FIELD_REF)
+        if (ref == null) {
+            call.reject("$FIELD_REF es requerido")
+            return
+        }
+        if (handler == null) {
+            call.reject("Plugin no inicializado")
+            return
+        }
+        post { handlePairConnected(call, ref) }
+    }
+
+    @PluginMethod
     fun unpairDevice(call: PluginCall) {
         if (handler == null) {
             call.reject("Plugin no inicializado")
@@ -189,6 +229,7 @@ class GymLabHeartRatePlugin : Plugin() {
             buffer.clear()
             pairing.cancel()?.let { resolvePairing(it) }
             pairing.reset()
+            permissionRequests.cancelPairingWaiting()
             disassociateAllAssociations()
             prefs().edit().remove(KEY_ADDRESS).remove(KEY_NAME).apply()
             resolveOnMain(call, JSObject().put(FIELD_DEVICE, JSONObject.NULL))
@@ -270,38 +311,91 @@ class GymLabHeartRatePlugin : Plugin() {
         }
         val sdk = Build.VERSION.SDK_INT
         if (LiveHeartRatePairing.needsRuntimePermission(sdk, bluetoothPermissionGranted(ctx))) {
-            mainHandler.post {
-                val launcher = connectPermissionLauncher
-                if (launcher == null) {
-                    post { rejectPairingUnexpected("No se pudo pedir el permiso de Bluetooth") }
-                    return@post
-                }
-                try {
-                    launcher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                } catch (error: Exception) {
-                    post { rejectPairingUnexpected("No se pudo pedir el permiso de Bluetooth") }
-                }
+            if (permissionRequests.requestPairing()) {
+                launchBluetoothPermission()
             }
             return
         }
         beginSearch(showAll)
     }
 
+    private fun launchBluetoothPermission() {
+        mainHandler.post {
+            val launcher = connectPermissionLauncher
+            if (launcher == null) {
+                post { failPermissionLaunch() }
+                return@post
+            }
+            try {
+                launcher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } catch (error: Exception) {
+                post { failPermissionLaunch() }
+            }
+        }
+    }
+
+    private fun failPermissionLaunch() {
+        val kinds = permissionRequests.complete()
+        if (PermissionRequestKind.PAIRING in kinds && pairing.isPending) {
+            rejectPairingUnexpected("No se pudo pedir el permiso de Bluetooth")
+        }
+        if (PermissionRequestKind.LISTING in kinds && listingRequests.active) {
+            finishListing(
+                permission = false,
+                bluetoothOn = bluetoothOn(bluetoothAdapter()),
+                devices = emptyList(),
+            )
+        }
+    }
+
     private fun onConnectPermissionResult(granted: Boolean) {
         post {
-            if (!pairing.isPending) return@post
-            val ctx = context.applicationContext
-            val sdk = Build.VERSION.SDK_INT
-            if (LiveHeartRatePairing.needsRuntimePermission(sdk, bluetoothPermissionGranted(ctx))) {
-                finishPairing(PairResult.PERMISSION_DENIED)
-                return@post
+            val kinds = permissionRequests.complete()
+            if (PermissionRequestKind.PAIRING in kinds) {
+                handlePairingPermissionResult(granted)
             }
-            if (!granted && sdk >= 31) {
-                finishPairing(PairResult.PERMISSION_DENIED)
-                return@post
+            if (PermissionRequestKind.LISTING in kinds) {
+                handleListingPermissionResult(granted)
             }
-            beginSearch(pairing.showAll)
         }
+    }
+
+    private fun handlePairingPermissionResult(granted: Boolean) {
+        if (!pairing.isPending) return
+        val ctx = context.applicationContext
+        val sdk = Build.VERSION.SDK_INT
+        if (LiveHeartRatePairing.needsRuntimePermission(sdk, bluetoothPermissionGranted(ctx))) {
+            finishPairing(PairResult.PERMISSION_DENIED)
+            return
+        }
+        if (!granted && sdk >= 31) {
+            finishPairing(PairResult.PERMISSION_DENIED)
+            return
+        }
+        beginSearch(pairing.showAll)
+    }
+
+    private fun handleListingPermissionResult(granted: Boolean) {
+        if (!listingRequests.active) return
+        val ctx = context.applicationContext
+        val sdk = Build.VERSION.SDK_INT
+        if (!granted && sdk >= 31) {
+            finishListing(
+                permission = false,
+                bluetoothOn = bluetoothOn(bluetoothAdapter()),
+                devices = emptyList(),
+            )
+            return
+        }
+        if (LiveHeartRatePairing.needsRuntimePermission(sdk, bluetoothPermissionGranted(ctx))) {
+            finishListing(
+                permission = false,
+                bluetoothOn = bluetoothOn(bluetoothAdapter()),
+                devices = emptyList(),
+            )
+            return
+        }
+        startConnectedListing()
     }
 
     private fun beginSearch(showAll: Boolean) {
@@ -554,18 +648,359 @@ class GymLabHeartRatePlugin : Plugin() {
         }
     }
 
-    private fun storeDevice(address: String) {
+    private fun storeDevice(address: String, preferredName: String? = null) {
         val normalized = LiveHeartRatePairing.normalizeAddress(address)
         if (normalized.isEmpty()) return
         val previous = storedAddress()
-        val resolvedName = resolveDeviceName(normalized)
+        // El nombre de la lista ya viene del dispositivo; si falta, se intenta resolver.
+        val resolvedName = preferredName?.takeIf { it.isNotBlank() } ?: resolveDeviceName(normalized)
         val fallbackName = if (previous == normalized) storedName() else ""
         val name = resolvedName ?: fallbackName
         prefs().edit()
             .putString(KEY_ADDRESS, normalized)
             .putString(KEY_NAME, name)
             .apply()
-        if (previous != null && previous != normalized) disassociateAddress(previous)
+        LiveHeartRateConnected.associationToRemove(previous, normalized)
+            ?.let { disassociateAddress(it) }
+    }
+
+    // --- Ya conectados primero (T9b) ---
+
+    private fun beginListConnected(call: PluginCall) {
+        pendingListCalls.add(call)
+        if (!listingRequests.request()) return
+        val ctx = context.applicationContext
+        val adapter = bluetoothAdapter()
+        if (!isSupported(ctx, adapter)) {
+            finishListing(
+                permission = bluetoothPermissionGranted(ctx),
+                bluetoothOn = bluetoothOn(adapter),
+                devices = emptyList(),
+            )
+            return
+        }
+        val sdk = Build.VERSION.SDK_INT
+        if (LiveHeartRatePairing.needsRuntimePermission(sdk, bluetoothPermissionGranted(ctx))) {
+            if (permissionRequests.requestListing()) {
+                launchBluetoothPermission()
+            }
+            return
+        }
+        startConnectedListing()
+    }
+
+    private fun startConnectedListing() {
+        val ctx = context.applicationContext
+        val adapter = bluetoothAdapter()
+        if (!bluetoothPermissionGranted(ctx)) {
+            finishListing(permission = false, bluetoothOn = bluetoothOn(adapter), devices = emptyList())
+            return
+        }
+        if (!bluetoothOn(adapter)) {
+            finishListing(permission = true, bluetoothOn = false, devices = emptyList())
+            return
+        }
+        val manager = bluetoothManager()
+        if (manager == null || adapter == null) {
+            finishListing(permission = true, bluetoothOn = false, devices = emptyList())
+            return
+        }
+        val connected = try {
+            @Suppress("DEPRECATION")
+            manager.getConnectedDevices(BluetoothProfile.GATT)
+        } catch (error: SecurityException) {
+            finishListing(permission = false, bluetoothOn = bluetoothOn(adapter), devices = emptyList())
+            return
+        } catch (error: Exception) {
+            rejectPendingListCalls("No se pudieron consultar los dispositivos conectados")
+            return
+        }
+        val inputs = ArrayList<ConnectedDeviceInput>(connected.size)
+        for (device in connected) {
+            val address = try {
+                device.address ?: ""
+            } catch (error: SecurityException) {
+                ""
+            } catch (error: Exception) {
+                ""
+            }
+            if (address.isBlank()) continue
+            val name = try {
+                device.name ?: ""
+            } catch (error: SecurityException) {
+                ""
+            } catch (error: Exception) {
+                ""
+            }
+            inputs += ConnectedDeviceInput(address = address, name = name)
+        }
+        val targets = LiveHeartRateConnected.targets(inputs, connectedRefs)
+        if (targets.isEmpty()) {
+            finishListing(permission = true, bluetoothOn = bluetoothOn(adapter), devices = emptyList())
+            return
+        }
+        val run = ConnectedListingRun(targets)
+        listingRun = run
+        applyProbeActions(run, run.begin())
+    }
+
+    private fun handlePairConnected(call: PluginCall, ref: String) {
+        val ctx = context.applicationContext
+        val adapter = bluetoothAdapter()
+        val result = LiveHeartRateConnected.pairConnectedResult(
+            ref = ref,
+            registry = connectedRefs,
+            permissionGranted = bluetoothPermissionGranted(ctx),
+            bluetoothOn = bluetoothOn(adapter),
+        )
+        if (result == PairConnectedResult.PAIRED) {
+            val entry = connectedRefs.resolve(ref)
+            if (entry == null) {
+                resolveOnMain(call, pairConnectedObject(PairConnectedResult.NOT_FOUND, null))
+                return
+            }
+            storeDevice(entry.address, entry.name)
+        }
+        val device = if (result == PairConnectedResult.PAIRED && storedAddress() != null) {
+            deviceObject()
+        } else {
+            null
+        }
+        resolveOnMain(call, pairConnectedObject(result, device))
+    }
+
+    private fun pairConnectedObject(result: PairConnectedResult, device: JSObject?): JSObject =
+        JSObject()
+            .put(FIELD_RESULT, result.wire)
+            .put(FIELD_DEVICE, device ?: JSONObject.NULL)
+
+    private fun applyProbeActions(run: ConnectedListingRun, actions: List<ConnectedProbeAction>) {
+        for (action in actions) {
+            when (action) {
+                is ConnectedProbeAction.Close -> closeProbeClient(action.attempt)
+                is ConnectedProbeAction.Connect -> startProbe(run, action)
+                is ConnectedProbeAction.Done -> {
+                    finishListing(
+                        permission = bluetoothPermissionGranted(context.applicationContext),
+                        bluetoothOn = bluetoothOn(bluetoothAdapter()),
+                        devices = action.devices,
+                        permissionLost = action.permissionLost,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun startProbe(run: ConnectedListingRun, action: ConnectedProbeAction.Connect) {
+        val ctx = context.applicationContext
+        val adapter = bluetoothAdapter()
+        if (!bluetoothPermissionGranted(ctx)) {
+            applyProbeActions(run, run.onPermissionLost(action.attempt))
+            return
+        }
+        if (adapter == null || !bluetoothOn(adapter)) {
+            applyProbeActions(run, run.onBluetoothOff())
+            return
+        }
+        val device = try {
+            adapter.getRemoteDevice(action.target.address)
+        } catch (error: SecurityException) {
+            if (bluetoothPermissionGranted(ctx)) {
+                applyProbeActions(run, run.onProbeFailure(action.attempt))
+            } else {
+                applyProbeActions(run, run.onPermissionLost(action.attempt))
+            }
+            return
+        } catch (error: Exception) {
+            applyProbeActions(run, run.onProbeFailure(action.attempt))
+            return
+        }
+        val opened = try {
+            // autoConnect=false y TRANSPORT_LE; reutiliza el enlace abierto sin
+            // suscribir ni escribir, y el close final es solo de este cliente.
+            device.connectGatt(ctx, false, ProbeCallbacks(action.attempt), BluetoothDevice.TRANSPORT_LE)
+        } catch (error: SecurityException) {
+            if (bluetoothPermissionGranted(ctx)) {
+                applyProbeActions(run, run.onProbeFailure(action.attempt))
+            } else {
+                applyProbeActions(run, run.onPermissionLost(action.attempt))
+            }
+            return
+        } catch (error: Exception) {
+            applyProbeActions(run, run.onProbeFailure(action.attempt))
+            return
+        }
+        if (opened == null) {
+            applyProbeActions(run, run.onProbeFailure(action.attempt))
+            return
+        }
+        probeClient = opened
+        probeAttempt = action.attempt
+        probeServicesRequested = false
+        scheduleProbeTimeout(action.attempt, action.timeoutMs)
+    }
+
+    private fun scheduleProbeTimeout(attempt: Long, delayMs: Long) {
+        cancelProbeTimeout()
+        val worker = handler ?: return
+        val runnable = Runnable {
+            probeTimeout = null
+            if (probeAttempt != attempt) return@Runnable
+            val run = listingRun ?: return@Runnable
+            applyProbeActions(run, run.onTimeout(attempt))
+        }
+        probeTimeout = runnable
+        worker.postDelayed(runnable, delayMs)
+    }
+
+    private fun cancelProbeTimeout() {
+        val runnable = probeTimeout ?: return
+        probeTimeout = null
+        handler?.removeCallbacks(runnable)
+    }
+
+    private fun closeProbeClient(attempt: Long) {
+        if (probeAttempt != 0L && probeAttempt != attempt) return
+        cancelProbeTimeout()
+        closeProbeClientRaw()
+    }
+
+    private fun closeProbeClientRaw() {
+        val client = probeClient
+        probeClient = null
+        probeAttempt = 0L
+        probeServicesRequested = false
+        if (client == null) return
+        try {
+            client.disconnect()
+        } catch (error: Exception) {
+        }
+        try {
+            client.close()
+        } catch (error: Exception) {
+        }
+    }
+
+    private fun abortListingOnDestroy(worker: Handler) {
+        permissionRequests.reset()
+        probeTimeout?.let { worker.removeCallbacks(it) }
+        probeTimeout = null
+        closeProbeClientRaw()
+        listingRun = null
+        listingRequests.reset()
+        val calls = pendingListCalls.toList()
+        pendingListCalls.clear()
+        for (call in calls) {
+            resolveOnMain(call, listResultObject(false, false, emptyList()))
+        }
+    }
+
+    private fun finishListing(
+        permission: Boolean,
+        bluetoothOn: Boolean,
+        devices: List<ConnectedDeviceResult>,
+        permissionLost: Boolean = false,
+    ) {
+        cancelProbeTimeout()
+        closeProbeClientRaw()
+        listingRun = null
+        val calls = pendingListCalls.toList()
+        pendingListCalls.clear()
+        listingRequests.takeWaitingCalls()
+        listingRequests.finish()
+        val effectivePermission = permission && !permissionLost
+        val list = if (effectivePermission) devices else emptyList()
+        for (call in calls) {
+            resolveOnMain(call, listResultObject(effectivePermission, bluetoothOn, list))
+        }
+    }
+
+    private fun rejectPendingListCalls(message: String) {
+        cancelProbeTimeout()
+        closeProbeClientRaw()
+        listingRun = null
+        val calls = pendingListCalls.toList()
+        pendingListCalls.clear()
+        listingRequests.reset()
+        for (call in calls) rejectOnMain(call, message)
+    }
+
+    private fun listResultObject(
+        permission: Boolean,
+        bluetoothOn: Boolean,
+        devices: List<ConnectedDeviceResult>,
+    ): JSObject {
+        val array = JSArray()
+        for (device in devices) {
+            array.put(
+                JSObject()
+                    .put(FIELD_REF, device.ref)
+                    .put(FIELD_NAME, device.name)
+                    .put(FIELD_HEART_RATE, device.heartRate.wire),
+            )
+        }
+        return JSObject()
+            .put(FIELD_PERMISSION, permission)
+            .put(FIELD_BLUETOOTH_ON, bluetoothOn)
+            .put(FIELD_DEVICES, array)
+    }
+
+    private inner class ProbeCallbacks(private val attempt: Long) : BluetoothGattCallback() {
+        private fun isCurrent(gatt: BluetoothGatt): Boolean =
+            probeClient === gatt &&
+                probeAttempt == attempt &&
+                listingRun?.currentAttempt == attempt
+
+        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            post {
+                if (!isCurrent(gatt)) return@post
+                val run = listingRun ?: return@post
+                if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                    if (probeServicesRequested) return@post
+                    probeServicesRequested = true
+                    try {
+                        if (!gatt.discoverServices()) {
+                            applyProbeActions(run, run.onProbeFailure(attempt))
+                        }
+                    } catch (error: SecurityException) {
+                        if (bluetoothPermissionGranted(context.applicationContext)) {
+                            applyProbeActions(run, run.onProbeFailure(attempt))
+                        } else {
+                            applyProbeActions(run, run.onPermissionLost(attempt))
+                        }
+                    } catch (error: Exception) {
+                        applyProbeActions(run, run.onProbeFailure(attempt))
+                    }
+                } else {
+                    applyProbeActions(run, run.onProbeFailure(attempt))
+                }
+            }
+        }
+
+        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            post {
+                if (!isCurrent(gatt)) return@post
+                val run = listingRun ?: return@post
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    applyProbeActions(run, run.onProbeFailure(attempt))
+                    return@post
+                }
+                val hasService = try {
+                    gatt.getService(heartRateServiceUuid) != null
+                } catch (error: SecurityException) {
+                    if (bluetoothPermissionGranted(context.applicationContext)) {
+                        applyProbeActions(run, run.onProbeFailure(attempt))
+                    } else {
+                        applyProbeActions(run, run.onPermissionLost(attempt))
+                    }
+                    return@post
+                } catch (error: Exception) {
+                    applyProbeActions(run, run.onProbeFailure(attempt))
+                    return@post
+                }
+                applyProbeActions(run, run.onServicesDiscovered(attempt, hasService))
+            }
+        }
     }
 
     private fun resolveDeviceName(address: String): String? = try {
@@ -829,10 +1264,15 @@ class GymLabHeartRatePlugin : Plugin() {
 
     private fun hasDevice(): Boolean = storedAddress() != null
 
-    private fun bluetoothAdapter(): BluetoothAdapter? = try {
-        val manager = context.applicationContext
+    private fun bluetoothManager(): BluetoothManager? = try {
+        context.applicationContext
             .getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        manager?.adapter
+    } catch (error: Exception) {
+        null
+    }
+
+    private fun bluetoothAdapter(): BluetoothAdapter? = try {
+        bluetoothManager()?.adapter
     } catch (error: Exception) {
         null
     }

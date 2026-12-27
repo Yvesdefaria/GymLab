@@ -79,7 +79,7 @@ class NativePluginsContractTest {
                 "readExerciseSessions",
                 "getSourceLabels",
             ),
-            "GymLabHeartRate" to setOf("pairDevice", "readLive"),
+            "GymLabHeartRate" to setOf("pairDevice", "pairConnected", "readLive"),
         )
         for ((name, rawSpec) in plugins) {
             val methods = (rawSpec as Map<String, Any?>).obj("methods")
@@ -290,6 +290,56 @@ class NativePluginsContractTest {
         val unpairResponse = liveHeartMethods.obj("unpairDevice").obj("response")
         assertEquals(setOf(GymLabHeartRatePlugin.FIELD_DEVICE), unpairResponse.keys)
         assertEquals(deviceFields, unpairResponse.obj("device").obj("fields").keys)
+
+        val listConnected = liveHeartMethods.obj("listConnectedDevices")
+        assertEquals(emptySet<String>(), listConnected.obj("request").keys)
+        val listResponse = listConnected.obj("response")
+        assertEquals(
+            setOf(
+                GymLabHeartRatePlugin.FIELD_PERMISSION,
+                GymLabHeartRatePlugin.FIELD_BLUETOOTH_ON,
+                GymLabHeartRatePlugin.FIELD_DEVICES,
+            ),
+            listResponse.keys,
+        )
+        val listDevices = listResponse.obj("devices").obj("fields")
+        assertEquals(
+            setOf(
+                GymLabHeartRatePlugin.FIELD_REF,
+                GymLabHeartRatePlugin.FIELD_NAME,
+                GymLabHeartRatePlugin.FIELD_HEART_RATE,
+            ),
+            listDevices.keys,
+        )
+        assertEquals(
+            listOf("yes", "no", "unknown"),
+            listOf(
+                ConnectedHeartRateSupport.YES,
+                ConnectedHeartRateSupport.NO,
+                ConnectedHeartRateSupport.UNKNOWN,
+            ).map { it.wire },
+        )
+        assertEquals(listOf("yes", "no", "unknown"), listDevices["heartRate"]?.let {
+            (it as Map<String, Any?>)["values"]
+        })
+
+        val pairConnected = liveHeartMethods.obj("pairConnected")
+        assertEquals(setOf(GymLabHeartRatePlugin.FIELD_REF), pairConnected.obj("request").keys)
+        val pairConnectedResponse = pairConnected.obj("response")
+        assertEquals(
+            setOf(GymLabHeartRatePlugin.FIELD_RESULT, GymLabHeartRatePlugin.FIELD_DEVICE),
+            pairConnectedResponse.keys,
+        )
+        assertEquals(deviceFields, pairConnectedResponse.obj("device").obj("fields").keys)
+        assertEquals(
+            listOf("paired", "notFound", "bluetoothOff", "permissionDenied"),
+            listOf(
+                PairConnectedResult.PAIRED,
+                PairConnectedResult.NOT_FOUND,
+                PairConnectedResult.BLUETOOTH_OFF,
+                PairConnectedResult.PERMISSION_DENIED,
+            ).map { it.wire },
+        )
 
         for (method in listOf("startLive", "stopLive")) {
             assertEquals(

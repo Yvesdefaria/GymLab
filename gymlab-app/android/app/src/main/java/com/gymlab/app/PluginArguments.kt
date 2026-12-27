@@ -23,4 +23,12 @@ object PluginArguments {
     @JvmStatic
     fun nonNegativeDouble(call: PluginCall, field: String): Double? =
         NumericArguments.nonNegativeDouble(valueOf(call, field))
+
+    // T9b: argumentos string (p. ej. ref opaco de pairConnected) aceptan solo
+    // String real de JSON; ausente, null, número o booleano quedan inválidos.
+    @JvmStatic
+    fun string(call: PluginCall, field: String): String? = when (val value = valueOf(call, field)) {
+        is String -> value
+        else -> null
+    }
 }

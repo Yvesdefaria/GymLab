@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Heart } from 'lucide-react'
 import type { AppLanguage } from '@/contracts/language'
-import type { LiveHeartRateSnapshot } from '@/domain/liveHeartRate'
+import { liveDeviceDisplayName, type LiveHeartRateSnapshot } from '@/domain/liveHeartRate'
 import { formatNumber } from '@/lib/intl'
 import { Button } from '@/components/ui/Button'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
@@ -23,7 +23,10 @@ export const LiveHeartRatePaired = ({ snapshot, onUnpair }: Props) => {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const name = snapshot.device?.name ?? ''
+  const name = liveDeviceDisplayName(
+    snapshot.device?.name ?? '',
+    t('wearables.liveUnnamedDevice'),
+  )
   const connected = snapshot.state === 'connected' && snapshot.bpm !== null && !snapshot.stale
   const noHeartRate = snapshot.state === 'noHeartRate'
   const connecting = !noHeartRate && (snapshot.state === 'connecting' || snapshot.state === 'idle')

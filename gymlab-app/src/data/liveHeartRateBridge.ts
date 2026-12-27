@@ -5,10 +5,15 @@
 import { registerPlugin } from '@capacitor/core'
 import { platformName, type PlatformName } from '@/platform'
 import {
+  normalizeConnectedList,
+  normalizeConnectedPairResult,
+  normalizeLiveDevice,
   normalizeLiveSamples,
   normalizeLiveState,
   normalizeLiveStatus,
   normalizePairResult,
+  type LiveConnectedList,
+  type LiveConnectedPairResult,
   type LiveHeartRatePairResult,
   type LiveHeartRateSample,
   type LiveHeartRateStatus,
@@ -17,6 +22,8 @@ import {
 export interface HeartRateBridge {
   getLiveStatus(): Promise<LiveHeartRateStatus>
   pairDevice(input: { showAll: boolean }): Promise<LiveHeartRatePairResult>
+  listConnectedDevices(): Promise<LiveConnectedList>
+  pairConnected(input: { ref: string }): Promise<LiveConnectedPairResult>
   unpairDevice(): Promise<{ device: { name: string } | null }>
   startLive(): Promise<{ state: LiveHeartRateStatus['state'] }>
   stopLive(): Promise<{ state: LiveHeartRateStatus['state'] }>
@@ -27,9 +34,13 @@ export interface HeartRateBridge {
 }
 
 // Forma cruda del plugin local (sin normalizar) para inyectar un transporte falso.
+// listConnectedDevices/pairConnected son opcionales para tolerar un plugin nativo
+// viejo (sin el método): el puente falla y la UI cae al buscador del sistema.
 export interface HeartRatePluginTransport {
   getLiveStatus(): Promise<unknown>
   pairDevice(input: { showAll: boolean }): Promise<unknown>
+  listConnectedDevices?(): Promise<unknown>
+  pairConnected?(input: { ref: string }): Promise<unknown>
   unpairDevice(): Promise<unknown>
   startLive(): Promise<unknown>
   stopLive(): Promise<unknown>
@@ -46,11 +57,9 @@ const injectedTransport = (): HeartRatePluginTransport | null => {
     : null
 }
 
-const normalizeDevice = (raw: unknown): { name: string } | null => {
-  if (!raw || typeof raw !== 'object') return null
-  const name = (raw as { name?: unknown }).name
-  return typeof name === 'string' && name.trim() !== '' ? { name } : null
-}
+const normalizeDevice = normalizeLiveDevice
+
+const unavailableMethod = (name: string): Error => new Error(`GymLabHeartRate.${name} no disponible`)
 
 const createNullBridge = (): HeartRateBridge => ({
   getLiveStatus: async () => ({
@@ -61,15 +70,36 @@ const createNullBridge = (): HeartRateBridge => ({
     state: 'idle',
   }),
   pairDevice: async () => ({ result: 'unsupported', device: null }),
+  listConnectedDevices: async () => ({ permission: false, bluetoothOn: false, devices: [] }),
+  pairConnected: async () => ({ result: 'notFound', device: null }),
   unpairDevice: async () => ({ device: null }),
   startLive: async () => ({ state: 'idle' }),
   stopLive: async () => ({ state: 'idle' }),
   readLive: async () => ({ state: 'idle', samples: [] }),
 })
 
+const listTransportConnected = async (
+  transport: HeartRatePluginTransport,
+): Promise<LiveConnectedList> => {
+  const method = transport.listConnectedDevices
+  if (typeof method !== 'function') throw unavailableMethod('listConnectedDevices')
+  return normalizeConnectedList(await method.call(transport))
+}
+
+const pairTransportConnected = async (
+  transport: HeartRatePluginTransport,
+  input: { ref: string },
+): Promise<LiveConnectedPairResult> => {
+  const method = transport.pairConnected
+  if (typeof method !== 'function') throw unavailableMethod('pairConnected')
+  return normalizeConnectedPairResult(await method.call(transport, input))
+}
+
 const createTransportBridge = (transport: HeartRatePluginTransport): HeartRateBridge => ({
   getLiveStatus: async () => normalizeLiveStatus(await transport.getLiveStatus()),
   pairDevice: async (input) => normalizePairResult(await transport.pairDevice(input)),
+  listConnectedDevices: async () => listTransportConnected(transport),
+  pairConnected: async (input) => pairTransportConnected(transport, input),
   unpairDevice: async () => {
     const raw = (await transport.unpairDevice()) as { device?: unknown } | null
     return { device: normalizeDevice(raw?.device) }
@@ -103,6 +133,18 @@ const createAndroidBridge = (): HeartRateBridge => {
   return {
     getLiveStatus: async () => normalizeLiveStatus(await getPlugin().getLiveStatus()),
     pairDevice: async (input) => normalizePairResult(await getPlugin().pairDevice(input)),
+    listConnectedDevices: async () => {
+      const current = getPlugin()
+      const method = current.listConnectedDevices
+      if (typeof method !== 'function') throw unavailableMethod('listConnectedDevices')
+      return normalizeConnectedList(await method.call(current))
+    },
+    pairConnected: async (input) => {
+      const current = getPlugin()
+      const method = current.pairConnected
+      if (typeof method !== 'function') throw unavailableMethod('pairConnected')
+      return normalizeConnectedPairResult(await method.call(current, input))
+    },
     unpairDevice: async () => {
       const raw = (await getPlugin().unpairDevice()) as { device?: unknown } | null
       return { device: normalizeDevice(raw?.device) }

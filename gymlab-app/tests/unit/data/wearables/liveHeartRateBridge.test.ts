@@ -7,6 +7,8 @@ const { platform, plugin, registerPluginSpy } = vi.hoisted(() => {
   const plugin: Record<string, ReturnType<typeof vi.fn>> = {
     getLiveStatus: vi.fn(),
     pairDevice: vi.fn(),
+    listConnectedDevices: vi.fn(),
+    pairConnected: vi.fn(),
     unpairDevice: vi.fn(),
     startLive: vi.fn(),
     stopLive: vi.fn(),
@@ -65,6 +67,12 @@ describe('puente nulo web/iOS', () => {
     expect(await bridge.startLive()).toEqual({ state: 'idle' })
     expect(await bridge.stopLive()).toEqual({ state: 'idle' })
     expect(await bridge.readLive({ afterSeq: 0 })).toEqual({ state: 'idle', samples: [] })
+    expect(await bridge.listConnectedDevices()).toEqual({
+      permission: false,
+      bluetoothOn: false,
+      devices: [],
+    })
+    expect(await bridge.pairConnected({ ref: 'c1' })).toEqual({ result: 'notFound', device: null })
     await expect(clearLiveHeartRatePairing()).resolves.toBeUndefined()
     expect(plugin.unpairDevice).not.toHaveBeenCalled()
   })
@@ -74,6 +82,15 @@ describe('puente Android', () => {
   it('envuelve el plugin sin devolver el Proxy y normaliza cada respuesta', async () => {
     plugin.getLiveStatus.mockResolvedValue(pairedStatus)
     plugin.pairDevice.mockResolvedValue({ result: 'paired', device: { name: 'HR' } })
+    plugin.listConnectedDevices.mockResolvedValue({
+      permission: true,
+      bluetoothOn: true,
+      devices: [
+        { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+        { ref: 'c2', name: '', heartRate: 'unknown' },
+      ],
+    })
+    plugin.pairConnected.mockResolvedValue({ result: 'paired', device: { name: '' } })
     plugin.unpairDevice.mockResolvedValue({ device: null })
     plugin.startLive.mockResolvedValue({ state: 'connecting' })
     plugin.stopLive.mockResolvedValue({ state: 'idle' })
@@ -94,6 +111,18 @@ describe('puente Android', () => {
       result: 'paired',
       device: { name: 'HR' },
     })
+    expect(await bridge.listConnectedDevices()).toEqual({
+      permission: true,
+      bluetoothOn: true,
+      devices: [
+        { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+        { ref: 'c2', name: '', heartRate: 'unknown' },
+      ],
+    })
+    expect(await bridge.pairConnected({ ref: 'c1' })).toEqual({
+      result: 'paired',
+      device: { name: '' },
+    })
     expect(await bridge.unpairDevice()).toEqual({ device: null })
     expect(await bridge.startLive()).toEqual({ state: 'connecting' })
     expect(await bridge.stopLive()).toEqual({ state: 'idle' })
@@ -108,6 +137,8 @@ describe('puente Android', () => {
     })
 
     expect(plugin.pairDevice).toHaveBeenCalledWith({ showAll: true })
+    expect(plugin.listConnectedDevices).toHaveBeenCalledWith()
+    expect(plugin.pairConnected).toHaveBeenCalledWith({ ref: 'c1' })
     expect(plugin.readLive).toHaveBeenCalledWith({ afterSeq: 7 })
     expect(plugin.getLiveStatus).toHaveBeenCalledWith()
     expect(plugin.unpairDevice).toHaveBeenCalledWith()
@@ -124,6 +155,8 @@ describe('puente Android', () => {
   it('respuestas parciales o inválidas no rompen el contrato', async () => {
     plugin.getLiveStatus.mockResolvedValue({ supported: 1 })
     plugin.pairDevice.mockResolvedValue({})
+    plugin.listConnectedDevices.mockRejectedValue(new Error('sin método'))
+    plugin.pairConnected.mockResolvedValue({ result: 'raro', device: { name: 'HR' } })
     plugin.startLive.mockResolvedValue({})
     plugin.readLive.mockResolvedValue({ samples: null })
     const bridge = await getLiveHeartRateBridge()
@@ -138,6 +171,8 @@ describe('puente Android', () => {
       result: 'unsupported',
       device: null,
     })
+    await expect(bridge.listConnectedDevices()).rejects.toThrow()
+    expect(await bridge.pairConnected({ ref: 'c1' })).toEqual({ result: 'notFound', device: null })
     expect(await bridge.startLive()).toEqual({ state: 'idle' })
     expect(await bridge.readLive({ afterSeq: 0 })).toEqual({ state: 'idle', samples: [] })
   })
@@ -149,6 +184,12 @@ describe('transporte falso inyectable', () => {
     const transport = {
       getLiveStatus: vi.fn(async () => pairedStatus),
       pairDevice: vi.fn(async () => ({ result: 'cancelled', device: null })),
+      listConnectedDevices: vi.fn(async () => ({
+        permission: true,
+        bluetoothOn: true,
+        devices: [{ ref: 'c1', name: '', heartRate: 'no' }],
+      })),
+      pairConnected: vi.fn(async () => ({ result: 'paired', device: { name: 'HR' } })),
       unpairDevice: vi.fn(async () => ({ device: null })),
       startLive: vi.fn(async () => ({ state: 'connected' })),
       stopLive: vi.fn(async () => ({ state: 'idle' })),
@@ -161,6 +202,16 @@ describe('transporte falso inyectable', () => {
     const bridge = await getLiveHeartRateBridge()
     expect(registerPluginSpy).not.toHaveBeenCalled()
     expect(await bridge.getLiveStatus()).toEqual(pairedStatus)
+    expect(await bridge.listConnectedDevices()).toEqual({
+      permission: true,
+      bluetoothOn: true,
+      devices: [{ ref: 'c1', name: '', heartRate: 'no' }],
+    })
+    expect(await bridge.pairConnected({ ref: 'c1' })).toEqual({
+      result: 'paired',
+      device: { name: 'HR' },
+    })
+    expect(transport.pairConnected).toHaveBeenCalledWith({ ref: 'c1' })
     expect(await bridge.startLive()).toEqual({ state: 'connected' })
     expect(await bridge.readLive({ afterSeq: 3 })).toEqual({
       state: 'connected',
@@ -169,7 +220,7 @@ describe('transporte falso inyectable', () => {
     expect(transport.readLive).toHaveBeenCalledWith({ afterSeq: 3 })
   })
 
-  it('createHeartRateBridge acepta plataforma y transporte explícitos', async () => {
+  it('createHeartRateBridge acepta plataforma y transporte explícitos y falla si falta listConnectedDevices', async () => {
     const transport = {
       getLiveStatus: vi.fn(async () => pairedStatus),
       pairDevice: vi.fn(async () => ({ result: 'notFound', device: null })),
@@ -184,5 +235,8 @@ describe('transporte falso inyectable', () => {
       device: null,
     })
     expect(transport.pairDevice).toHaveBeenCalledWith({ showAll: false })
+    // Plugin viejo sin el método nuevo: el puente lo informa para que la UI caiga al buscador.
+    await expect(bridge.listConnectedDevices()).rejects.toThrow()
+    await expect(bridge.pairConnected({ ref: 'c1' })).rejects.toThrow()
   })
 })

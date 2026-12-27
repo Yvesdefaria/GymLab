@@ -5,6 +5,8 @@ import { isNative, onAppStateChange } from '@/platform'
 import { liveHeartRateService } from '@/data/liveHeartRateService'
 import { guardUserDataWrite } from '@/data/readOnlyGuard'
 import type {
+  LiveConnectedList,
+  LiveConnectedPairResult,
   LiveHeartRatePairResult,
   LiveHeartRateSnapshot,
 } from '@/domain/liveHeartRate'
@@ -98,6 +100,8 @@ export const useLiveHeartRateWorkout = (
 export interface UseLiveHeartRateTestResult {
   snapshot: LiveHeartRateSnapshot
   pair: (showAll: boolean) => Promise<LiveHeartRatePairResult | null>
+  listConnectedDevices: () => Promise<LiveConnectedList | null>
+  pairConnected: (ref: string) => Promise<LiveConnectedPairResult | null>
   unpair: () => Promise<boolean>
   reconnect: () => Promise<void>
 }
@@ -119,6 +123,26 @@ export const useLiveHeartRateTest = (): UseLiveHeartRateTestResult => {
     return result
   }, [])
 
+  const listConnectedDevices = useCallback(async (): Promise<LiveConnectedList | null> => {
+    return liveHeartRateService.listConnectedDevices()
+  }, [])
+
+  const pairConnected = useCallback(
+    async (ref: string): Promise<LiveConnectedPairResult | null> => {
+      if (!guardUserDataWrite()) return null
+      const result = await liveHeartRateService.pairConnected(ref)
+      if (result.result === 'paired') {
+        try {
+          await liveHeartRateService.startTest()
+        } catch {
+          // El estado del servicio refleja si la conexión de prueba arrancó.
+        }
+      }
+      return result
+    },
+    [],
+  )
+
   const unpair = useCallback(async (): Promise<boolean> => {
     if (!guardUserDataWrite()) return false
     await liveHeartRateService.unpairDevice()
@@ -133,5 +157,5 @@ export const useLiveHeartRateTest = (): UseLiveHeartRateTestResult => {
     }
   }, [])
 
-  return { snapshot, pair, unpair, reconnect }
+  return { snapshot, pair, listConnectedDevices, pairConnected, unpair, reconnect }
 }

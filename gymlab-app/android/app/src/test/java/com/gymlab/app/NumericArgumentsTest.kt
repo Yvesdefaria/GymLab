@@ -90,6 +90,16 @@ class NumericArgumentsTest {
     }
 
     @Test
+    fun pairConnected_lee_ref_string_real_y_rechaza_ausente_o_no_string() {
+        val valid = call("GymLabHeartRate", "pairConnected", """{"ref":"dev-1"}""")
+        assertEquals("dev-1", PluginArguments.string(valid, "ref"))
+        for (json in listOf("""{}""", """{"ref":7}""", """{"ref":true}""", """{"ref":null}""")) {
+            val invalid = call("GymLabHeartRate", "pairConnected", json)
+            assertNull(json, PluginArguments.string(invalid, "ref"))
+        }
+    }
+
+    @Test
     fun widget_lee_steps_goal_y_strideCm_desde_json_real() {
         val integerValues = call("GymLabWidget", "update", """{"steps":4321,"goal":7000}""")
         assertEquals(4321, PluginArguments.nonNegativeInt(integerValues, "steps"))

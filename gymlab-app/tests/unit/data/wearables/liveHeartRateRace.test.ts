@@ -46,6 +46,15 @@ const makeBridge = () => ({
     result: 'cancelled',
     device: null,
   })),
+  listConnectedDevices: vi.fn<HeartRateBridge['listConnectedDevices']>(async () => ({
+    permission: true,
+    bluetoothOn: true,
+    devices: [],
+  })),
+  pairConnected: vi.fn<HeartRateBridge['pairConnected']>(async () => ({
+    result: 'notFound',
+    device: null,
+  })),
   unpairDevice: vi.fn<HeartRateBridge['unpairDevice']>(async () => ({ device: null })),
   startLive: vi.fn<HeartRateBridge['startLive']>(async () => ({ state: 'connected' })),
   stopLive: vi.fn<HeartRateBridge['stopLive']>(async () => ({ state: 'idle' })),

@@ -242,5 +242,32 @@ class LiveHeartRatePairingTest {
         )
         assertNull(LiveHeartRatePairing.pickAssociationAddress(emptyList(), previous = null, preferred = null))
         assertNull(LiveHeartRatePairing.pickAssociationAddress(listOf("  "), previous = null, preferred = null))
+        // T9b: un dispositivo guardado sin asociación del sistema (pairConnected o
+        // asociación removida) no se pierde al adoptar/recargar si no hay uno nuevo.
+        assertEquals(
+            "AA:BB:CC:DD:EE:FF",
+            LiveHeartRatePairing.pickAssociationAddress(
+                addresses = emptyList(),
+                previous = "aa:bb:cc:dd:ee:ff",
+                preferred = null,
+            ),
+        )
+        assertEquals(
+            "AA:BB:CC:DD:EE:FF",
+            LiveHeartRatePairing.pickAssociationAddress(
+                addresses = listOf("  "),
+                previous = "AA:BB:CC:DD:EE:FF",
+                preferred = null,
+            ),
+        )
+        // Si hay una asociación nueva, sigue ganando la nueva sobre la anterior sin asociación.
+        assertEquals(
+            "11:22:33:44:55:66",
+            LiveHeartRatePairing.pickAssociationAddress(
+                addresses = listOf("11:22:33:44:55:66"),
+                previous = "AA:BB:CC:DD:EE:FF",
+                preferred = null,
+            ),
+        )
     }
 }

@@ -15,6 +15,9 @@ export const LIVE_HEART_RATE_SOURCE = 'live:bluetooth'
 export const LIVE_SIGNAL_STALE_MS = 10_000
 export const LIVE_CURVE_MAX_GAP_MS = 2 * 60_000
 export const LIVE_POLL_INTERVAL_MS = 1000
+// El plugin ya acota la comprobación (5 × 3 s); este tope solo cubre un plugin colgado
+// y tiene que dejar tiempo para responder el diálogo de permiso.
+export const LIVE_CONNECTED_LIST_TIMEOUT_MS = 120_000
 export const LIVE_CAPTURE_BUCKET_MS = 10_000
 export const LIVE_CAPTURE_FLUSH_MS = 30_000
 export const LIVE_BPM_MIN = 25
@@ -60,6 +63,36 @@ export interface LiveHeartRatePairResult {
   result: LiveHeartRatePairOutcome
   device: LiveHeartRateDevice | null
 }
+
+export type LiveConnectedHeartRate = 'yes' | 'no' | 'unknown'
+
+export interface LiveConnectedDevice {
+  ref: string
+  name: string
+  heartRate: LiveConnectedHeartRate
+}
+
+export interface LiveConnectedList {
+  permission: boolean
+  bluetoothOn: boolean
+  devices: LiveConnectedDevice[]
+}
+
+export type LiveConnectedPairOutcome =
+  | 'paired'
+  | 'notFound'
+  | 'bluetoothOff'
+  | 'permissionDenied'
+
+export interface LiveConnectedPairResult {
+  result: LiveConnectedPairOutcome
+  device: LiveHeartRateDevice | null
+}
+
+export type LiveConnectedDecision =
+  | { kind: 'offer'; devices: LiveConnectedDevice[] }
+  | { kind: 'noneShare'; devices: LiveConnectedDevice[] }
+  | { kind: 'search' }
 
 export interface LiveHeartRateBucket {
   t: number
@@ -114,16 +147,28 @@ const PAIR_OUTCOMES: readonly LiveHeartRatePairOutcome[] = [
   'unsupported',
 ]
 
+const CONNECTED_HEART_RATE: readonly LiveConnectedHeartRate[] = ['yes', 'no', 'unknown']
+const CONNECTED_PAIR_OUTCOMES: readonly LiveConnectedPairOutcome[] = [
+  'paired',
+  'notFound',
+  'bluetoothOff',
+  'permissionDenied',
+]
+
 const finiteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
 const flag = (value: unknown): boolean => value === true || value === 1
 
-const normalizeDevice = (value: unknown): LiveHeartRateDevice | null => {
+// T9b: un dispositivo sin nombre es un objeto { name: '' } válido y cuenta como
+// vinculado; nunca se descarta por nombre vacío.
+export const normalizeLiveDevice = (value: unknown): LiveHeartRateDevice | null => {
   if (!value || typeof value !== 'object') return null
   const name = (value as { name?: unknown }).name
-  return typeof name === 'string' && name.trim() !== '' ? { name } : null
+  return typeof name === 'string' ? { name } : null
 }
+
+const normalizeDevice = normalizeLiveDevice
 
 export const normalizeLiveState = (value: unknown): LiveHeartRateConnectionState =>
   typeof value === 'string' && (STATES as readonly string[]).includes(value)
@@ -151,6 +196,75 @@ export const normalizePairResult = (raw: unknown): LiveHeartRatePairResult => {
     result,
     device: result === 'paired' ? normalizeDevice(source.device) : null,
   }
+}
+
+const normalizeConnectedDevice = (value: unknown): LiveConnectedDevice | null => {
+  if (!value || typeof value !== 'object') return null
+  const source = value as Record<string, unknown>
+  if (typeof source.ref !== 'string' || source.ref.trim() === '') return null
+  const name = typeof source.name === 'string' ? source.name : ''
+  const heartRate =
+    typeof source.heartRate === 'string' &&
+    (CONNECTED_HEART_RATE as readonly string[]).includes(source.heartRate)
+      ? (source.heartRate as LiveConnectedHeartRate)
+      : 'unknown'
+  return { ref: source.ref, name, heartRate }
+}
+
+export const normalizeConnectedList = (raw: unknown): LiveConnectedList => {
+  const source = (raw ?? {}) as Record<string, unknown>
+  const devices: LiveConnectedDevice[] = []
+  if (Array.isArray(source.devices)) {
+    const seen = new Set<string>()
+    for (const item of source.devices) {
+      const device = normalizeConnectedDevice(item)
+      if (!device || seen.has(device.ref)) continue
+      seen.add(device.ref)
+      devices.push(device)
+    }
+  }
+  return {
+    permission: flag(source.permission),
+    bluetoothOn: flag(source.bluetoothOn),
+    devices,
+  }
+}
+
+export const normalizeConnectedPairResult = (raw: unknown): LiveConnectedPairResult => {
+  const source = (raw ?? {}) as Record<string, unknown>
+  const result =
+    typeof source.result === 'string' &&
+    (CONNECTED_PAIR_OUTCOMES as readonly string[]).includes(source.result)
+      ? (source.result as LiveConnectedPairOutcome)
+      : 'notFound'
+  return {
+    result,
+    device: result === 'paired' ? normalizeDevice(source.device) : null,
+  }
+}
+
+export const liveDeviceDisplayName = (name: string, unnamed: string): string =>
+  name.trim() !== '' ? name : unnamed
+
+export const joinLiveDeviceNames = (names: readonly string[], andWord: string): string => {
+  if (names.length === 0) return ''
+  if (names.length === 1) return names[0] ?? ''
+  if (names.length === 2) return `${names[0]} ${andWord} ${names[1]}`
+  return `${names.slice(0, -1).join(', ')} ${andWord} ${names[names.length - 1]}`
+}
+
+// Decide la rama de «Ya conectados primero»: ofrecer los que comparten o no se
+// pudieron comprobar; si todos dicen que no, explicarlo sin abrir búsqueda vacía;
+// sin conectados (o si el listado no trajo nada) seguir con el buscador.
+export const decideConnectedDevices = (
+  devices: readonly LiveConnectedDevice[],
+): LiveConnectedDecision => {
+  if (devices.length === 0) return { kind: 'search' }
+  const offerable = devices.filter(
+    (device) => device.heartRate === 'yes' || device.heartRate === 'unknown',
+  )
+  if (offerable.length > 0) return { kind: 'offer', devices: offerable }
+  return { kind: 'noneShare', devices: [...devices] }
 }
 
 export const isValidLiveBpm = (bpm: unknown): bpm is number =>

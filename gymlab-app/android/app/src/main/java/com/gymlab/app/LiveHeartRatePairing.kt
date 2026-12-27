@@ -95,7 +95,9 @@ object LiveHeartRatePairing {
         address.trim().uppercase(Locale.ROOT)
 
     // Elige la dirección asociada: la que informa el sistema (API 33+), o una nueva
-    // distinta de la anterior; si solo está la anterior, se conserva.
+    // distinta de la anterior; si solo está la anterior, se conserva. T9b: un
+    // dispositivo guardado sin asociación del sistema (pairConnected o asociación
+    // removida) no se pierde cuando el sistema no informa ninguna asociación.
     fun pickAssociationAddress(
         addresses: List<String>,
         previous: String?,
@@ -103,8 +105,8 @@ object LiveHeartRatePairing {
     ): String? {
         if (!preferred.isNullOrBlank()) return normalizeAddress(preferred)
         val normalized = addresses.map { normalizeAddress(it) }.filter { it.isNotEmpty() }
-        if (normalized.isEmpty()) return null
         val previousNormalized = previous?.let { normalizeAddress(it) }?.takeIf { it.isNotEmpty() }
+        if (normalized.isEmpty()) return previousNormalized
         if (previousNormalized == null) return normalized.last()
         val fresh = normalized.filter { it != previousNormalized }
         if (fresh.isNotEmpty()) return fresh.last()

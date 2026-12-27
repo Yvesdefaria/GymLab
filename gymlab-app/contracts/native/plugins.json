@@ -309,6 +309,43 @@
             }
           }
         },
+        "listConnectedDevices": {
+          "request": {},
+          "response": {
+            "permission": { "type": "boolean", "required": true },
+            "bluetoothOn": { "type": "boolean", "required": true },
+            "devices": {
+              "type": "array",
+              "items": "object",
+              "required": true,
+              "fields": {
+                "ref": { "type": "string", "required": true },
+                "name": { "type": "string", "required": true },
+                "heartRate": {
+                  "type": "string",
+                  "required": true,
+                  "values": ["yes", "no", "unknown"]
+                }
+              }
+            }
+          }
+        },
+        "pairConnected": {
+          "request": {
+            "ref": { "type": "string", "required": true }
+          },
+          "response": {
+            "result": { "type": "string", "required": true },
+            "device": {
+              "type": "object",
+              "required": true,
+              "nullable": true,
+              "fields": {
+                "name": { "type": "string", "required": true }
+              }
+            }
+          }
+        },
         "unpairDevice": {
           "request": {},
           "response": {

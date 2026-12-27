@@ -3,11 +3,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   LIVE_CAPTURE_BUCKET_MS,
+  LIVE_CONNECTED_LIST_TIMEOUT_MS,
   LIVE_CURVE_MAX_GAP_MS,
   LIVE_HEART_RATE_SOURCE,
   appendLiveSamplesToCapture,
   buildLiveHeartRateSummary,
   chipStateOf,
+  decideConnectedDevices,
+  joinLiveDeviceNames,
+  liveDeviceDisplayName,
+  normalizeConnectedList,
+  normalizeConnectedPairResult,
   normalizeLiveStatus,
   normalizePairResult,
   startLiveCapture,
@@ -67,8 +73,14 @@ describe('normalización del contrato nativo', () => {
       state: 'connected',
     })
     expect(normalizeLiveStatus({ state: 'raro', device: { name: '' } })).toMatchObject({
-      device: null,
+      device: { name: '' },
       state: 'idle',
+    })
+    // Un dispositivo vinculado sin nombre cuenta como vinculado; jamás se descarta.
+    expect(normalizeLiveStatus({ supported: true, device: { name: '' } }).device).toEqual({ name: '' })
+    expect(normalizePairResult({ result: 'paired', device: { name: '' } })).toEqual({
+      result: 'paired',
+      device: { name: '' },
     })
     expect(normalizePairResult({ result: 'paired', device: { name: 'HR' } })).toEqual({
       result: 'paired',
@@ -81,6 +93,98 @@ describe('normalización del contrato nativo', () => {
     expect(normalizeLiveStatus({ state: 'noHeartRate', device: { name: 'Reloj' } }).state).toBe(
       'noHeartRate',
     )
+  })
+})
+
+describe('contrato de ya conectados y pairConnected', () => {
+  it('normaliza la lista conectada, tolera nombre vacío, descarta refs inválidos y desconocidos a unknown', () => {
+    // Incluye el rato que el usuario tarda en responder el diálogo de permiso.
+    expect(LIVE_CONNECTED_LIST_TIMEOUT_MS).toBe(120_000)
+    expect(normalizeConnectedList(null)).toEqual({ permission: false, bluetoothOn: false, devices: [] })
+    expect(
+      normalizeConnectedList({
+        permission: true,
+        bluetoothOn: 1,
+        devices: [
+          { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+          { ref: 'c2', name: '', heartRate: 'no' },
+          { ref: 'c3', name: 'Raro', heartRate: 'quizas' },
+          { ref: 'c1', name: 'Duplicado', heartRate: 'yes' },
+          { ref: '', name: 'Sin ref', heartRate: 'yes' },
+          null,
+        ],
+      }),
+    ).toEqual({
+      permission: true,
+      bluetoothOn: true,
+      devices: [
+        { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+        { ref: 'c2', name: '', heartRate: 'no' },
+        { ref: 'c3', name: 'Raro', heartRate: 'unknown' },
+      ],
+    })
+    expect(
+      normalizeConnectedList({ permission: false, bluetoothOn: true, devices: 'no' }),
+    ).toEqual({ permission: false, bluetoothOn: true, devices: [] })
+  })
+
+  it('normaliza pairConnected y solo devuelve device si quedó paired (incluso sin nombre)', () => {
+    expect(normalizeConnectedPairResult({ result: 'paired', device: { name: '' } })).toEqual({
+      result: 'paired',
+      device: { name: '' },
+    })
+    expect(normalizeConnectedPairResult({ result: 'notFound', device: { name: 'EF18' } })).toEqual({
+      result: 'notFound',
+      device: null,
+    })
+    expect(normalizeConnectedPairResult({ result: 'bluetoothOff' })).toEqual({
+      result: 'bluetoothOff',
+      device: null,
+    })
+    expect(normalizeConnectedPairResult({ result: 'permissionDenied' })).toEqual({
+      result: 'permissionDenied',
+      device: null,
+    })
+    expect(normalizeConnectedPairResult({ result: 'inventado' })).toEqual({
+      result: 'notFound',
+      device: null,
+    })
+  })
+
+  it('decide offer/noneShare/search y usa el nombre de reemplazo para dispositivos sin nombre', () => {
+    expect(decideConnectedDevices([])).toEqual({ kind: 'search' })
+    expect(
+      decideConnectedDevices([
+        { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+        { ref: 'c2', name: '', heartRate: 'no' },
+        { ref: 'c3', name: 'Banda', heartRate: 'unknown' },
+      ]),
+    ).toEqual({
+      kind: 'offer',
+      devices: [
+        { ref: 'c1', name: 'EF18', heartRate: 'yes' },
+        { ref: 'c3', name: 'Banda', heartRate: 'unknown' },
+      ],
+    })
+    expect(
+      decideConnectedDevices([
+        { ref: 'c2', name: '', heartRate: 'no' },
+        { ref: 'c4', name: 'Auriculares', heartRate: 'no' },
+      ]),
+    ).toEqual({
+      kind: 'noneShare',
+      devices: [
+        { ref: 'c2', name: '', heartRate: 'no' },
+        { ref: 'c4', name: 'Auriculares', heartRate: 'no' },
+      ],
+    })
+    expect(liveDeviceDisplayName('', 'Dispositivo sin nombre')).toBe('Dispositivo sin nombre')
+    expect(liveDeviceDisplayName('  ', 'Dispositivo sin nombre')).toBe('Dispositivo sin nombre')
+    expect(liveDeviceDisplayName(' EF18 ', 'Dispositivo sin nombre')).toBe(' EF18 ')
+    expect(joinLiveDeviceNames([], 'y')).toBe('')
+    expect(joinLiveDeviceNames(['EF18'], 'y')).toBe('EF18')
+    expect(joinLiveDeviceNames(['EF18', 'Banda'], 'y')).toBe('EF18 y Banda')
+    expect(joinLiveDeviceNames(['EF18', 'Banda', 'Pulsera'], 'y')).toBe('EF18, Banda y Pulsera')
   })
 })
 

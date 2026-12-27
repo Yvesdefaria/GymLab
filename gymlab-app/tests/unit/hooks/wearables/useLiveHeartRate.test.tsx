@@ -3,7 +3,11 @@
 // Cubre: Fase 161 T8b (S10, S11) · Ejecutar: npx vitest run tests/unit/hooks/wearables/useLiveHeartRate.test.tsx
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import type { LiveHeartRateSnapshot } from '@/domain/liveHeartRate'
+import type {
+  LiveConnectedList,
+  LiveConnectedPairResult,
+  LiveHeartRateSnapshot,
+} from '@/domain/liveHeartRate'
 
 const hoisted = vi.hoisted(() => {
   const guard = { allow: true }
@@ -33,6 +37,8 @@ const hoisted = vi.hoisted(() => {
     stopTest: vi.fn(async () => undefined),
     reconnect: vi.fn(async () => undefined),
     pairDevice: vi.fn(async () => ({ result: 'paired' as const, device: { name: 'HR' } })),
+    listConnectedDevices: vi.fn(async (): Promise<LiveConnectedList | null> => null),
+    pairConnected: vi.fn(async (): Promise<LiveConnectedPairResult> => ({ result: 'paired', device: { name: '' } })),
     unpairDevice: vi.fn(async () => undefined),
   }
   return { guard, snapshot, service, listeners }
@@ -101,5 +107,39 @@ describe('useLiveHeartRateTest', () => {
     })
     expect(hoisted.service.pairDevice).toHaveBeenCalledWith(true)
     expect(hoisted.service.unpairDevice).toHaveBeenCalledTimes(1)
+  })
+
+  it('listConnectedDevices delega y pairConnected respeta solo lectura y arranca la prueba al emparejar', async () => {
+    const { result } = renderHook(() => useLiveHeartRateTest())
+    const list = {
+      permission: true,
+      bluetoothOn: true,
+      devices: [{ ref: 'c1', name: 'EF18', heartRate: 'yes' as const }],
+    }
+    hoisted.service.listConnectedDevices.mockResolvedValueOnce(list)
+    await act(async () => {
+      expect(await result.current.listConnectedDevices()).toEqual(list)
+    })
+
+    hoisted.guard.allow = false
+    await act(async () => {
+      expect(await result.current.pairConnected('c1')).toBeNull()
+    })
+    expect(hoisted.service.pairConnected).not.toHaveBeenCalled()
+
+    hoisted.guard.allow = true
+    const startsBefore = hoisted.service.startTest.mock.calls.length
+    hoisted.service.pairConnected.mockResolvedValueOnce({
+      result: 'paired',
+      device: { name: '' },
+    })
+    await act(async () => {
+      expect(await result.current.pairConnected('c1')).toEqual({
+        result: 'paired',
+        device: { name: '' },
+      })
+    })
+    expect(hoisted.service.pairConnected).toHaveBeenCalledWith('c1')
+    expect(hoisted.service.startTest.mock.calls.length).toBeGreaterThan(startsBefore)
   })
 })
