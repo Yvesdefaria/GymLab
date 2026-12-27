@@ -1,0 +1,33 @@
+# Fase 148.8 (parte local) — Restablecer la app cuando hay cuentas
+
+Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás de `ACCOUNTS_UI_ENABLED = false`. Sin push ni merge sin OK del dueño. El borrado de la cuenta en la nube (`delete-account`, C14) queda fuera.
+
+## Specs
+
+- **S1** (decisión 2026-12-13, `PLAN.md` 148.8): el reset con cuenta borra «todo lo local del teléfono (base de la cuenta y su copia, base anónima `GymLabDB` y `GymLabBackup`, bases de otras cuentas) y cierra la sesión; la nube no se toca». Usuario: «si, borra todo y cierra sesion».
+- **S2** (cambio del 2026-12-13): «el reset con cuenta primero sube a la nube lo que falte y **no borra hasta que la nube lo confirma**; sin red, avisa y no borra».
+- **S3**: hoy no existe la subida (F150 U4/U7). Mientras no exista, con sesión abierta el reset **no borra nada** y lo dice. No se finge una confirmación: una cola vacía no prueba que la nube tenga los datos.
+- **S4** (decisión 2026-12-27): datos sin subir de otra cuenta → «Avisar y dejar elegir»: «Dice que hay datos sin subir de otra cuenta; pide confirmar otra vez o cancelar para entrar con ella».
+- **S5**: sin cuentas en el dispositivo (la app publicada hoy), el reset se comporta exactamente igual que antes.
+
+## Reglas
+
+- Orden: comprobar → (con sesión) subir y confirmar → cerrar sesión → borrar bases → borrar claves → recargar. Un fallo antes de borrar deja todo intacto y la sesión abierta.
+- Bases a borrar: `GymLabDB`, `GymLabBackup` y todas las `GymLabDB__<uuid>` / `GymLabBackup__<uuid>` que existan, por enumeración; si el navegador no puede enumerar (`indexedDB.databases` ausente), por las cuentas conocidas en el dispositivo. Nunca bases ajenas a GymLab.
+- Una base bloqueada por otra pestaña no puede dejar el reset colgado ni terminar como si hubiera borrado: se vacían sus tablas o se informa el fallo.
+- Tras empezar a borrar, un corte (app cerrada) se completa en el arranque siguiente, antes de abrir ninguna base: nunca queda una cuenta a medio borrar visible.
+- Claves: también `activeAccountId`, `deviceMetaCarried.*`, `sessionValidated.*` y la sesión de Supabase (web y Keystore en Android). Se conservan `sessionClockHighest`, `debug` y `devAccountsUi`.
+- Cerrar sesión sin red borra igual la sesión local; no revoca en el servidor y no bloquea.
+- «Sin subir» de otra cuenta = entradas en su `syncOutbox` o tombstones pendientes, o que nunca se haya sincronizado (`syncState` sin confirmación). Ante la duda, cuenta como sin subir.
+- Los datos anónimos no llevan aviso extra: la confirmación normal ya dice que se borran.
+- Nada se registra en telemetría con ids de cuenta.
+
+## Tasks
+
+- [ ] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
+- [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
+
+## Log
+
+- **L1** (2026-12-27): «ok, documenta lo ocurrido, y vamos a continuar por cuentas». Orden del handoff `odd/tasks/handoff-2026-12-22-cuentas.md`: primero 148.8 local.
+- **L2** (2026-12-27): datos sin subir de otra cuenta → «Avisar y dejar elegir (recomendada)».
