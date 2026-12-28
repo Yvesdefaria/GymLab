@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { metaRepo, profileRepo } from '@/data/repositories/facades/meta'
 import { SCHEMA_VERSION, SEED_VERSION } from '@/data/schemaInfo'
+import { RESET_IN_PROGRESS_STORAGE_KEY } from '@/contracts/storage'
 import { META_KEYS } from '@/domain/metaKeys'
 import { SETTINGS_META_KEY, type AppSettings } from '@/domain/settings'
 import { applyLanguage } from '@/i18n'
@@ -14,11 +15,32 @@ import { ensurePreMigrationSnapshot, exportInstalledDatabase } from '@/data/migr
 import { carryDeviceMetaToActiveDb } from '@/data/accountBoot'
 import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedingStore'
 
+// F148.8: un reset cortado a mitad de borrado se completa antes de abrir ninguna base
+// (la copia previa es el primer acceso a Dexie). Sin marcador no se importa nada extra.
+const recoverInterruptedReset = async (): Promise<void> => {
+  let pending = false
+  try {
+    pending = localStorage.getItem(RESET_IN_PROGRESS_STORAGE_KEY) !== null
+  } catch {
+    pending = false
+  }
+  if (!pending) return
+  try {
+    const { completeInterruptedReset } = await import('@/data/maintenance/resetRecovery')
+    await completeInterruptedReset()
+  } catch (error) {
+    logger.error('boot', 'no se pudo completar el reset interrumpido', { error })
+  }
+}
+
 // Deps reales: el fast path no importa el chunk del reseeder (mismo criterio
 // que el providers bloqueante anterior).
 const defaultDeps: SeedingDeps = {
   // `db.verno` es la versión declarada por el código y no abre la base.
-  ensureSnapshot: () => ensurePreMigrationSnapshot(SCHEMA_VERSION),
+  ensureSnapshot: async () => {
+    await recoverInterruptedReset()
+    return ensurePreMigrationSnapshot(SCHEMA_VERSION)
+  },
   // Con cuenta activa, la primera apertura de su base hereda idioma, consentimiento y tema.
   carryDeviceMeta: async () => {
     await carryDeviceMetaToActiveDb()

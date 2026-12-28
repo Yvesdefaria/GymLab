@@ -8,6 +8,8 @@ export interface SecureStorage {
   getItem: (key: string) => Promise<string | null>
   setItem: (key: string, value: string) => Promise<void>
   removeItem: (key: string) => Promise<void>
+  // F148.8: listado de claves para borrar la sesión de Supabase sin SecretStorage.clear().
+  keys: () => Promise<string[]>
 }
 
 // Error tipado del almacenamiento seguro: nunca incluye claves ni valores.
@@ -46,6 +48,11 @@ export const createSecureStorage = (): SecureStorage => ({
     guard(async () => {
       const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
       await SecureStorage.removeItem(key)
+    }),
+  keys: () =>
+    guard(async () => {
+      const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
+      return SecureStorage.keys()
     }),
 })
 

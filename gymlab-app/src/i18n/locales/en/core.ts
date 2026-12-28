@@ -321,6 +321,16 @@ backupRestoreError: 'Could not restore the backup.',
     resetConfirmBoton: 'Reset everything',
     resetEnProgreso: 'Deleting data…',
     resetError: 'Could not complete the reset. Please try again.',
+    resetUploadUnavailable:
+      'With your session open, the reset must first upload any missing data to the cloud. Upload is not available yet, so nothing was deleted.',
+    resetUploadOffline:
+      'No connection: the missing data could not be uploaded to the cloud. Nothing was deleted; try again when you are online.',
+    resetUploadFailed:
+      'Could not confirm the missing data in the cloud. Nothing was deleted; please try again.',
+    resetOtrasCuentasTitulo: 'Unsynced data from another account',
+    resetOtrasCuentasMensaje:
+      'There is unsynced data from another account on this device. If you reset now, it will be lost. Sign in with that account to upload it first, or confirm again to delete everything.',
+    resetOtrasCuentasConfirmar: 'Confirm and delete',
   },
 
   snapshotGate: {

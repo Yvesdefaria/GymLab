@@ -11,11 +11,18 @@ import { haptics } from '@/lib/haptics'
 interface ResetConfirmSheetProps {
   busy: boolean
   error: boolean
+  notice?: string | null
   onConfirm: () => void
   onClose: () => void
 }
 
-export const ResetConfirmSheet = ({ busy, error, onConfirm, onClose }: ResetConfirmSheetProps) => {
+export const ResetConfirmSheet = ({
+  busy,
+  error,
+  notice,
+  onConfirm,
+  onClose,
+}: ResetConfirmSheetProps) => {
   const { t } = useTranslation()
   const [word, setWord] = useState('')
   const confirmed = matchesResetConfirmation(word)
@@ -61,6 +68,11 @@ export const ResetConfirmSheet = ({ busy, error, onConfirm, onClose }: ResetConf
           aria-label={t('ajustes.resetConfirmPalabraLabel')}
           className="mt-2 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm text-fg focus:border-danger focus:outline-none"
         />
+        {notice && (
+          <p role="alert" className="mt-2 text-xs text-danger">
+            {notice}
+          </p>
+        )}
         {error && (
           <p role="alert" className="mt-2 text-xs text-danger">
             {t('ajustes.resetError')}

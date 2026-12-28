@@ -30,6 +30,11 @@ export const STORAGE_KEYS = {
   liveHeartRateCapture: 'gymlab.liveHeartRateCapture',
 } as const
 
+// F148.8: marcador transitorio de wipe interrumpido; no es una preferencia ni viaja
+// en el registro de claves de usuario. Se escribe antes del primer borrado y se
+// limpia último (no lo barre clearStorage, lo limpia el propio reset/recovery).
+export const RESET_IN_PROGRESS_STORAGE_KEY = 'gymlab.resetInProgress'
+
 export type StorageKey = keyof typeof STORAGE_KEYS
 
 export interface StorageKeyPolicy {
@@ -51,13 +56,15 @@ export const STORAGE_KEY_POLICY = {
   routineDraft: { area: 'local', onReset: true },
   plannerConfig: { area: 'local', onReset: true },
   preloadReload: { area: 'session', onReset: true },
-  // Decisión de cuenta: identifica qué base local abrir; no se borra en el reset.
+  // Identifica qué base local abrir. El barrido anónimo no lo borra; el reset F148.8
+  // limpia además las claves de cuenta (ver data/maintenance/resetStorage).
   activeAccountId: { area: 'local', onReset: false },
   // Reloj monotónico anti-retroceso del dispositivo; no es un dato del usuario.
   sessionClockHighest: { area: 'local', onReset: false },
   // Switch de diagnóstico de desarrollo; no es un dato del usuario.
   debug: { area: 'local', onReset: false },
-  // Marca por cuenta del traslado de preferencias anónimas→cuenta (debe sobrevivir).
+  // Marca por cuenta del traslado de preferencias anónimas→cuenta; el reset F148.8
+  // borra todas las coincidencias del prefijo (ver resetStorage).
   deviceMetaCarriedPrefix: { area: 'local', onReset: false },
   // F148.7: ventanas emergentes de la ventana legacy ya vistas (se limpia en reset).
   legacyPopupsSeen: { area: 'local', onReset: true },
@@ -66,7 +73,8 @@ export const STORAGE_KEY_POLICY = {
   // F149.1: una legacy ya vinculó su cuenta (lo escribe 148.6); el reset vuelve a
   // decidir la cohorte desde cero, así que la marca tampoco sobrevive.
   legacyLinked: { area: 'local', onReset: true },
-  // F149.2: estado de autenticación del dispositivo por cuenta, no es dato del usuario.
+  // F149.2: estado de autenticación del dispositivo por cuenta; el reset F148.8
+  // borra todas las coincidencias del prefijo (ver resetStorage).
   sessionValidatedPrefix: { area: 'local', onReset: false },
   // F161 T8b: datos del entreno activo; el reset de fábrica los borra.
   liveHeartRateCapture: { area: 'local', onReset: true },

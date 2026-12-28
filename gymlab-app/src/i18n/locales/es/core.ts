@@ -324,6 +324,16 @@ backupRestoreError: 'No se pudo restaurar el backup.',
     resetConfirmBoton: 'Resetear todo',
     resetEnProgreso: 'Borrando datos…',
     resetError: 'No se pudo completar el reset. Inténtalo de nuevo.',
+    resetUploadUnavailable:
+      'Con la sesión abierta, GymLab tiene que subir antes a la nube los datos que falten. Esa subida todavía no está disponible, así que no se borró nada.',
+    resetUploadOffline:
+      'Sin conexión: no se pueden subir a la nube los datos que faltan. No se borró nada; vuelve a intentarlo cuando tengas red.',
+    resetUploadFailed:
+      'No se pudieron confirmar en la nube los datos que faltan. No se borró nada; inténtalo de nuevo.',
+    resetOtrasCuentasTitulo: 'Datos sin subir de otra cuenta',
+    resetOtrasCuentasMensaje:
+      'Hay datos sin subir de otra cuenta en este dispositivo. Si restableces ahora, se perderán. Inicia sesión con esa cuenta para subirlos primero o confirma otra vez para borrar todo.',
+    resetOtrasCuentasConfirmar: 'Confirmar y borrar',
   },
 
   app: {

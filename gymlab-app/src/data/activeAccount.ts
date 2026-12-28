@@ -2,7 +2,7 @@
 // Solo guarda el id de usuario (nunca tokens ni credenciales). Cambiar de cuenta escribe
 // el nuevo id y recarga la app: la base nunca se cambia en caliente.
 import { isValidAccountId } from '@/domain/accountDb'
-import { STORAGE_KEYS } from '@/contracts/storage'
+import { RESET_IN_PROGRESS_STORAGE_KEY, STORAGE_KEYS } from '@/contracts/storage'
 
 export const ACTIVE_ACCOUNT_STORAGE_KEY = STORAGE_KEYS.activeAccountId
 
@@ -41,10 +41,21 @@ export const writeActiveAccountId = (
   else storage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, accountId.toLowerCase())
 }
 
+// F148.8: con un reset interrumpido pendiente la app debe arrancar en la base anónima
+// (la recuperación borra todas las cuentas antes de abrir nada, aunque el id viejo
+// todavía esté en localStorage).
+const hasPendingReset = (): boolean => {
+  try {
+    return defaultStorage()?.getItem(RESET_IN_PROGRESS_STORAGE_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
 // Cuenta del arranque actual, resuelta una sola vez: la base que abre db.ts y la que copia
 // la copia previa son siempre la misma. Cambiar de cuenta exige recargar la app.
 let bootAccount: { id: string | null } | null = null
 export const bootAccountId = (): string | null => {
-  bootAccount ??= { id: readActiveAccountId() }
+  bootAccount ??= { id: hasPendingReset() ? null : readActiveAccountId() }
   return bootAccount.id
 }

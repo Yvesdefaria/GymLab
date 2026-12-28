@@ -24,7 +24,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 
 ## Tasks
 
-- [ ] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
+- [x] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
 - [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
 
 ## Log

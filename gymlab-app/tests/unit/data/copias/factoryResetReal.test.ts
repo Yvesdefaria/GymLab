@@ -22,6 +22,10 @@ const memoryStorage = () => {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
     removeItem: (key: string) => void values.delete(key),
+    key: (index: number) => [...values.keys()][index] ?? null,
+    get length() {
+      return values.size
+    },
   }
 }
 
@@ -41,15 +45,16 @@ describe('T3 · reset de fábrica real', () => {
     const local = memoryStorage()
     const session = memoryStorage()
     const survivors = [
-      'gymlab.activeAccountId',
       'gymlab.debug',
+      'gymlab.dev.accountsUi',
       'gymlab.sessionClockHighest',
-      'gymlab.deviceMetaCarried.abc',
       'otra-clave-ajena',
     ]
-    local.setItem('gymlab.activeAccountId', '3f1c2b9a-7d4e-4a6b-9c1d-2e3f4a5b6c7d')
-    for (const key of survivors.slice(1)) local.setItem(key, 'sobrevive')
+    for (const key of survivors) local.setItem(key, 'sobrevive')
     for (const key of RESET_LOCAL_STORAGE_KEYS) local.setItem(key, 'se-borra')
+    // Claves dinámicas por cuenta (prefijos del registro) y sesión web de Supabase.
+    local.setItem('gymlab.deviceMetaCarried.abc', 'se-borra')
+    local.setItem('gymlab.sessionValidated.abc', 'se-borra')
     for (const key of RESET_SESSION_STORAGE_KEYS) session.setItem(key, 'se-borra')
 
     vi.stubGlobal('localStorage', local)
@@ -100,8 +105,10 @@ describe('T3 · reset de fábrica real', () => {
     // 3) Storage: se fueron las claves prometidas y quedaron las que sobreviven.
     for (const key of RESET_LOCAL_STORAGE_KEYS) expect(local.getItem(key), key).toBeNull()
     for (const key of RESET_SESSION_STORAGE_KEYS) expect(session.getItem(key), key).toBeNull()
-    expect(local.getItem('gymlab.activeAccountId')).toBe('3f1c2b9a-7d4e-4a6b-9c1d-2e3f4a5b6c7d')
-    for (const key of survivors.slice(1)) expect(local.getItem(key), key).toBe('sobrevive')
+    expect(local.getItem('gymlab.deviceMetaCarried.abc')).toBeNull()
+    expect(local.getItem('gymlab.sessionValidated.abc')).toBeNull()
+    expect(local.getItem('gymlab.resetInProgress')).toBeNull()
+    for (const key of survivors) expect(local.getItem(key), key).toBe('sobrevive')
     // 4) Orden y pasos finales completos.
     expect(calls).toEqual(['notifications:9601,9602,9603,9604', 'stores', 'storage', 'reload'])
   })
