@@ -25,6 +25,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 ## Tasks
 
 - [x] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
+- [ ] T1b: el borrado incompleto no puede llevarse datos creados después (L6)
 - [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
 
 ## Log
@@ -34,3 +35,9 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 - **L3** (2026-12-28): T1 hecho en `722d4eee` (30 archivos, +3168/−90). Nuevos: `resetStorage.ts`, `resetUpload.ts`, `wipeDatabases.ts`, `resetRecovery.ts` (`src/data/maintenance/`), `accountDbInspection.ts`, `accountReset.ts`, `browserStorage.ts` (`src/data/`) y `ResetOtherAccountsSheet.tsx`. Con sesión abierta el reset no borra nada: el puerto de subida devuelve `unavailable` hasta F150 U4/U7. Único test previo modificado: `factoryResetReal.test.ts` (ahora las claves de cuenta se borran, S1). `maxEnLocaleKb` 126 → 127.
 - **L4** (2026-12-28, incidente): dueño: «se quedo trabado? verifica el estado y los cambios , documenta lo ocurrido». Tras el commit, la limpieza `rm -rf …/AppData/Local/Temp/*/tmp.…` no terminó y el dueño cortó el turno. Un `ls` con el mismo comodín volvió a agotar 40 s, así que la causa es recorrer todo `Temp`, no el código. La verificación independiente (T2) no llegó a empezar. Sin pérdidas: el commit es anterior a la limpieza, árbol limpio, sin bloqueos de git ni procesos colgados. Regla: no usar comodines sobre `AppData/Local/Temp`; borrar por ruta exacta.
 - **L5** (2026-12-28, comprobación tras el incidente, sobre `722d4eee`): 486 archivos, 3843 tests pasan, 1 omitido; `tsc`, lint, auditoría de arquitectura y build en 0; entrada 648.5/660 kB, EN 126.6/127 kB. Los e2e de reset pasaron en T1 y no se repitieron. **Falta T2**: hasta entonces 148.8 local no se da por cerrada.
+- **L6** (2026-12-28, T2 parcial): dueño: «si , continua» y después «por que se cuelga el chat?». No estaba colgado: la verificación llevaba unos 40 min trabajando en primer plano (política de subagentes en segundo plano apagada), y eso ocupa el chat; se canceló a la 1:26. Se enciende con `/gentle:background-subagents enable` (lo hace el dueño).
+  - Pasa: S5 idéntico a la versión anterior (web dev y producción); S1, S3 y S4 en web; cancelar deja todo byte a byte igual; cierre forzado en las 8 etapas → siempre borrado completo y los datos nuevos sobreviven; smoke 10/10.
+  - **Defecto grave (abierto, T1b)**: si el borrado no puede completarse (base dañada o bloqueada por otra pestaña), el marcador queda puesto, la app arranca igual y lo que el usuario cree después **se borra en el arranque siguiente**, en bucle si la base sigue dañada. Contradice «nunca una cuenta a medio borrar visible» y pierde datos nuevos.
+  - Defecto menor corregido: `test_factory_reset_cuenta.py` esperaba el texto anterior de `resetUploadUnavailable`.
+  - Observación: si `localStorage` no deja listar claves, el reset ahora se niega sin borrar nada; antes borraba.
+  - Sin verificar: emulador (la APK de prueba compila) y revisión de código (C).

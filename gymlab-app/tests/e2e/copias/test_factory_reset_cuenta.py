@@ -233,7 +233,7 @@ def main():
                 {"idA": ID_A},
             )
             run_reset_confirm(page)
-            page.wait_for_selector("text=La subida todavía no está disponible", timeout=5000)
+            page.wait_for_selector("text=Esa subida todavía no está disponible", timeout=5000)
             if page.url.rstrip("/") != f"{BASE}/ajustes":
                 errors.append(f"S3: el reset bloqueado recargó la página ({page.url})")
             state = page.evaluate(STATE_JS)
