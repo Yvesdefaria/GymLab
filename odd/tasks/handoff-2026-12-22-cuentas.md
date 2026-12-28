@@ -48,3 +48,6 @@ Lista completa de bloqueos para encender: `PLAN.md` Fase 148 «Antes de encender
 - Para probar cuentas en local: `npm run dev` y en la consola `localStorage.setItem('gymlab.dev.accountsUi','1')` (solo dev; producción lo ignora). Requiere `gymlab-app/.env.local` (lo crea el dueño; el agente no puede leer `.env*`).
 - Supabase local: `npx --yes supabase@3.8.0 start`, `db reset`, `test db`, `stop` (Docker).
 - El control de permisos del entorno bloqueó commits sin orden explícita en esta sesión; los commits de U1/U2 se hicieron con «commiteá U1 y U2 en la rama feat/f150-sync, no main no prod».
+
+
+> **Retomado el 2026-12-27** en `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Punto 1 (148.8 local): código en `722d4eee`, falta la verificación independiente. Seguimiento: `odd/tasks/fase-148-8-reset-cuenta.md`.
