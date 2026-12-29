@@ -19,6 +19,9 @@ import { useSkinfolds } from '@/hooks/useSkinfolds'
 import { useMetaValue } from '@/hooks/useMetaValue'
 import { useAgePrefill } from '@/hooks/useAgePrefill'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
+import { useSettings } from '@/hooks/useSettings'
+import { useWeightField } from '@/hooks/useWeightField'
+import { formatUnits, parseWeightToKg, toDisplayWeight } from '@/domain/settings'
 import { BODY_SEX_KEY } from '@/domain/profileMeta'
 import { SKINFOLD_SITES } from '@/domain/bodyMeasurements'
 import { localizeBodyGuide } from '@/i18n/catalog/bodyGuidesEn'
@@ -29,9 +32,12 @@ import type { Sex, SkinfoldSite } from '@/domain/types'
 export const GrasaCorporalPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
+  const { settings } = useSettings()
+  const units = settings.units
+  const unidad = formatUnits(units)
   const { entries, saveToday, today } = useSkinfolds()
   const [age, setAge] = useState<number | undefined>(undefined)
-  const [weight, setWeight] = useState<number | undefined>(undefined)
+  const [weight, setWeight] = useWeightField(units)
   const [sites, setSites] = useState<Partial<Record<SkinfoldSite, number>>>({})
   const [error, setError] = useState<string | null>(null)
 
@@ -62,7 +68,9 @@ export const GrasaCorporalPage = () => {
         sites: Partial<Record<SkinfoldSite, number>>
       }
       setAge(p.age ? p.age : undefined)
-      setWeight(p.weightKg != null && p.weightKg > 0 ? p.weightKg : undefined)
+      setWeight(
+        p.weightKg != null && p.weightKg > 0 ? toDisplayWeight(p.weightKg, units) : undefined,
+      )
       setSites(p.sites ?? {})
     } catch {
       setAge(undefined)
@@ -82,8 +90,10 @@ export const GrasaCorporalPage = () => {
   // Peso del onboarding/perfil: solo rellena si hoy no hay registro y el campo está vacío.
   const { weightKg: profileWeightKg } = useBodyProfile()
   useEffect(() => {
-    if (!today && weight === undefined && profileWeightKg != null) setWeight(profileWeightKg)
-  }, [today, weight, profileWeightKg])
+    if (!today && weight === undefined && profileWeightKg != null) {
+      setWeight(toDisplayWeight(profileWeightKg, units))
+    }
+  }, [today, weight, profileWeightKg, units, setWeight])
 
   const handleChange = useCallback((key: SkinfoldSite, value: number | undefined) => {
     setSites((prev) => ({ ...prev, [key]: value }))
@@ -97,6 +107,8 @@ export const GrasaCorporalPage = () => {
 
   const ageNum = age ?? 0
   const weightNum = weight ?? Number.NaN
+  const weightKgNum =
+    !Number.isNaN(weightNum) && weightNum > 0 ? parseWeightToKg(weightNum, units) : Number.NaN
 
   // Convierte los inputs a números; descarta pliegues vacíos o <= 0 y redondea a 0.1 mm.
   const parsedSites = useMemo(() => {
@@ -135,7 +147,7 @@ export const GrasaCorporalPage = () => {
     await saveToday({
       sex,
       age: ageNum,
-      weightKg: !Number.isNaN(weightNum) && weightNum > 0 ? weightNum : null,
+      weightKg: !Number.isNaN(weightKgNum) ? weightKgNum : null,
       sites: parsedSites,
     })
   }
@@ -175,7 +187,7 @@ export const GrasaCorporalPage = () => {
           value={weight}
           onChange={setWeight}
           placeholder="75"
-          suffix="kg"
+          suffix={unidad}
         />
 
         <p className="mb-1 pt-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">{t('grasa.pliegues')}</p>
@@ -210,7 +222,7 @@ export const GrasaCorporalPage = () => {
         )}
       </CalculatorSection>
 
-      <BodyFatResultCard active={active} hasAge={ageNum > 0} weightNum={weightNum} sex={sex} />
+      <BodyFatResultCard active={active} hasAge={ageNum > 0} weightNum={weightKgNum} sex={sex} units={units} />
 
       {latest && latestPct != null && (
         <LastSkinfoldCard latest={latest} latestPct={latestPct} />

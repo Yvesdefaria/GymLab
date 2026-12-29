@@ -3,7 +3,7 @@
 // sin caja ni fondo propio.
 import { useTranslation } from 'react-i18next'
 import { useSetting, useUpdateSettings } from '@/hooks/useSettings'
-import type { PreloadWeightMode } from '@/domain/settings'
+import { formatUnits, parseWeightToKg, toDisplayWeight, type PreloadWeightMode } from '@/domain/settings'
 import type { TimeFormat } from '@/contracts/time'
 import {
   SectionLabel,
@@ -17,6 +17,7 @@ import {
 export const SessionSection = () => {
   const { t } = useTranslation()
   const update = useUpdateSettings()
+  const units = useSetting('units')
   const preloadLast = useSetting('preloadLast')
   const preloadSetCount = useSetting('preloadSetCount')
   const preloadWeightMode = useSetting('preloadWeightMode')
@@ -60,14 +61,25 @@ export const SessionSection = () => {
                 label={t('ajustes.ajustePeso')}
                 options={[
                   { value: 'exact', label: t('ajustes.ajusteExacto') },
-                  { value: 'plus_kg', label: t('ajustes.ajusteMasKg') },
+                  { value: 'plus_kg', label: t('ajustes.ajusteMasKg', { unidad: formatUnits(units) }) },
                   { value: 'plus_pct', label: t('ajustes.ajusteMasPct') },
                 ]}
               />
               {preloadWeightMode !== 'exact' && (
                 <NumberField
-                  value={preloadWeightValue}
-                  onChange={(v) => void update({ preloadWeightValue: Math.max(0, v || 0) })}
+                  value={
+                    preloadWeightMode === 'plus_kg'
+                      ? toDisplayWeight(preloadWeightValue, units)
+                      : preloadWeightValue
+                  }
+                  onChange={(v) =>
+                    void update({
+                      preloadWeightValue: Math.max(
+                        0,
+                        preloadWeightMode === 'plus_kg' ? parseWeightToKg(v || 0, units) : v || 0,
+                      ),
+                    })
+                  }
                   label={t('ajustes.ajustePeso')}
                   min={0}
                   max={100}

@@ -8,6 +8,7 @@ import {
   calcFatFreeMass,
   calcFatMass,
 } from '@/domain/calculators/bodyComposition'
+import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import type { Sex } from '@/domain/types'
 
 export interface BodyFatActiveResult {
@@ -21,9 +22,10 @@ interface BodyFatResultCardProps {
   hasAge: boolean
   weightNum: number
   sex: Sex
+  units: Units
 }
 
-export const BodyFatResultCard = ({ active, hasAge, weightNum, sex }: BodyFatResultCardProps) => {
+export const BodyFatResultCard = ({ active, hasAge, weightNum, sex, units }: BodyFatResultCardProps) => {
   const { t } = useTranslation()
   if (!active) {
     return (
@@ -38,6 +40,8 @@ export const BodyFatResultCard = ({ active, hasAge, weightNum, sex }: BodyFatRes
   const fatMass = weightNum > 0 ? calcFatMass(weightNum, active.bodyFatPct) : null
   const fatFreeMass = weightNum > 0 ? calcFatFreeMass(weightNum, active.bodyFatPct) : null
   const tone = category === 'atleta' ? 'success' : category === 'alto' ? 'danger' : 'gold'
+  const unidad = formatUnits(units)
+  const display = (kg: number) => (units === 'kg' ? kg : Math.round(applyUnits(kg, units) * 10) / 10)
 
   return (
     <CalculatorResult
@@ -55,11 +59,11 @@ export const BodyFatResultCard = ({ active, hasAge, weightNum, sex }: BodyFatRes
         <div className="mt-2 text-[11px]">
           <div className="flex items-baseline justify-between border-b border-border/40 py-2">
             <span className="text-muted">{t('grasa.masaGrasa')}</span>
-            <span className="tabular-nums text-fg">{fatMass} kg</span>
+            <span className="tabular-nums text-fg">{display(fatMass)} {unidad}</span>
           </div>
           <div className="flex items-baseline justify-between border-b border-border/40 py-2">
             <span className="text-muted">{t('grasa.masaMagra')}</span>
-            <span className="tabular-nums text-fg">{fatFreeMass} kg</span>
+            <span className="tabular-nums text-fg">{display(fatFreeMass)} {unidad}</span>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next'
 import { Trophy, TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { compareOneRepMax } from '@/domain/calculators/oneRepMax'
+import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import { formatDate } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 import type { PRRecord } from '@/domain/types'
@@ -10,17 +11,22 @@ export const OneRmRecordCard = ({
   pr,
   estimateKg,
   lang,
+  units,
 }: {
   pr: PRRecord
   estimateKg: number | null
   lang: AppLanguage
+  units: Units
 }) => {
   const { t } = useTranslation()
+  const unidad = formatUnits(units)
+  // En kg conserva el número tal cual (texto de siempre); en lb convierte a 1 decimal.
+  const display = (kg: number) => (units === 'kg' ? kg : Math.round(applyUnits(kg, units) * 10) / 10)
 
   const comparison =
     estimateKg != null && estimateKg > 0 ? compareOneRepMax(pr.estimated1RM, estimateKg) : null
   const superado = comparison?.superado ?? false
-  const diff = comparison ? Math.abs(comparison.diferenciaKg) : 0
+  const diff = comparison ? display(Math.abs(comparison.diferenciaKg)) : 0
 
   const Comparador = superado ? TrendingUp : comparison ? TrendingDown : Minus
 
@@ -37,10 +43,14 @@ export const OneRmRecordCard = ({
       </div>
       <p className="mt-1 flex items-baseline gap-1.5">
         <strong className="font-display text-2xl font-light tabular-nums text-fg">
-          {pr.estimated1RM} kg
+          {display(pr.estimated1RM)} {unidad}
         </strong>
         <span className="text-[10.5px] text-muted">
-          {t('calculadoras.oneRm.recordOrigen', { peso: pr.weightKg, reps: pr.reps })}
+          {t('calculadoras.oneRm.recordOrigen', {
+            peso: display(pr.weightKg),
+            reps: pr.reps,
+            unidad,
+          })}
         </span>
       </p>
 
@@ -52,8 +62,8 @@ export const OneRmRecordCard = ({
         >
           <Comparador className="size-3.5" aria-hidden />
           {superado
-            ? t('calculadoras.oneRm.recordSuperado', { diferencia: diff })
-            : t('calculadoras.oneRm.recordNoSuperado', { diferencia: diff })}
+            ? t('calculadoras.oneRm.recordSuperado', { diferencia: diff, unidad })
+            : t('calculadoras.oneRm.recordNoSuperado', { diferencia: diff, unidad })}
         </p>
       )}
     </section>

@@ -3,7 +3,9 @@
 // (reps al mismo peso) y decide el próximo escalón; la escalada reparte el salto en las
 // series del día. Puro: sin React, sin Dexie.
 import { roundToNearestPlate } from './calculators/converter'
+import { plateStepKgForUnits, roundToLoadableWeight } from './calculators/plates'
 import { estimate1RM } from './prs'
+import type { Units } from './settings'
 
 // Carril de trabajo: series completadas, de reps (≥4) y con peso.
 export const WORKING_MIN_REPS = 4
@@ -71,8 +73,11 @@ const summarizeSessions = (sets: WorkingSetLike[]): SessionSummary[] => {
     }))
 }
 
-const bucketOf = (weightKg: number, plateKg: number): number =>
-  roundToNearestPlate(weightKg, plateKg)
+const roundForUnits = (weightKg: number, plateKg: number, units: Units): number =>
+  units === 'lb' ? roundToLoadableWeight(weightKg, 'lb') : roundToNearestPlate(weightKg, plateKg)
+
+const bucketOf = (weightKg: number, plateKg: number, units: Units = 'kg'): number =>
+  roundForUnits(weightKg, plateKg, units)
 
 // Base de trabajo: promedio de los tops de las últimas n sesiones (0 sin historial).
 export const workingBase = (sets: WorkingSetLike[], n = RECENT_SESSIONS_N): number => {
@@ -89,19 +94,23 @@ export const workingBase = (sets: WorkingSetLike[], n = RECENT_SESSIONS_N): numb
 // últimas 2 sesiones contra la referencia, sostenido por ≥3 sesiones en ese peso. Sin
 // peso repetido cae al e1RM al alza (≥2 %); con un peso repetido pero <3 sesiones,
 // todavía no hay evidencia sostenida (silencio).
-export const hasMargin = (sets: WorkingSetLike[], plateKg = DEFAULT_PLATE_KG): boolean => {
+export const hasMargin = (
+  sets: WorkingSetLike[],
+  plateKg = DEFAULT_PLATE_KG,
+  units: Units = 'kg',
+): boolean => {
   const sessions = summarizeSessions(sets)
   if (sessions.length === 0) return false
 
-  const recentBucket = bucketOf(sessions[0].topKg, plateKg)
-  const bucket = sessions.filter((s) => bucketOf(s.topKg, plateKg) === recentBucket)
+  const recentBucket = bucketOf(sessions[0].topKg, plateKg, units)
+  const bucket = sessions.filter((s) => bucketOf(s.topKg, plateKg, units) === recentBucket)
   if (bucket.length >= 3) {
     const reference = bucket[bucket.length - 1]
     const recentAvg = (bucket[0].avgReps + bucket[1].avgReps) / 2
     return recentAvg - reference.avgReps >= REPS_MARGIN
   }
 
-  const buckets = sessions.map((s) => bucketOf(s.topKg, plateKg))
+  const buckets = sessions.map((s) => bucketOf(s.topKg, plateKg, units))
   if (new Set(buckets).size !== buckets.length) return false
   if (sessions.length < 2) return false
   const [latest, previous] = sessions
@@ -117,11 +126,13 @@ export const decideStep = ({
   prWeightKg = 0,
   plateKg = DEFAULT_PLATE_KG,
   microStepPct = MICRO_STEP_PCT,
+  units = 'kg',
 }: {
   sets: WorkingSetLike[]
   prWeightKg?: number
   plateKg?: number
   microStepPct?: number
+  units?: Units
 }): StepDecision | null => {
   const base = workingBase(sets)
   if (base <= 0) return null
@@ -129,7 +140,7 @@ export const decideStep = ({
   // Buckets de peso con el máximo de series completadas en UNA misma sesión.
   const setsPerSessionByBucket = new Map<number, Map<number, number>>()
   for (const s of workSets(sets)) {
-    const bucket = bucketOf(s.weightKg, plateKg)
+    const bucket = bucketOf(s.weightKg, plateKg, units)
     const bySession = setsPerSessionByBucket.get(bucket) ?? new Map<number, number>()
     bySession.set(s.workoutId, (bySession.get(s.workoutId) ?? 0) + 1)
     setsPerSessionByBucket.set(bucket, bySession)
@@ -147,7 +158,7 @@ export const decideStep = ({
   const rawTarget =
     knownTarget > 0
       ? knownTarget
-      : roundToNearestPlate(base * (1 + microStepPct / 100), plateKg)
+      : roundForUnits(base * (1 + microStepPct / 100), plateKg, units)
   const kind: StepDecision['kind'] = knownTarget > 0 ? 'known' : 'micro'
 
   if (prWeightKg > 0 && rawTarget > prWeightKg) {
@@ -162,7 +173,8 @@ export const buildEscalada = (
   baseKg: number,
   targetKg: number,
   setCount: number,
-  plateKg = DEFAULT_PLATE_KG
+  plateKg = DEFAULT_PLATE_KG,
+  units: Units = 'kg'
 ): number[] => {
   if (setCount <= 1) return [targetKg]
   const weights: number[] = []
@@ -172,7 +184,7 @@ export const buildEscalada = (
       break
     }
     const ideal = baseKg + ((targetKg - baseKg) * i) / (setCount - 1)
-    weights.push(roundToNearestPlate(ideal, plateKg))
+    weights.push(roundForUnits(ideal, plateKg, units))
   }
   return weights
 }
@@ -218,6 +230,7 @@ export const planDayProposal = ({
   plateKg = DEFAULT_PLATE_KG,
   microStepPct = MICRO_STEP_PCT,
   now = new Date(),
+  units = 'kg',
 }: {
   sets: WorkingSetLike[]
   setCount: number
@@ -225,6 +238,7 @@ export const planDayProposal = ({
   plateKg?: number
   microStepPct?: number
   now?: Date
+  units?: Units
 }): DayProposal | null => {
   const base = workingBase(sets)
   if (base <= 0) return null
@@ -235,17 +249,18 @@ export const planDayProposal = ({
   if (fresh.length < 2) return null
 
   if (shouldConsolidate(sets, now)) return { kind: 'consolidate' }
-  if (!hasMargin(sets, plateKg)) return null
+  if (!hasMargin(sets, plateKg, units)) return null
 
-  const sessionsAtBase = sessions.filter((s) => Math.abs(s.topKg - base) <= plateKg).length
+  const toleranceKg = plateStepKgForUnits(units, plateKg)
+  const sessionsAtBase = sessions.filter((s) => Math.abs(s.topKg - base) <= toleranceKg).length
   if (sessionsAtBase < MIN_SESSIONS_AT_BASE) return null
 
-  const step = decideStep({ sets, prWeightKg, plateKg, microStepPct })
+  const step = decideStep({ sets, prWeightKg, plateKg, microStepPct, units })
   if (!step || step.targetKg <= base) return null
 
   return {
     kind: 'escalada',
-    weightsKg: buildEscalada(base, step.targetKg, Math.max(1, setCount), plateKg),
+    weightsKg: buildEscalada(base, step.targetKg, Math.max(1, setCount), plateKg, units),
     capped: step.capped,
   }
 }

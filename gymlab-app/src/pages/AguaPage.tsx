@@ -8,19 +8,26 @@ import { CalculatorField } from '@/components/calculators/CalculatorField'
 import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclaimer'
 import { calcDailyWater, calcVasosAgua } from '@/domain/calculators/water'
+import { formatUnits, parseWeightToKg } from '@/domain/settings'
+import { useSettings } from '@/hooks/useSettings'
+import { useWeightField } from '@/hooks/useWeightField'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 
 export const AguaPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
-  const [peso, setPeso] = useState<number | undefined>(undefined)
+  const { settings } = useSettings()
+  const units = settings.units
+  const unidad = formatUnits(units)
+  const [peso, setPeso] = useWeightField(units)
   const [ejercicio, setEjercicio] = useState<number | undefined>(undefined)
 
   // Entradas tolerantes a vacío (undefined → 0); solo se muestra resultado si el peso es > 0.
   const pesoNum = peso ?? 0
+  const pesoKg = parseWeightToKg(pesoNum, units)
   const minutos = ejercicio ?? 0
-  const litros = calcDailyWater(pesoNum, minutos)
+  const litros = calcDailyWater(pesoKg, minutos)
   const vasos = calcVasosAgua(litros)
   const showResult = pesoNum > 0
 
@@ -36,7 +43,7 @@ export const AguaPage = () => {
           value={peso}
           onChange={setPeso}
           placeholder="70"
-          suffix="kg"
+          suffix={unidad}
         />
         <CalculatorField
           label={t('calculadoras.agua.ejercicioDiario')}

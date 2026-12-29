@@ -203,7 +203,7 @@ share: {
     neck: 'Cuello (cm)',
     waist: 'Cintura (cm)',
     hip: 'Caderas (cm)',
-    weight: 'Peso (kg, opcional)',
+    weight: 'Peso ({{unidad}}, opcional)',
     calc: 'Calcular',
     bodyFat: 'grasa corporal',
     lean: 'Masa magra',

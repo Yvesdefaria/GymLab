@@ -1,4 +1,5 @@
 // Lógica de la semana de descarga (deload) del programa activo.
+import { roundToLoadableWeight } from './calculators/plates'
 import { diffLocalDays, toLocalDateStr } from './dates'
 import type { Workout, WorkoutSet, ActiveProgram } from './types'
 import { detectDeloadSignal } from './progress'
@@ -139,17 +140,21 @@ export interface DeloadGuidance {
 // Redondea a un múltiplo de 0.5 kg.
 const roundToHalf = (n: number): number => Math.round(n * 2) / 2
 
+const roundDeload = (n: number, units: 'kg' | 'lb'): number =>
+  units === 'lb' ? roundToLoadableWeight(n, 'lb') : roundToHalf(n)
+
 /** Sugiere un peso reducido (por defecto 10%) por serie durante el deload.
  *  Las series de peso corporal (0 kg) se mantienen sin cambio (sugerido = 0). */
 export const generateDeloadGuidance = (
   sets: WorkoutSet[],
-  reductionPct = DELOAD_REDUCTION_PCT
+  reductionPct = DELOAD_REDUCTION_PCT,
+  units: 'kg' | 'lb' = 'kg'
 ): DeloadGuidance[] => {
   const factor = 1 - reductionPct / 100
   return sets.map((s) => ({
     setId: String(s.id),
     weightKg: s.weightKg,
-    suggestedWeightKg: roundToHalf(s.weightKg * factor),
+    suggestedWeightKg: roundDeload(s.weightKg * factor, units),
     reductionPct,
   }))
 }
@@ -157,8 +162,9 @@ export const generateDeloadGuidance = (
 // Peso sugerido reducido para un único valor de carga (visible por serie en la sesión durante el deload).
 export const deloadSuggestedWeight = (
   weightKg: number,
-  reductionPct = DELOAD_REDUCTION_PCT
-): number => (weightKg > 0 ? roundToHalf(weightKg * (1 - reductionPct / 100)) : 0)
+  reductionPct = DELOAD_REDUCTION_PCT,
+  units: 'kg' | 'lb' = 'kg'
+): number => (weightKg > 0 ? roundDeload(weightKg * (1 - reductionPct / 100), units) : 0)
 
 // Progreso del día (1..7) dentro de la semana de deload. `until` es el último día de la semana;
 // recién activada (until = hoy + 7) es el día 1, y un día antes de terminar es el día 7.

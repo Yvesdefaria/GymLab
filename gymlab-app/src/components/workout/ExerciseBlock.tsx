@@ -24,6 +24,7 @@ import { buildSetInputOrder, nextSetInput, setInputKey } from '@/domain/setInput
 import type { SetField, SetInputRef } from '@/domain/setInputChain'
 import { metForSlug } from '@/domain/cardio'
 import { deloadSuggestedWeight } from '@/domain/deload'
+import { roundToLoadableWeight } from '@/domain/calculators/plates'
 
 type ExerciseBlockProps = {
   exerciseId: number
@@ -220,7 +221,9 @@ export const ExerciseBlock = memo(({
   const warmupKg = (() => {
     const firstWeight = pendingWorkSets.find((s) => s.weightKg > 0)?.weightKg ?? 0
     const ref = firstWeight > 0 ? firstWeight : (recentTopSetAvgKg ?? 0)
-    return Math.round(ref * 0.45 * 2) / 2
+    return units === 'lb'
+      ? roundToLoadableWeight(ref * 0.45, 'lb')
+      : Math.round(ref * 0.45 * 2) / 2
   })()
 
   const weightKg = bodyWeight?.weightKg ?? 70
@@ -336,7 +339,7 @@ export const ExerciseBlock = memo(({
                 )}
                 deloadSuggestion={
                   deloadActive && set.weightKg > 0
-                    ? formatWeight(deloadSuggestedWeight(set.weightKg), units)
+                    ? formatWeight(deloadSuggestedWeight(set.weightKg, undefined, units), units)
                     : null
                 }
                 onUpdate={handleUpdate}

@@ -1,5 +1,6 @@
 // Construcción de los sets pre-cargados de una sesión: peso, repeticiones, calentamiento y pre-carga.
-import type { PreloadWeightMode } from './settings'
+import { roundToHalfPound, roundToLoadableWeight } from './calculators/plates'
+import type { PreloadWeightMode, Units } from './settings'
 
 export interface LastSetInfo {
   weightKg: number
@@ -22,13 +23,22 @@ export interface BuildWorkoutSetsOptions {
   preloadValue: number
   warmupEnabled: boolean
   warmupPercents: number[]
+  units?: Units
 }
 
 // Redondeo a cuartos de kg para pesos intermedios alcanzables con los platos disponibles.
 const roundQuarter = (v: number) => Math.round(v * 4) / 4
 
+// La serie de trabajo repite el último peso (12 lb siguen siendo 12); el calentamiento es
+// un peso calculado y sí se lleva al salto de discos.
+const roundWorking = (v: number, units: Units): number =>
+  units === 'lb' ? roundToHalfPound(v) : roundQuarter(v)
+const roundWarmup = (v: number, units: Units): number =>
+  units === 'lb' ? roundToLoadableWeight(v, 'lb') : roundQuarter(v)
+
 // Genera los sets de trabajo (y de calentamiento si está activo) a partir de la última sesión y la configuración.
 export const buildWorkoutSets = (o: BuildWorkoutSetsOptions): WorkoutSetDraft[] => {
+  const units = o.units ?? 'kg'
   const last = o.last
   const reps = o.targetReps > 0 ? o.targetReps : (last?.reps ?? 0)
 
@@ -49,14 +59,14 @@ export const buildWorkoutSets = (o: BuildWorkoutSetsOptions): WorkoutSetDraft[] 
   if (o.warmupEnabled && workingWeight > 0) {
     for (const p of o.warmupPercents) {
       sets.push({
-        weightKg: roundQuarter(workingWeight * (p / 100)),
+        weightKg: roundWarmup(workingWeight * (p / 100), units),
         reps: Math.max(1, reps),
         isWarmup: true,
       })
     }
   }
   for (let i = 0; i < workingSets; i++) {
-    sets.push({ weightKg: roundQuarter(workingWeight), reps, isWarmup: false })
+    sets.push({ weightKg: roundWorking(workingWeight, units), reps, isWarmup: false })
   }
   return sets
 }

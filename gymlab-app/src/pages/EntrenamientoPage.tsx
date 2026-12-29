@@ -284,7 +284,7 @@ export const EntrenamientoPage = () => {
       {zeroWeightConfirm > 0 && (
         <ConfirmSheet
           title={t('session.seriesSinPeso')}
-          message={t('session.seriesSinPesoMensaje', { count: zeroWeightConfirm })}
+          message={t('session.seriesSinPesoMensaje', { count: zeroWeightConfirm, unidad: formatUnits(units) })}
           confirmLabel={t('session.guardarIgualmente')}
           cancelLabel={t('session.revisarSeries')}
           onConfirm={confirmZeroWeight}

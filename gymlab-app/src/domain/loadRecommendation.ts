@@ -3,6 +3,8 @@
 // la base es el promedio del top set de las últimas N sesiones (peso observado, sin
 // warmups), el PR es un techo estricto y el ajuste por RIR solo des-amplifica el paso.
 import { roundToNearestPlate } from './calculators/converter'
+import { roundToLoadableWeight } from './calculators/plates'
+import type { Units } from './settings'
 import type { WorkoutSet } from './types'
 
 // Ventana de sesiones recientes: heurística de ingeniería (research L2.C5), no un óptimo
@@ -46,6 +48,7 @@ export interface LoadRecommendationInput {
   rir?: number
   progressionPct: number
   plateKg?: number
+  units?: Units
 }
 
 // Resultado: carga final, base elegida y si el PR recortó el objetivo.
@@ -69,12 +72,14 @@ export const recommendLoad = ({
   rir,
   progressionPct,
   plateKg,
+  units = 'kg',
 }: LoadRecommendationInput): LoadRecommendation => {
   // Base: promedio reciente → sesión más reciente → PR (último recurso). 0 solo si no hay ninguna.
   const baseKg = recentTopSetAvgKg > 0 ? recentTopSetAvgKg : lastSessionTopSetKg > 0 ? lastSessionTopSetKg : prWeightKg
   if (baseKg <= 0) return { weightKg: 0, baseKg: 0, capped: false }
   const target = baseKg * (1 + (progressionPct / 100) * rirFactor(rir))
-  const rounded = roundToNearestPlate(target, plateKg)
+  const rounded =
+    units === 'lb' ? roundToLoadableWeight(target, 'lb') : roundToNearestPlate(target, plateKg)
   // El PR es techo estricto: nunca se redondea hacia arriba por encima de él.
   const capped = prWeightKg > 0 && rounded > prWeightKg
   return { weightKg: capped ? prWeightKg : rounded, baseKg, capped }

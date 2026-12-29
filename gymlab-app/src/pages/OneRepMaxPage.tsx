@@ -10,6 +10,9 @@ import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclai
 import { OneRmExerciseSelector } from '@/components/calculators/OneRmExerciseSelector'
 import { OneRmRecordCard } from '@/components/calculators/OneRmRecordCard'
 import { oneRepMaxLabel } from '@/domain/calculators/oneRepMax'
+import { applyUnits, formatUnits, parseWeightToKg } from '@/domain/settings'
+import { useSettings } from '@/hooks/useSettings'
+import { useWeightField } from '@/hooks/useWeightField'
 import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
@@ -18,17 +21,22 @@ import type { Exercise } from '@/domain/types'
 export const OneRepMaxPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
-  const [peso, setPeso] = useState<number | undefined>(undefined)
+  const { settings } = useSettings()
+  const units = settings.units
+  const [peso, setPeso] = useWeightField(units)
   const [reps, setReps] = useState<number | undefined>(undefined)
   const [ejercicio, setEjercicio] = useState<Exercise | null>(null)
   const { prMap } = useTrainingStats()
 
-  // Estimación en vivo; solo se muestra resultado con peso y reps positivos.
+  // Estimación en vivo (fórmulas en kg); solo se muestra resultado con peso y reps positivos.
   const pesoNum = peso ?? 0
   const repsNum = reps ?? 0
-  const result = oneRepMaxLabel(pesoNum, repsNum)
+  const result = oneRepMaxLabel(parseWeightToKg(pesoNum, units), repsNum)
   const showResult = pesoNum > 0 && repsNum > 0
   const pr = ejercicio ? prMap.get(ejercicio.id) : undefined
+  const unidad = formatUnits(units)
+  const display = (kg: number) =>
+    formatNumber(applyUnits(kg, units), lang, { maximumFractionDigits: 1 })
 
   return (
     <CalculatorShell
@@ -43,7 +51,7 @@ export const OneRepMaxPage = () => {
           value={peso}
           onChange={setPeso}
           placeholder="80"
-          suffix="kg"
+          suffix={unidad}
         />
         <CalculatorField
           label={t('calculadoras.oneRm.repeticiones')}
@@ -58,20 +66,20 @@ export const OneRepMaxPage = () => {
       {showResult && (
         <CalculatorResult
           eyebrow={t('calculadoras.oneRm.tuUnoRm')}
-          value={formatNumber(result.brzycki, lang, { maximumFractionDigits: 1 })}
-          unit="kg"
-          label={t('calculadoras.oneRm.formulaBrzycki', { valor: formatNumber(result.brzycki, lang, { maximumFractionDigits: 1 }) })}
+          value={display(result.brzycki)}
+          unit={unidad}
+          label={t('calculadoras.oneRm.formulaBrzycki', { valor: display(result.brzycki), unidad })}
           tone="gold"
           testId="one-rm-result"
         >
           <div className="mt-2 text-[11px]">
             <div className="flex items-baseline justify-between border-b border-border/40 py-2">
               <span className="text-muted">{t('calculadoras.oneRm.epley')}</span>
-              <span className="tabular-nums text-fg">{formatNumber(result.epley, lang, { maximumFractionDigits: 1 })} kg</span>
+              <span className="tabular-nums text-fg">{display(result.epley)} {unidad}</span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border/40 py-2">
               <span className="text-muted">{t('calculadoras.oneRm.diferenciaLabel')}</span>
-              <span className="tabular-nums text-fg">{formatNumber(Math.abs(result.diferenciaKg), lang, { maximumFractionDigits: 1 })} kg</span>
+              <span className="tabular-nums text-fg">{display(Math.abs(result.diferenciaKg))} {unidad}</span>
             </div>
           </div>
           <p className="mt-3 flex items-center gap-1.5 text-[10.5px] text-muted">
@@ -81,7 +89,14 @@ export const OneRepMaxPage = () => {
         </CalculatorResult>
       )}
 
-      {pr && <OneRmRecordCard pr={pr} estimateKg={showResult ? result.brzycki : null} lang={lang} />}
+      {pr && (
+        <OneRmRecordCard
+          pr={pr}
+          estimateKg={showResult ? result.brzycki : null}
+          lang={lang}
+          units={units}
+        />
+      )}
 
       <CalculatorDisclaimer>{t('calculadoras.oneRm.disclaimer')}</CalculatorDisclaimer>
     </CalculatorShell>

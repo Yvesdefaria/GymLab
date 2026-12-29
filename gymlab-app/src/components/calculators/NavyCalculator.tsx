@@ -5,13 +5,19 @@ import { CalculatorSection } from '@/components/calculators/CalculatorSection'
 import { CalculatorField } from '@/components/calculators/CalculatorField'
 import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
+import { useSettings } from '@/hooks/useSettings'
+import { useWeightField } from '@/hooks/useWeightField'
 import { calcNavy, type NavyClass, type Sex, type NavyResult } from '@/domain/calculators/navy'
+import { applyUnits, formatUnits, parseWeightToKg, toDisplayWeight } from '@/domain/settings'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 
 export const NavyCalculator = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
+  const { settings } = useSettings()
+  const units = settings.units
+  const unidad = formatUnits(units)
   // Sexo, altura y peso se heredan del onboarding mientras el usuario no los cambie.
   const { heightCm, sex: profileSex, weightKg } = useBodyProfile()
   const [sex, setSex] = useState<Sex | null>(null)
@@ -20,7 +26,7 @@ export const NavyCalculator = () => {
   const [neck, setNeck] = useState<number | undefined>(undefined)
   const [waist, setWaist] = useState<number | undefined>(undefined)
   const [hip, setHip] = useState<number | undefined>(undefined)
-  const [weight, setWeight] = useState<number | undefined>(undefined)
+  const [weight, setWeight] = useWeightField(units)
   const [result, setResult] = useState<NavyResult | null>(null)
 
   // Prefill solo en campos vacíos; el usuario puede sobrescribirlos sin que vuelvan.
@@ -28,14 +34,15 @@ export const NavyCalculator = () => {
     if (height === undefined && heightCm != null) setHeight(heightCm)
   }, [height, heightCm])
   useEffect(() => {
-    if (weight === undefined && weightKg != null) setWeight(weightKg)
-  }, [weight, weightKg])
+    if (weight === undefined && weightKg != null) setWeight(toDisplayWeight(weightKg, units))
+  }, [weight, weightKg, units, setWeight])
 
   const handleCalc = () => {
     // Requeridos: altura, cuello y cintura; caderas solo si es mujer.
     if (height === undefined || neck === undefined || waist === undefined) return
     if (effectiveSex === 'mujer' && hip === undefined) return
-    setResult(calcNavy({ sex: effectiveSex, heightCm: height, neckCm: neck, waistCm: waist, hipCm: hip ?? Number.NaN }, weight))
+    const weightInKg = weight === undefined ? undefined : parseWeightToKg(weight, units)
+    setResult(calcNavy({ sex: effectiveSex, heightCm: height, neckCm: neck, waistCm: waist, hipCm: hip ?? Number.NaN }, weightInKg))
   }
 
   // El copy de la clasificación conserva la concordancia de género del baseline.
@@ -93,7 +100,7 @@ export const NavyCalculator = () => {
         {effectiveSex === 'mujer' && (
           <CalculatorField label={t('navy.hip')} value={hip} onChange={setHip} placeholder="95" suffix="cm" />
         )}
-        <CalculatorField label={t('navy.weight')} value={weight} onChange={setWeight} placeholder="75" suffix="kg" />
+        <CalculatorField label={t('navy.weight', { unidad })} value={weight} onChange={setWeight} placeholder="75" suffix={unidad} />
         <button
           type="button"
           onClick={handleCalc}
@@ -117,13 +124,13 @@ export const NavyCalculator = () => {
               <div className="flex items-baseline justify-between border-b border-border/40 py-2">
                 <span className="text-muted">{t('navy.lean')}</span>
                 <span className="tabular-nums text-fg">
-                  {formatNumber(result.leanMassKg, lang, { maximumFractionDigits: 1 })} kg
+                  {formatNumber(applyUnits(result.leanMassKg, units), lang, { maximumFractionDigits: 1 })} {unidad}
                 </span>
               </div>
               <div className="flex items-baseline justify-between border-b border-border/40 py-2">
                 <span className="text-muted">{t('navy.fat')}</span>
                 <span className="tabular-nums text-fg">
-                  {formatNumber(result.fatMassKg, lang, { maximumFractionDigits: 1 })} kg
+                  {formatNumber(applyUnits(result.fatMassKg, units), lang, { maximumFractionDigits: 1 })} {unidad}
                 </span>
               </div>
             </div>

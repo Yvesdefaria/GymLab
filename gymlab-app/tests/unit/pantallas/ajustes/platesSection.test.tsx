@@ -43,4 +43,29 @@ describe('PlatesSection (F155.6)', () => {
     fireEvent.change(input, { target: { value: '4' } })
     expect(state.update).toHaveBeenCalledWith({ plateInventory: { '20': 4 } })
   })
+
+  it('en libras muestra los discos de gimnasio en lb y guarda en el inventario de libras', () => {
+    state.settings = { units: 'lb' }
+    render(<PlatesSection />)
+    expect(screen.getByText(/Sin configurar, se dice en lb\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Inventario de discos' }))
+    expect(state.update).toHaveBeenCalledWith({ plateInventoryLb: {} })
+    expect(state.update).not.toHaveBeenCalledWith({ plateInventory: {} })
+  })
+
+  it('en libras edita solo el inventario lb y conserva el de kg al cambiar de unidad', () => {
+    state.settings = { units: 'lb', plateInventory: { '20': 3 }, plateInventoryLb: { '45': 2 } }
+    const view = render(<PlatesSection />)
+    expect(screen.getByText('Discos de 45 lb')).toBeTruthy()
+    expect(screen.queryByText('Discos de 20 kg')).toBeNull()
+    const input = screen.getByLabelText('Discos de 45 lb') as HTMLInputElement
+    expect(input.value).toBe('2')
+    fireEvent.change(input, { target: { value: '4' } })
+    expect(state.update).toHaveBeenCalledWith({ plateInventoryLb: { '45': 4 } })
+
+    state.settings = { units: 'kg', plateInventory: { '20': 3 }, plateInventoryLb: { '45': 2 } }
+    view.rerender(<PlatesSection />)
+    expect(screen.getByText('Discos de 20 kg')).toBeTruthy()
+    expect((screen.getByLabelText('Discos de 20 kg') as HTMLInputElement).value).toBe('3')
+  })
 })

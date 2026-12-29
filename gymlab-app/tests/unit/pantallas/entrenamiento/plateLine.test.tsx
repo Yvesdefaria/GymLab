@@ -8,12 +8,18 @@ import '@/i18n'
 import { PlateLine } from '@/components/workout/PlateLine'
 
 const state = vi.hoisted(() => ({
+  units: 'kg' as 'kg' | 'lb',
   inventory: undefined as Record<string, number> | undefined,
+  inventoryLb: undefined as Record<string, number> | undefined,
 }))
 
 vi.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({
-    settings: { units: 'kg', plateInventory: state.inventory },
+    settings: {
+      units: state.units,
+      plateInventory: state.inventory,
+      plateInventoryLb: state.inventoryLb,
+    },
     update: vi.fn(),
     loaded: true,
   }),
@@ -21,7 +27,9 @@ vi.mock('@/hooks/useSettings', () => ({
 
 afterEach(() => {
   cleanup()
+  state.units = 'kg'
   state.inventory = undefined
+  state.inventoryLb = undefined
 })
 
 describe('PlateLine', () => {
@@ -55,5 +63,21 @@ describe('PlateLine', () => {
     state.inventory = { '20': 2 }
     render(<PlateLine weightKg={100} units="kg" />)
     expect(screen.queryByText(/faltan/)).toBeNull()
+  })
+
+  it('en libras usa barra de 45 lb y discos de libras', () => {
+    state.units = 'lb'
+    render(<PlateLine weightKg={135 / 2.20462} units="lb" />)
+    expect(screen.getByText('Por lado')).toBeTruthy()
+    expect(screen.getByText('45')).toBeTruthy()
+    expect(screen.queryByText(/faltan/)).toBeNull()
+  })
+
+  it('en libras informa el faltante del inventario lb con unidad lb', () => {
+    state.units = 'lb'
+    state.inventoryLb = { '45': 0 }
+    render(<PlateLine weightKg={135 / 2.20462} units="lb" />)
+    expect(screen.getByText('faltan 1×45 lb por lado')).toBeTruthy()
+    expect(screen.queryByText(/faltan 1×45 kg/)).toBeNull()
   })
 })

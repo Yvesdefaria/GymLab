@@ -8,7 +8,8 @@ import {
 } from '@/domain/sessionSuggestions'
 import { planDayProposal, type DayProposal } from '@/domain/workingProgression'
 import { calcRestRecommendation } from '@/domain/restRecommendation'
-import { DEFAULT_BAR_KG } from '@/domain/calculators/plates'
+import { defaultBarKgForUnits } from '@/domain/calculators/plates'
+import type { Units } from '@/domain/settings'
 import { mapToRestCategory, mapToTrainingGoal } from '@/domain/restCategoryMapper'
 import { restAdviceMinutes } from '@/domain/restAdvice'
 import type { ActiveExercise } from '@/domain/activeSession'
@@ -24,6 +25,7 @@ export interface SessionDerivedInput {
   notesMap: Map<number, string>
   routineObjective?: SessionObjective
   loadProgressionPct: number
+  units?: Units
 }
 
 export const useSessionDerived = ({
@@ -35,6 +37,7 @@ export const useSessionDerived = ({
   notesMap,
   routineObjective,
   loadProgressionPct,
+  units = 'kg',
 }: SessionDerivedInput) => {
   const categoryFor = useMemo(() => {
     const map = new Map(catalogExercises.map((e) => [e.id, e.category ?? 'strength']))
@@ -44,13 +47,14 @@ export const useSessionDerived = ({
     const map = new Map(catalogExercises.map((e) => [e.id, e.slug]))
     return (exerciseId: number) => map.get(exerciseId)
   }, [catalogExercises])
-  // Barra de discos por ejercicio (F155.4): solo los que declaran barra; null = sin línea.
+  // Barra de discos por ejercicio (F155.4/F160 S1): solo los que declaran barra; null = sin línea.
   const barKgFor = useMemo(() => {
+    const barKg = defaultBarKgForUnits(units)
     const map = new Map(
-      catalogExercises.map((e) => [e.id, e.equipment.includes('barra') ? DEFAULT_BAR_KG : null])
+      catalogExercises.map((e) => [e.id, e.equipment.includes('barra') ? barKg : null])
     )
     return (exerciseId: number) => map.get(exerciseId) ?? null
-  }, [catalogExercises])
+  }, [catalogExercises, units])
   const noteFor = useMemo(() => (exerciseId: number) => notesMap.get(exerciseId), [notesMap])
 
   // Estadísticas en vivo de la sesión para la cabecera y el anillo de progreso.
@@ -79,11 +83,12 @@ export const useSessionDerived = ({
         prWeightKg: prMaxWeight.get(ex.exerciseId) ?? 0,
         // El tamaño del micro paso sigue la progresión configurada («Progresión (%)»).
         microStepPct: loadProgressionPct,
+        units,
       })
       if (proposal) proposals[ex.exerciseId] = proposal
     }
     return proposals
-  }, [exercises, setsByExercise, prMaxWeight, loadProgressionPct])
+  }, [exercises, setsByExercise, prMaxWeight, loadProgressionPct, units])
 
   // Entrada del motor F63: e1RM conocido por ejercicio y series activas tal cual.
   const knownE1RM = useMemo<Record<number, number>>(

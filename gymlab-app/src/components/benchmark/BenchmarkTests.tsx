@@ -9,7 +9,8 @@ import type { Sex } from '@/domain/types'
 import { StrengthGauge } from '@/components/strength/StrengthGauge'
 import { DecimalInput } from '@/components/ui/DecimalInput'
 import { useSettings } from '@/hooks/useSettings'
-import { formatWeight, parseWeightToKg } from '@/domain/settings'
+import { useWeightField } from '@/hooks/useWeightField'
+import { formatUnits, formatWeight, parseWeightToKg } from '@/domain/settings'
 import type { BenchmarkResult } from '@/domain/types'
 
 const exercises: BenchmarkExercise[] = ['sentadilla', 'banca', 'peso_muerto', 'press_militar']
@@ -111,11 +112,12 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
   const { t } = useTranslation()
   const { settings } = useSettings()
   const { bodySex } = useBodyProfile()
+  const unidad = formatUnits(settings.units)
   const [showForm, setShowForm] = useState(false)
   const [selectedExercise, setSelectedExercise] = useState<BenchmarkExercise>('sentadilla')
-  const [weight, setWeight] = useState<number | undefined>(undefined)
+  const [weight, setWeight] = useWeightField(settings.units)
   const [reps, setReps] = useState<number | undefined>(undefined)
-  const [bodyWeight, setBodyWeight] = useState<number | undefined>(undefined)
+  const [bodyWeight, setBodyWeight] = useWeightField(settings.units)
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async () => {
@@ -194,8 +196,8 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
             </select>
             <div className="flex gap-2">
               <DecimalInput
-                ariaLabel={t('benchmark.weight')}
-                placeholder={t('benchmark.weight')}
+                ariaLabel={t('benchmark.weight', { unidad })}
+                placeholder={t('benchmark.weight', { unidad })}
                 value={weight}
                 onChange={setWeight}
                 className="flex-1 rounded-lg border border-border/30 bg-bg-elevated/50 px-2 py-1.5 text-[0.65rem] text-fg"
@@ -211,8 +213,8 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
               />
             </div>
             <DecimalInput
-              ariaLabel={t('benchmark.bodyWeight')}
-              placeholder={t('benchmark.bodyWeight')}
+              ariaLabel={t('benchmark.bodyWeight', { unidad })}
+              placeholder={t('benchmark.bodyWeight', { unidad })}
               value={bodyWeight}
               onChange={setBodyWeight}
               className="rounded-lg border border-border/30 bg-bg-elevated/50 px-2 py-1.5 text-[0.65rem] text-fg"

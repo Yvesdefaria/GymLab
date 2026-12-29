@@ -25,6 +25,7 @@ export const useSessionPreload = () => {
         preloadValue: settings.preloadWeightValue,
         warmupEnabled: settings.warmupSets,
         warmupPercents: settings.warmupPercents,
+        units: settings.units,
       })
       return drafts.map((d, i) => ({
         id: `set-${Date.now()}-${exerciseId}-${i}`,

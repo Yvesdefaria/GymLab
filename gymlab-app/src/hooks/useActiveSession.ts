@@ -48,6 +48,7 @@ export const useActiveSession = (
     notesMap,
     routineObjective: routine?.objective,
     loadProgressionPct: settings.loadProgressionPct,
+    units: settings.units,
   })
 
   // Sesión «viva» = iniciada, con ejercicios y sin resumen mostrado; mantiene pantalla encendida.
@@ -99,6 +100,7 @@ export const useActiveSession = (
     // F118/G3: el toggle gobierna las propuestas de peso de bajar; la propuesta del día
     // (F122) lleva su propio gate en la superficie del bloque.
     includeLoadSuggestions: settings.showLoadSuggestion,
+    units: settings.units,
   })
 
   return {

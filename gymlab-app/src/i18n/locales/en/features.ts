@@ -203,7 +203,7 @@ share: {
     neck: 'Neck (cm)',
     waist: 'Waist (cm)',
     hip: 'Hips (cm)',
-    weight: 'Weight (kg, optional)',
+    weight: 'Weight ({{unidad}}, optional)',
     calc: 'Calculate',
     bodyFat: 'body fat',
     lean: 'Lean mass',

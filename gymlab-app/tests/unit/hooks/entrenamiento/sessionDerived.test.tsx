@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useSessionDerived } from '@/hooks/activeSession/useSessionDerived'
 import { DEFAULT_BAR_KG } from '@/domain/calculators/plates'
+import { parseWeightToKg } from '@/domain/settings'
 import { calcRestRecommendation } from '@/domain/restRecommendation'
 import { mapToRestCategory, mapToTrainingGoal } from '@/domain/restCategoryMapper'
 import { restAdviceMinutes } from '@/domain/restAdvice'
@@ -143,6 +144,12 @@ describe('useSessionDerived con datos parciales', () => {
       { exerciseId: 1, weightKg: 100, isWarmup: undefined, completed: false, setNumber: 3 },
       { exerciseId: 2, weightKg: 15, isWarmup: undefined, completed: false, setNumber: 1 },
     ])
+  })
+
+  it('en libras la barra por ejercicio es de 45 lb', () => {
+    const { result } = renderHook(() => useSessionDerived({ ...PARTIAL_INPUT, units: 'lb' }))
+    expect(result.current.barKgFor(1)).toBeCloseTo(parseWeightToKg(45, 'lb'), 10)
+    expect(result.current.barKgFor(2)).toBeNull()
   })
 
   it('propone la escalada del día con el paso de progresión y las series pendientes', () => {

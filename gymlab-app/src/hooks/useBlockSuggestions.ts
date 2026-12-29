@@ -10,6 +10,7 @@ import {
   type CompletedSet,
   type SessionSuggestion,
 } from '@/domain/sessionSuggestions'
+import type { Units } from '@/domain/settings'
 // Entrada de caché: firma de contenido + la referencia viva de la sugerencia.
 export interface SuggestionCacheEntry {
   key: string
@@ -60,6 +61,7 @@ export interface BlockSuggestionInput {
   // F118/G3: apagar «Sugerir carga» quita las propuestas de peso de bajar. La subida
   // (F122) vive en la propuesta del día y lleva su gate propio en la superficie.
   includeLoadSuggestions?: boolean
+  units?: Units
 }
 
 // F118/F122: filtro de superficie del toggle, aplicado ANTES de agrupar para que un
@@ -82,6 +84,7 @@ export const useBlockSuggestions = ({
   activeSets,
   restMinutesByExercise,
   includeLoadSuggestions = true,
+  units = 'kg',
 }: BlockSuggestionInput): Map<number, SessionSuggestion> => {
   const cacheRef = useRef<Map<number, SuggestionCacheEntry>>(new Map())
   return useMemo(() => {
@@ -90,6 +93,7 @@ export const useBlockSuggestions = ({
         knownE1RM,
         activeSets,
         restMinutesByExercise,
+        units,
       }),
       { includeLoadSuggestions }
     )
@@ -103,5 +107,6 @@ export const useBlockSuggestions = ({
     activeSets,
     restMinutesByExercise,
     includeLoadSuggestions,
+    units,
   ])
 }

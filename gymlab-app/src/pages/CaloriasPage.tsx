@@ -8,8 +8,11 @@ import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclaimer'
 import { useAgePrefill } from '@/hooks/useAgePrefill'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
+import { useSettings } from '@/hooks/useSettings'
+import { useWeightField } from '@/hooks/useWeightField'
 import { calcTDEERange, type Sexo, type NivelActividad } from '@/domain/calculators/tdee'
 import { calcMacros, type MacroObjetivo } from '@/domain/calculators/macros'
+import { formatUnits, parseWeightToKg, toDisplayWeight } from '@/domain/settings'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 
@@ -19,9 +22,12 @@ const GOALS: MacroObjetivo[] = ['volumen', 'mantenimiento', 'definicion']
 export const CaloriasPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
+  const { settings } = useSettings()
+  const units = settings.units
+  const unidad = formatUnits(units)
   const [sexo, setSexo] = useState<Sexo | null>(null)
   const [edad, setEdad] = useState<number | undefined>(undefined)
-  const [peso, setPeso] = useState<number | undefined>(undefined)
+  const [peso, setPeso] = useWeightField(units)
   const [altura, setAltura] = useState<number | undefined>(undefined)
   const [actividad, setActividad] = useState<NivelActividad>('sedentario')
   const [objetivo, setObjetivo] = useState<MacroObjetivo>('mantenimiento')
@@ -37,8 +43,8 @@ export const CaloriasPage = () => {
 
   // Peso y altura del onboarding solo rellenan campos vacíos: no pisan lo tecleado.
   useEffect(() => {
-    if (peso === undefined && weightKg != null) setPeso(weightKg)
-  }, [peso, weightKg])
+    if (peso === undefined && weightKg != null) setPeso(toDisplayWeight(weightKg, units))
+  }, [peso, weightKg, units, setPeso])
   useEffect(() => {
     if (altura === undefined && heightCm != null) setAltura(heightCm)
   }, [altura, heightCm])
@@ -46,14 +52,15 @@ export const CaloriasPage = () => {
   // Entradas tolerantes a vacío; el resultado requiere los tres campos rellenados.
   const edadNum = edad ?? 0
   const pesoNum = peso ?? 0
+  const pesoKg = parseWeightToKg(pesoNum, units)
   const alturaNum = altura ?? 0
   const showResult = edadNum > 0 && pesoNum > 0 && alturaNum > 0
 
   const result = showResult
-    ? calcTDEERange(pesoNum, alturaNum, edadNum, effectiveSexo, actividad)
+    ? calcTDEERange(pesoKg, alturaNum, edadNum, effectiveSexo, actividad)
     : null
   const macros = showResult
-    ? calcMacros(pesoNum, alturaNum, edadNum, effectiveSexo, actividad, objetivo)
+    ? calcMacros(pesoKg, alturaNum, edadNum, effectiveSexo, actividad, objetivo)
     : null
 
   const macroCalories = macros
@@ -87,7 +94,7 @@ export const CaloriasPage = () => {
           ))}
         </div>
         <CalculatorField id="tdee-edad" label={t('calculadoras.calorias.edad')} value={edad} onChange={setEdad} placeholder="25" mode="integer" suffix={t('calculadoras.calorias.anios')} />
-        <CalculatorField id="tdee-peso" label={t('calculadoras.calorias.peso')} value={peso} onChange={setPeso} placeholder="70" suffix="kg" />
+        <CalculatorField id="tdee-peso" label={t('calculadoras.calorias.peso', { unidad })} value={peso} onChange={setPeso} placeholder="70" suffix={unidad} />
         <CalculatorField id="tdee-altura" label={t('calculadoras.calorias.altura')} value={altura} onChange={setAltura} placeholder="175" suffix="cm" />
         <label htmlFor="tdee-actividad" className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border/40">
           <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">

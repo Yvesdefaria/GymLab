@@ -1,5 +1,7 @@
 // Sugerencias inteligentes en sesión: analiza series completadas y sugiere ajustes.
 // F122: la subida dejó de vivir acá — la propuesta del día es la escalada de workingProgression.
+import { roundToLoadableWeight } from './calculators/plates'
+import { parseWeightToKg, type Units } from './settings'
 
 export type SuggestionType = 'increase' | 'decrease' | 'rest' | 'switch' | 'warning' | 'warmup'
 
@@ -50,6 +52,8 @@ export interface SuggestionOptions {
   // (F97.1/D1). Si falta la recomendación de un ejercicio, no se emite aviso de descanso:
   // nunca se inventa una duración fija.
   restMinutesByExercise?: Record<number, number>
+  // Unidad del usuario (F160/S1): en lb los pesos propuestos se redondean a discos lb.
+  units?: Units
 }
 
 // Serie completada en la forma que consume el motor de sugerencias (agregada desde el store).
@@ -124,6 +128,7 @@ export const generateSuggestions = (
   completedSets: CompletedSet[],
   options: SuggestionOptions = {}
 ): SessionSuggestion[] => {
+  const units = options.units ?? 'kg'
   const suggestions: SessionSuggestion[] = []
   const exerciseGroups = new Map<number, CompletedSet[]>()
 
@@ -148,7 +153,13 @@ export const generateSuggestions = (
           messageKey: 'suggestions.warmupHighWeight',
           priority: 'medium',
           data: { pct, weight: working.weightKg },
-          action: { kind: 'addWarmupSet', warmupWeightKg: roundToHalf(working.weightKg * WARMUP_WEIGHT_RATIO) },
+          action: {
+            kind: 'addWarmupSet',
+            warmupWeightKg:
+              units === 'lb'
+                ? roundToLoadableWeight(working.weightKg * WARMUP_WEIGHT_RATIO, 'lb')
+                : roundToHalf(working.weightKg * WARMUP_WEIGHT_RATIO),
+          },
         })
       }
     }
@@ -170,7 +181,11 @@ export const generateSuggestions = (
     // inventa fatiga) y solo si TODAS las pendientes de trabajo quedan por encima del
     // objetivo: el tap fija el objetivo absoluto y no debe subir una serie más liviana.
     if ((avgRpe !== undefined && avgRpe >= 9.5) || (avgRir !== undefined && avgRir <= 0.5)) {
-      const targetKg = roundToHalf(topWorking - 2.5)
+      const amountKg = units === 'lb' ? parseWeightToKg(5, 'lb') : 2.5
+      const targetKg =
+        units === 'lb'
+          ? roundToLoadableWeight(topWorking - amountKg, 'lb')
+          : roundToHalf(topWorking - 2.5)
       if (minPending > 0 && targetKg < minPending) {
         suggestions.push({
           id: `decrease-${exerciseId}`,
@@ -178,7 +193,7 @@ export const generateSuggestions = (
           exerciseId,
           messageKey: 'suggestions.decreaseWeight',
           priority: 'high',
-          data: { amount: 2.5, target: targetKg },
+          data: { amount: amountKg, target: targetKg },
           action: { kind: 'applyWeight', targetKg },
         })
       }

@@ -7,31 +7,40 @@ import { CalculatorField } from '@/components/calculators/CalculatorField'
 import { CalculatorResult } from '@/components/calculators/CalculatorResult'
 import { CalculatorDisclaimer } from '@/components/calculators/CalculatorDisclaimer'
 import { useBodyProfile } from '@/hooks/useBodyProfile'
+import { useSettings } from '@/hooks/useSettings'
+import { useWeightField } from '@/hooks/useWeightField'
 import { calcIMC, getIMCCategory, IMC_THRESHOLDS } from '@/domain/calculators/imc'
+import { applyUnits, formatUnits, parseWeightToKg, toDisplayWeight } from '@/domain/settings'
 import { formatNumber } from '@/lib/intl'
 import type { AppLanguage } from '@/contracts/language'
 
 export const ImcPage = () => {
   const { t, i18n } = useTranslation()
   const lang = i18n.language as AppLanguage
-  const [peso, setPeso] = useState<number | undefined>(undefined)
+  const { settings } = useSettings()
+  const units = settings.units
+  const unidad = formatUnits(units)
+  const [peso, setPeso] = useWeightField(units)
   const [altura, setAltura] = useState<number | undefined>(undefined)
   // Peso y altura del onboarding: defaults editables que no pisan lo tecleado.
   const { heightCm, weightKg } = useBodyProfile()
 
   useEffect(() => {
-    if (peso === undefined && weightKg != null) setPeso(weightKg)
-  }, [peso, weightKg])
+    if (peso === undefined && weightKg != null) setPeso(toDisplayWeight(weightKg, units))
+  }, [peso, weightKg, units, setPeso])
   useEffect(() => {
     if (altura === undefined && heightCm != null) setAltura(heightCm)
   }, [altura, heightCm])
 
-  // Cálculo en vivo: solo se muestra resultado cuando ambos valores son positivos.
+  // Cálculo en vivo en kg; solo se muestra resultado cuando ambos valores son positivos.
   const pesoNum = peso ?? 0
+  const pesoKg = parseWeightToKg(pesoNum, units)
   const alturaNum = altura ?? 0
-  const imc = calcIMC(pesoNum, alturaNum)
+  const imc = calcIMC(pesoKg, alturaNum)
   const category = getIMCCategory(imc)
   const showResult = pesoNum > 0 && alturaNum > 0
+  const display = (kg: number) =>
+    formatNumber(applyUnits(kg, units), lang, { maximumFractionDigits: 1 })
 
   // Rango de peso saludable para la altura actual (18,5–24,9 de IMC).
   const heightM = alturaNum / 100
@@ -55,11 +64,11 @@ export const ImcPage = () => {
           suffix="cm"
         />
         <CalculatorField
-          label={t('calculadoras.imc.pesoLabel')}
+          label={t('calculadoras.imc.pesoLabel', { unidad })}
           value={peso}
           onChange={setPeso}
           placeholder="70"
-          suffix="kg"
+          suffix={unidad}
         />
       </CalculatorSection>
 
@@ -94,15 +103,14 @@ export const ImcPage = () => {
             <div className="flex items-baseline justify-between gap-3 border-b border-border/40 py-2.5">
               <span className="text-muted">{t('calculadoras.imc.rangoSaludable')}</span>
               <span className="tabular-nums text-fg">
-                {formatNumber(healthyMin, lang, { maximumFractionDigits: 1 })} –{' '}
-                {formatNumber(healthyMax, lang, { maximumFractionDigits: 1 })} kg
+                {display(healthyMin)} – {display(healthyMax)} {unidad}
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-3 border-b border-border/40 py-2.5">
               <span className="text-muted">{t('calculadoras.imc.margenTecho')}</span>
               <span className="tabular-nums text-fg">
-                {healthyMax - pesoNum >= 0 ? '+' : ''}
-                {formatNumber(healthyMax - pesoNum, lang, { maximumFractionDigits: 1 })} kg
+                {healthyMax - pesoKg >= 0 ? '+' : ''}
+                {display(healthyMax - pesoKg)} {unidad}
               </span>
             </div>
           </div>

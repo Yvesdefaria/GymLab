@@ -52,8 +52,11 @@ export interface AppSettings {
   telemetry: boolean
 
   // Inventario de discos (F155.6): pares por medida en kg. Ausente = sin inventario
-  // (el faltante se muestra en kg). Presente (aunque sea {}) = modo discos.
+  // (el faltante se muestra en la unidad activa). Presente (aunque sea {}) = modo discos.
   plateInventory?: PlateInventory
+  // Inventario de discos en libras (F160/S1): independiente del de kg; ausente en
+  // instalaciones y copias viejas (se restaura sin error y arranca sin inventario lb).
+  plateInventoryLb?: PlateInventory
 }
 
 // Valores por defecto aplicados la primera vez que se abre la app.
@@ -114,3 +117,22 @@ export const formatWeight = (kg: number, units: Units): string =>
 // Convierte un valor introducido por el usuario (en su unidad) a kg internos.
 export const parseWeightToKg = (value: number, units: Units): number =>
   units === 'lb' ? value / 2.20462 : value
+
+// Número para un input de peso al rehidratar/mostrar un kg guardado: en kg no cambia
+// (paridad S1) y en lb limpia el ruido binario del ida y vuelta (135 lb -> 135).
+export const toDisplayWeight = (kg: number, units: Units): number => {
+  if (units === 'kg' || !Number.isFinite(kg)) return kg
+  return Number(applyUnits(kg, units).toPrecision(12))
+}
+
+// Cambia un valor de input al cambiar de unidad sin dejarlo con la etiqueta vieja;
+// redondeo de 1 decimal como en onboarding para no arrastrar decimales de conversión.
+export const convertWeightInput = (
+  value: number | undefined,
+  from: Units,
+  to: Units,
+): number | undefined => {
+  if (value === undefined || from === to) return value
+  const converted = toDisplayWeight(parseWeightToKg(value, from), to)
+  return Math.round(converted * 10) / 10
+}
