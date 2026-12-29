@@ -76,5 +76,9 @@ describe('familias del contexto de logros (07c H1)', () => {
     expect(readSource('pages/PesoCorporalPage.tsx')).not.toContain('useAchievementsData')
     expect(readSource('pages/ProgressPhotosCompareRoute.tsx')).toContain('useBodyWeights')
     expect(readSource('pages/ProgressPhotosCompareRoute.tsx')).not.toContain('useAchievementsData')
+    // F160 T8: solo leen entrenos; con la fachada ancha se redibujaban con cada paso contado.
+    for (const file of ['pages/CuerpoPage.tsx', 'pages/PerfilHistorialPage.tsx', 'hooks/useNotifications.ts']) {
+      expect(readSource(file), file).not.toContain('useAchievementsData')
+    }
   })
 })

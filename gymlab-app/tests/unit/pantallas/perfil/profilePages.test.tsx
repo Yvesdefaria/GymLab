@@ -16,6 +16,9 @@ const data = vi.hoisted(() => ({
 vi.mock('@/hooks/useAchievementsData', () => ({
   useAchievementsData: () => data.current,
 }))
+vi.mock('@/hooks/achievements/TrainingStatsContext', () => ({
+  useTrainingStats: () => data.current,
+}))
 vi.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({ settings: { units: 'kg' } }),
 }))

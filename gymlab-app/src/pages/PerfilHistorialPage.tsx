@@ -13,7 +13,7 @@ import { ProfileWorkoutRows } from '@/components/profile/ProfileWorkoutRows'
 import { BestSessionCard } from '@/components/profile/BestSessionCard'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
 import { useSettings } from '@/hooks/useSettings'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
 import { buildVolumeByWorkout } from '@/domain/volume'
 import { localizeExercise } from '@/i18n/catalog/exercises'
 import type { AppLanguage } from '@/contracts/language'
@@ -25,7 +25,7 @@ export const PerfilHistorialPage = () => {
   const lang = i18n.language as AppLanguage
   const { settings } = useSettings()
   const { exercises } = useExerciseCatalog()
-  const { workouts, prs, bestPrs, completedSets } = useAchievementsData()
+  const { workouts, prs, bestPrs, completedSets } = useTrainingStats()
   const [visible, setVisible] = useState(PAGE_SIZE)
 
   const localizedExercises = useMemo(

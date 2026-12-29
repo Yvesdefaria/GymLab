@@ -111,7 +111,7 @@ F114 no toca el onboarding, pero cambia el catálogo que alimenta la recomendaci
 
 ---
 
-## Fase 160 — Ordenar y sanear el proyecto (auditoría 2026-12) — EN CURSO: orden, errores y desacoplamiento (Olas 1–3) hechos 2026-12-21; cierre de pendientes en `odd/tasks/fase-160-cierre.md` (2026-12-28)
+## Fase 160 — Ordenar y sanear el proyecto (auditoría 2026-12) — EN CURSO: orden, errores y desacoplamiento (Olas 1–3) hechos 2026-12-21; **pendientes cerrados 2026-12-29** (`odd/tasks/fase-160-cierre.md`); solo queda iOS, para cuando se publique
 
 Origen: auditoría de solo lectura en [`docs/auditoria-2026-12/`](docs/auditoria-2026-12/README.md) (inventario, errores, archivos fuera de lugar, duplicados y acoplamientos) y su spec `odd/tasks/auditoria-proyecto-2026-12.md`. Pedido del usuario: «agregalo como fase, usa brainstorming y grill me para arreglar el proyecto segun lo que has encontrado». **No se ejecuta nada hasta cerrar el diseño** (brainstorming → aprobación → grilling → spec en `docs/specs/2026-12-18-saneamiento-proyecto-design.md` → plan).
 
@@ -121,7 +121,7 @@ Frentes candidatos (alcance y orden se deciden en el diseño):
 - [x] **160.C — Orden del repo** — **hecho 2026-12-18** (`odd/tasks/fase-160-saneamiento.md` T1–T6; skills en `~/.agents/skills`, restos en `Desktop/limpiezaproyecto`, docs a la raíz, `AGENTS.md` único, tests por capa/funcionalidad con cabecera, huérfanos de `public/`). Pendiente de este frente: duplicados referenciados de `public/`.: skills de agentes dentro del repo (`.opencode/skills`, duplicados en `gymlab-app/.agents/skills`, dos `skills-lock.json`), copias/backups locales, `.gitignore`, carpetas con el mismo propósito (`odd/tasks`, `scripts`, `legal`), duplicados y huérfanos en `public/`.
 - [ ] **160.D — Publicación y docs**: **hechos** `AGENTS.md`, docs reorganizados, versión única en `package.json` (1.0.0) y guías `docs/guias/MULTIPLATAFORMA.md` y `REQUISITOS-SO.md` al día (2026-12-29); queda: iOS, que se repara cuando se decida publicarlo.
 - [x] **160.E — Desacoplamiento** — **hecho 2026-12-21** en tres olas: **Ola 1** (registro de tablas, claves tipadas, contrato web↔nativo, capas y guardrail; `odd/tasks/fase-160-errores-y-ola1.md`), **Ola 2** (`data/maintenance` y rama `merge` retirada, adaptador `platform/`, fachadas de repositorios, `SettingsProvider`, `stepsService`; `odd/tasks/fase-160-ola2.md`) y **Ola 3** (contexto de logros partido por familias + `data/achievements/claimsWriter.ts`, `ExerciseCatalogProvider` con una sola consulta, `EntrenarPage` 423→93 L y `useActiveSession` 450→157 L, recharts aislado, locales perezosos y `npm run bundle:budget`; precarga de entrada 759,4→638,8 kB; `odd/tasks/fase-160-ola3.md`). Restos en §160.P.
-- [ ] **160.F — Calidad de UI y dominio**: **hechos 2026-12-28** (`odd/tasks/fase-160-cierre.md`) fechas locales, libras en peso/sugerencias/deshacer, nombres accesibles en todos los campos y bypass UI→data; libras en calculadoras, discos y pesos propuestos (2026-12-29); queda: ~18 hojas/modales duplicados, claves i18n sin uso y casts `as never`/`as any` (~59).
+- [x] **160.F — Calidad de UI y dominio** — **hecho 2026-12-29** (`odd/tasks/fase-160-cierre.md`): fechas locales, libras en toda la app, nombres accesibles, envoltorio común de diálogos, cierre con el back en calentamiento y tour, claves de texto con tipo (casts 64 → 11) y 65 textos sin uso retirados con su registro.
 
 ### 160.P — Pendientes y deuda registrada (para hacer si hace falta)
 

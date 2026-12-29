@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isNative } from '@/platform'
 import { useSettings } from './useSettings'
-import { useAchievementsData } from './useAchievementsData'
+import { useTrainingStats } from './achievements/TrainingStatsContext'
 import { metaRepo } from '@/data/repositories/facades/meta'
 import {
   getLocalNotificationsBackend,
@@ -111,7 +111,7 @@ export const syncTrainingReminder = async (
 export const useNotificationScheduling = () => {
   const { t } = useTranslation()
   const { settings, loaded } = useSettings()
-  const { workouts, streak } = useAchievementsData()
+  const { workouts, streak } = useTrainingStats()
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const enabled = loaded && settings.notificationsEnabled

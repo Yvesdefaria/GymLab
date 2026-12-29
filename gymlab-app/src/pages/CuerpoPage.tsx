@@ -10,7 +10,8 @@ import { MuscleDummy } from '@/components/body/MuscleDummy'
 import { CuerpoLinks } from '@/components/body/CuerpoLinks'
 import { CuerpoSelected } from '@/components/body/CuerpoSelected'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
-import { useAchievementsData } from '@/hooks/useAchievementsData'
+import { useTrainingStats } from '@/hooks/achievements/TrainingStatsContext'
+import { useBodyData } from '@/hooks/achievements/BodyContext'
 import { useMetaValue } from '@/hooks/useMetaValue'
 import { useExerciseMuscles } from '@/hooks/useExerciseMuscles'
 import { BODY_SEX_KEY } from '@/domain/profileMeta'
@@ -45,7 +46,8 @@ export const CuerpoPage = () => {
   const bodySex = useMetaValue<Sex | null>(BODY_SEX_KEY, null)
   // Workouts y series completadas vienen de la capa única; el mapa muscular ya está
   // resuelto ahí (exerciseMuscles), así que no se reconstruye desde el catálogo.
-  const { workouts, completedSets, exerciseMuscles } = useAchievementsData()
+  const { workouts, completedSets } = useTrainingStats()
+  const { exerciseMuscles } = useBodyData()
 
   // Fatiga por músculo: dosis acumulada con decaimiento, no horas desde el último entreno.
   // El reparto sale del snapshot congelado del entreno y, si no hay, del catálogo actual.

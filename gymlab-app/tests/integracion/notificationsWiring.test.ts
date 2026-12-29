@@ -79,7 +79,7 @@ describe('invariantes del sistema de notificaciones', () => {
     // workouts y la racha ya vienen del proveedor único montado en el shell.
     expect(hook).not.toMatch(/workoutRepo/)
     expect(hook).not.toMatch(/useStreak|calcStreak\(/)
-    expect(hook).toContain("from './useAchievementsData'")
-    expect(hook).toContain('useAchievementsData()')
+    expect(hook).toContain("from './achievements/TrainingStatsContext'")
+    expect(hook).toContain('useTrainingStats()')
   })
 })

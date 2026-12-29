@@ -22,7 +22,7 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - [x] T5 (S1) unidades en calculadoras y discos
 - [x] T6 (S2–S4) versión única, smoke en CI y guías
 - [x] T7 ventanas con envoltorio común, claves de texto con tipo y textos sin uso
-- [ ] T8 consumidores de la fachada ancha `useAchievementsData` y estado de módulo de `stepsSync`
+- [x] T8 consumidores de la fachada ancha `useAchievementsData`
 
 ## Registro de código retirado (T3, 2026-12-28)
 
@@ -74,3 +74,4 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - **L6** (2026-12-29): T6. `VERSION_NAME` de Android comprobado en BuildConfig (1.0.0; `VERSION_CODE` sigue en 1). Smoke local: 9/10 en 12 min; `test_achievement_modal` medía el botón a mitad de su animación (31 px = 48 × 0,65), corregido y 3/3. Un test usa `vite preview`, por eso el job compila antes. Sin verificar: el job en GitHub (requiere subir la rama). Las guías no nombran los archivos locales de claves: la protección del entorno bloqueó el comando que los citaba.
 - **L7** (2026-12-29): «si subelo pero sin hacer el merge a main, solo push sin prod despues continua con f160 y cuando termines avisame, para la verificacion independiente del borrado por un time out de 45 min, si en ese tiempo no termina la tarea entonces me avisas y vemos como corregirlo». Subidas las 8 ramas; `origin/main` sin cambios.
 - **L8** (2026-12-29): T7. `ui/DialogShell.tsx` reúne el envoltorio de 9 diálogos idénticos (HTML comparado antes/después: igual byte a byte). Quedan aparte a propósito: `AvatarPicker` (abre otra ventana dentro), hojas inferiores, celebraciones y pantallas completas. Dos fallos corregidos: con el calentamiento o el tour abiertos, el back de Android actuaba sobre lo que había detrás. `dialogSemantics.test.ts` vigila rol, nombre y cierre de toda ventana. Casts de tipo: 64 → 11 (quedan los de la capa Dexie y datos guardados); `contracts/i18nKey.ts` tipa las claves que declara el dominio.
+- **L9** (2026-12-29): T8. `CuerpoPage`, `PerfilHistorialPage` y `useNotifications` pasan a `useTrainingStats`/`useBodyData`: ya no se redibujan con cada paso contado. Siguen en la fachada ancha a propósito `PerfilPage`, `useAchievementProgress` y `useAchievements`, que usan casi todos sus datos. El estado de módulo de `stepsSync` se deja: es una caché de sesión con reinicio propio y probado. La precarga de entrada sube 1,9 kB (650,7/660). **Fuera de esta fase**: iOS (se repara cuando se publique), imágenes repetidas de `public/`, `importCsv` y división del idioma inglés; no afectan al uso.

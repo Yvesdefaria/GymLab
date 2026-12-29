@@ -64,7 +64,8 @@ describe('F120/W1 — consumidores leen de la capa única', () => {
   it('CB-1: CuerpoPage consume workouts/completedSets/muscle map del proveedor', () => {
     const page = readSource('pages/CuerpoPage.tsx')
     expect(page).not.toMatch(/useWorkouts\b|useWorkoutSets/)
-    expect(page).toContain('useAchievementsData()')
+    expect(page).toContain('useTrainingStats()')
+    expect(page).toContain('useBodyData()')
     expect(page).toMatch(/lastTrainedByMuscle\(workouts, completedSets, exerciseMuscles\)/)
     // El dominio acepta el mapa id→músculo (sin reconstruir un Map desde el catálogo).
     expect(readSource('domain/muscleFatigue.ts')).toContain('ReadonlyMap<number, MuscleGroup>')
@@ -109,8 +110,8 @@ describe('F120/W1 — consumidores leen de la capa única', () => {
     const hook = readSource('hooks/useNotifications.ts')
     expect(hook).not.toMatch(/workoutRepo/)
     expect(hook).not.toMatch(/useStreak|calcStreak\(/)
-    expect(hook).toContain("from './useAchievementsData'")
-    expect(hook).toContain('useAchievementsData()')
+    expect(hook).toContain("from './achievements/TrainingStatsContext'")
+    expect(hook).toContain('useTrainingStats()')
   })
 
   it('H3: useOnboardingStatus usa un conteo liviano sin routines y el wizard pide routines aparte', () => {
