@@ -28,6 +28,8 @@ export const STORAGE_KEYS = {
   sessionValidatedPrefix: 'gymlab.sessionValidated.',
   // F161 T8b: captura compacta del pulso en vivo del entreno activo.
   liveHeartRateCapture: 'gymlab.liveHeartRateCapture',
+  // F148.7: día del primer fallo con el servidor de cuentas en solo lectura (gracia única).
+  legacyGraceFirstFailure: 'gymlab.legacyGraceFirstFailure',
 } as const
 
 // F148.8: marcador transitorio de wipe interrumpido; no es una preferencia ni viaja
@@ -83,6 +85,8 @@ export const STORAGE_KEY_POLICY = {
   sessionValidatedPrefix: { area: 'local', onReset: false },
   // F161 T8b: datos del entreno activo; el reset de fábrica los borra.
   liveHeartRateCapture: { area: 'local', onReset: true },
+  // F148.7: el reset vuelve a decidir la cohorte desde cero, igual que legacyLinked.
+  legacyGraceFirstFailure: { area: 'local', onReset: true },
 } as const satisfies Record<StorageKey, StorageKeyPolicy>
 
 const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]

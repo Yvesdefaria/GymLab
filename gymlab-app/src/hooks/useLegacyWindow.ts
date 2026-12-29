@@ -5,7 +5,8 @@ import { STORAGE_KEYS } from '@/contracts/storage'
 import { setReadOnlyReason, type ReadOnlyContext } from '@/data/readOnlyGuard'
 import { NO_LEGACY_WINDOW, readLegacyWindowState } from '@/data/readOnlyLegacyWindow'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
-import { toLocalDateStr } from '@/domain/dates'
+import { checkAccountServer, type AccountServerStatus } from '@/data/accountServerCheck'
+import { legacyGraceToday, readLegacyGraceFirstFailure, recordLegacyGraceFailure } from '@/data/legacyGrace'
 import type { LegacyWindowState } from '@/domain/legacyWindow'
 import { legacyGraceState } from '@/domain/legacyWindowGrace'
 import {
@@ -18,8 +19,8 @@ import type { LegacyWindowValue } from './legacyWindowContext'
 
 export interface LegacyWindowProviderInput {
   state?: LegacyWindowState
-  graceFirstFailureLocalDate?: string | null
-  onRetry?: () => void
+  // Por defecto pregunta al servidor real; con `state` inyectado solo si se pasa uno.
+  checkServer?: () => Promise<AccountServerStatus>
 }
 
 const readSeen = (): LegacyPopupId[] => {
@@ -40,8 +41,7 @@ const writeSeen = (seen: readonly LegacyPopupId[]): void => {
 
 export const useLegacyWindowProvider = ({
   state,
-  graceFirstFailureLocalDate = null,
-  onRetry,
+  checkServer = state ? undefined : checkAccountServer,
 }: LegacyWindowProviderInput = {}): LegacyWindowValue | null => {
   const [windowState, setWindowState] = useState<LegacyWindowState | null>(state ?? null)
   const [seen, setSeen] = useState<LegacyPopupId[]>(() => readSeen())
@@ -67,17 +67,38 @@ export const useLegacyWindowProvider = ({
     }
   }, [state])
 
+  const [firstFailure, setFirstFailure] = useState<string | null>(() => readLegacyGraceFirstFailure())
+  const windowReadOnly = windowState?.phase === 'readOnly'
+  const needsCheck = windowReadOnly && firstFailure === null && checkServer !== undefined
+  const [checked, setChecked] = useState(false)
+
+  // Q5/Q8: desde el día 91 se comprueba una vez por arranque si el servidor responde.
+  const checkServerRef = useRef(checkServer)
+  checkServerRef.current = checkServer
+  useEffect(() => {
+    if (!needsCheck || checked) return
+    let cancelled = false
+    void checkServerRef.current?.().then((status) => {
+      if (cancelled) return
+      if (status === 'unreachable') setFirstFailure(recordLegacyGraceFailure())
+      setChecked(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [needsCheck, checked])
+
   const loaded = windowState !== null
   const grace = useMemo(
     () =>
       loaded && windowState
         ? legacyGraceState({
             window: windowState,
-            firstFailureLocalDate: graceFirstFailureLocalDate,
-            todayLocalDate: toLocalDateStr(),
+            firstFailureLocalDate: firstFailure,
+            todayLocalDate: legacyGraceToday(),
           })
         : null,
-    [loaded, windowState, graceFirstFailureLocalDate],
+    [loaded, windowState, firstFailure],
   )
   const isReadOnly = loaded && windowState.phase === 'readOnly' && grace === null
 
@@ -99,10 +120,11 @@ export const useLegacyWindowProvider = ({
   }, [loaded, isReadOnly])
 
   const popup = useMemo(() => {
-    if (!loaded || !windowState || grace) return null
+    // Mientras se consulta el servidor no se anuncia un solo lectura que quizá no toque.
+    if (!loaded || !windowState || grace || (needsCheck && !checked)) return null
     const due = legacyPopupForWindow(windowState)
     return due && !seen.includes(due) ? due : null
-  }, [loaded, windowState, grace, seen])
+  }, [loaded, windowState, grace, seen, needsCheck, checked])
 
   const dismissPopup = useCallback(() => {
     if (!popup) return
@@ -113,9 +135,14 @@ export const useLegacyWindowProvider = ({
     })
   }, [popup])
 
-  const retryGrace = useCallback(() => {
-    onRetry?.()
-  }, [onRetry])
+  const retryGrace = useCallback(
+    async () => (await checkServerRef.current?.()) === 'reachable',
+    [],
+  )
+
+  const reportServerFailure = useCallback(() => {
+    if (windowReadOnly) setFirstFailure(recordLegacyGraceFailure())
+  }, [windowReadOnly])
 
   if (!loaded || !windowState) return null
   return {
@@ -126,5 +153,6 @@ export const useLegacyWindowProvider = ({
     popup,
     dismissPopup,
     retryGrace,
+    reportServerFailure,
   }
 }

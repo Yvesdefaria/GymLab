@@ -50,6 +50,7 @@ const KNOWN_STORAGE_VALUES = [
   'gymlab.legacyLinked',
   'gymlab.sessionValidated.',
   'gymlab.liveHeartRateCapture',
+  'gymlab.legacyGraceFirstFailure',
 ]
 
 // Posiciones donde una clave de storage es una clave de storage: acceso directo,

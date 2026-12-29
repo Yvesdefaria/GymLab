@@ -92,6 +92,7 @@ const STORAGE_OWNER_KEYS: readonly { key: StorageKey; value: string; owner: stri
   { key: 'legacyLinked', value: LEGACY_LINKED_STORAGE_KEY, owner: 'data/bootGateLinked.ts' },
   { key: 'sessionValidatedPrefix', value: STORAGE_KEYS.sessionValidatedPrefix, owner: 'data/sessionRevalidation.ts' },
   { key: 'liveHeartRateCapture', value: LIVE_HEART_RATE_CAPTURE_STORAGE_KEY, owner: 'lib/liveHeartRateCaptureStorage.ts' },
+  { key: 'legacyGraceFirstFailure', value: STORAGE_KEYS.legacyGraceFirstFailure, owner: 'data/legacyGrace.ts' },
 ]
 
 // Las 33 tablas del schema Dexie. El orden replica la declaración de
@@ -279,6 +280,7 @@ describe('performFactoryReset', () => {
       'gymlab.legacyPopupsSeen',
       'gymlab.legacyLinked',
       'gymlab.liveHeartRateCapture',
+      'gymlab.legacyGraceFirstFailure',
     ])
     expect(RESET_SESSION_STORAGE_KEYS).toEqual(['gymLab-preloadReload'])
   })

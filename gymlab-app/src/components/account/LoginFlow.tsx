@@ -4,6 +4,7 @@
 // El mismo correo trae un código de 6 dígitos y un enlace como alternativa; el código
 // se verifica con verifyEmailCode (verifyOtp type email).
 // Google y Apple quedan visibles pero deshabilitados hasta configurar el proveedor.
+import { useLegacyWindow } from '@/hooks/legacyWindowContext'
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
@@ -81,6 +82,13 @@ export const LoginFlow = () => {
   const [verifying, setVerifying] = useState(false)
   const verifyingRef = useRef(false)
   const [errorKey, setErrorKey] = useState<LoginErrorKey | null>(null)
+  const legacyWindow = useLegacyWindow()
+  const showError = (error: unknown) => {
+    const key = errorKeyFor(error)
+    setErrorKey(key)
+    // F148.7 (Q5): desde el día 91, no poder conectar activa los 7 días de gracia.
+    if (key === ERROR_KEYS.network) legacyWindow?.reportServerFailure()
+  }
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null)
   const [clock, setClock] = useState(() => Date.now())
 
@@ -112,7 +120,7 @@ export const LoginFlow = () => {
       setStep({ kind: 'sent', email: targetEmail, allowCreate: options.createIfMissing === true })
       startCooldown()
     } catch (error) {
-      setErrorKey(errorKeyFor(error))
+      showError(error)
     } finally {
       setBusy(false)
     }
@@ -133,7 +141,7 @@ export const LoginFlow = () => {
       if (isUserNotFound(error)) {
         setStep({ kind: 'confirm-new', email: target })
       } else {
-        setErrorKey(errorKeyFor(error))
+        showError(error)
         if (error instanceof AuthError && error.code === 'rate-limit') startCooldown()
       }
     } finally {
@@ -161,7 +169,7 @@ export const LoginFlow = () => {
       await verifyEmailCode(step.email, targetCode)
       setCode('')
     } catch (error) {
-      setErrorKey(errorKeyFor(error))
+      showError(error)
       if (error instanceof AuthError && error.code === 'rate-limit') startCooldown()
     } finally {
       verifyingRef.current = false

@@ -3,12 +3,14 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLegacyWindow } from '@/hooks/legacyWindowContext'
+import { useRetryGrace } from '@/hooks/useRetryGrace'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import { LEGACY_WINDOW_DAYS } from '@/domain/legacyWindow'
 
 export const LegacyMoreNotice = () => {
   const { t } = useTranslation()
   const value = useLegacyWindow()
+  const { retrying, retry } = useRetryGrace(value)
   const hasActiveWorkout = useActiveWorkoutStore((s) => s.startedAt !== null)
 
   if (!value || !value.loaded || hasActiveWorkout) return null
@@ -35,7 +37,9 @@ export const LegacyMoreNotice = () => {
           </p>
           <button
             type="button"
-            onClick={value.retryGrace}
+            onClick={() => void retry()}
+            disabled={retrying}
+            aria-busy={retrying}
             className="mt-2 inline-flex min-h-[44px] items-center rounded-xl border border-cta px-4 text-xs font-semibold text-accent-soft"
           >
             {t('legacy.cta.retry')}

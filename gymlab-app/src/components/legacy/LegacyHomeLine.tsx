@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useLegacyWindow } from '@/hooks/legacyWindowContext'
+import { useRetryGrace } from '@/hooks/useRetryGrace'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 
 const lineClass =
@@ -11,6 +12,7 @@ const lineClass =
 export const LegacyHomeLine = () => {
   const { t } = useTranslation()
   const value = useLegacyWindow()
+  const { retrying, retry } = useRetryGrace(value)
   const hasActiveWorkout = useActiveWorkoutStore((s) => s.startedAt !== null)
 
   if (!value || !value.loaded || hasActiveWorkout) return null
@@ -22,7 +24,9 @@ export const LegacyHomeLine = () => {
         <span>{t('legacy.home.grace', { n: graceDaysLeft })}</span>
         <button
           type="button"
-          onClick={value.retryGrace}
+          onClick={() => void retry()}
+          disabled={retrying}
+          aria-busy={retrying}
           className="min-h-[44px] shrink-0 font-semibold text-accent-soft underline-offset-2 hover:underline"
         >
           {t('legacy.cta.retry')}

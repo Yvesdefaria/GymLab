@@ -11,7 +11,10 @@ export interface LegacyWindowValue {
   graceDaysLeft: number | null
   popup: LegacyPopupId | null
   dismissPopup: () => void
-  retryGrace: () => void
+  // true si el servidor de cuentas volvió a responder.
+  retryGrace: () => Promise<boolean>
+  // El inicio de sesión falló por red: en solo lectura activa la gracia (una sola vez).
+  reportServerFailure: () => void
 }
 
 export const LegacyWindowContext = createContext<LegacyWindowValue | null>(null)

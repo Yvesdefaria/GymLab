@@ -354,14 +354,14 @@ Estado: «siempre encendido» funciona en el Realme del usuario con la app de pr
 
 ---
 
-## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO (2026-12-22): 148.1–148.3, 148.5, 148.9 hechas; 148.4 login hecho detrás del interruptor (falta SMTP/Google del owner y prueba en emulador); 148.7 UI hecha detrás del interruptor (falta gracia de 7 días); quedan 148.6 adopción (Task 5) y 148.8 borrado (restablecer en el teléfono **hecho y verificado en Android 2026-12-29**; el borrado en la nube sigue pendiente)
+## Fase 148 — Cuentas y migración de usuarios legacy — EN CURSO (2026-12-22): 148.1–148.3, 148.5, 148.9 hechas; 148.4 login hecho detrás del interruptor (falta SMTP/Google del owner y prueba en emulador); 148.7 UI hecha detrás del interruptor (gracia de 7 días hecha 2026-12-29); quedan 148.6 adopción (Task 5) y 148.8 borrado (restablecer en el teléfono **hecho y verificado en Android 2026-12-29**; el borrado en la nube sigue pendiente)
 
 ### Antes de encender `ACCOUNTS_UI_ENABLED` (auditoría de huecos 2026-12-22, `odd/tasks/fase-150-sync-diseno.md` L8)
 Todo lo de cuentas está detrás de un interruptor apagado; el merge a `main` no lo enciende. Para encenderlo faltan, en este orden de bloqueo:
 1. **148.8 reset y borrado con cuenta** (parte local **hecha y verificada 2026-12-29**: `odd/tasks/fase-148-8-reset-cuenta.md`; lo que sigue describe el estado anterior): hoy el reset de fábrica borra solo la base activa y su copia; deja `GymLabDB` anónima, otras `GymLabDB__<id>`, `GymLabBackup`, `activeAccountId`, marcas por cuenta y la sesión de Supabase (`src/data/maintenance/reset.ts:77-117`). La decisión de 148.8 pide borrar todo lo local y cerrar sesión (tras subir lo pendiente).
 2. **148.6 adopción (Task 5)**: no existe el flujo «guardar los datos de este teléfono en tu cuenta» ni nadie escribe `gymlab.legacyLinked` (`src/data/bootGateLinked.ts`); sin eso la regla L9b de la cuenta legacy vinculada no se cumple.
 3. **Privacidad y Data safety**: la política, los textos de la app y Data safety dicen que los datos de entrenamiento no salen del dispositivo (`docs/legal/privacidad.html:91,148`, `src/i18n/locales/es/features.ts:513,522,567`, `docs/play/PLAY-STORE-DATA-SAFETY.md`); con cuentas sí salen (Supabase EU). Falta C13 (titular) y C14 (`delete-account` + página web).
-4. **148.7 gracia de 7 días y «Reintentar»**: sin persistir la primera falla ni el reintento (`src/hooks/useLegacyWindow.ts:21,43`); el día 91 pasa directo a solo lectura.
+4. ~~**148.7 gracia de 7 días y «Reintentar»**~~ — **hecho 2026-12-29** (`odd/tasks/fase-148-7-ventana-legacy-ui.md` L6); falta probarlo contra el Supabase real.
 5. **Sincronización U4–U9**: hoy solo hay captura local (U3) y el SQL del servidor (U1, sin aplicar al proyecto real); sin U4–U9 la cuenta no sube nada.
 6. **Acciones del owner**: SMTP (Brevo) y plantillas con `{{ .Token }}`, redirect `com.gymlab.app://auth-callback`, OAuth de Google, `npx supabase@3.8.0 login/link/db push`, variables `VITE_SUPABASE_*` en el build de producción, aprobar los textos pendientes.
 **Antes del merge a `main` (independiente del interruptor)**: la migración v21→v26 corre para todos; verificada en web y emulador (L8), falta llevar el e2e de migración de CI (v15→v18) a v21→v26.

@@ -41,6 +41,7 @@ const value = (overrides: Partial<LegacyWindowValue> = {}): LegacyWindowValue =>
   popup: null,
   dismissPopup: vi.fn(),
   retryGrace: vi.fn(),
+  reportServerFailure: () => undefined,
   ...overrides,
 })
 
