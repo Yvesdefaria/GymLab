@@ -2,6 +2,7 @@
 // enumeración de bases propias de GymLab. Nunca abre una base con el esquema Dexie
 // de la app (no migra): `indexedDB.open(name)` sin versión sobre la base instalada,
 // y aborta el upgrade si no existía (no crea bases nuevas).
+import { withTimeout } from '@/lib/withTimeout'
 import { STORAGE_KEYS } from '@/contracts/storage'
 import {
   ANON_BACKUP_DB_NAME,
@@ -31,18 +32,6 @@ export const isGymLabDbName = (name: string | null | undefined): boolean =>
   name === ANON_DB_NAME || isAccountDbName(name) || isGymLabBackupDbName(name)
 
 const INSPECT_TIMEOUT_MS = 2000
-
-const withTimeout = <T>(task: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return Promise.race([
-    task,
-    new Promise<T>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(label)), timeoutMs)
-    }),
-  ]).finally(() => {
-    if (timer !== undefined) clearTimeout(timer)
-  })
-}
 
 const openExistingRaw = (name: string, timeoutMs = INSPECT_TIMEOUT_MS): Promise<IDBDatabase | null> => {
   return new Promise((resolve, reject) => {
@@ -80,7 +69,9 @@ const openExistingRaw = (name: string, timeoutMs = INSPECT_TIMEOUT_MS): Promise<
     }
     request.onsuccess = () => {
       const database = request.result
-      finish(() => resolve(database))
+      // Respondió tarde: abierta sin dueño impediría borrar el archivo después.
+      if (settled) database.close()
+      else finish(() => resolve(database))
     }
     request.onerror = () => {
       finish(() => {
@@ -198,7 +189,7 @@ export const listGymLabDatabaseNames = async (): Promise<GymLabDatabaseList> => 
     | undefined
   if (idb && typeof idb.databases === 'function') {
     try {
-      const infos = await idb.databases()
+      const infos = await withTimeout(idb.databases(), INSPECT_TIMEOUT_MS, 'list-timeout')
       const names = infos
         .map((info) => info.name)
         .filter((name): name is string => typeof name === 'string' && isGymLabDbName(name))

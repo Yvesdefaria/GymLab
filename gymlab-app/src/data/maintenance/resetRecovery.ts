@@ -11,6 +11,14 @@ import {
 } from '@/contracts/storage'
 import { isNative } from '@/platform'
 import { secureSessionStorage } from '@/platform/secureStorage'
+import { withTimeout } from '@/lib/withTimeout'
+import {
+  clearResetJournal,
+  isSameRun,
+  markSameRun,
+  readResetJournal,
+  writeResetJournal,
+} from './resetJournal'
 
 type SafeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & {
   key?: (index: number) => string | null
@@ -107,7 +115,7 @@ const listOwnNames = async (): Promise<string[]> => {
     | undefined
   if (idb && typeof idb.databases === 'function') {
     try {
-      const infos = await idb.databases()
+      const infos = await withTimeout(idb.databases(), OPEN_TIMEOUT_MS, 'list-timeout')
       const names = infos
         .map((info) => info.name)
         .filter((name): name is string => typeof name === 'string' && isOwnDbName(name))
@@ -264,9 +272,9 @@ const clearSupabaseLocal = async (): Promise<void> => {
   if (!isNative()) return
   const secure = secureSessionStorage()
   if (!secure) return
-  const secureKeys = await secure.keys()
+  const secureKeys = await withTimeout(secure.keys(), OPEN_TIMEOUT_MS, 'secure-timeout')
   for (const key of secureKeys) {
-    if (SUPABASE_KEY_RE.test(key)) await secure.removeItem(key)
+    if (SUPABASE_KEY_RE.test(key)) await withTimeout(secure.removeItem(key), OPEN_TIMEOUT_MS, 'secure-timeout')
   }
 }
 
@@ -281,14 +289,14 @@ const readMarker = (): string | null => {
   }
 }
 
+const isPendingName = (name: unknown): name is string =>
+  typeof name === 'string' && (name === PENDING_SESSION || isOwnDbName(name))
+
 const parsePending = (marker: string): string[] => {
   try {
     const parsed: unknown = JSON.parse(marker)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (name): name is string =>
-        typeof name === 'string' && (name === PENDING_SESSION || isOwnDbName(name)),
-    )
+    return parsed.filter(isPendingName)
   } catch {
     return []
   }
@@ -341,17 +349,13 @@ const wipeDatabase = async (name: string): Promise<boolean> => {
   }
 }
 
-// Completa un reset cortado antes de abrir ninguna base. La primera vez borra todo; lo
-// que no se pudo queda anotado por nombre y es lo único que se reintenta después. La
-// base que la app abrirá a continuación nunca queda anotada: desde este arranque puede
-// tener datos nuevos.
-export const completeInterruptedReset = async (): Promise<void> => {
-  const marker = readMarker()
-  if (marker === null) return
-  const full = marker === RESET_FULL_MARKER
-  const targets = full ? [...(await listOwnNames()), PENDING_SESSION] : parsePending(marker)
-  const failed: string[] = []
+export interface ResetRecoveryResult {
+  // Los stores ya leyeron las claves viejas de localStorage: hay que recargar.
+  reload: boolean
+}
 
+const wipePending = async (targets: readonly string[], full: boolean): Promise<string[]> => {
+  const failed: string[] = []
   for (const name of targets) {
     if (name === PENDING_SESSION) continue
     if (!(await wipeDatabase(name))) failed.push(name)
@@ -365,11 +369,59 @@ export const completeInterruptedReset = async (): Promise<void> => {
       console.error('No se pudo limpiar la sesión local del reset interrumpido', error)
     }
   }
-  if (full) {
-    clearStoredKeys(local(), [...RESET_LOCAL_STORAGE_KEYS, ...ACCOUNT_KEYS])
-    clearStoredKeys(session(), RESET_SESSION_STORAGE_KEYS)
-  }
+  return failed
+}
+
+const clearAllKeys = (): void => {
+  clearStoredKeys(local(), [...RESET_LOCAL_STORAGE_KEYS, ...ACCOUNT_KEYS])
+  clearStoredKeys(session(), RESET_SESSION_STORAGE_KEYS)
+}
+
+const withoutNextDb = (names: readonly string[]): string[] => {
   const active = activeAccountId()
   const nextDb = active === null ? 'GymLabDB' : `GymLabDB__${active}`
-  writePending(failed.filter((name) => name.toLowerCase() !== nextDb.toLowerCase()))
+  return names.filter((name) => name.toLowerCase() !== nextDb.toLowerCase())
+}
+
+// Completa un reset cortado antes de abrir ninguna base. La primera vez borra todo; lo
+// que no se pudo queda anotado por nombre y es lo único que se reintenta después. La
+// base que la app abrirá a continuación nunca queda anotada: desde este arranque puede
+// tener datos nuevos.
+export const completeInterruptedReset = async (): Promise<ResetRecoveryResult> => {
+  const journal = await readResetJournal()
+  const marker = readMarker()
+  if (journal === null && marker === null) return { reload: false }
+
+  if (journal?.phase === 'wiping' || marker === RESET_FULL_MARKER) {
+    const failed = await wipePending([...(await listOwnNames()), PENDING_SESSION], true)
+    clearAllKeys()
+    const names = withoutNextDb(failed)
+    writePending(names)
+    try {
+      await writeResetJournal({ phase: 'settling', names })
+    } catch {
+      // Una marca que siguiera en `wiping` repetiría el borrado sobre datos nuevos.
+      await clearResetJournal().catch(() => undefined)
+      return { reload: false }
+    }
+    markSameRun(true)
+    return { reload: true }
+  }
+
+  // Terminó, pero la app se cerró antes de que localStorage llegara a disco: solo claves.
+  const stale = journal?.phase === 'settling' && !isSameRun()
+  if (stale) {
+    clearAllKeys()
+    await clearSupabaseLocal().catch(() => undefined)
+    markSameRun(true)
+  }
+  const pending = journal ? journal.names.filter(isPendingName) : parsePending(marker ?? '')
+  const names = withoutNextDb(await wipePending(pending, false))
+  writePending(names)
+  if (journal) {
+    if (names.length === 0 && journal.phase === 'pending') await clearResetJournal()
+    else await writeResetJournal({ phase: journal.phase, names })
+  }
+  // Sin sessionStorage la próxima vuelta volvería a verse como otro arranque: no recargar.
+  return { reload: stale && isSameRun() }
 }

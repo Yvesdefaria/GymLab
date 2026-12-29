@@ -2,6 +2,7 @@
 // copias). Las bases de cuenta se vacían por tablas antes de intentar borrarlas, así
 // una pestaña que mantiene la conexión abierta no deja el reset colgado ni datos
 // visibles. Nunca toca bases ajenas a GymLab.
+import { withTimeout } from '@/lib/withTimeout'
 import { isGymLabBackupDbName, listGymLabDatabaseNames } from '@/data/accountDbInspection'
 
 export interface WipeDatabasesOptions {
@@ -12,18 +13,6 @@ export interface WipeDatabasesOptions {
 
 const DEFAULT_DELETE_TIMEOUT_MS = 3000
 const OPEN_TIMEOUT_MS = 3000
-
-const withTimeout = <T>(task: Promise<T>, timeoutMs: number, label: string): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return Promise.race([
-    task,
-    new Promise<T>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(label)), timeoutMs)
-    }),
-  ]).finally(() => {
-    if (timer !== undefined) clearTimeout(timer)
-  })
-}
 
 const deleteDatabase = (name: string, timeoutMs: number): Promise<void> =>
   new Promise<void>((resolve, reject) => {

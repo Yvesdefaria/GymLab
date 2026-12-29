@@ -12,25 +12,37 @@ import { logger } from '@/lib/logger'
 import { SnapshotFailedGate } from '@/components/layout/SnapshotFailedGate'
 import { downloadBackup } from '@/data/maintenance/delivery'
 import { ensurePreMigrationSnapshot, exportInstalledDatabase } from '@/data/migrationSnapshot'
+import { RESET_SETTLE_MS, resetJournalExists, settleReset } from '@/data/maintenance/resetJournal'
 import { carryDeviceMetaToActiveDb } from '@/data/accountBoot'
 import { createSeedingStore, type SeedingDeps, type SeedingState } from './seedingStore'
 
 // F148.8: un reset cortado a mitad de borrado se completa antes de abrir ninguna base
-// (la copia previa es el primer acceso a Dexie). Sin marcador no se importa nada extra.
+// (la copia previa es el primer acceso a Dexie). Sin marca no se importa nada extra.
 const recoverInterruptedReset = async (): Promise<void> => {
-  let pending = false
+  let marked = false
   try {
-    pending = localStorage.getItem(RESET_IN_PROGRESS_STORAGE_KEY) !== null
+    marked = localStorage.getItem(RESET_IN_PROGRESS_STORAGE_KEY) !== null
   } catch {
-    pending = false
+    marked = false
   }
-  if (!pending) return
+  if (!(await resetJournalExists()) && !marked) return
+  let reload = false
   try {
     const { completeInterruptedReset } = await import('@/data/maintenance/resetRecovery')
-    await completeInterruptedReset()
+    reload = (await completeInterruptedReset()).reload
   } catch (error) {
     logger.error('boot', 'no se pudo completar el reset interrumpido', { error })
   }
+  if (reload) {
+    window.location.reload()
+    // La página se va: seguir abriría bases con las claves viejas ya leídas en memoria.
+    await new Promise<never>(() => undefined)
+  }
+  setTimeout(() => {
+    settleReset().catch((error: unknown) => {
+      logger.error('boot', 'no se pudo cerrar la marca del reset', { error })
+    })
+  }, RESET_SETTLE_MS)
 }
 
 // Deps reales: el fast path no importa el chunk del reseeder (mismo criterio

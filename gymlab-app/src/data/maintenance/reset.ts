@@ -21,12 +21,13 @@ import { waitAtMost } from '@/lib/waitAtMost'
 import type { MaintenancePort, MaintenanceTableName, MaintenanceTx } from './port'
 import { deleteAllSnapshots } from './snapshot'
 import { clearResetStorage, markResetInProgress, clearResetInProgress } from './resetStorage'
+import { clearResetJournal, markSameRun, writeResetJournal } from './resetJournal'
 import {
   defaultResetUploadPort,
   type ResetUploadOutcome,
   type ResetUploadPort,
 } from './resetUpload'
-import {
+import { clearSupabaseSession,
   readResetSession,
   signOutAndClearSession,
   type ResetSession,
@@ -77,10 +78,14 @@ export interface FactoryResetDeps {
   readSession?: () => Promise<ResetSession>
   ensureUploaded?: ResetUploadPort
   hasOtherUnsyncedData?: (activeAccountId: string | null) => Promise<boolean>
-  beginWipe?: () => void
+  beginWipe?: () => unknown
   signOutSession?: () => Promise<void>
   wipeDatabases?: () => Promise<void>
-  endWipe?: () => void
+  // Quita la sesión guardada aunque no se haya detectado (D2: Keystore sin marcas locales).
+  clearStoredSession?: () => Promise<void>
+  endWipe?: () => unknown
+  // Reset abortado sin borrar nada: quita las marcas sin dejar nada por completar.
+  cancelWipe?: () => unknown
 }
 
 // El reset de stores es orquestación de UI: lo inyecta el composition root
@@ -155,7 +160,16 @@ export const createFactoryResetDefaultDeps = (
     readSession: () => readResetSession(),
     ensureUploaded: defaultResetUploadPort,
     hasOtherUnsyncedData: (activeAccountId) => hasOtherAccountUnsyncedData(activeAccountId),
-    beginWipe: () => markResetInProgress(),
+    beginWipe: async () => {
+      markSameRun(false)
+      markResetInProgress()
+      try {
+        await writeResetJournal({ phase: 'wiping', names: [] })
+      } catch (error) {
+        clearResetInProgress()
+        throw error
+      }
+    },
     signOutSession: () => signOutAndClearSession(),
     wipeDatabases: async () => {
       const activeName = port.dbName ?? null
@@ -169,7 +183,16 @@ export const createFactoryResetDefaultDeps = (
       }
       await wipeGymLabDatabases({ activeDbName: activeName, includeActive: false })
     },
-    endWipe: () => clearResetInProgress(),
+    clearStoredSession: () => clearSupabaseSession(),
+    endWipe: async () => {
+      clearResetInProgress()
+      await writeResetJournal({ phase: 'settling', names: [] })
+      markSameRun(true)
+    },
+    cancelWipe: async () => {
+      clearResetInProgress()
+      await clearResetJournal()
+    },
   }
 }
 
@@ -200,7 +223,7 @@ export const runFactoryReset = async (
   // último. Si no se puede escribir, no se borra nada.
   const beginWipe = deps.beginWipe
   const endWipe = deps.endWipe
-  beginWipe?.()
+  await beginWipe?.()
   let committed = false
   try {
     if (session.sessionActive && deps.signOutSession) {
@@ -256,6 +279,7 @@ export const runFactoryReset = async (
     // 2c) F148.8: bases de otras cuentas, base anónima si la activa es una cuenta y
     //     copias restantes; se vacían por tablas aunque deleteDatabase esté bloqueado.
     if (deps.wipeDatabases) await deps.wipeDatabases()
+    if (deps.clearStoredSession) await deps.clearStoredSession()
     // 3) Stores en memoria: recién con la DB wipeada — un fallo de la transacción no
     //    los toca a medias, y ningún writer diferido repuebla storage o Dexie. Cada
     //    store va best-effort (112.followups-3): un fallo no bloquea los pasos 4–5.
@@ -266,7 +290,7 @@ export const runFactoryReset = async (
     //     y la época sigue subiendo para bloquear writers rezagados.
     bestEffort(() => invalidateLiveHeartRateCaptureStorage())
     // 4c) El marcador se limpia último, justo antes de recargar.
-    endWipe?.()
+    await endWipe?.()
     // 5) Reload: providers.boot() re-siembra y el onboarding vuelve solo (spec §4.3.5).
     deps.reload()
     return { status: 'done' }
@@ -274,7 +298,11 @@ export const runFactoryReset = async (
     // Sin nada borrado no hay nada que completar: se quita el marcador para que el
     // próximo arranque no borre lo que el usuario siga registrando.
     if (!committed) {
-      bestEffort(() => endWipe?.())
+      try {
+        await (deps.cancelWipe ?? endWipe)?.()
+      } catch {
+        // Se informa el error original.
+      }
       throw error
     }
     // Con la base activa ya vacía, seguir en esta pantalla mezclaría datos nuevos con un

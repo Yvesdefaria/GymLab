@@ -5,6 +5,7 @@ import { isValidAccountId } from '@/domain/accountDb'
 import { isNative } from '@/platform'
 import { secureSessionStorage } from '@/platform/secureStorage'
 import { waitAtMost } from '@/lib/waitAtMost'
+import { withTimeout } from '@/lib/withTimeout'
 import { readActiveAccountId } from './activeAccount'
 import {
   isSupabaseSessionKey,
@@ -18,6 +19,7 @@ export interface ResetSession {
 }
 
 const SIGN_OUT_ATTEMPT_WAIT_MS = 4000
+const SECURE_WAIT_MS = 3000
 
 const parseUserId = (raw: string | null): string | null => {
   if (!raw) return null
@@ -64,7 +66,7 @@ export const readResetSession = async (
     const secure = secureSessionStorage()
     if (secure) {
       try {
-        const secureKeys = typeof secure.keys === 'function' ? await secure.keys() : []
+        const secureKeys = typeof secure.keys === 'function' ? await withTimeout(secure.keys(), SECURE_WAIT_MS, 'secure-timeout') : []
         const secureSessionKey = secureKeys.find((key) => isSupabaseSessionKey(key))
         if (secureSessionKey) {
           const userId = parseUserId(await secure.getItem(secureSessionKey))
@@ -101,12 +103,15 @@ export const clearSupabaseSession = async (): Promise<void> => {
     supabaseKeyFromEnv() ? `${supabaseKeyFromEnv()}-user` : null,
     supabaseKeyFromEnv() ? `${supabaseKeyFromEnv()}-code-verifier` : null,
   ].filter((key): key is string => typeof key === 'string')
-  const secureKeys = typeof secure.keys === 'function' ? await secure.keys() : []
+  const secureKeys =
+    typeof secure.keys === 'function'
+      ? await withTimeout(secure.keys(), SECURE_WAIT_MS, 'secure-timeout')
+      : []
   const toRemove = new Set([
     ...secureKeys.filter((key) => isSupabaseSessionKey(key)),
     ...derived,
   ])
-  for (const key of toRemove) await secure.removeItem(key)
+  for (const key of toRemove) await withTimeout(secure.removeItem(key), SECURE_WAIT_MS, 'secure-timeout')
 }
 
 // Intenta cerrar sesión en el proveedor sin bloquear si no hay red; pase lo que pase

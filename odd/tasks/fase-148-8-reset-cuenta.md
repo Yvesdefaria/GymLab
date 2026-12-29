@@ -26,7 +26,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 
 - [x] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
 - [x] T1b: el borrado incompleto no puede llevarse datos creados después (L6)
-- [ ] T1c: marca de borrado que resista un cierre inmediato en Android (D1), sesión del Keystore (D2) y menores de L8
+- [x] T1c: marca de borrado que resista un cierre inmediato en Android (D1), sesión del Keystore (D2) y menores de L8
 - [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
 
 ## Log
@@ -57,3 +57,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
   - **D2 (medio, inalcanzable con cuentas apagadas)**: un reset completado no quita la sesión del Keystore si `localStorage` no tiene marcas de cuenta (`reset.ts` solo cierra sesión si la detecta; `accountReset.ts:58-63`). En ese estado también se salta S3.
   - Menores, por lectura: `secure.keys()` e `indexedDB.databases()` sin plazo en el arranque; una apertura tardía sin cerrar en `accountDbInspection.ts:81-84`; una copia `GymLabBackup` pendiente podría borrar una copia posterior; el aviso de Ajustes no sale si solo queda pendiente la sesión.
   - Sin verificar: otras pestañas escribiendo durante el borrado, pulso y pasos en vivo (solo lectura de código), y si D1 existía antes de este cambio.
+- **L9** (2026-12-29): «ok dale» a corregir D1 y D2 y repetir la prueba con 45 min de límite. T1c:
+  - **D1**: `resetJournal.ts` guarda la marca también en IndexedDB (`GymLabReset`), escrita y confirmada antes de borrar. Fases: `wiping` (repetir el borrado entero), `settling` (terminado; localStorage quizá sin guardar) y `pending` (reintentar por nombre). Se quita 3 s después de arrancar. Un arranque tras cerrarse la app en `settling` limpia solo claves y recarga una vez; lo distingue de la recarga propia con sessionStorage, que no sobrevive al cierre. Si la marca no se puede escribir, no se borra nada.
+  - **D2**: el reset quita siempre la sesión `sb-` del almacenamiento seguro; si falla, el arranque la reintenta.
+  - Menores: plazo de 3 s para el almacenamiento seguro y para listar bases, cierre de aperturas tardías, y el aviso de Ajustes también sale si queda la sesión. Aceptado sin cambio: una copia `GymLabBackup` pendiente podría borrar una copia posterior; exige un fallo de disco y una actualización entre medio, y la copia no es la base de trabajo.

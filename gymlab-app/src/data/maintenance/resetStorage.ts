@@ -47,6 +47,16 @@ export const pendingResetNames = (storage: WritableStorage | undefined = localSt
   }
 }
 
+// Algo de un reset anterior sigue sin poder borrarse (una base o la sesión segura).
+export const hasPendingReset = (storage: WritableStorage | undefined = localStorageOrNull()): boolean => {
+  try {
+    const marker = storage?.getItem(markerKey()) ?? null
+    return marker !== null && marker !== RESET_FULL_MARKER
+  } catch {
+    return false
+  }
+}
+
 // Se escribe antes del primer borrado: si falla, el reset no empieza a borrar.
 export const markResetInProgress = (storage: WritableStorage | undefined = localStorageOrNull()): void => {
   if (!storage) throw new Error('No se pudo marcar el reset en curso')
