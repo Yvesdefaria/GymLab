@@ -10,6 +10,14 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **S4** (U4): diseño §2.4, §3.4, §4.1, §4.3, §4.5, §7.3 y fila U4 de §8 con sus pruebas: `applied`/`stale`/`rejected`; orden padre→hijo estable; corte de red a mitad de lote sin perder ni duplicar; reintento idempotente; espera acotada y 8 intentos → `failed`; lote partido por tamaño (413); 401 → `needs_reauth` con la cola intacta; con entreno activo o sin sesión válida no corre.
 - **S5** (U5): diseño §3.5, §4.4, §4.5 y fila U5 de §8 con sus pruebas.
 
+- **S6** (T2, correcciones):
+  - **D1 (pierde datos)**: hora adelantada + respuesta perdida + cambio posterior de otro teléfono → el reintento pisa el cambio nuevo. Regla: **un mismo envío del mismo teléfono se aplica como mucho una vez**, pase el tiempo que pase entre reintentos. El servidor recuerda la hora original solo de los envíos cuya hora recortó (tabla propia, RLS sin acceso directo, borrado en cascada con la cuenta, purga a los 90 días o más), y consulta ese recuerdo siempre antes de aplicar. Una edición **nueva** del mismo teléfono sí se aplica aunque el reloj se haya corregido hacia atrás.
+  - **D2**: el hijo de un padre fallido queda `failed` con motivo visible, no `pending` para siempre; si el padre se acepta después, sus hijos vuelven a la cola solos.
+  - **D3**: usar el estado HTTP: 5xx → reintento, 413 de la pasarela → partir el lote, 401 → `needs_reauth`, sin respuesta → sin conexión.
+  - **D4**: `quota_exceeded` no toca la cola (U8): las filas siguen pendientes, el ciclo se detiene y el estado guarda el error.
+  - Fila mayor que el límite del servidor: se detecta antes de enviar con la medida del servidor (§3.3) y queda `failed` visible.
+  - El servidor falso de los tests imita al SQL en las 7 diferencias halladas, o falla el test que las usa.
+
 ## Cambios desde el diseño que hay que respetar
 
 - La cola local se llama como en `fase-150-sync-diseno.md` L6: `op` (`upsert|delete`), `status` (`pending|sent|failed|superseded`), `createdAt`; tombstones con la identidad en `data`.
@@ -20,7 +28,8 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 ## Tasks
 
 - [x] T1 (S1, S3, S4) motor de subida + puerto del reset, probado con servidor falso y con Supabase local
-- [ ] T2 verificación independiente de T1 (45 min de límite)
+- [x] T2 verificación independiente de T1 (13 min): FAIL por D1
+- [ ] T2b corregir D1–D4 y el recorte de 32 KiB (S6), y repetir solo eso
 - [ ] T3 (S2, S3, S5) descarga y aplicación
 - [ ] T4 verificación independiente de T3 (45 min de límite)
 
@@ -28,5 +37,6 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 
 - **L1** (2026-12-29): S3. U6 (disparadores y estado visible) y U7 (primera subida) quedan fuera: hasta entonces el motor existe pero nadie lo lanza solo.
 - **L2** (2026-12-29): T1 hecho. Motor `src/data/sync/push.ts`, transporte `supabaseTransport.ts` y puerto del reset `resetUploadPort.ts`. 4013 tests bien, 1 omitido, 1 fallo esperado (defecto del SQL, abajo); Supabase local: 113 pgTAP y 5 de integración con dos usuarios, RLS, repetición, corte de red y sesión vencida. El reset con sesión sigue bloqueado hasta U7 (sin primera subida nada prueba que la nube tenga los datos).
-  - **Defecto del SQL (abierto)**: si el teléfono tiene la hora adelantada, repetir el mismo envío vuelve a aplicarse y gasta una revisión, porque el servidor recorta la hora en cada llamada (§3.4). No pierde datos; reproducido con `it.fails` en `supabasePushLocal.test.ts`. Corregir en la migración antes de aplicarla al proyecto real.
+  - **Defecto del SQL (abierto)**: si el teléfono tiene la hora adelantada, repetir el mismo envío vuelve a aplicarse y gasta una revisión, porque el servidor recorta la hora en cada llamada (§3.4). ~~No pierde datos~~ **Sí pierde datos (L3)**; reproducido con `it.fails` en `supabasePushLocal.test.ts`. Corregir en la migración antes de aplicarla al proyecto real.
   - A vigilar en T2: un entreno recién empezado tarda hasta 400 ms en verse desde el motor; el candado de un titular muerto espera 60 s.
+- **L3** (T2, verificación independiente contra Supabase local, 13 min): cumplen orden padre→hijo, cortes de red (240 operaciones al azar, 0 diferencias), dos motores a la vez, cambio y cierre de sesión a mitad, guardas, datos prohibidos fuera del cable y 2.500 filas en 6 llamadas y 5 s. **Fallan** D1 (grave) y D2; avisos D3 y D4. Detalle y pruebas de regresión en S6.
