@@ -3,10 +3,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
+
+// Única fuente de la versión (F160.D): package.json. Android la lee en build.gradle.
+const { version } = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string }
 
 // Config de build: alias '@' → src, PWA offline-first y code-splitting de vendors.
 // base '/': ABSOLUTA, imprescindible. Con base relativa ('./') el index.html referencia
@@ -18,6 +22,7 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url))
 // Capacitor 8 el WebView sirve desde `https://localhost`, así que lo absoluto es correcto.)
 export default defineConfig({
   base: '/',
+  define: { __APP_VERSION__: JSON.stringify(version) },
   test: {
     // tsx incluido: los tests de componentes con JSX (planPreview) se descubren igual que los .ts.
     include: ['tests/unit/**/*.test.{ts,tsx}', 'tests/integracion/**/*.test.{ts,tsx}'],

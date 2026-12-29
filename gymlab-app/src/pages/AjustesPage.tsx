@@ -23,24 +23,22 @@ import { DangerZoneSection } from '@/components/settings/DangerZoneSection'
 import { ReportBugSection } from '@/components/settings/ReportBugSection'
 import { TelemetrySection } from '@/components/settings/TelemetrySection'
 import { SectionLabel, settingsGroupClass, settingsRowClass } from '@/components/settings/SettingsUI'
-
-// Versión mostrada en web/PWA; en Android se lee la real de android/app/build.gradle.
-const WEB_VERSION = '1.0.0'
+import { APP_VERSION } from '@/contracts/appVersion'
 
 const legalRowClass = `${settingsRowClass} w-full`
 
 export const AjustesPage = () => {
   const { t } = useTranslation()
-  const [version, setVersion] = useState(WEB_VERSION)
+  const [version, setVersion] = useState(APP_VERSION)
 
   useEffect(() => {
     let alive = true
     getAppInfo()
       .then((info) => {
-        if (alive) setVersion(info.version || WEB_VERSION)
+        if (alive) setVersion(info.version || APP_VERSION)
       })
       .catch(() => {
-        if (alive) setVersion(WEB_VERSION)
+        if (alive) setVersion(APP_VERSION)
       })
     return () => {
       alive = false

@@ -23,6 +23,17 @@ if (appEnvFile.exists()) {
         }
     }
 }
+// F160.D: la versión visible vive solo en gymlab-app/package.json. `versionCode` es otro
+// número: sube a mano con cada envío a Play.
+def appPackageFile = new File(rootProject.projectDir.parentFile, 'package.json')
+if (!appPackageFile.exists()) {
+    throw new GradleException("No existe ${appPackageFile}: de ahí sale versionName")
+}
+def appVersionName = new groovy.json.JsonSlurper().parse(appPackageFile, 'UTF-8').version
+if (!appVersionName) {
+    throw new GradleException("Falta \"version\" en ${appPackageFile}")
+}
+
 def escapedSentryDsn = sentryDsn.replace('\\', '\\\\').replace('"', '\\"')
 
 android {
@@ -33,7 +44,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0.0"
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // F128: mismo DSN que la web; vacío si falta `.env` o la clave.
         buildConfigField "String", "SENTRY_DSN", "\"${escapedSentryDsn}\""
