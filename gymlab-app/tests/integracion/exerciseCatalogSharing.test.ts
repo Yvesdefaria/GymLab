@@ -37,17 +37,13 @@ const HOOKS_ALLOWED_TO_CALL_GET_ALL = new Set([
   'hooks/useGuides.ts',
   'hooks/useLastWorkout.ts',
   'hooks/useMeals.ts',
-  'hooks/usePRs.ts',
   'hooks/usePapers.ts',
   'hooks/usePeriodization.ts',
   'hooks/useProgressPhotos.ts',
   'hooks/useRoutines.ts',
   'hooks/useSessionJournal.ts',
   'hooks/useSkinfolds.ts',
-  'hooks/useStreak.ts',
   'hooks/useSupplements.ts',
-  'hooks/useWorkoutSets.ts',
-  'hooks/useWorkouts.ts',
 ])
 
 describe('H4 — catálogo compartido y lecturas completas acotadas', () => {
