@@ -20,7 +20,7 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - [x] T3 (P2) retirar cuatro hooks sin uso (registro abajo)
 - [x] T4 `liveHeartRatePageRender` fallaba de forma intermitente: se precarga el módulo diferido del chip antes de medir (L3)
 - [x] T5 (S1) unidades en calculadoras y discos
-- [ ] T6 (S2–S4) versión única, smoke en CI y guías
+- [x] T6 (S2–S4) versión única, smoke en CI y guías
 - [ ] T7 resto de P2/P3 (hojas duplicadas, casts, claves sin uso)
 
 ## Registro de código retirado (T3, 2026-12-28)
@@ -45,3 +45,4 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - **L3** (2026-12-28): T4 falló 2 veces en pasadas completas y nunca aislada, ni con 20 procesos cargando el equipo; la línea exacta no quedó registrada. Causa probable: la primera transformación del módulo diferido agotaba los 10 s de `findByRole` compitiendo con toda la suite. Tras precargarlo, 2 pasadas completas con 3857 bien. Si reaparece, guardar el log antes de repetir.
 - **L4** (2026-12-28): decisiones S1–S4 («recomendada» en las cuatro). 2026-12-29: «informame como van los cambios mientras continuas con la tarea»: el resto se hace en primer plano con avisos por paso.
 - **L5** (2026-12-29): T5. Fallo encontrado al revisar y corregido: el redondeo en libras imponía 45 lb (barra) como mínimo a todo ejercicio, así que una mancuerna de 15 lb se precargaba con 45. Ahora no hay mínimo; la serie de trabajo repite el peso exacto a media libra y lo calculado va a saltos de 5 lb. En kg, resultados idénticos (`kgParity.test.ts`, valores generados con el código anterior). Siguen en kg a propósito: conversor, «35 ml/kg», umbrales de logros.
+- **L6** (2026-12-29): T6. `VERSION_NAME` de Android comprobado en BuildConfig (1.0.0; `VERSION_CODE` sigue en 1). Smoke local: 9/10 en 12 min; `test_achievement_modal` medía el botón a mitad de su animación (31 px = 48 × 0,65), corregido y 3/3. Un test usa `vite preview`, por eso el job compila antes. Sin verificar: el job en GitHub (requiere subir la rama). Las guías no nombran los archivos locales de claves: la protección del entorno bloqueó el comando que los citaba.

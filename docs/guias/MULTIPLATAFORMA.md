@@ -1,150 +1,66 @@
-# Trabajo multiplataforma — GymLab (Linux ↔ Windows)
+# Trabajar en GymLab desde Linux y Windows
 
-Guía para alternar entre dos dispositivos (por ejemplo Pop!_OS y Windows) con las
-mismas condiciones de desarrollo. Sigue la convención del repo: sin push automático
-de fases, `gh` opcional, `openspec/` local.
+Cómo pasar de un equipo a otro sin perder nada. Qué instalar y con qué versión: [`REQUISITOS-SO.md`](REQUISITOS-SO.md). Revisado el 2026-12-29.
 
----
-
-## 1. Clonar el repo en el segundo dispositivo
+## Empezar en un equipo nuevo
 
 ```bash
 git clone https://github.com/Yvesdefaria/GymLab.git
-cd GymLab
+cd GymLab/gymlab-app
+npm ci
+npm test
+npm run build
 ```
 
-Las ramas de fase están apiladas (F96 → F97 → F98 → F99). Tráelas todas:
+`git branch -r` lista las ramas subidas. El estado de cada fase está en `PLAN.md`; el de cada tarea, en `odd/tasks/`.
 
-```bash
-git fetch origin
-git branch -r          # ver todas las ramas remotas
-git checkout feat/f99-home-layout-02-landscape   # la más reciente
-```
+## Cambiar de equipo
 
-Dependencias de la app (equivalente en ambos SO):
+1. Antes de irte: deja los cambios en commits y sube la rama con `git push origin <rama>`. **Lo que no se sube solo existe en ese equipo.**
+2. En el otro: `git fetch origin` y `git switch <rama>`.
+3. No uses `git push --force` salvo para corregir un commit propio y reciente en tu rama.
 
-```bash
-cd gymlab-app
-npm install
-npm test               # 75 files / 827 tests
-npm run build          # tsc -b && vite build
-```
+El merge a `main` publica `app.gymlab.dev`, así que siempre es una decisión explícita. Las reglas de ramas y commits están en `AGENTS.md`.
 
----
+## Saltos de línea
 
-## 2. Dependencias por SO (equivalentes)
+`.gitattributes` guarda todo con LF. Configura Git una vez por equipo:
 
-| Herramienta | Linux (Pop!_OS) | Windows | Notas |
-|---|---|---|---|
-| Node.js + npm | apt/volta/asdf | winget/volta/nvm-windows | Usar la misma versión de Node en ambos (ver `package.json` engines si existe) |
-| Python 3 (e2e) | ya incluido | winget install Python.Python.3.12 | Necesario para `tests/e2e/scripts/with_server.py` |
-| Playwright (e2e) | `pip install playwright && playwright install chromium` | `pip install playwright && playwright install chromium` | Idéntico en ambos |
-| Git | `sudo apt install git` | winget/git-scm | `.gitattributes` ya normaliza saltos de línea |
-| GitHub CLI (`gh`) | `sudo apt install gh` / snap | winget install GitHub.cli | Opcional; sin él no hay PR automático |
+| Sistema | Comando |
+|---|---|
+| Linux | `git config --global core.autocrlf input` |
+| Windows | `git config --global core.autocrlf true` |
 
-Verificación e2e en ambos SO (idéntico):
+El aviso «LF will be replaced by CRLF» es normal en Windows.
 
-```bash
-cd gymlab-app
-python3 tests/e2e/scripts/with_server.py tests/e2e/entrenamiento/test_home_day_selector_layout.py
-```
+## Qué no viaja con Git
 
-> Si Playwright no está en el PATH de Windows, usar `python -m playwright` o el
-> ejecutable instalado; los tests no dependen de rutas Unix.
+| Elemento | Qué hacer en el otro equipo |
+|---|---|
+| `node_modules/`, `dist/` | `npm ci` y `npm run build` |
+| Configuración local y claves de firma de Android | Copiarlas por un medio seguro, nunca por el repositorio. Sin las de firma, el APK de release sale sin firmar |
+| `gymlab-app/tests/screenshots/`, `gymlab-app/tests/e2e/shots/` | Se generan al correr las pruebas |
+| Skills de agentes (`~/.agents/skills`) | Se instalan por equipo |
 
----
+`gymlab-app/android/` y `gymlab-app/ios/` **sí** están en el repositorio.
 
-## 3. Configuración de git (equivale en ambos)
+## Plataformas
 
-El remote se usa por **SSH** (configurado en este repo: `git@github.com:Yvesdefaria/GymLab.git`).
-La clave pública `~/.ssh/id_rsa.pub` de este Linux ya está autorizada en GitHub
-(2026-09-14, título «gymlab linux»). Para el segundo dispositivo, reutilizar **la misma
-clave**: copiar `id_rsa` + `id_rsa.pub` (o subir de nuevo la `.pub` en GitHub → Settings →
-SSH and GPG keys). No crear una clave nueva si se quiere usar la misma identidad.
+| Plataforma | Estado |
+|---|---|
+| Web (PWA) | Publicada en `app.gymlab.dev`; se compila en Linux y Windows |
+| Android | Se compila en Linux y Windows. Tiene código propio en Kotlin: widget, pasos en vivo, lectura del reloj y pulso |
+| iOS | Se publicará más adelante. El proyecto existe, pero no está listo: `ios/App/CapApp-SPM/Package.swift` tiene rutas de Windows y solo 4 plugins, y faltan los permisos de salud. Requiere macOS y Xcode |
 
-El repo incluye `.gitattributes` que fuerza `eol=lf` en el repositorio y adapta el
-`working tree` a cada SO. Configura además el autocrlf:
+La versión visible se cambia en `gymlab-app/package.json`; la web y Android la toman de ahí. iOS no puede leerla: actualiza también `MARKETING_VERSION`. `tests/integracion/appVersion.test.ts` falla si no coincide.
 
-**Linux:**
-```bash
-git config --global core.autocrlf input
-# SSH no necesita credential.helper (usa las claves)
-```
+## Diferencias entre sistemas
 
-**Windows:**
-```bash
-git config --global core.autocrlf true
-# Si usás SSH en Windows: claves en %USERPROFILE%\.ssh\ en vez de token HTTP
-```
-
-Con `.gitattributes` + estas configs, los commits de ambos dispositivos quedan
-byte-idénticos en línea nueva y no generan conflictos falsos CRLF/LF.
-
-**Si ya existe un working tree antiguo en el segundo dispositivo** después de añadir
-`.gitattributes`, normalizar de una vez:
-
-```bash
-git add --renormalize .
-```
-
----
-
-## 4. Lo que NO se sincroniza (por diseño o por convención)
-
-| Elemento | Por qué | Equivalente en el otro dispositivo |
+| Acción | Linux | Windows |
 |---|---|---|
-| `node_modules/` | gitignore | `npm install` |
-| `openspec/` | convención del repo: **untracked a propósito** | Copiar/rsync manualmente si se quiere el rastro OpenSpec en ambos (o iniciarlo de nuevo con `sdd-init`); **no se envía con `git clone`** |
-| `android/` + `ios/` (Capacitor) | gitignore (`.gitignore:42-43`) | `npx cap sync android` tras instalar Android Studio / SDK; iOS solo en macOS |
-| `.config/`, `.opencode/skills/`, `.gentle-ai-default-agent.json` | estado local de la AI | Copiar manualmente si quieres la misma config de agentes |
-| `docs/archivo/auditorias/performance-*.md`, `COMPLETED.md`, `shots/` | archivos de trabajo local | Copiar manualmente si se necesitan |
+| Correr Gradle desde `gymlab-app/android` | `./gradlew` | `gradlew.bat` |
+| Ver qué usa el puerto 5173 | `lsof -ti:5173` | `netstat -ano`, buscar `:5173` |
+| Cerrar ese proceso | `kill <pid>` | `taskkill /PID <pid> /T /F` |
+| Python | `python3` | `python` |
 
----
-
-## 5. Comandos específicos de SO con equivalente
-
-| Acción | Linux | Windows | Iguales |
-|---|---|---|---|
-| Sincronizar ramas | `git pull` | `git pull` | ✅ |
-| Subir rama local | `git push origin <rama>` | `git push origin <rama>` | ✅ |
-| Tests | `npm test` | `npm test` | ✅ |
-| Build PWA | `npm run build` | `npm run build` | ✅ |
-| Sync Capacitor Android | `npm run android:sync` | `npm run android:sync` | Requiere Android Studio/SDK en ambos |
-| Abrir Android Studio | `npm run android:open` | `npm run android:open` | ✅ (abre el IDE del SO) |
-| Crear rama de fase | `git switch -c feat/fXXX-...` | `git switch -c feat/fXXX-...` | ✅ |
-| Limpiar shots e2e | `rm -rf tests/e2e/shots/*` | `del /q tests\e2e\shots\*` | ⚠️ solo difieren rutas/espacios |
-
----
-
-## 6. Flujo recomendado al alternar dispositivos
-
-1. **Antes de cambiar de dispositivo:** `git status` limpio o commits hechos; si hay
-   ramas nuevas locales: `git push origin <rama>`.
-2. **En el otro dispositivo:** `git fetch origin && git checkout <rama>`.
-3. **Nunca** fuerces `git push --force` salvo que estés reparando un commit propio
-   reciente en tu propia rama.
-4. Las ramas de fase **no se mergean a `main`** sin decisión explícita; en GitHub se
-   abren los PR encadenados (F96 → F97 → F98 → F99) cuando exista `gh`.
-
----
-
-## 7. Solución de problemas frecuentes
-
-- **`fatal: LF will be replaced by CRLF`** → normal: git avisa; no es error. Si molesta,
-  `git config core.autocrlf true` (Windows) o `input` (Linux).
-- **Tests e2e fallan con permisos/port** → el puerto base lo elige `with_server.py`;
-  en Windows desactivar el firewall del perfil privado si bloquea localhost.
-- **`PORT` ocupado** → matar el proceso Vite/Python anterior:
-  - Linux: `kill $(lsof -ti:5173)`
-  - Windows: `netstat -ano | findstr :5173` → `taskkill /PID <pid> /F`
-- **Playwright no arranca Chromium en Windows** → `python -m playwright install
-  chromium` y verificar que la carpeta cache no esté en OneDrive (mover a local).
-
----
-
-## 8. Estado al momento de escribir esta guía
-
-- Rama más reciente: `chore/cross-platform` @ `b9f8098` (REQUISITOS-SO + compat).
-- **Todas las ramas pusheadas a origin por SSH (2026-09-14)**: 14 `feat/*` (F96–F99)
-  + `chore/cross-platform`. `main` en sync con `origin/main` (F95).
-- `gh` no instalado → PRs manuales/automáticos pendientes hasta instalarlo.
+Los comandos `npm` y `git` son iguales en ambos.
