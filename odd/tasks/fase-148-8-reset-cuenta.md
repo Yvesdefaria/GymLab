@@ -27,7 +27,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 - [x] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
 - [x] T1b: el borrado incompleto no puede llevarse datos creados después (L6)
 - [x] T1c: marca de borrado que resista un cierre inmediato en Android (D1), sesión del Keystore (D2) y menores de L8
-- [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
+- [x] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
 
 ## Log
 
@@ -62,3 +62,4 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
   - **D2**: el reset quita siempre la sesión `sb-` del almacenamiento seguro; si falla, el arranque la reintenta.
   - Menores: plazo de 3 s para el almacenamiento seguro y para listar bases, cierre de aperturas tardías, y el aviso de Ajustes también sale si queda la sesión. Aceptado sin cambio: una copia `GymLabBackup` pendiente podría borrar una copia posterior; exige un fallo de disco y una actualización entre medio, y la copia no es la base de trabajo.
 - **L10** (2026-12-29, verificación independiente de `e9a6416f`, 23 min): D1 y D2 **cumplen** en Android: 13 cierres forzados entre 0,05 y 8 s, los 13 borrados por completo, sin bucles y con los datos nuevos a salvo tras 2 reaperturas. Arranque normal sin base auxiliar y sin demora medible. Hallazgo nuevo, solo con un fallo provocado: si la marca quedaba en `settling`, otra pestaña u otro arranque borraba las claves creadas después (objetivos, equipo, ingreso). **Corregido**: el reset deja un sello con su id en localStorage (`gymlab.resetSeal`); se limpia solo si el sello falta, que es justo cuando lo escrito no llegó a disco. Ya no depende de sessionStorage. Además un reset nuevo espera al cierre del anterior. Pruebas: `resetCuentaDurable.test.ts` y `test_reset_journal_settle.py`. Falta repetir en Android sobre este cambio.
+- **L11** (2026-12-29, verificación independiente de `8ff8cffc`, 23 min): **T2 cerrada, 148.8 local terminada**. Android: 6 cierres forzados más (0,28–3,06 s) borrados por completo; con la marca atascada en `settling`, los datos nuevos sobreviven a 2 reaperturas; dos resets seguidos con corte, bien. Aceptado: un objetivo escrito 0,2 s antes de matar la app se pierde, como cualquier escritura en ese margen; dos pestañas con un reset dentro de 3 s podrían quitar la marca. **Queda de 148.8**: subida previa (F150 U4/U7) y borrado de la cuenta en la nube (C14).
