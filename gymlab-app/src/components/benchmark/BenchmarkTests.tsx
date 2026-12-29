@@ -181,6 +181,7 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
         <div className="border-t border-border/40 pt-2">
           <div className="flex flex-col gap-2">
             <select
+              aria-label={t('goalSetter.exercise')}
               value={selectedExercise}
               onChange={(e) => setSelectedExercise(e.target.value as BenchmarkExercise)}
               className="rounded-lg border border-border/30 bg-bg-elevated/50 px-2 py-1.5 text-[0.65rem] text-fg"
@@ -193,12 +194,14 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
             </select>
             <div className="flex gap-2">
               <DecimalInput
+                ariaLabel={t('benchmark.weight')}
                 placeholder={t('benchmark.weight')}
                 value={weight}
                 onChange={setWeight}
                 className="flex-1 rounded-lg border border-border/30 bg-bg-elevated/50 px-2 py-1.5 text-[0.65rem] text-fg"
               />
               <DecimalInput
+                ariaLabel={t('benchmark.reps')}
                 placeholder={t('benchmark.reps')}
                 value={reps}
                 onChange={setReps}
@@ -208,6 +211,7 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
               />
             </div>
             <DecimalInput
+              ariaLabel={t('benchmark.bodyWeight')}
               placeholder={t('benchmark.bodyWeight')}
               value={bodyWeight}
               onChange={setBodyWeight}

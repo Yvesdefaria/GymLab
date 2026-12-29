@@ -39,6 +39,7 @@ export const AddSupplementSheet = ({
       <div className="flex flex-col gap-2 pb-2">
         <input
           type="text"
+          aria-label={t('supplement.name')}
           placeholder={t('supplement.name')}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -46,6 +47,7 @@ export const AddSupplementSheet = ({
         />
         <input
           type="text"
+          aria-label={t('supplement.dose')}
           placeholder={t('supplement.dose')}
           value={dose}
           onChange={(e) => setDose(e.target.value)}

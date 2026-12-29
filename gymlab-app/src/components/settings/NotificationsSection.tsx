@@ -57,6 +57,7 @@ export const NotificationsSection = () => {
             </div>
             <input
               type="time"
+              aria-label={t('ajustes.recordatorioHora')}
               value={`${String(trainingReminderHour).padStart(2, '0')}:${String(trainingReminderMinute).padStart(2, '0')}`}
               onChange={(e) => {
                 const [h, m] = e.target.value.split(':').map(Number)

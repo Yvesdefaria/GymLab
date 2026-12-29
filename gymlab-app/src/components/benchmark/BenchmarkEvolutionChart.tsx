@@ -77,6 +77,7 @@ export const BenchmarkEvolutionChart = ({ results }: BenchmarkEvolutionChartProp
       stats={<StatRow stats={stats} />}
       actions={
         <select
+          aria-label={t('goalSetter.exercise')}
           value={selected}
           onChange={(e) => setSelected(e.target.value as BenchmarkExercise)}
           className="rounded-lg border border-border/30 bg-bg-elevated/50 px-2 py-1 text-[0.6rem] text-fg"

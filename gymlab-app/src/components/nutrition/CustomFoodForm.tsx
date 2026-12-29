@@ -77,6 +77,7 @@ export const CustomFoodForm = ({
       <div className="mt-2 flex flex-col gap-2">
         <input
           type="text"
+          aria-label={t('nutrition.customFoodName')}
           placeholder={t('nutrition.customFoodName')}
           value={name}
           onChange={(e) => setName(e.target.value)}

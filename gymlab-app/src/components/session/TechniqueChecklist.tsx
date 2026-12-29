@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { X, AlertCircle } from 'lucide-react'
 import { getTechniqueChecklist, type TechniqueChecklist as TCData } from '@/domain/techniqueData'
 import { useExerciseCatalog } from '@/hooks/useExerciseCatalog'
+import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { localizeExerciseDetail } from '@/i18n/catalog/exerciseDetail'
 import type { ExerciseStep } from '@/domain/types'
 
@@ -15,6 +16,8 @@ interface TechniqueChecklistProps {
 export const TechniqueChecklist = ({ exerciseSlug, exerciseName, onClose }: TechniqueChecklistProps) => {
   const { t, i18n } = useTranslation()
   const { exercises } = useExerciseCatalog()
+  // Escape o el back físico cierran la ficha; sin esto el back intentaba salir del entreno.
+  useOverlayDismiss(onClose)
   const checklist: TCData | undefined = getTechniqueChecklist(exerciseSlug)
 
   // Fallback: si no hay checklist propia, resolver los pasos derivados del ejercicio
@@ -31,10 +34,10 @@ export const TechniqueChecklist = ({ exerciseSlug, exerciseName, onClose }: Tech
   if (!points && !steps) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-bg p-4">
+        <div role="dialog" aria-modal="true" aria-label={exerciseName} className="w-full max-w-sm rounded-2xl bg-bg p-4">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-bold text-fg">{exerciseName}</p>
-            <button onClick={onClose} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted"><X className="size-5" /></button>
+            <button onClick={onClose} aria-label={t('workout.cerrar')} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted"><X className="size-5" /></button>
           </div>
           <div className="flex items-center gap-2 rounded-xl bg-bg-elevated/50 p-3">
             <AlertCircle className="size-4 text-muted shrink-0" />
@@ -47,10 +50,10 @@ export const TechniqueChecklist = ({ exerciseSlug, exerciseName, onClose }: Tech
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-sm rounded-2xl bg-bg p-4">
+      <div role="dialog" aria-modal="true" aria-label={exerciseName} className="w-full max-w-sm rounded-2xl bg-bg p-4">
         <div className="flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-fg">{exerciseName}</p>
-          <button onClick={onClose} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted"><X className="size-5" /></button>
+          <button onClick={onClose} aria-label={t('workout.cerrar')} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted"><X className="size-5" /></button>
         </div>
         <div className="flex flex-col gap-2">
           {points

@@ -68,6 +68,7 @@ export const PlateCalculatorModal = ({ initialKg = 0, barKg = DEFAULT_BAR_KG, on
           {t('workout.pesoObjetivo', { unidad: formatUnits(settings.units) })}
         </label>
         <DecimalInput
+          ariaLabel={t('workout.pesoObjetivo', { unidad: formatUnits(settings.units) })}
           value={weightInput}
           onChange={setWeightInput}
           placeholder="60"

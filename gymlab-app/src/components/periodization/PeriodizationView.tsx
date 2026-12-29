@@ -140,8 +140,8 @@ export const PeriodizationView = ({ plan, currentDate, editable, onSave, compact
                 <div className="flex-1 min-w-0">
                   {editing ? (
                     <div className="flex gap-2">
-                      <input value={meso.name} onChange={(e) => updateMeso(meso.id, { name: e.target.value })} placeholder={t('periodization.mesocycleName')} className="flex-1 bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg min-w-0" />
-                      <select value={meso.type} onChange={(e) => updateMeso(meso.id, { type: e.target.value as MesocycleType })} className="bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg">
+                      <input aria-label={t('periodization.mesocycleName')} value={meso.name} onChange={(e) => updateMeso(meso.id, { name: e.target.value })} placeholder={t('periodization.mesocycleName')} className="flex-1 bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg min-w-0" />
+                      <select aria-label={t('rutinas.filtros.tipo')} value={meso.type} onChange={(e) => updateMeso(meso.id, { type: e.target.value as MesocycleType })} className="bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg">
                         {MESOCYCLE_TYPES.map((tp) => (
                           <option key={tp} value={tp}>{t(`periodization.type.${tp}` as any)}</option>
                         ))}
@@ -158,6 +158,7 @@ export const PeriodizationView = ({ plan, currentDate, editable, onSave, compact
                   {editing ? (
                     <>
                       <DecimalInput
+                        ariaLabel={t('periodization.totalWeeks')}
                         value={meso.weeks}
                         // El campo no puede quedar vacío: vacío → 1 (igual que el parseInt previo).
                         onChange={(v) => updateMeso(meso.id, { weeks: v ?? 1 })}
