@@ -18,6 +18,16 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - Fila mayor que el límite del servidor: se detecta antes de enviar con la medida del servidor (§3.3) y queda `failed` visible.
   - El servidor falso de los tests imita al SQL en las 7 diferencias halladas, o falla el test que las usa.
 
+- **S7** (avisos de la segunda verificación, se cierran con T3): recordar también los envíos con hora recortada que salieron `stale` (hoy solo los aplicados); que ese recuerdo cuente en la cuota y en la vista de uso, para que no crezca sin límite; la medida de tamaño del cliente cuenta bien los números con exponente; `send_id` que no sea texto → rechazado.
+- **S8** (reglas de la descarga, además de S5):
+  - Aplicar datos remotos nunca vuelve a encolarlos ni dispara logros, avisos ni ventanas como si los hubiera hecho el usuario en este teléfono; los logros llegan como `achievementClaims`.
+  - Un cambio local pendiente más nuevo nunca se pisa; una edición hecha **mientras** se aplica una página tampoco.
+  - Página, filas y cursor se guardan en la misma transacción: cerrar la app en cualquier punto deja o todo o nada de esa página.
+  - Una fila remota que esta versión no entiende, dañada o con referencias que faltan no detiene el resto, no se descarta en silencio y se reintenta cuando llegue lo que falta o se actualice la app.
+  - Los índices únicos locales (un registro por día, `claimKey`, `uid`) no pueden hacer fallar una página entera.
+  - `prs`, volúmenes y todo lo derivado se recalcula después de aplicar, solo para lo afectado.
+  - Durante un entreno activo no se aplica nada (§4.5).
+
 ## Cambios desde el diseño que hay que respetar
 
 - La cola local se llama como en `fase-150-sync-diseno.md` L6: `op` (`upsert|delete`), `status` (`pending|sent|failed|superseded`), `createdAt`; tombstones con la identidad en `data`.
@@ -41,3 +51,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - A vigilar en T2: un entreno recién empezado tarda hasta 400 ms en verse desde el motor; el candado de un titular muerto espera 60 s.
 - **L3** (T2, verificación independiente contra Supabase local, 13 min): cumplen orden padre→hijo, cortes de red (240 operaciones al azar, 0 diferencias), dos motores a la vez, cambio y cierre de sesión a mitad, guardas, datos prohibidos fuera del cable y 2.500 filas en 6 llamadas y 5 s. **Fallan** D1 (grave) y D2; avisos D3 y D4. Detalle y pruebas de regresión en S6.
 - **L4** (2026-12-29): T2b hecho. **D1**: cada edición estrena un `sendId` guardado en la cola; el servidor recuerda en `sync_clipped_sends` los envíos con hora recortada y no aplica dos veces el mismo; una edición nueva siempre lleva otro id, así que un reloj corregido no la bloquea. D2, D3, D4 y la fila demasiado grande como en S6. Batería de contrato compartida entre el servidor falso y el SQL (22 casos). 4040 tests, 165 pgTAP. Migración editada en su sitio: nunca se aplicó al proyecto real.
+- **L5** (segunda verificación independiente de `d90cacdd`, 19 min): **PASS**. D1 en SQL real: reintentos al momento, tarde, con borrados, dos teléfonos adelantados y dos transacciones a la vez, siempre `stale`. Modelo al azar: 2.560 operaciones y ~950 repeticiones, 0 diferencias salvo 2 causadas porque el reloj del contenedor retrocedió 4 s. El mismo modelo contra el SQL anterior detecta 54 y 93 repeticiones aplicadas de más. Seguridad de la tabla nueva correcta. Avisos en S7.
