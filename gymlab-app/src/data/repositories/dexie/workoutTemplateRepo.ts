@@ -14,7 +14,7 @@ export const workoutTemplateRepo: WorkoutTemplateRepository = {
       ...template,
       id,
       createdAt: new Date().toISOString(),
-    } as any)
+    })
     return id
   },
 

@@ -5,7 +5,7 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useSessionJournal } from '@/hooks/useSessionJournal'
 import { useWorkoutNote } from '@/hooks/useWorkoutNote'
-import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
+import { DialogShell } from '@/components/ui/DialogShell'
 import { persistJournalEntry } from '@/domain/sessionNotes'
 
 type RatingValue = 1 | 2 | 3 | 4 | 5
@@ -80,8 +80,6 @@ export const SessionJournalSheet = ({ workoutId, onClose }: Props) => {
     if (savedNote !== undefined) setNote(savedNote)
   }, [savedNote])
 
-  // Cierra con Escape.
-  useOverlayDismiss(onClose)
 
   // R3-1: ratings primero y nota después vía persistJournalEntry; si algo falla
   // el sheet queda abierto con aviso y el botón vuelve a quedar disponible.
@@ -111,93 +109,86 @@ export const SessionJournalSheet = ({ workoutId, onClose }: Props) => {
   ]
 
   return (
-    <div
-      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center"
-      onClick={onClose}
+    <DialogShell
+      aria-label={t('journal.titulo')}
+      panelClassName="w-full max-w-md p-5 sm:rounded-3xl"
+      onDismiss={onClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('journal.titulo')}
-        onClick={(e) => e.stopPropagation()}
-        className="panel-floating w-full max-w-md p-5 sm:rounded-3xl"
-      >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-bold text-fg">{t('journal.titulo')}</h2>
-            <p className="text-xs text-muted">{t('journal.subtitulo')}</p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label={t('layout.confirm.close')}
-            className="relative flex size-10 items-center justify-center rounded-xl border border-border text-muted after:absolute after:-inset-1 after:content-[''] hover:text-fg"
-          >
-            <X className="size-5" />
-          </button>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-fg">{t('journal.titulo')}</h2>
+          <p className="text-xs text-muted">{t('journal.subtitulo')}</p>
         </div>
+        <button
+          onClick={onClose}
+          aria-label={t('layout.confirm.close')}
+          className="relative flex size-10 items-center justify-center rounded-xl border border-border text-muted after:absolute after:-inset-1 after:content-[''] hover:text-fg"
+        >
+          <X className="size-5" />
+        </button>
+      </div>
 
-        <div className="space-y-4">
-          <RatingBar
-            label={t('journal.energia')}
-            value={energy}
-            onChange={setEnergy}
-            levels={nivelLabels}
-          />
-          <RatingBar
-            label={t('journal.sueno')}
-            value={sleep}
-            onChange={setSleep}
-            levels={nivelLabels}
-          />
-          <RatingBar
-            label={t('journal.animo')}
-            value={mood}
-            onChange={setMood}
-            levels={nivelLabels}
-          />
-          <RatingBar
-            label={t('journal.dolor')}
-            value={soreness}
-            onChange={setSoreness}
-            levels={nivelLabels}
-          />
+      <div className="space-y-4">
+        <RatingBar
+          label={t('journal.energia')}
+          value={energy}
+          onChange={setEnergy}
+          levels={nivelLabels}
+        />
+        <RatingBar
+          label={t('journal.sueno')}
+          value={sleep}
+          onChange={setSleep}
+          levels={nivelLabels}
+        />
+        <RatingBar
+          label={t('journal.animo')}
+          value={mood}
+          onChange={setMood}
+          levels={nivelLabels}
+        />
+        <RatingBar
+          label={t('journal.dolor')}
+          value={soreness}
+          onChange={setSoreness}
+          levels={nivelLabels}
+        />
 
-          <div>
-            <label htmlFor="journal-note" className="mb-1 block font-display text-sm font-semibold text-fg">
-              {t('journal.nota')}
-            </label>
-            <textarea
-              id="journal-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t('journal.notaPlaceholder')}
-              rows={2}
-              disabled={failed}
-              className="w-full resize-none rounded-xl border border-border bg-bg-elevated px-3 py-2 text-sm text-fg placeholder:text-muted/50 focus:border-cta focus:outline-none"
-            />
-            {failed && (
-              <p role="alert" className="text-xs text-danger">
-                {t('journal.notaNoCargada')}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {error && (
-          <p role="alert" className="text-xs text-danger">
-            {t('journal.saveError')}
-          </p>
-        )}
-
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <Button variant="outline" size="md" onClick={onClose}>
-            {t('journal.omitir')}
-          </Button>
-          <Button variant="primary" size="md" onClick={() => void handleSave()} disabled={saving || (!ready && !failed)}>
-            {t('journal.guardar')}
-          </Button>
+        <div>
+          <label htmlFor="journal-note" className="mb-1 block font-display text-sm font-semibold text-fg">
+            {t('journal.nota')}
+          </label>
+          <textarea
+            id="journal-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t('journal.notaPlaceholder')}
+            rows={2}
+            disabled={failed}
+            className="w-full resize-none rounded-xl border border-border bg-bg-elevated px-3 py-2 text-sm text-fg placeholder:text-muted/50 focus:border-cta focus:outline-none"
+          />
+          {failed && (
+            <p role="alert" className="text-xs text-danger">
+              {t('journal.notaNoCargada')}
+            </p>
+          )}
         </div>
       </div>
-    </div>
+
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {t('journal.saveError')}
+        </p>
+      )}
+
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <Button variant="outline" size="md" onClick={onClose}>
+          {t('journal.omitir')}
+        </Button>
+        <Button variant="primary" size="md" onClick={() => void handleSave()} disabled={saving || (!ready && !failed)}>
+          {t('journal.guardar')}
+        </Button>
+      </div>
+    </DialogShell>
   )
 }

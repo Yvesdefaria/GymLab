@@ -10,7 +10,7 @@ import { SessionActionsSheet } from '@/components/workout/SessionActionsSheet'
 import { SessionHeaderNote } from '@/components/session/SessionHeaderNote'
 import { LazyLiveHeartRateChip } from '@/components/wearables/LazyLiveHeartRateChip'
 import { SessionProgress } from '@/components/workout/SessionProgress'
-import { WarmupFlow } from '@/components/warmup/WarmupFlow'
+import { WarmupOverlay } from '@/components/warmup/WarmupOverlay'
 import { ExercisePicker } from '@/components/workout/ExercisePicker'
 import { PlateCalculatorModal } from '@/components/workout/PlateCalculatorModal'
 import { SessionSummaryView } from '@/components/workout/SessionSummaryView'
@@ -292,11 +292,7 @@ export const EntrenamientoPage = () => {
         />
       )}
 
-      {showWarmup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/95 p-4">
-          <WarmupFlow onDone={closeWarmup} />
-        </div>
-      )}
+      {showWarmup && <WarmupOverlay onClose={closeWarmup} />}
 
       {/* Elevado sobre la barra fija para no tapar sus botones; con la sesión vacía
           (sin barra) vuelve al offset por defecto (sobre la TabBar). */}

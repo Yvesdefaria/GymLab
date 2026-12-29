@@ -18,7 +18,7 @@ export const activeProgramRepo: ActiveProgramRepository = {
     delete draft.routineSlug
     const { routineSlug } = await resolveCatalogRef(program.routineId)
     await db.activeProgram.clear()
-    return db.activeProgram.add({ ...draft, ...(routineSlug ? { routineSlug } : {}), id: 1 } as any)
+    return db.activeProgram.add({ ...draft, ...(routineSlug ? { routineSlug } : {}), id: 1 })
   },
   setDeload: async (deloadActive, deloadUntil = null) => {
     // Solo aplica sobre la fila actual; si no hay programa, no hace nada.

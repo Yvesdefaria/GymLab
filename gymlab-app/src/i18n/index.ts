@@ -13,7 +13,7 @@ export const APP_LOCALES: AppLanguage[] = ['es', 'en']
 
 // Clave i18n válida (dot-path) para tipar arrays/records de claves dinámicas que
 // luego se pasan a t(): obliga a que sean literales del esquema, no `string`.
-export type I18nKey = import('i18next').ParseKeys
+export type { I18nKey } from '@/contracts/i18nKey'
 
 // Las claves fuertes vienen de `es` (fuente única); `t()` queda tipado contra ella.
 declare module 'i18next' {

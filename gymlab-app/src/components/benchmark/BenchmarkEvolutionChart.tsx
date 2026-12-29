@@ -83,7 +83,7 @@ export const BenchmarkEvolutionChart = ({ results }: BenchmarkEvolutionChartProp
           className="rounded-lg border border-border/30 bg-bg-elevated/50 px-2 py-1 text-[0.6rem] text-fg"
         >
           {EXERCISES.map((ex) => (
-            <option key={ex} value={ex}>{t(`benchmark.exercise.${ex}` as any)}</option>
+            <option key={ex} value={ex}>{t(`benchmark.exercise.${ex}`)}</option>
           ))}
         </select>
       }

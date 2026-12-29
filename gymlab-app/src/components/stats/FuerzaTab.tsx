@@ -77,7 +77,7 @@ export const FuerzaTab = () => {
     const result = latest.find((item) => item.exercise === exercise)
     return {
       value: result ? formatWeight(result.e1rm, settings.units) : '—',
-      label: t(`benchmark.exercise.${exercise}` as any),
+      label: t(`benchmark.exercise.${exercise}`),
       color,
     }
   }
@@ -92,7 +92,7 @@ export const FuerzaTab = () => {
     <div className="flex flex-col gap-5">
       <StatsHero
         eyebrow={t('stats.heroNivelFuerza')}
-        value={modeLevel ? t(`strength.level.${modeLevel}` as any) : '—'}
+        value={modeLevel ? t(`strength.level.${modeLevel}`) : '—'}
         valueClassName="text-[44px]"
         delta={
           averagePercentile != null

@@ -17,7 +17,7 @@ import type { Exercise } from '@/domain/types'
 
 // Resuelve el nombre real del ejercicio desde el catálogo; fallback al label i18n.
 const exerciseLabel = (ex: QuickTemplateExercise, idToName: Map<number, string>, t: TFunction): string =>
-  idToName.get(ex.exerciseId) ?? (t(ex.nameKey as any) as string)
+  idToName.get(ex.exerciseId) ?? (t(ex.nameKey) as string)
 
 export const QuickTemplates = ({ exercises }: { exercises: Exercise[] }) => {
   const { t } = useTranslation()
@@ -67,8 +67,8 @@ export const QuickTemplates = ({ exercises }: { exercises: Exercise[] }) => {
     [loadRoutineDay, navigate, idToName, t],
   )
 
-  const resolveName = (template: QuickTemplate): string => t(template.nameKey as any) as string
-  const resolveDesc = (template: QuickTemplate): string => t(template.descriptionKey as any) as string
+  const resolveName = (template: QuickTemplate): string => t(template.nameKey) as string
+  const resolveDesc = (template: QuickTemplate): string => t(template.descriptionKey) as string
   const resolveCatLabel = (category: QuickTemplateCategory) =>
     category === 'express'
       ? t('quickTemplates.categories.express')

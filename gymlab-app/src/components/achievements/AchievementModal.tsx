@@ -147,9 +147,9 @@ export const AchievementModal = ({ achievements, onClose, counts, newGranted }: 
         </span>
 
         <h2 id="achievement-modal-title" className="mt-3 font-display text-3xl font-light text-fg">
-          {t(current.titleKey as any)}
+          {t(current.titleKey)}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t(current.descriptionKey as any)}</p>
+        <p className="mt-1 text-sm text-muted">{t(current.descriptionKey)}</p>
 
         {variant && (
           <span

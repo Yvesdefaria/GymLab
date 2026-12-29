@@ -59,9 +59,9 @@ export const SessionSummaryView = ({
 
   const kicker =
     prCount > 0
-      ? t('session.prNuevos' as never, { count: prCount })
+      ? t('session.prNuevos', { count: prCount })
       : streak >= 3
-        ? t('session.diasSeguidos' as never, { count: streak })
+        ? t('session.diasSeguidos', { count: streak })
         : t('session.cadaSerieCuenta')
 
   return (
@@ -94,7 +94,7 @@ export const SessionSummaryView = ({
             <small className="font-sans text-sm font-normal text-muted">{units}</small>
           </p>
           <p className="mt-1 text-[10px] text-muted">
-            {t('session.ejerciciosRegistrados' as never, { count: exerciseCount })}
+            {t('session.ejerciciosRegistrados', { count: exerciseCount })}
           </p>
           {bodyweightReps > 0 && (
             <p className="mt-0.5 text-[10px] text-muted">
@@ -113,7 +113,7 @@ export const SessionSummaryView = ({
           <div className="px-2">
             <p className="kicker">{t('session.duracion')}</p>
             <p className="mt-0.5 font-display text-xl font-light tabular-nums text-fg">
-              {t('session.min' as never, { min: durationMin })}
+              {t('session.min', { min: durationMin })}
             </p>
           </div>
           <div className="px-2">
@@ -128,7 +128,7 @@ export const SessionSummaryView = ({
 
         {skippedSets > 0 && (
           <p role="status" className="max-w-xs text-[10px] text-danger/80">
-            {t('session.seriesVacias' as never, { count: skippedSets })}.
+            {t('session.seriesVacias', { count: skippedSets })}.
           </p>
         )}
 

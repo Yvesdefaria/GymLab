@@ -1,10 +1,11 @@
 // Checklist de técnica: puntos clave por ejercicio para verificar forma.
 // Matching por slug (patrón) en vez de ID para cubrir variaciones del mismo ejercicio.
+import type { I18nKey } from '@/contracts/i18nKey'
 
 export interface TechniquePoint {
   id: string
-  labelKey: string
-  descriptionKey: string
+  labelKey: I18nKey
+  descriptionKey: I18nKey
 }
 
 export interface TechniqueChecklist {

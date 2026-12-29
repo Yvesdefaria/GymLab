@@ -1,5 +1,6 @@
 // F137 — Mapa de volumen (variante A): 12 grupos, banda semanal, directas/efectivas
 // y hasta tres señales accionables. Sin tarjetas: hairline, kicker y un solo acento.
+import type { I18nKey } from '@/contracts/i18nKey'
 import { Fragment, useState } from 'react'
 import { AlertTriangle, CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -26,14 +27,20 @@ interface Props {
 const RANGE_OPTIONS: VolumeRange[] = [7, 28]
 
 // Los tres grupos que no existen en `muscle.*` usan su propia etiqueta.
-const GROUP_LABEL_KEY: Partial<Record<VolumeGroup, string>> = {
-  cuadriceps: 'volume.quads',
-  isquios: 'volume.hamstrings',
-  gemelos: 'volume.calves',
+const groupLabelKey = (group: VolumeGroup): I18nKey => {
+  switch (group) {
+    case 'cuadriceps':
+      return 'volume.quads'
+    case 'isquios':
+      return 'volume.hamstrings'
+    case 'gemelos':
+      return 'volume.calves'
+    default:
+      return `muscle.${group}`
+  }
 }
 
-const groupLabel = (t: TFunction, group: VolumeGroup): string =>
-  t((GROUP_LABEL_KEY[group] ?? `muscle.${group}`) as never)
+const groupLabel = (t: TFunction, group: VolumeGroup): string => t(groupLabelKey(group))
 
 export const MuscleVolumeView = ({ range, onRangeChange, stats, signals, weekly, reps, rest, partial }: Props) => {
   const { t, i18n } = useTranslation()

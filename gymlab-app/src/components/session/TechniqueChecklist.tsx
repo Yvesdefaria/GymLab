@@ -66,8 +66,8 @@ export const TechniqueChecklist = ({ exerciseSlug, exerciseName, onClose }: Tech
                     {i + 1}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-fg">{t(point.labelKey as any)}</p>
-                    <p className="mt-0.5 text-xs text-muted">{t(point.descriptionKey as any)}</p>
+                    <p className="text-sm font-semibold text-fg">{t(point.labelKey)}</p>
+                    <p className="mt-0.5 text-xs text-muted">{t(point.descriptionKey)}</p>
                   </div>
                 </div>
               ))

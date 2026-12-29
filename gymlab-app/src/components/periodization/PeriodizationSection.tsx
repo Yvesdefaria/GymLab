@@ -44,7 +44,7 @@ export const PeriodizationSection = () => {
       })
       const mesocycles = plan.mesocycles.map((meso) => ({
         ...meso,
-        name: t(`stats.phaseNames.${meso.type}` as any),
+        name: t(`stats.phaseNames.${meso.type}`),
       }))
       const id = await createPlan({
         name: plan.name,
@@ -101,7 +101,7 @@ export const PeriodizationSection = () => {
       progress.at(-1)?.mesocycle
     const deload = planData.mesocycles.find((meso) => meso.type === 'deload')
     const phaseLabel = currentMeso
-      ? currentMeso.name || t(`periodization.type.${currentMeso.type}` as any)
+      ? currentMeso.name || t(`periodization.type.${currentMeso.type}`)
       : '—'
     const progressPct =
       planData.totalWeeks > 0

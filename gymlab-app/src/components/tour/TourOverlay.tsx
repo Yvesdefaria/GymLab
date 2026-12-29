@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
-import { useCloseOnEscape } from '@/hooks/useCloseOnEscape'
+import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { useTourMetaActions } from '@/hooks/useTourMeta'
 import { TOUR_COVERED_SECTIONS } from '@/domain/tour'
 import { TOUR_STEPS } from '@/i18n/tour'
@@ -70,7 +70,8 @@ export const TourOverlay = () => {
   const handleSkip = () => {
     if (open) void endTour(false)
   }
-  useCloseOnEscape(handleSkip, 'document')
+  // `open`: montado siempre; con el tour cerrado no puede quedarse con el back.
+  useOverlayDismiss(handleSkip, open, 'document')
 
   const handleFinish = () => {
     void endTour(true).then(() => navigate('/'))

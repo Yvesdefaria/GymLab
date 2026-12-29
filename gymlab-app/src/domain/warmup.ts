@@ -1,4 +1,5 @@
 // Calentamiento guiado: secuencia de ejercicios dinámicos con temporizador.
+import type { I18nKey } from '@/contracts/i18nKey'
 import {
   createCountdown,
   pauseCountdown,
@@ -11,14 +12,14 @@ import {
 
 export interface WarmupExercise {
   id: string
-  nameKey: string // i18n key
+  nameKey: I18nKey // i18n key
   durationSeconds: number
-  descriptionKey: string // i18n key
+  descriptionKey: I18nKey // i18n key
 }
 
 export interface WarmupRoutine {
   id: string
-  nameKey: string
+  nameKey: I18nKey
   exercises: WarmupExercise[]
   totalSeconds: number
 }

@@ -45,7 +45,7 @@ export const BodyMeasurementsChart = ({ entries }: Props) => {
     const current = filtered.length > 0 ? filtered[filtered.length - 1].valor : 0
     const previous = filtered.length > 1 ? filtered[0].valor : current
     const change = previous !== 0 ? ((current - previous) / previous) * 100 : 0
-    const zoneLabel = t(`stats.bodyZones.${zone}` as any)
+    const zoneLabel = t(`stats.bodyZones.${zone}`)
 
     return {
       data: filtered,
@@ -67,7 +67,7 @@ export const BodyMeasurementsChart = ({ entries }: Props) => {
             zone === z.key ? 'border-cta bg-cta/20 text-accent-soft' : 'border-border text-muted hover:border-cta'
           }`}
         >
-          {t(`stats.bodyZones.${z.key}` as any)}
+          {t(`stats.bodyZones.${z.key}`)}
         </button>
       ))}
     </div>
@@ -98,7 +98,7 @@ export const BodyMeasurementsChart = ({ entries }: Props) => {
           <CartesianGrid stroke={colors.border} strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="date" tick={axisTick(colors)} axisLine={false} tickLine={false} minTickGap={12} interval="preserveStartEnd" />
           <YAxis domain={[Math.min(...data.map((d) => d.valor)) - 1, Math.max(...data.map((d) => d.valor)) + 1]} tick={axisTick(colors)} axisLine={false} tickLine={false} width={36} />
-          <ChartTooltip colors={colors} formatter={(value) => [`${value} cm`, t(`stats.bodyZones.${zone}` as any)]} />
+          <ChartTooltip colors={colors} formatter={(value) => [`${value} cm`, t(`stats.bodyZones.${zone}`)]} />
           <Area type="monotone" dataKey="valor" stroke={colors.gold} strokeWidth={2.5} fill="url(#measurementsGradient)" dot={{ r: 4, fill: colors.gold, strokeWidth: 0 }} activeDot={{ r: 6, fill: colors.cta, strokeWidth: 0, style: { outline: 'none' } }} />
         </AnimatedAreaChart>
       )}

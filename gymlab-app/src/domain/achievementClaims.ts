@@ -1,6 +1,7 @@
 // Política declarativa de logros repetibles y candidatos de claim (dominio puro).
 // Un candidato se identifica por una clave natural determinista; el repositorio
 // garantiza que esa clave se persiste una sola vez. Sin Dexie, React ni reloj.
+import type { I18nKey } from '@/contracts/i18nKey'
 import { ACHIEVEMENTS } from './achievements'
 import {
   progressForAll,
@@ -234,10 +235,10 @@ export interface CycleProgress {
   unit: RepeatUnit | 'run' | 'total'
   current: number
   target: number
-  labelKey: string
+  labelKey: I18nKey
 }
 
-const CYCLE_LABEL_KEY: Record<RepeatUnit | 'total', string> = {
+const CYCLE_LABEL_KEY: Record<RepeatUnit | 'total', I18nKey> = {
   day: 'achievements.cycle.day',
   week: 'achievements.cycle.week',
   month: 'achievements.cycle.month',

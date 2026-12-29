@@ -143,14 +143,14 @@ export const PeriodizationView = ({ plan, currentDate, editable, onSave, compact
                       <input aria-label={t('periodization.mesocycleName')} value={meso.name} onChange={(e) => updateMeso(meso.id, { name: e.target.value })} placeholder={t('periodization.mesocycleName')} className="flex-1 bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg min-w-0" />
                       <select aria-label={t('rutinas.filtros.tipo')} value={meso.type} onChange={(e) => updateMeso(meso.id, { type: e.target.value as MesocycleType })} className="bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg">
                         {MESOCYCLE_TYPES.map((tp) => (
-                          <option key={tp} value={tp}>{t(`periodization.type.${tp}` as any)}</option>
+                          <option key={tp} value={tp}>{t(`periodization.type.${tp}`)}</option>
                         ))}
                       </select>
                     </div>
                   ) : (
                     <>
-                      <p className={`text-sm font-semibold truncate ${isCurrent ? 'text-fg' : 'text-muted'}`}>{meso.name || t(`periodization.type.${meso.type}` as any)}</p>
-                      <p className="text-xs text-muted">{t(`periodization.type.${meso.type}` as any)} · {meso.weeks} {t('periodization.weeksShort')}</p>
+                      <p className={`text-sm font-semibold truncate ${isCurrent ? 'text-fg' : 'text-muted'}`}>{meso.name || t(`periodization.type.${meso.type}`)}</p>
+                      <p className="text-xs text-muted">{t(`periodization.type.${meso.type}`)} · {meso.weeks} {t('periodization.weeksShort')}</p>
                     </>
                   )}
                 </div>
@@ -169,10 +169,10 @@ export const PeriodizationView = ({ plan, currentDate, editable, onSave, compact
                         className="w-14 bg-bg-elevated/40 border border-border/30 rounded-lg px-2 py-1 text-sm text-fg text-center"
                       />
                       <div className="flex flex-col gap-0.5">
-                        <button onClick={(e) => { e.stopPropagation(); moveMeso(idx, -1) }} disabled={idx === 0} className="p-0.5 rounded hover:bg-bg-elevated/30 disabled:opacity-30 min-h-[20px] min-w-[20px] flex items-center justify-center" aria-label={t('periodization.moveUp' as any)}>
+                        <button onClick={(e) => { e.stopPropagation(); moveMeso(idx, -1) }} disabled={idx === 0} className="p-0.5 rounded hover:bg-bg-elevated/30 disabled:opacity-30 min-h-[20px] min-w-[20px] flex items-center justify-center" aria-label={t('periodization.moveUp')}>
                           <ChevronUp className="size-3 text-muted" />
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); moveMeso(idx, 1) }} disabled={idx === draftMesos.length - 1} className="p-0.5 rounded hover:bg-bg-elevated/30 disabled:opacity-30 min-h-[20px] min-w-[20px] flex items-center justify-center" aria-label={t('periodization.moveDown' as any)}>
+                        <button onClick={(e) => { e.stopPropagation(); moveMeso(idx, 1) }} disabled={idx === draftMesos.length - 1} className="p-0.5 rounded hover:bg-bg-elevated/30 disabled:opacity-30 min-h-[20px] min-w-[20px] flex items-center justify-center" aria-label={t('periodization.moveDown')}>
                           <ChevronDown className="size-3 text-muted" />
                         </button>
                       </div>

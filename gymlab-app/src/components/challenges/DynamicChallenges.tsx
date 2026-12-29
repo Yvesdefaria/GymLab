@@ -99,18 +99,18 @@ export const DynamicChallenges = ({ level, statsByDuration }: DynamicChallengesP
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="truncate text-[11px] font-medium text-fg">
-                          {t(challenge.titleKey as any)}
+                          {t(challenge.titleKey)}
                         </p>
                         <span className="shrink-0 text-[9px] tabular-nums text-muted">
-                          {progress.current}/{progress.target} {t(challenge.unitKey as any)}
+                          {progress.current}/{progress.target} {t(challenge.unitKey)}
                         </span>
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2">
                         <p className="truncate text-[9px] text-muted">
-                          {t(challenge.descriptionKey as any)}
+                          {t(challenge.descriptionKey)}
                         </p>
                         <span className="shrink-0 rounded-full border border-border/40 px-1.5 py-0.5 text-[8px] text-muted">
-                          {t(`challenge.duration.${challenge.duration}` as any)}
+                          {t(`challenge.duration.${challenge.duration}`)}
                         </span>
                       </div>
                       <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-fg/10">

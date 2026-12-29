@@ -4,6 +4,7 @@
 // La evaluación (checkAchievements) camina el mapa declarativo
 // ACHIEVEMENT_PROGRESS (achievementProgress.ts): fuente única de
 // current/target/completed, sin literales de condición duplicados.
+import type { I18nKey } from '@/contracts/i18nKey'
 import { progressForAll, type AchievementStats } from './achievementProgress'
 
 // Rareza de cada logro → metal y forma de la chapa (hierro < bronce < plata <
@@ -14,12 +15,12 @@ export type AchievementTier = 'iron' | 'bronze' | 'silver' | 'gold' | 'platinum'
 
 export interface Achievement {
   id: string
-  titleKey: string
-  descriptionKey: string
+  titleKey: I18nKey
+  descriptionKey: I18nKey
   icon: string
   // Los logros de pasos (F109.1) no tienen texto de condición: su progreso
   // vive en la barra de /logros, así que la clave queda opcional.
-  conditionKey?: string
+  conditionKey?: I18nKey
 }
 
 // Mapa id → metal de la chapa medalla. Escala por dificultad del objetivo:

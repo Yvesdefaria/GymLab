@@ -69,7 +69,7 @@ export const PushPullBalanceView = ({ volumeByMuscle }: PushPullBalanceViewProps
         {(['push', 'pull', 'legs'] as PushPullCategory[]).map((cat) => (
           <div key={cat} className="border-t border-border/40 py-2 first:border-t-0">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-fg">{t(`pushpull.${cat}` as any)}</p>
+              <p className="text-sm font-medium text-fg">{t(`pushpull.${cat}`)}</p>
               <p className="text-xs text-muted">{percentages[cat].toFixed(0)}%</p>
             </div>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-fg/10">

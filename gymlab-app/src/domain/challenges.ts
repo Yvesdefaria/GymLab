@@ -1,5 +1,6 @@
 // Retos dinámicos adaptativos: generan desafíos según historial y nivel del usuario.
 // El progreso se calcula según la duración del reto y se resetea automáticamente al terminar el periodo.
+import type { I18nKey } from '@/contracts/i18nKey'
 import type { DailyStepsEntry, ExerciseCategory, Level, MuscleGroup, Workout, WorkoutSet } from './types'
 import { weekStartKey, twoWeekStartKey, monthStartKey, toLocalDateStr } from './dates'
 import { isCardioCategory } from './exerciseCategory'
@@ -17,12 +18,12 @@ export const defaultChallengeTab = (activeCount: number, availableCount: number)
 
 export interface Challenge {
   id: string
-  titleKey: string
-  descriptionKey: string
+  titleKey: I18nKey
+  descriptionKey: I18nKey
   type: ChallengeType
   duration: ChallengeDuration
   target: number
-  unitKey: string
+  unitKey: I18nKey
   minLevel: Level
   // Reto de volumen acotado a un grupo muscular (p. ej. vol-pierna-5000).
   muscleGroup?: MuscleGroup

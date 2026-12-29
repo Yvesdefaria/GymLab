@@ -53,7 +53,7 @@ export const AchievementTile = ({
         onClick={onOpen}
         data-tour={dataTour}
         data-open-achievement={achievement.id}
-        aria-label={t(achievement.titleKey as never)}
+        aria-label={t(achievement.titleKey)}
         className="absolute inset-0 z-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
       />
       <div className="pointer-events-none relative z-10">
@@ -71,7 +71,7 @@ export const AchievementTile = ({
                 unlocked ? 'text-fg' : 'text-fg/80'
               }`}
             >
-              {t(achievement.titleKey as never)}
+              {t(achievement.titleKey)}
             </span>
           </span>
         </span>
@@ -81,7 +81,7 @@ export const AchievementTile = ({
             <span
               role="progressbar"
               data-progress={achievement.id}
-              aria-label={t(achievement.titleKey as never)}
+              aria-label={t(achievement.titleKey)}
               aria-valuenow={shown.current}
               aria-valuemin={0}
               aria-valuemax={shown.target}
@@ -90,7 +90,7 @@ export const AchievementTile = ({
               <span className="block h-full rounded-full bg-cta" style={{ width: `${pct}%` }} />
             </span>
             <span className="mt-1 block text-[9px] tabular-nums text-muted">
-              {cycle && `${t(cycle.labelKey as never)} · `}
+              {cycle && `${t(cycle.labelKey)} · `}
               {t('achievements.progress.count', {
                 current: formatNumber(shown.current, lang),
                 target: formatNumber(shown.target, lang),

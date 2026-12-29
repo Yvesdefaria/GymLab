@@ -131,7 +131,7 @@ export const CuerpoStats = ({
         <p className="text-center text-[10px] text-muted">
           {t('stats.ultimaCategoria')}
           <span className="font-medium text-fg">
-            {t(`stats.bodyFatCategory.${latestCategory.cat}` as any)} ({latestCategory.pct}%)
+            {t(`stats.bodyFatCategory.${latestCategory.cat}`)} ({latestCategory.pct}%)
           </span>
         </p>
       )}

@@ -1,12 +1,13 @@
 // Templates de sesión rápida: rutinas pre-armadas de 15-20 min.
+import type { I18nKey } from '@/contracts/i18nKey'
 export type QuickTemplateCategory = 'express' | 'stretch' | 'mobility'
 
 export interface QuickTemplateExercise {
   id: string
   /** Id real del ejercicio en el catálogo (>0) para sesión/estadísticas reales. */
   exerciseId: number
-  nameKey: string
-  descriptionKey: string
+  nameKey: I18nKey
+  descriptionKey: I18nKey
   /**
    * Duración objetivo en segundos. Solo se define en ejercicios por tiempo
    * (plancha, estiramientos, movilidad y cardio): en ejercicios por repeticiones
@@ -17,8 +18,8 @@ export interface QuickTemplateExercise {
 
 export interface QuickTemplate {
   id: string
-  nameKey: string
-  descriptionKey: string
+  nameKey: I18nKey
+  descriptionKey: I18nKey
   category: QuickTemplateCategory
   exercises: QuickTemplateExercise[]
   totalMinutes: number
@@ -101,7 +102,7 @@ export const quickTemplates: QuickTemplate[] = [
 ]
 
 // Categorías con label i18n.
-export const templateCategories: { key: QuickTemplateCategory; labelKey: string }[] = [
+export const templateCategories: { key: QuickTemplateCategory; labelKey: I18nKey }[] = [
   { key: 'express', labelKey: 'quickTemplates.categories.express' },
   { key: 'stretch', labelKey: 'quickTemplates.categories.stretch' },
   { key: 'mobility', labelKey: 'quickTemplates.categories.mobility' },

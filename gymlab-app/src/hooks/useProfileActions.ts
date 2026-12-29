@@ -6,7 +6,7 @@ import { guardUserDataWrite, runUserDataWrite } from '@/data/readOnlyGuard'
 
 export const useProfileActions = () => {
   const ensure = useCallback(() => {
-    if (!guardUserDataWrite()) return Promise.resolve(undefined as never)
+    if (!guardUserDataWrite()) return Promise.resolve(undefined)
     return profileRepo.ensure()
   }, [])
   const update = useCallback((changes: Parameters<typeof profileRepo.update>[0]) =>

@@ -22,12 +22,12 @@ const LEVEL_COLORS: Record<string, string> = {
   elite: 'text-gold-bright',
 }
 
-const LEVEL_LABELS: Record<string, string> = {
+const LEVEL_LABELS = {
   principiante: 'principiante',
   intermedio: 'intermedio',
   avanzado: 'avanzado',
   elite: 'elite',
-}
+} as const
 
 interface BenchmarkExerciseCardProps {
   exercise: BenchmarkExercise
@@ -55,7 +55,7 @@ const BenchmarkExerciseCard = ({ exercise, results, bodySex }: BenchmarkExercise
     <div className="border-t border-border/40 py-2.5 first:border-t-0">
       <div className="flex items-center justify-between">
         <p className="text-[0.65rem] font-semibold text-fg">
-          {t(`benchmark.exercise.${exercise}` as any)}
+          {t(`benchmark.exercise.${exercise}`)}
         </p>
         {needsRetest && (
           <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[0.5rem] font-medium text-accent">
@@ -86,7 +86,7 @@ const BenchmarkExerciseCard = ({ exercise, results, bodySex }: BenchmarkExercise
                 {t('benchmark.percentile', { value: Math.round(percentile) })}
               </p>
               <p className={`text-[0.55rem] font-medium ${LEVEL_COLORS[level] ?? 'text-muted'}`}>
-                {t('benchmark.level', { level: t(`strength.level.${LEVEL_LABELS[level]}` as any) })}
+                {t('benchmark.level', { level: t(`strength.level.${LEVEL_LABELS[level]}`) })}
               </p>
             </div>
           )}
@@ -190,7 +190,7 @@ export const BenchmarkTests = ({ results, onAdd }: BenchmarkTestsProps) => {
             >
               {exercises.map((ex) => (
                 <option key={ex} value={ex}>
-                  {t(`benchmark.exercise.${ex}` as any)}
+                  {t(`benchmark.exercise.${ex}`)}
                 </option>
               ))}
             </select>

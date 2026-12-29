@@ -2,6 +2,7 @@
 // estado y la variante viajan en el subtítulo; la barra es informativa y no
 // duplica el contrato data-progress de la tarjeta. F158/T6: un repetible
 // muestra su ciclo actual y cada cuánto se puede volver a ganar.
+import type { I18nKey } from '@/contracts/i18nKey'
 import { useTranslation } from 'react-i18next'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
@@ -38,8 +39,8 @@ export const AchievementDetailSheet = ({
   const state = unlocked
     ? t('achievements.metal.chapaDesbloqueada')
     : t('achievements.metal.chapaBloqueada')
-  const variantLabel = variant ? t(`achievements.collectibles.${variant}` as never) : null
-  const subtitle = [t(`achievements.tier.${tier}` as never), state, variantLabel]
+  const variantLabel = variant ? t(`achievements.collectibles.${variant}` as I18nKey) : null
+  const subtitle = [t(`achievements.tier.${tier}`), state, variantLabel]
     .filter(Boolean)
     .join(' · ')
   const shown = cycle ?? progress
@@ -51,7 +52,7 @@ export const AchievementDetailSheet = ({
   const repeatHint = policy
     ? policy.kind === 'period'
       ? t('achievements.detail.repeatPeriod', {
-          cycle: t(`achievements.cycleUnit.${policy.unit}` as never),
+          cycle: t(`achievements.cycleUnit.${policy.unit}`),
         })
       : policy.kind === 'run'
         ? t(
@@ -67,26 +68,26 @@ export const AchievementDetailSheet = ({
 
   return (
     <BottomSheet
-      title={t(achievement.titleKey as never)}
+      title={t(achievement.titleKey)}
       subtitle={subtitle}
       onClose={onClose}
     >
       <div className="mt-3 flex items-start gap-3">
         <AchievementMedal achievement={achievement} unlocked={unlocked} count={0} variant={variant} />
-        <p className="mt-1 text-sm text-muted">{t(achievement.descriptionKey as never)}</p>
+        <p className="mt-1 text-sm text-muted">{t(achievement.descriptionKey)}</p>
       </div>
 
       {achievement.conditionKey && (
         <div className="mt-3 border-t border-border/40 pt-2">
           <p className="kicker">{t('achievements.detail.condition')}</p>
-          <p className="mt-1 text-xs text-fg">{t(achievement.conditionKey as never)}</p>
+          <p className="mt-1 text-xs text-fg">{t(achievement.conditionKey)}</p>
         </div>
       )}
 
       {hasProgress && (
         <div className="mt-3 border-t border-border/40 pt-2">
           {cycle && (
-            <p className="text-xs font-semibold text-fg">{t(cycle.labelKey as never)}</p>
+            <p className="text-xs font-semibold text-fg">{t(cycle.labelKey)}</p>
           )}
           <div className="h-[2px] overflow-hidden rounded-full bg-border/30" aria-hidden>
             <div className="h-full rounded-full bg-cta" style={{ width: `${pct}%` }} />

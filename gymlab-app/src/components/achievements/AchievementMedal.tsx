@@ -1,5 +1,6 @@
 // Chapa-medalla de un logro: metal por tier, forma por dificultad, emblema
 // sólido y cinta de tela. Sin número: el nivel se lee en el color.
+import type { I18nKey } from '@/contracts/i18nKey'
 import { useTranslation } from 'react-i18next'
 import { ACHIEVEMENT_TIERS, type Achievement } from '@/domain/achievements'
 import { MedalSvg } from './MedalSvg'
@@ -45,11 +46,11 @@ export const AchievementMedal = ({
   const stateLabel = unlocked
     ? t('achievements.metal.chapaDesbloqueada')
     : t('achievements.metal.chapaBloqueada')
-  const variantLabel = variant ? `, ${t(`achievements.collectibles.${variant}` as never)}` : ''
+  const variantLabel = variant ? `, ${t(`achievements.collectibles.${variant}` as I18nKey)}` : ''
   // El metal sale de i18n (antes estaba fijo en español); en minúscula porque
   // va dentro de la frase del aria-label.
-  const metalLabel = String(t(`achievements.tier.${tier}` as never)).toLocaleLowerCase()
-  const ariaLabel = `${t(achievement.titleKey as never)}, ${metalLabel}, ${stateLabel}${variantLabel}`
+  const metalLabel = String(t(`achievements.tier.${tier}`)).toLocaleLowerCase()
+  const ariaLabel = `${t(achievement.titleKey)}, ${metalLabel}, ${stateLabel}${variantLabel}`
 
   return (
     <span
