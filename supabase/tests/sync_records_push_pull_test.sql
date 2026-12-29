@@ -8,7 +8,7 @@ begin;
 
 set local search_path = public, extensions;
 
-select plan(60);
+select plan(65);
 
 -- Ayuda de prueba: arma una fila del contrato de sync_push (Apéndice B del diseño).
 create function public.sync_engine_row(
@@ -19,7 +19,8 @@ create function public.sync_engine_row(
   p_data jsonb default '{}'::jsonb,
   p_deleted boolean default false,
   p_deleted_at timestamptz default null,
-  p_device text default null
+  p_device text default null,
+  p_send text default null
 ) returns jsonb
 language sql
 stable
@@ -32,7 +33,8 @@ as $$
     'data', p_data,
     'deleted', p_deleted,
     'deleted_at', case when p_deleted then coalesce(p_deleted_at, p_ts) else null end,
-    'device', p_device
+    'device', p_device,
+    'send_id', coalesce(p_send, gen_random_uuid()::text)
   );
 $$;
 
@@ -43,7 +45,7 @@ as $$
   select public.sync_push(jsonb_build_array(p_row)) -> 'results' -> 0;
 $$;
 
-grant execute on function public.sync_engine_row(text, text, uuid, timestamptz, jsonb, boolean, timestamptz, text) to authenticated;
+grant execute on function public.sync_engine_row(text, text, uuid, timestamptz, jsonb, boolean, timestamptz, text, text) to authenticated;
 grant execute on function public.sync_engine_push1(jsonb) to authenticated;
 
 insert into auth.users (id, email) values
@@ -558,6 +560,58 @@ select is(
       and record_key in ('2027-02-01', '2027-02-02')),
   0,
   'cuota: ninguna fila del lote rechazado quedó escrita'
+);
+
+-- Con la cuenta en 50.000 filas exactas, actualizar una fila existente no suma filas y sí se permite.
+insert into public.sync_records (
+  user_id, table_name, record_key, uid, data, deleted, deleted_at,
+  client_updated_at, server_updated_at, revision, device_id
+) values (
+  'd0000000-0000-4000-8000-000000000006', 'bodyWeight', '2030-01-01', null,
+  '{"localDate":"2030-01-01","weightKg":80}'::jsonb, false, null,
+  timestamptz '2026-01-01T00:00:00Z', now(), nextval('public.sync_revision_seq'), null
+);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d0000000-0000-4000-8000-000000000006"}';
+select is(
+  public.sync_engine_push1(public.sync_engine_row(
+    'bodyWeight', '2030-01-01', null, timestamptz '2026-02-01T00:00:00Z',
+    '{"localDate":"2030-01-01","weightKg":81}'::jsonb)) - 'index',
+  '{"status":"applied"}'::jsonb,
+  'cuota: actualizar una fila existente con la cuenta en 50.000 filas se permite'
+);
+reset role;
+select is(
+  (select data ->> 'weightKg' from public.sync_records
+    where user_id = 'd0000000-0000-4000-8000-000000000006'
+      and table_name = 'bodyWeight' and record_key = '2030-01-01'),
+  '81',
+  'cuota: la actualización en el límite queda escrita'
+);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d0000000-0000-4000-8000-000000000006"}';
+select throws_ok(
+  $$ select public.sync_push(jsonb_build_array(
+       public.sync_engine_row(
+         'bodyWeight', '2030-01-02', null, timestamptz '2026-02-01T00:00:00Z',
+         '{"localDate":"2030-01-02","weightKg":82}'::jsonb)
+     )) $$,
+  '54000', 'quota_exceeded',
+  'cuota: insertar una fila nueva con la cuenta en 50.000 filas se rechaza'
+);
+reset role;
+select is(
+  (select count(*)::bigint from public.sync_records
+    where user_id = 'd0000000-0000-4000-8000-000000000006'),
+  50000::bigint,
+  'cuota: la actualización permitida no altera el conteo de 50.000 filas'
+);
+select is(
+  (select count(*)::int from public.sync_records
+    where user_id = 'd0000000-0000-4000-8000-000000000006'
+      and record_key = '2030-01-02'),
+  0,
+  'cuota: la inserción rechazada en el límite no deja fila'
 );
 
 -- Siembra de ~20 MB con datos poco compresibles hasta quedar a menos de 40 KB del límite.

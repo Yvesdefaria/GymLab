@@ -1,35 +1,97 @@
-// Propósito: servidor falso en memoria con el contrato de sync_push (SQL U1) para probar el motor de subida U4: LWW C7, recorte de reloj, validación por fila, cuota y corte de red tras commit.
+// Propósito: servidor falso en memoria con el contrato de sync_push (SQL U1) para probar el motor de subida U4: LWW C7, recorte de reloj, validación por fila, cuota, memoria de envíos recortados (D1) y corte de red tras commit.
 // Cubre: F150 U4 (diseño §3.4, §4.3, §8 fila U4) · Ejecutar: helper de tests de sincronizacion
 import { SYNC_TABLE_IDENTITIES } from '@/domain/recordIdentity'
 import { SYNCED_META_KEYS } from '@/domain/metaKeys'
 import {
   SyncPushTransportError,
+  serverJsonbByteLength,
   type SyncPushResponse,
   type SyncPushResultRow,
   type SyncPushRow,
   type SyncPushTransport,
 } from '@/domain/sync'
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const META_KEYS = new Set<string>(SYNCED_META_KEYS)
 const IDENTITY = new Map<string, string>(SYNC_TABLE_IDENTITIES.map(({ table, kind }) => [table, kind]))
+const MAX_BATCH_BYTES = 1_048_576
+const MAX_DATA_BYTES = 65_536
 
-const bytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length
-const asUuid = (value: unknown): string | null => {
-  if (typeof value !== 'string' || value === '') return null
-  return UUID_RE.test(value) ? value.toLowerCase() : null
+const codePoints = (value: string): number => [...value].length
+const compactBytes = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).length
+
+// Texto jsonb con los espacios que agrega Postgres (medida del servidor y ->>).
+const jsonbText = (value: unknown): string => {
+  if (value === null || value === undefined) return 'null'
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : 'null'
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (Array.isArray(value)) return '[' + value.map(jsonbText).join(', ') + ']'
+  if (typeof value === 'object') {
+    const rec = value as Record<string, unknown>
+    const parts: string[] = []
+    for (const key of Object.keys(rec)) {
+      if (rec[key] === undefined) continue
+      parts.push(JSON.stringify(key) + ': ' + jsonbText(rec[key]))
+    }
+    return '{' + parts.join(', ') + '}'
+  }
+  return 'null'
 }
-const parseDate = (value: unknown): number | null => {
-  if (typeof value !== 'string' || value === '') return null
-  const ms = Date.parse(value)
+
+// Equivalente a jsonb ->> 'campo': null queda null; escalares a texto; objeto/arreglo a su texto jsonb.
+const asText = (value: unknown): string | null => {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return jsonbText(value)
+}
+
+const parseUuid = (text: string): string | null => {
+  let raw = text.trim()
+  if (raw.startsWith('{') && raw.endsWith('}')) raw = raw.slice(1, -1)
+  if (!/^[0-9a-fA-F-]+$/.test(raw)) return null
+  const hex = raw.replace(/-/g, '')
+  if (hex.length !== 32) return null
+  const lower = hex.toLowerCase()
+  return `${lower.slice(0, 8)}-${lower.slice(8, 12)}-${lower.slice(12, 16)}-${lower.slice(16, 20)}-${lower.slice(20)}`
+}
+
+const parsePgBoolean = (text: string): boolean | null => {
+  const normalized = text.trim().toLowerCase()
+  if (['1', 't', 'tr', 'tru', 'true', 'y', 'ye', 'yes', 'on'].includes(normalized)) return true
+  if (['0', 'f', 'fa', 'fal', 'fals', 'false', 'n', 'no', 'of', 'off'].includes(normalized)) return false
+  return null
+}
+
+// Conserva microsegundos (Postgres timestamptz) como fracción de milisegundo.
+const parseDate = (text: string | null): number | null => {
+  if (text === null || text === '') return null
+  const match =
+    /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)?$/i.exec(
+      text.trim(),
+    )
+  if (match) {
+    const zone = match[4] ?? 'Z'
+    const base = Date.parse(`${match[1]}T${match[2]}${zone}`)
+    if (!Number.isFinite(base)) return null
+    const micros = match[3] ? Number((match[3] + '000000').slice(0, 6)) : 0
+    return base + micros / 1000
+  }
+  const ms = Date.parse(text)
   return Number.isFinite(ms) ? ms : null
 }
-const validLocalDate = (value: unknown): value is string => {
+
+const validLocalDate = (value: string | null): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const [y, m, d] = value.split('-').map(Number)
+  if (y < 1) return false
   const date = new Date(Date.UTC(y, m - 1, d))
+  date.setUTCFullYear(y)
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
 }
+
+const btrimSpaces = (value: string): string => value.replace(/^ +| +$/g, '')
 
 interface StoredRecord {
   table: string
@@ -41,6 +103,16 @@ interface StoredRecord {
   clientUpdatedAt: number
   serverUpdatedAt: number
   revision: number
+  deviceId: string | null
+}
+
+interface ClippedSend {
+  table: string
+  recordKey: string
+  sendId: string
+  rawClientUpdatedAt: number
+  rawDeletedAt: number | null
+  appliedAt: number
 }
 
 export interface FakeSyncServerOptions {
@@ -54,6 +126,7 @@ export class FakeSyncServer {
   private readonly quotaRows: number
   private readonly quotaBytes: number
   private readonly users = new Map<string, Map<string, StoredRecord>>()
+  private readonly clipped = new Map<string, Map<string, ClippedSend>>()
   private revision = 0
   private clockMs = 0
   // Simula respuesta perdida por corte de red después de que el servidor aplicó el lote.
@@ -81,6 +154,16 @@ export class FakeSyncServer {
     return map
   }
 
+  private clippedOf(userId: string): Map<string, ClippedSend> {
+    const key = userId.toLowerCase()
+    let map = this.clipped.get(key)
+    if (!map) {
+      map = new Map()
+      this.clipped.set(key, map)
+    }
+    return map
+  }
+
   recordsFor(userId: string): StoredRecord[] {
     return [...this.recordsOf(userId).values()].map((record) => ({
       ...record,
@@ -92,12 +175,31 @@ export class FakeSyncServer {
     return this.users.get(userId.toLowerCase())?.get(`${table}\u0000${recordKey}`)
   }
 
+  clippedSendsFor(userId: string): ClippedSend[] {
+    return [...(this.clipped.get(userId.toLowerCase())?.values() ?? [])].map((entry) => ({ ...entry }))
+  }
+
+  purgeClippedSends(days = 90): number {
+    const cutoff = this.now().getTime() - Math.max(days, 90) * 24 * 3600 * 1000
+    let removed = 0
+    for (const map of this.clipped.values()) {
+      for (const [key, entry] of map) {
+        if (entry.appliedAt < cutoff) {
+          map.delete(key)
+          removed += 1
+        }
+      }
+    }
+    return removed
+  }
+
   push(userId: string, rows: SyncPushRow[]): SyncPushResponse {
-    if (!Array.isArray(rows)) throw new SyncPushTransportError('server', 'invalid_batch')
-    if (rows.length > 500 || bytes(rows) > 1_048_576) {
+    if (!Array.isArray(rows)) throw new SyncPushTransportError('invalid_batch', 'invalid_batch')
+    if (rows.length > 500 || serverJsonbByteLength(rows) > MAX_BATCH_BYTES) {
       throw new SyncPushTransportError('too_large', 'batch_too_large')
     }
     const source = this.recordsOf(userId)
+    const clippedMap = this.clippedOf(userId)
     const staged = new Map(
       [...source.entries()].map(([key, value]) => [
         key,
@@ -105,7 +207,9 @@ export class FakeSyncServer {
       ]),
     )
     let usedRows = staged.size
-    let usedBytes = [...staged.values()].reduce((sum, r) => sum + bytes(r.data), 0)
+    let usedBytes = [...staged.values()].reduce((sum, r) => sum + compactBytes(r.data), 0)
+    const newClipped: ClippedSend[] = []
+    const clippedStagedKeys = new Set<string>()
 
     const results: SyncPushResultRow[] = []
     rows.forEach((row, index) => {
@@ -123,131 +227,189 @@ export class FakeSyncServer {
         reject('unknown_table')
         return
       }
-      const data = row.data
-      if (!data || typeof data !== 'object' || Array.isArray(data) || bytes(data) > 65_536) {
+      const data = row.data as unknown
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
         reject('invalid_data')
         return
       }
+      if (serverJsonbByteLength(data) > MAX_DATA_BYTES) {
+        reject('invalid_data')
+        return
+      }
+      const rec = data as Record<string, unknown>
       let uid: string | null = null
       let deleted = false
-      let clientMs: number | null = null
-      let deletedMs: number | null = null
+      let deviceId: string | null = null
+      let rawClientMs: number | null = null
+      let rawDeletedMs: number | null = null
+      let sendId = ''
       try {
-        if (row.uid !== undefined && row.uid !== null && row.uid !== '') {
-          uid = asUuid(row.uid)
+        const uidText = asText(row.uid)
+        if (uidText !== null && uidText !== '') {
+          uid = parseUuid(uidText)
           if (!uid) throw new Error('uid')
         }
-        deleted = row.deleted === true
-        if (row.device !== undefined && row.device !== null && row.device !== '') {
-          if (typeof row.device !== 'string' || row.device.length > 64) throw new Error('device')
+        const deletedText = asText(row.deleted)
+        if (deletedText === null) {
+          deleted = false
+        } else {
+          const parsed = parsePgBoolean(deletedText)
+          if (parsed === null) throw new Error('deleted')
+          deleted = parsed
         }
-        clientMs = parseDate(row.client_updated_at)
-        if (clientMs === null) throw new Error('ts')
+        const deviceText = asText(row.device)
+        deviceId = deviceText === null || deviceText === '' ? null : deviceText
+        if (deviceId !== null && codePoints(deviceId) > 64) throw new Error('device')
+        rawClientMs = parseDate(asText(row.client_updated_at))
+        if (rawClientMs === null) throw new Error('ts')
         if (deleted) {
-          deletedMs = parseDate(row.deleted_at)
-          if (deletedMs === null) throw new Error('deleted_at')
+          rawDeletedMs = parseDate(asText(row.deleted_at))
+          if (rawDeletedMs === null) throw new Error('deleted_at')
         }
+        const sendText = asText(row.send_id)
+        if (sendText === null || btrimSpaces(sendText) === '' || codePoints(sendText) > 120) {
+          throw new Error('send')
+        }
+        sendId = sendText
       } catch {
         reject('invalid_fields')
         return
       }
 
+      const hint = asText(row.record_key)
+      const dataUidText = asText(rec['uid'])
       let key: string | null = null
       switch (kind) {
         case 'uid':
           if (!uid) key = null
-          else if (data.uid !== undefined && data.uid !== null && String(data.uid) !== uid) key = null
+          else if (dataUidText !== null && dataUidText !== uid) key = null
           else key = uid
           break
-        case 'local_date':
-          key = validLocalDate(data.localDate) ? data.localDate : null
+        case 'local_date': {
+          const text = asText(rec['localDate'])
+          key = validLocalDate(text) ? text : null
           break
+        }
         case 'claim_key': {
-          const claim = data.claimKey
-          key = typeof claim === 'string' && claim.trim() !== '' && claim.length <= 120 ? claim : null
+          const text = asText(rec['claimKey'])
+          key = text !== null && btrimSpaces(text) !== '' && codePoints(text) <= 120 ? text : null
           break
         }
         case 'singleton':
           key = '1'
           break
         case 'exercise_note': {
-          const raw = data.exerciseId
-          const text = typeof raw === 'number' ? String(raw) : raw
-          key = typeof text === 'string' && /^\d{1,9}$/.test(text) ? `ex:${text}` : null
+          const text = asText(rec['exerciseId'])
+          key = text !== null && /^\d{1,9}$/.test(text) ? `ex:${text}` : null
           break
         }
-        case 'meta_key':
-          key = typeof data.key === 'string' && META_KEYS.has(data.key) ? data.key : null
+        case 'meta_key': {
+          const text = asText(rec['key'])
+          key = text !== null && META_KEYS.has(text) ? text : null
           break
+        }
         case 'supplement': {
-          const hint = row.record_key
-          if (typeof hint === 'string' && /^seed:[a-z0-9-]{1,60}$/.test(hint)) key = hint
+          const seedKey = hint !== null && /^seed:[a-z0-9-]{1,60}$/.test(hint) ? hint : null
+          if (seedKey !== null) key = seedKey
           else if (uid) key = uid
           else key = null
           break
         }
       }
-      const hint = row.record_key
-      if (key !== null && typeof hint === 'string' && hint !== '' && hint !== key) key = null
+      if (hint !== null && hint !== '' && hint !== key) key = null
       if (key === null) {
         reject('invalid_key')
         return
       }
 
-      const rowNow = this.tickNow()
-      const ts = Math.min(clientMs!, rowNow)
-      const delAt = deleted ? Math.min(deletedMs!, rowNow) : null
       const mapKey = `${table}\u0000${key}`
+      const clippedKey = `${mapKey}\u0000${sendId}`
+      // D1: el recuerdo de un envío recortado se consulta siempre, antes de aplicar.
+      if (clippedMap.has(clippedKey) || clippedStagedKeys.has(clippedKey)) {
+        results.push({ index: i, status: 'stale' })
+        return
+      }
+
+      const rowNow = this.tickNow()
+      const clippedTs = Math.min(rawClientMs!, rowNow)
+      const clippedDelAt = deleted ? Math.min(rawDeletedMs!, rowNow) : null
+      const wasClipped = rawClientMs! > rowNow || (deleted && rawDeletedMs! > rowNow)
+      const remember = (): void => {
+        if (!wasClipped) return
+        const entry: ClippedSend = {
+          table,
+          recordKey: key,
+          sendId,
+          rawClientUpdatedAt: rawClientMs!,
+          rawDeletedAt: rawDeletedMs,
+          appliedAt: rowNow,
+        }
+        newClipped.push(entry)
+        clippedStagedKeys.add(clippedKey)
+      }
+
       const current = staged.get(mapKey)
       if (!current) {
-        if (usedRows + 1 > this.quotaRows || usedBytes + bytes(data) > this.quotaBytes) {
+        if (
+          usedRows + 1 > this.quotaRows ||
+          usedBytes + compactBytes(rec) > this.quotaBytes
+        ) {
           throw new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
         }
         const record: StoredRecord = {
           table,
           recordKey: key,
           uid,
-          data: JSON.parse(JSON.stringify(data)) as Record<string, unknown>,
+          data: JSON.parse(JSON.stringify(rec)) as Record<string, unknown>,
           deleted,
-          deletedAt: delAt,
-          clientUpdatedAt: ts,
+          deletedAt: clippedDelAt,
+          clientUpdatedAt: clippedTs,
           serverUpdatedAt: rowNow,
           revision: ++this.revision,
+          deviceId,
         }
         staged.set(mapKey, record)
         usedRows += 1
-        usedBytes += bytes(data)
+        usedBytes += compactBytes(rec)
+        remember()
         results.push({ index: i, status: 'applied' })
         return
       }
       const currentEff = current.deleted ? current.deletedAt! : current.clientUpdatedAt
-      const effective = deleted ? delAt! : ts
+      const effective = deleted ? clippedDelAt! : clippedTs
       const wins = effective > currentEff || (effective === currentEff && deleted && !current.deleted)
       if (!wins) {
         results.push({ index: i, status: 'stale' })
         return
       }
-      const projected = usedBytes - bytes(current.data) + bytes(data)
-      if (projected > this.quotaBytes) {
+      const projected = usedBytes - compactBytes(current.data) + compactBytes(rec)
+      if (usedRows > this.quotaRows || projected > this.quotaBytes) {
         throw new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
       }
       const updated: StoredRecord = {
         table,
         recordKey: key,
         uid,
-        data: JSON.parse(JSON.stringify(data)) as Record<string, unknown>,
+        data: JSON.parse(JSON.stringify(rec)) as Record<string, unknown>,
         deleted,
-        deletedAt: delAt,
-        clientUpdatedAt: ts,
+        deletedAt: clippedDelAt,
+        clientUpdatedAt: clippedTs,
         serverUpdatedAt: rowNow,
         revision: ++this.revision,
+        deviceId,
       }
       staged.set(mapKey, updated)
       usedBytes = projected
+      remember()
       results.push({ index: i, status: 'applied' })
     })
 
+    // Si el lote se rechaza por cuota a mitad, no se commitea nada (transacción SQL).
     this.users.set(userId.toLowerCase(), staged)
+    for (const entry of newClipped) {
+      const mapKey = `${entry.table}\u0000${entry.recordKey}\u0000${entry.sendId}`
+      clippedMap.set(mapKey, entry)
+    }
     if (this.failNetworkAfterNextPush) {
       this.failNetworkAfterNextPush = false
       throw new SyncPushTransportError('network', 'network')

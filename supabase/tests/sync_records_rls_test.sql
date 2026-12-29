@@ -19,7 +19,8 @@ create function public.sync_test_row(
   p_data jsonb default '{}'::jsonb,
   p_deleted boolean default false,
   p_deleted_at timestamptz default null,
-  p_device text default null
+  p_device text default null,
+  p_send text default null
 ) returns jsonb
 language sql
 stable
@@ -32,11 +33,12 @@ as $$
     'data', p_data,
     'deleted', p_deleted,
     'deleted_at', case when p_deleted then coalesce(p_deleted_at, p_ts) else null end,
-    'device', p_device
+    'device', p_device,
+    'send_id', coalesce(p_send, gen_random_uuid()::text)
   );
 $$;
 
-grant execute on function public.sync_test_row(text, text, uuid, timestamptz, jsonb, boolean, timestamptz, text) to authenticated;
+grant execute on function public.sync_test_row(text, text, uuid, timestamptz, jsonb, boolean, timestamptz, text, text) to authenticated;
 
 -- Usuarios de prueba (A dueño, B otro, C para la cascada).
 insert into auth.users (id, email) values
@@ -205,7 +207,8 @@ select is(
       'uid', 'a2000000-0000-4000-8000-000000000001',
       'client_updated_at', timestamptz '2026-01-02T12:00:00Z',
       'data', jsonb_build_object('uid', 'a2000000-0000-4000-8000-000000000001'),
-      'deleted', true
+      'deleted', true,
+      'send_id', 'rls-tomb-missing'
     )
   )) -> 'results' -> 0 ->> 'status',
   'rejected',

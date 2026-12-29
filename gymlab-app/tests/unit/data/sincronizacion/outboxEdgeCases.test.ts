@@ -65,6 +65,25 @@ describe('outbox · casos de borde', () => {
     expect(await outbox(db)).toHaveLength(2)
   })
 
+  it('cada versión de la outbox estrena sendId y el borrado también', async () => {
+    const db = await openAccountDb()
+    await db.table('workouts').add(workout(1))
+    const [first] = await outbox(db)
+    expect(typeof first.sendId).toBe('string')
+    expect((first.sendId as string).length).toBeGreaterThan(0)
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    await db.table('workouts').update(1, { notes: 'editado' })
+    const [second] = await outbox(db)
+    expect(typeof second.sendId).toBe('string')
+    expect(second.sendId).not.toBe(first.sendId)
+    await db.table('workouts').delete(1)
+    const entries = await outbox(db)
+    expect(entries).toHaveLength(1)
+    expect(entries[0].op).toBe('delete')
+    expect(typeof entries[0].sendId).toBe('string')
+    expect(entries[0].sendId).not.toBe(second.sendId)
+  })
+
   it('P4: si la outbox falla en una edición, la fila y la outbox quedan intactas', async () => {
     const db = await openAccountDb()
     await db.table('workouts').add(workout(1, { notes: 'original' }))

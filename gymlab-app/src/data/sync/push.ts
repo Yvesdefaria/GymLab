@@ -14,12 +14,15 @@ import {
   SYNC_PUSH_MAX_BYTES,
   SYNC_PUSH_MAX_ROWS,
   SYNC_PUSH_ORDER,
+  SYNC_SERVER_MAX_DATA_BYTES,
   SyncPushTransportError,
   buildSyncTombstoneData,
   buildSyncWireData,
   isLiveOutboxStatus,
   isPushOutboxEligible,
+  newSyncSendId,
   resolveSyncWireTimestamps,
+  serverJsonbByteLength,
   shouldSyncRow,
   syncRetryFailure,
   type SyncOutboxRow,
@@ -83,6 +86,7 @@ interface OutboxSnapshot {
   lastError?: string
   lastAckedAt?: string
   version?: number
+  sendId?: string
   createdAt: string
 }
 
@@ -105,9 +109,6 @@ const DEFAULT_LOCK_LEASE_MS = 60_000
 const STATE_ROW = 'state'
 const LOCK_ROW = 'lock'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const encoder = new TextEncoder()
-
-const byteLength = (value: unknown): number => encoder.encode(JSON.stringify(value)).length
 const keyOf = (tableName: string, recordKey: string): string => tableName + '\u0000' + recordKey
 const tableOrder = new Map<string, number>(SYNC_PUSH_ORDER.map((table, index) => [table, index]))
 
@@ -175,6 +176,7 @@ const snapshotOf = (entry: SyncOutboxRow): OutboxSnapshot => ({
   lastError: entry.lastError,
   lastAckedAt: entry.lastAckedAt,
   version: entry.version,
+  sendId: entry.sendId,
   createdAt: entry.createdAt,
 })
 
@@ -192,6 +194,7 @@ const sameOutboxSnapshot = (snapshot: OutboxSnapshot, current: SyncOutboxRow): b
   (snapshot.lastError ?? null) === (current.lastError ?? null) &&
   (snapshot.lastAckedAt ?? null) === (current.lastAckedAt ?? null) &&
   (snapshot.version ?? 0) === (current.version ?? 0) &&
+  (snapshot.sendId ?? null) === (current.sendId ?? null) &&
   snapshot.createdAt === current.createdAt
 
 const outboxTable = (db: GymLabDB) => db.table('syncOutbox')
@@ -497,7 +500,7 @@ const validWireUid = (value: unknown): string | undefined =>
   typeof value === 'string' && UUID_RE.test(value) ? value : undefined
 
 // Tolera errores de transporte que no sean la clase tipada (p. ej. HTTP 413 o
-// batch_too_large desde un adaptador mínimo) para no dejar de partir el lote.
+// batch_too_large desde un adaptador mínimo) y prioriza el estado HTTP (D3).
 const normalizeTransportError = (error: unknown): SyncPushTransportError => {
   if (error instanceof SyncPushTransportError) return error
   const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {}
@@ -507,35 +510,80 @@ const normalizeTransportError = (error: unknown): SyncPushTransportError => {
       : typeof record.statusCode === 'number'
         ? record.statusCode
         : undefined
+  const code =
+    typeof record.code === 'string'
+      ? record.code
+      : typeof record.error_code === 'string'
+        ? record.error_code
+        : undefined
   const message = String(record.message ?? (typeof error === 'string' ? error : '')).toLowerCase()
   const name = typeof record.name === 'string' ? record.name : ''
-  if (status === 413 || message.includes('batch_too_large') || message.includes('too large')) {
-    return new SyncPushTransportError('too_large', 'batch_too_large')
+  const isOfflineNavigator = (): boolean =>
+    typeof navigator !== 'undefined' && navigator.onLine === false
+  if (status === 401 || status === 403) return new SyncPushTransportError('unauthorized', 'unauthorized')
+  if (status === 413) return new SyncPushTransportError('too_large', 'batch_too_large')
+  if (status === 429) return new SyncPushTransportError('server', 'rate_limit')
+  if (status === 0) {
+    return isOfflineNavigator()
+      ? new SyncPushTransportError('offline', 'offline')
+      : new SyncPushTransportError('network', 'network')
   }
-  if (message.includes('quota_exceeded')) {
+  if (code === '28000' || code === '42501') {
+    return new SyncPushTransportError('unauthorized', 'unauthorized')
+  }
+  if (code === '54000' || message.includes('quota_exceeded')) {
     return new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
   }
+  if (message.includes('batch_too_large')) {
+    return new SyncPushTransportError('too_large', 'batch_too_large')
+  }
+  if (message.includes('invalid_batch')) {
+    return new SyncPushTransportError('invalid_batch', 'invalid_batch')
+  }
+  if (status !== undefined && status >= 500) {
+    return new SyncPushTransportError('server', 'http_' + String(status))
+  }
+  if (status === undefined) {
+    if (
+      /unauthorized|not authenticated|jwt|token|refresh_token|permission denied/.test(message)
+    ) {
+      return new SyncPushTransportError('unauthorized', 'unauthorized')
+    }
+    if (message.includes('offline')) return new SyncPushTransportError('offline', 'offline')
+    if (
+      message.includes('network') ||
+      message.includes('failed to fetch') ||
+      name === 'TypeError' ||
+      name === 'AuthRetryableFetchError' ||
+      name === 'AbortError'
+    ) {
+      return new SyncPushTransportError('network', 'network')
+    }
+    return new SyncPushTransportError('server', 'transport_error')
+  }
   if (
-    status === 401 ||
-    status === 403 ||
-    message.includes('unauthorized') ||
-    message.includes('jwt') ||
-    message.includes('refresh_token')
+    /unauthorized|not authenticated|jwt|token|refresh_token|permission denied/.test(message)
   ) {
     return new SyncPushTransportError('unauthorized', 'unauthorized')
   }
-  if (message.includes('offline')) return new SyncPushTransportError('offline', 'offline')
-  if (
-    message.includes('network') ||
-    message.includes('failed to fetch') ||
-    name === 'TypeError' ||
-    name === 'AuthRetryableFetchError'
-  ) {
-    return new SyncPushTransportError('network', 'network')
-  }
-  if (status === 429) return new SyncPushTransportError('server', 'rate_limit')
-  if (status !== undefined && status >= 500) return new SyncPushTransportError('server', 'http_' + String(status))
+  if (status >= 400) return new SyncPushTransportError('server', 'http_' + String(status))
   return new SyncPushTransportError('server', 'transport_error')
+}
+
+const ensureSendIdForEntry = async (
+  db: GymLabDB,
+  entry: SyncOutboxRow,
+): Promise<SyncOutboxRow | undefined> => {
+  if (typeof entry.sendId === 'string' && entry.sendId !== '') return entry
+  return db.transaction('rw', outboxTable(db), async () => {
+    const current = await readOutboxEntry(db, entry)
+    if (!current) return undefined
+    if (typeof current.sendId === 'string' && current.sendId !== '') return current
+    if (!sameOutboxSnapshot(snapshotOf(entry), current)) return undefined
+    const updated: SyncOutboxRow = { ...current, sendId: newSyncSendId() }
+    await outboxTable(db).put(updated)
+    return updated
+  })
 }
 
 const buildCandidate = async (
@@ -554,6 +602,8 @@ const buildCandidate = async (
   }
   const timestamps = resolveSyncWireTimestamps(snapshot)
   if (!timestamps) return { kind: 'failed', reason: 'invalid_fields' }
+  const sendId = typeof snapshot.sendId === 'string' && snapshot.sendId !== '' ? snapshot.sendId : undefined
+  if (!sendId) return { kind: 'failed', reason: 'invalid_fields' }
   const kind = identityKindOf(table)
 
   if (snapshot.op === 'delete') {
@@ -563,6 +613,9 @@ const buildCandidate = async (
     const current = await readOutboxEntry(db, snapshot)
     if (!current || !sameOutboxSnapshot(snapshot, current)) return { kind: 'skipped' }
     const data = buildSyncTombstoneData(table, snapshot.recordKey, tombstone?.data)
+    if (serverJsonbByteLength(data) > SYNC_SERVER_MAX_DATA_BYTES) {
+      return { kind: 'failed', reason: 'invalid_data' }
+    }
     let rowUid: string | undefined
     if (kind === 'uid') {
       rowUid =
@@ -582,6 +635,7 @@ const buildCandidate = async (
       client_updated_at: timestamps.clientUpdatedAt,
       deleted_at: timestamps.deletedAt ?? timestamps.clientUpdatedAt,
       device: deviceId,
+      send_id: sendId,
     }
     return {
       kind: 'ok',
@@ -599,6 +653,9 @@ const buildCandidate = async (
   if (!shouldSyncRow(table, row)) return { kind: 'failed', reason: 'non_syncable' }
   const built = buildSyncWireData(table, row, lookup)
   if (!built.ok) return { kind: 'failed', reason: built.reason }
+  if (serverJsonbByteLength(built.data) > SYNC_SERVER_MAX_DATA_BYTES) {
+    return { kind: 'failed', reason: 'invalid_data' }
+  }
 
   let rowUid: string | undefined
   if (kind === 'uid') {
@@ -620,6 +677,7 @@ const buildCandidate = async (
     deleted: false,
     client_updated_at: timestamps.clientUpdatedAt,
     device: deviceId,
+    send_id: sendId,
   }
   return {
     kind: 'ok',
@@ -670,11 +728,12 @@ const applyRetryFailure = async (
     return retry.status === 'failed' ? 'failed' : 'retry'
   })
 
-const referencesResolved = async (
+const referenceState = async (
   db: GymLabDB,
   references: SyncWireReference[],
   confirmedKeys: Set<string>,
-): Promise<boolean> => {
+): Promise<'ready' | 'waiting' | 'blocked'> => {
+  let waiting = false
   for (const ref of references) {
     const key = keyOf(ref.tableName, ref.recordKey)
     if (confirmedKeys.has(key)) continue
@@ -684,9 +743,11 @@ const referencesResolved = async (
         .equals([ref.tableName, ref.recordKey])
         .first(),
     )
-    if (entry && isLiveOutboxStatus(entry.status)) return false
+    if (!entry || !isLiveOutboxStatus(entry.status)) continue
+    if (entry.status === 'failed' && entry.nextAttemptAt === undefined) return 'blocked'
+    waiting = true
   }
-  return true
+  return waiting ? 'waiting' : 'ready'
 }
 
 const orderedEntries = (entries: SyncOutboxRow[]): SyncOutboxRow[] =>
@@ -697,6 +758,52 @@ const orderedEntries = (entries: SyncOutboxRow[]): SyncOutboxRow[] =>
     if (orderDiff !== 0) return orderDiff
     return (a.seq ?? 0) - (b.seq ?? 0)
   })
+
+const requeueParentFailedChildren = async (
+  db: GymLabDB,
+  acceptedKeys: Set<string>,
+  lookup: SyncWireLookup,
+  deviceId: string,
+): Promise<SyncOutboxRow[]> => {
+  const failed = (await outboxTable(db).where('status').equals('failed').toArray()) as SyncOutboxRow[]
+  const parentFailed = orderedEntries(failed.filter((entry) => entry.lastError === 'parent_failed'))
+  const requeued: SyncOutboxRow[] = []
+  for (const entry of parentFailed) {
+    const normalized = await ensureSendIdForEntry(db, entry)
+    if (!normalized) continue
+    const snapshot = snapshotOf(normalized)
+    const built = await buildCandidate(db, snapshot, deviceId, lookup)
+    if (built.kind !== 'ok') continue
+    const refs = built.candidate.references
+    if (!refs.some((ref) => acceptedKeys.has(keyOf(ref.tableName, ref.recordKey)))) continue
+    let blockedByOther = false
+    for (const ref of refs) {
+      if (acceptedKeys.has(keyOf(ref.tableName, ref.recordKey))) continue
+      const parent = asOutbox(
+        await outboxTable(db)
+          .where('[tableName+recordKey]')
+          .equals([ref.tableName, ref.recordKey])
+          .first(),
+      )
+      if (parent && parent.status === 'failed' && parent.nextAttemptAt === undefined) {
+        blockedByOther = true
+        break
+      }
+    }
+    if (blockedByOther) continue
+    const updated = await db.transaction('rw', outboxTable(db), async () => {
+      const current = await readOutboxEntry(db, snapshot)
+      if (!current || !sameOutboxSnapshot(snapshot, current)) return undefined
+      const next: SyncOutboxRow = { ...current, status: 'pending', attempts: 0 }
+      delete next.nextAttemptAt
+      delete next.lastError
+      await outboxTable(db).put(next)
+      return next
+    })
+    if (updated) requeued.push(updated)
+  }
+  return requeued
+}
 
 const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
   const db = deps.db
@@ -757,10 +864,12 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
     const eligible = orderedEntries(
       initialEntries.filter((entry) => isPushOutboxEligible(entry, selectionNow)),
     )
-    const lookup = await loadLookup(db, eligible)
+    const lookup = await loadLookup(db, initialEntries)
     const candidates: Candidate[] = []
     for (const entry of eligible) {
-      const snapshot = snapshotOf(entry)
+      const normalized = await ensureSendIdForEntry(db, entry)
+      if (!normalized) continue
+      const snapshot = snapshotOf(normalized)
       const built = await buildCandidate(db, snapshot, deviceId, lookup)
       if (built.kind === 'skipped') continue
       if (built.kind === 'failed') {
@@ -809,6 +918,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
         if (typeof item.index === 'number') byIndex.set(item.index, item)
       }
       const processedAt = new Date(tick()).toISOString()
+      const acceptedKeys = new Set<string>()
       await db.transaction('rw', [outboxTable(db), tombstoneTable(db)], async () => {
         for (let i = 0; i < items.length; i += 1) {
           const item = items[i]
@@ -818,6 +928,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
           const status = result?.status
           if (status === 'applied' || status === 'stale') {
             confirmedKeys.add(item.key)
+            acceptedKeys.add(item.key)
             if (status === 'stale' && deps.onConflict) {
               deps.onConflict({
                 tableName: item.snapshot.tableName,
@@ -883,6 +994,36 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
         }
       })
       for (const item of items) item.done = true
+      if (acceptedKeys.size > 0) {
+        const requeued = await requeueParentFailedChildren(db, acceptedKeys, lookup, deviceId)
+        for (const entry of requeued) {
+          const snapshot = snapshotOf(entry)
+          const built = await buildCandidate(db, snapshot, deviceId, lookup)
+          if (built.kind === 'skipped') continue
+          if (built.kind === 'failed') {
+            if (await markFailedIfUnchanged(db, snapshot, built.reason)) counts.failed += 1
+            continue
+          }
+          const existing = candidates.find((candidate) => candidate.key === built.candidate.key)
+          if (existing) {
+            existing.snapshot = built.candidate.snapshot
+            existing.wire = built.candidate.wire
+            existing.references = built.candidate.references
+            existing.done = false
+          } else {
+            candidates.push(built.candidate)
+          }
+        }
+        if (requeued.length > 0) {
+          candidates.sort((a, b) => {
+            const orderDiff =
+              (tableOrder.get(a.snapshot.tableName) ?? SYNC_PUSH_ORDER.length) -
+              (tableOrder.get(b.snapshot.tableName) ?? SYNC_PUSH_ORDER.length)
+            if (orderDiff !== 0) return orderDiff
+            return (a.snapshot.seq ?? 0) - (b.snapshot.seq ?? 0)
+          })
+        }
+      }
     }
 
     const sendItems = async (items: Candidate[]): Promise<Outcome | null> => {
@@ -913,9 +1054,8 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
             return sendItems(items.slice(mid))
           }
           case 'quota_exceeded':
-            await markBatchFailed(items, error.code ?? 'quota_exceeded')
-            for (const item of items) item.done = true
-            return { status: 'done' }
+            // D4/U8: no se toca la cola; el ciclo se detiene y el estado guarda el error.
+            return { status: 'retry', errorCode: error.code ?? 'quota_exceeded' }
           case 'unauthorized':
             return { status: 'needs_reauth', errorCode: error.code ?? 'unauthorized' }
           case 'offline':
@@ -938,10 +1078,23 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
       const pending = candidates.filter((candidate) => !candidate.done)
       if (pending.length === 0) break
       const ready: Candidate[] = []
+      let progressed = false
       for (const candidate of pending) {
-        if (await referencesResolved(db, candidate.references, confirmedKeys)) ready.push(candidate)
+        const state = await referenceState(db, candidate.references, confirmedKeys)
+        if (state === 'blocked') {
+          if (await markFailedIfUnchanged(db, candidate.snapshot, 'parent_failed')) {
+            counts.failed += 1
+          }
+          candidate.done = true
+          progressed = true
+          continue
+        }
+        if (state === 'ready') ready.push(candidate)
       }
-      if (ready.length === 0) break
+      if (ready.length === 0) {
+        if (!progressed) break
+        continue
+      }
       let index = 0
       while (index < ready.length && !stop) {
         const batch: Candidate[] = []
@@ -954,10 +1107,11 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
             index += 1
             continue
           }
-          const rowBytes = byteLength(candidate.wire) + 1
-          if (batch.length > 0 && batchBytes + rowBytes > SYNC_PUSH_MAX_BYTES) break
+          const rowBytes = serverJsonbByteLength(candidate.wire)
+          const addedBytes = rowBytes + (batch.length > 0 ? 2 : 0)
+          if (batch.length > 0 && batchBytes + addedBytes > SYNC_PUSH_MAX_BYTES) break
           batch.push(candidate)
-          batchBytes += rowBytes
+          batchBytes += addedBytes
           index += 1
         }
         if (batch.length === 0) continue
@@ -992,6 +1146,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
   return {
     status: outcome.status,
     ...(outcome.reason ? { reason: outcome.reason } : {}),
+    ...(outcome.errorCode ? { errorCode: outcome.errorCode } : {}),
     pushed: counts.pushed,
     failed: counts.failed,
     remaining: await countLiveOutbox(db),

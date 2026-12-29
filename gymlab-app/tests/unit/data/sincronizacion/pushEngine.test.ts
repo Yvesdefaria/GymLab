@@ -105,6 +105,7 @@ describe('respuestas por fila: applied, stale y rejected', () => {
         data: { localDate: '2026-12-20', weightKg: 81, uid: uid(201) },
         deleted: false,
         client_updated_at: '2098-01-01T00:00:00.000Z',
+        send_id: 'seed-b',
       },
     ])
     const transport = createFakeSyncTransport(server)
@@ -139,6 +140,124 @@ describe('respuestas por fila: applied, stale y rejected', () => {
     expect(replay.results).toEqual([{ index: 1, status: 'stale' }])
     expect(server.recordsFor(ACCOUNT_A)).toHaveLength(1)
     expect(entry.status).toBe('sent')
+  })
+})
+
+describe('identidad de envío (D1) y límites del servidor', () => {
+  it('cada envío lleva send_id persistido, el reintento reutiliza el id y una edición nueva estrena id', async () => {
+    const db = await openAccount()
+    await addWorkout(db, 1, { notes: 'v1' })
+    const server = new FakeSyncServer()
+    server.failNetworkAfterNextPush = true
+    const transport = createFakeSyncTransport(server)
+    let now = T0
+    const engine = makeEngine(db, transport, { now: () => now })
+    const first = await engine.push()
+    expect(first.status).toBe('offline')
+    const firstRow = transport.calls[0].rows[0] as unknown as { send_id?: unknown }
+    expect(typeof firstRow.send_id).toBe('string')
+    expect((firstRow.send_id as string).length).toBeGreaterThan(0)
+    let [entry] = await outboxRows(db)
+    expect((entry as { sendId?: string }).sendId).toBe(firstRow.send_id)
+    now = new Date(Date.parse(entry.nextAttemptAt!) + 1)
+    const second = await engine.push()
+    expect(second.status).toBe('done')
+    const secondRow = transport.calls[1].rows[0] as unknown as { send_id?: unknown }
+    expect(secondRow.send_id).toBe(firstRow.send_id)
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    await db.table('workouts').update(1, { notes: 'v2' })
+    const third = await makeEngine(db, transport, { now: () => new Date(now.getTime() + 5000) }).push()
+    expect(third.status).toBe('done')
+    const thirdRow = transport.calls[2].rows[0] as unknown as { send_id?: unknown }
+    expect(typeof thirdRow.send_id).toBe('string')
+    expect(thirdRow.send_id).not.toBe(firstRow.send_id)
+    expect(server.recordsFor(ACCOUNT_A)).toHaveLength(1)
+    expect(server.recordsFor(ACCOUNT_A)[0].data.notes).toBe('v2')
+  })
+
+  it('una entrada legacy sin sendId recibe y persiste uno antes de enviar sin cambiar la versión de Dexie', async () => {
+    const db = await openAccount()
+    await addWorkout(db, 1)
+    const [captured] = await outboxRows(db)
+    const legacy = { ...(captured as unknown as Record<string, unknown>) }
+    delete legacy.sendId
+    await db.table('syncOutbox').put(legacy as never)
+    const server = new FakeSyncServer()
+    const transport = createFakeSyncTransport(server)
+    const result = await makeEngine(db, transport).push()
+    expect(result.status).toBe('done')
+    const [sent] = transport.calls[0].rows as unknown as Array<{ send_id?: string }>
+    expect(typeof sent.send_id).toBe('string')
+    const [stored] = await outboxRows(db)
+    expect((stored as { sendId?: string }).sendId).toBe(sent.send_id)
+    expect(db.verno).toBe(27)
+  })
+
+  it('D1: el reintento con hora futura recortada no pisa la edición posterior de otro teléfono', async () => {
+    let serverNow = T0.getTime()
+    const server = new FakeSyncServer({ now: () => new Date(serverNow) })
+    const db = await openAccount()
+    await addWorkout(db, 1, { notes: 'A1' })
+    const [captured] = await outboxRows(db)
+    await db.table('syncOutbox').update(captured.seq as number, {
+      clientUpdatedAt: new Date(serverNow + 24 * 3600 * 1000).toISOString(),
+    })
+    server.failNetworkAfterNextPush = true
+    const transport = createFakeSyncTransport(server)
+    let now = new Date(serverNow)
+    const engine = makeEngine(db, transport, { now: () => now })
+    const first = await engine.push()
+    expect(first.status).toBe('offline')
+    expect(server.record(ACCOUNT_A, 'workouts', uid(101))?.data.notes).toBe('A1')
+    serverNow += 5 * 60 * 1000
+    const beforeB = server.record(ACCOUNT_A, 'workouts', uid(101))!
+    const bRow = {
+      table: 'workouts',
+      record_key: uid(101),
+      uid: uid(101),
+      data: { uid: uid(101), localDate: '2026-12-01', notes: 'B2' },
+      deleted: false,
+      client_updated_at: new Date(serverNow).toISOString(),
+      device: 'phone-b',
+      send_id: 'send-b-1',
+    } as SyncPushRow
+    const bResult = server.push(ACCOUNT_A, [bRow])
+    expect(bResult.results).toEqual([{ index: 1, status: 'applied' }])
+    expect(server.record(ACCOUNT_A, 'workouts', uid(101))?.data.notes).toBe('B2')
+    const bRevision = server.record(ACCOUNT_A, 'workouts', uid(101))?.revision
+    expect(bRevision).toBeGreaterThan(beforeB.revision)
+    const [pending] = await outboxRows(db)
+    now = new Date(Date.parse(pending.nextAttemptAt!) + 1)
+    serverNow += 10 * 60 * 1000
+    const retry = await engine.push()
+    expect(retry.status).toBe('done')
+    const afterRetry = server.record(ACCOUNT_A, 'workouts', uid(101))!
+    expect(afterRetry.data.notes).toBe('B2')
+    expect(afterRetry.revision).toBe(bRevision)
+    expect((await outboxRows(db))[0].status).toBe('sent')
+  })
+
+  it('una fila mayor que el límite del servidor se detecta antes de enviar con la medida del servidor y queda failed', async () => {
+    const db = await openAccount()
+    await addWorkout(db, 1, { notes: 'ok' })
+    await addWorkout(db, 2, {
+      notes: 'huge',
+      blobArray: Array.from({ length: 22_000 }, () => 0),
+    })
+    const server = new FakeSyncServer()
+    const transport = createFakeSyncTransport(server)
+    const result = await makeEngine(db, transport).push()
+    expect(result.status).toBe('done')
+    expect(result.pushed).toBe(1)
+    expect(result.failed).toBe(1)
+    expect(transport.calls.flatMap((call) => call.rows).map((row) => row.record_key)).toEqual([uid(101)])
+    const entries = await outboxRows(db)
+    expect(entries.find((entry) => entry.recordKey === uid(102))).toMatchObject({
+      status: 'failed',
+      lastError: 'invalid_data',
+    })
+    expect(entries.find((entry) => entry.recordKey === uid(101))?.status).toBe('sent')
+    expect(server.recordsFor(ACCOUNT_A)).toHaveLength(1)
   })
 })
 
@@ -447,6 +566,150 @@ describe('sesión y autorización', () => {
   })
 })
 
+describe('D3 estado HTTP del transporte', () => {
+  it('5xx reintenta, 429 reintenta, 413 parte el lote, 401 needs_reauth y sin respuesta es offline', async () => {
+    const db500 = await openAccount()
+    await addWorkout(db500, 1)
+    const r500 = await makeEngine(db500, {
+      async push() {
+        throw { status: 500, message: 'Internal Server Error' }
+      },
+    }).push()
+    expect(r500.status).toBe('retry')
+    const [entry500] = await outboxRows(db500)
+    expect(entry500).toMatchObject({ status: 'pending', attempts: 1, lastError: 'http_500' })
+    expect(await db500.table('syncState').get('state')).toMatchObject({
+      status: 'retry',
+      lastError: 'http_500',
+    })
+    await closeOpened()
+
+    const db429 = await openAccount()
+    await addWorkout(db429, 1)
+    const r429 = await makeEngine(db429, {
+      async push() {
+        throw { status: 429, message: 'slow down' }
+      },
+    }).push()
+    expect(r429.status).toBe('retry')
+    expect((await outboxRows(db429))[0]).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'rate_limit',
+    })
+    await closeOpened()
+
+    const db401 = await openAccount()
+    await addWorkout(db401, 1)
+    const before401 = await outboxRows(db401)
+    const r401 = await makeEngine(db401, {
+      async push() {
+        throw { status: 401, message: 'nope' }
+      },
+    }).push()
+    expect(r401.status).toBe('needs_reauth')
+    expect(await outboxRows(db401)).toEqual(before401)
+    await closeOpened()
+
+    const dbOff = await openAccount()
+    await addWorkout(dbOff, 1)
+    const rOff = await makeEngine(dbOff, {
+      async push() {
+        throw new TypeError('Failed to fetch')
+      },
+    }).push()
+    expect(rOff.status).toBe('offline')
+    expect((await outboxRows(dbOff))[0]).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'network',
+    })
+    await closeOpened()
+
+    const db413 = await openAccount()
+    for (let i = 1; i <= 4; i += 1) await addWorkout(db413, i)
+    const server = new FakeSyncServer()
+    const base = createFakeSyncTransport(server)
+    const transport: SyncPushTransport & { calls: typeof base.calls } = {
+      calls: base.calls,
+      async push(rows, options) {
+        if (rows.length > 2) throw { status: 413, message: 'Payload Too Large' }
+        return base.push(rows, options)
+      },
+    }
+    const r413 = await makeEngine(db413, transport).push()
+    expect(r413.status).toBe('done')
+    expect((await outboxRows(db413)).every((entry) => entry.status === 'sent')).toBe(true)
+    expect(server.recordsFor(ACCOUNT_A)).toHaveLength(4)
+  })
+
+  it('varios hijos de un padre fallido se re-encolan en orden estable al aceptar el padre', async () => {
+    const db = await openAccount()
+    await db.table('routines').add({
+      id: 10001,
+      uid: uid(11),
+      slug: 'mia',
+      title: 'Mía',
+      objective: 'fuerza',
+      level: 'principiante',
+      description: 'x'.repeat(70_000),
+      daysCount: 2,
+      isCustom: true,
+    } as never)
+    for (const [dayId, dayUid, dayIndex] of [
+      [10002, uid(12), 0],
+      [10004, uid(14), 1],
+    ] as const) {
+      await db.table('routineDays').add({
+        id: dayId,
+        uid: dayUid,
+        routineId: 10001,
+        dayIndex,
+        name: `Día ${dayIndex + 1}`,
+      } as never)
+    }
+    for (const [itemId, itemUid, dayId] of [
+      [10003, uid(13), 10002],
+      [10005, uid(15), 10004],
+    ] as const) {
+      await db.table('routineItems').add({
+        id: itemId,
+        uid: itemUid,
+        routineDayId: dayId,
+        exerciseId: 5,
+        targetSets: 3,
+        targetReps: 8,
+        restSec: 60,
+        order: 0,
+      } as never)
+    }
+    const server = new FakeSyncServer()
+    const transport = createFakeSyncTransport(server)
+    const engine = makeEngine(db, transport)
+    await engine.push()
+    let entries = await outboxRows(db)
+    expect(
+      entries
+        .filter((entry) => entry.tableName !== 'routines')
+        .every((entry) => entry.status === 'failed' && entry.lastError === 'parent_failed' && entry.attempts === 0),
+    ).toBe(true)
+
+    await db.table('routines').update(10001, { description: 'ok' })
+    const result = await engine.push()
+    expect(result.status).toBe('done')
+    entries = await outboxRows(db)
+    expect(entries.every((entry) => entry.status === 'sent')).toBe(true)
+    expect(transport.calls.flatMap((call) => call.rows.map((row) => row.table))).toEqual([
+      'routines',
+      'routineDays',
+      'routineDays',
+      'routineItems',
+      'routineItems',
+    ])
+    expect(server.recordsFor(ACCOUNT_A)).toHaveLength(5)
+  })
+})
+
 describe('guards de entorno', () => {
   it('con entreno activo, solo lectura, reset o restauración en curso no corre', async () => {
     const db = await openAccount()
@@ -738,7 +1001,7 @@ describe('carreras y concurrencia', () => {
 })
 
 describe('rechazos, cuota y padres', () => {
-  it('un padre rechazado deja a sus hijos pendientes y no los manda huérfanos; al corregirlo se suben', async () => {
+  it('un padre rechazado marca failed a sus hijos sin consumir intentos y al corregirlo se suben en orden padre→hijo', async () => {
     const db = await openAccount()
     await db.table('routines').add({
       id: 10001,
@@ -778,31 +1041,58 @@ describe('rechazos, cuota y padres', () => {
       status: 'failed',
       lastError: 'invalid_data',
     })
-    expect(entries.find((e) => e.tableName === 'routineDays')?.status).toBe('pending')
-    expect(entries.find((e) => e.tableName === 'routineItems')?.status).toBe('pending')
-    expect(transport.calls.flatMap((c) => c.rows.map((r) => r.table))).toEqual(['routines'])
+    expect(entries.find((e) => e.tableName === 'routineDays')).toMatchObject({
+      status: 'failed',
+      lastError: 'parent_failed',
+      attempts: 0,
+    })
+    expect(entries.find((e) => e.tableName === 'routineItems')).toMatchObject({
+      status: 'failed',
+      lastError: 'parent_failed',
+      attempts: 0,
+    })
+    expect(entries.find((e) => e.tableName === 'routineDays')?.nextAttemptAt).toBeUndefined()
+    expect(transport.calls).toHaveLength(0)
+
+    const idle = await engine.push()
+    expect(idle.status).toBe('done')
+    expect(transport.calls).toHaveLength(0)
+    entries = await outboxRows(db)
+    expect(entries.find((e) => e.tableName === 'routineDays')).toMatchObject({
+      status: 'failed',
+      lastError: 'parent_failed',
+      attempts: 0,
+    })
 
     await db.table('routines').update(10001, { description: 'ok' })
     const second = await engine.push()
     expect(second.status).toBe('done')
     entries = await outboxRows(db)
     expect(entries.every((e) => e.status === 'sent')).toBe(true)
+    expect(transport.calls.flatMap((c) => c.rows.map((r) => r.table))).toEqual([
+      'routines',
+      'routineDays',
+      'routineItems',
+    ])
     expect(server.recordsFor(ACCOUNT_A)).toHaveLength(3)
   })
 
-  it('quota_exceeded marca failed el lote sin borrar nada local', async () => {
+  it('quota_exceeded no toca la cola, detiene el ciclo y guarda el error', async () => {
     const db = await openAccount()
     await addWorkout(db, 1)
     await addWorkout(db, 2)
+    const before = await outboxRows(db)
     const server = new FakeSyncServer({ quotaRows: 1 })
     const transport = createFakeSyncTransport(server)
     const result = await makeEngine(db, transport).push()
-    expect(result.status).toBe('done')
-    expect(result.failed).toBe(2)
-    const entries = await outboxRows(db)
-    expect(entries.every((e) => e.status === 'failed' && e.lastError === 'quota_exceeded')).toBe(true)
+    expect(result.status).toBe('retry')
+    expect(result.failed).toBe(0)
+    expect(result.remaining).toBe(2)
+    expect(await outboxRows(db)).toEqual(before)
     expect(await db.table('workouts').count()).toBe(2)
     expect(server.recordsFor(ACCOUNT_A)).toHaveLength(0)
+    const state = await db.table('syncState').get('state')
+    expect(state).toMatchObject({ status: 'retry', lastError: 'quota_exceeded' })
   })
 
   it('una referencia local irresoluble queda failed y nunca se envía rota; el resto sí sube', async () => {

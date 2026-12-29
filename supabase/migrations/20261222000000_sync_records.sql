@@ -125,6 +125,29 @@ create trigger sync_records_guard
   before insert or update on public.sync_records
   for each row execute function public.sync_records_guard();
 
+-- 3b. Memoria de envíos recortados (D1): solo se recuerdan los envíos cuya hora el
+-- servidor recortó, con su send_id, para que un mismo envío no se aplique dos veces
+-- aunque la hora recortada vuelva a superar a la fila vigente. Sin acceso directo de
+-- roles cliente, en cascada con la cuenta y purgada junto a los tombstones (>= 90 días).
+create table public.sync_clipped_sends (
+  user_id               uuid        not null references auth.users (id) on delete cascade,
+  table_name            text        not null references public.sync_tables (name),
+  record_key            text        not null,
+  send_id               text        not null,
+  raw_client_updated_at timestamptz not null,
+  raw_deleted_at        timestamptz null,
+  applied_at            timestamptz not null,
+  created_at            timestamptz not null default clock_timestamp(),
+  constraint sync_clipped_sends_pkey primary key (user_id, table_name, record_key, send_id),
+  constraint sync_clipped_sends_send_id_len check (char_length(send_id) between 1 and 120),
+  constraint sync_clipped_sends_record_key_len check (char_length(record_key) between 1 and 120)
+);
+
+create index sync_clipped_sends_purge_idx on public.sync_clipped_sends (created_at);
+
+alter table public.sync_clipped_sends enable row level security;
+revoke all on table public.sync_clipped_sends from public, anon, authenticated;
+
 -- 4. Clave de identidad derivada del payload (nunca se confía en la clave enviada).
 create function public.sync_record_key(
   p_table text,
@@ -224,7 +247,11 @@ declare
   v_device      text;
   v_deleted     boolean;
   v_ts          timestamptz;
+  v_raw_ts      timestamptz;
   v_del_at      timestamptz;
+  v_raw_del_at  timestamptz;
+  v_was_clipped boolean;
+  v_send        text;
   v_eff         timestamptz;
   v_now         timestamptz;
   v_cur         public.sync_records%rowtype;
@@ -292,10 +319,16 @@ begin
         raise exception 'device_id too long';
       end if;
 
+      v_send := nullif(v_row ->> 'send_id', '');
+      if v_send is null or btrim(v_send) = '' or char_length(v_send) > 120 then
+        raise exception 'invalid send_id';
+      end if;
+
       v_ts := (v_row ->> 'client_updated_at')::timestamptz;
       if v_ts is null then
         raise exception 'missing client_updated_at';
       end if;
+      v_raw_ts := v_ts;
       v_ts := least(v_ts, v_now);
 
       if v_deleted then
@@ -303,10 +336,13 @@ begin
         if v_del_at is null then
           raise exception 'deleted without deleted_at';
         end if;
+        v_raw_del_at := v_del_at;
         v_del_at := least(v_del_at, v_now);
       else
         v_del_at := null;
+        v_raw_del_at := null;
       end if;
+      v_was_clipped := v_raw_ts > v_now or (v_deleted and v_raw_del_at > v_now);
     exception when others then
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_fields');
       continue;
@@ -315,6 +351,19 @@ begin
     v_key := public.sync_record_key(v_table, v_kind, v_uid, v_data, v_row ->> 'record_key');
     if v_key is null then
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_key');
+      continue;
+    end if;
+
+    -- D1: el recuerdo del envío recortado se consulta siempre antes de aplicar.
+    if exists (
+      select 1
+        from public.sync_clipped_sends c
+       where c.user_id = v_user
+         and c.table_name = v_table
+         and c.record_key = v_key
+         and c.send_id = v_send
+    ) then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
       continue;
     end if;
 
@@ -341,6 +390,15 @@ begin
 
       v_used_rows := v_used_rows + 1;
       v_used_bytes := v_used_bytes + pg_column_size(v_data);
+      if v_was_clipped then
+        insert into public.sync_clipped_sends (
+          user_id, table_name, record_key, send_id,
+          raw_client_updated_at, raw_deleted_at, applied_at
+        ) values (
+          v_user, v_table, v_key, v_send,
+          v_raw_ts, v_raw_del_at, v_now
+        );
+      end if;
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
       continue;
     end if;
@@ -379,6 +437,15 @@ begin
        and r.record_key = v_key;
 
     v_used_bytes := v_proj_bytes;
+    if v_was_clipped then
+      insert into public.sync_clipped_sends (
+        user_id, table_name, record_key, send_id,
+        raw_client_updated_at, raw_deleted_at, applied_at
+      ) values (
+        v_user, v_table, v_key, v_send,
+        v_raw_ts, v_raw_del_at, v_now
+      );
+    end if;
     v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
   end loop;
 
@@ -461,6 +528,10 @@ begin
    where r.deleted
      and r.server_updated_at < clock_timestamp() - make_interval(days => p_days);
   get diagnostics v_deleted = row_count;
+
+  -- La memoria de envíos recortados se conserva al menos 90 días (misma purga diaria).
+  delete from public.sync_clipped_sends c
+   where c.created_at < clock_timestamp() - make_interval(days => greatest(p_days, 90));
   return v_deleted;
 end;
 $$;

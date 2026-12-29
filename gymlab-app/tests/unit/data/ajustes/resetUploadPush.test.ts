@@ -91,7 +91,11 @@ describe('puerto del reset con subida real', () => {
     const outcome = await createResetUploadPort(baseDeps(db, transport))()
     expect(outcome).toBe('failed')
     expect(await db.table('workouts').count()).toBe(1)
-    expect((await db.table('syncOutbox').toArray())[0].status).toBe('failed')
+    expect((await db.table('syncOutbox').toArray())[0].status).toBe('pending')
+    expect(await db.table('syncState').get('state')).toMatchObject({
+      status: 'retry',
+      lastError: 'quota_exceeded',
+    })
   })
 
   it('con un fallo pendiente en la cola o un tombstone sin empujar nunca confirma', async () => {

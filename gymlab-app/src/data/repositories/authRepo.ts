@@ -332,19 +332,16 @@ const clearPersistedAuthSession = async (
 }
 
 
-const isNetworkName = (error: unknown): boolean => {
-  if (typeof error !== 'object' || error === null) return false
-  const name = (error as { name?: unknown }).name
-  return name === 'TypeError' || name === 'AuthRetryableFetchError' || name === 'AbortError'
-}
-
 // Traduce errores del RPC sync_push a codigos propios: nunca sale el mensaje crudo,
-// ni tokens, ni payloads hacia afuera.
-export const mapSyncError = (error: unknown): SyncPushTransportError => {
+// ni tokens, ni payloads hacia afuera. El estado HTTP del RPC manda (D3): 5xx/429
+// reintento, 413 partir el lote, 401/403 needs_reauth, sin respuesta red.
+export const mapSyncError = (error: unknown, httpStatus?: number): SyncPushTransportError => {
   if (error instanceof SyncPushTransportError) return error
+  const offlineOfNavigator = (): boolean =>
+    typeof navigator !== 'undefined' && navigator.onLine === false
   if (error instanceof AuthError) {
     if (error.code === 'network') {
-      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+      const offline = offlineOfNavigator()
       return new SyncPushTransportError(offline ? 'offline' : 'network', offline ? 'offline' : 'network')
     }
     if (error.code === 'not-configured') {
@@ -352,35 +349,56 @@ export const mapSyncError = (error: unknown): SyncPushTransportError => {
     }
     return new SyncPushTransportError('server', 'auth_error')
   }
-  const status = statusOf(error)
+  const status = httpStatus ?? statusOf(error)
   const code = codeOf(error)
   const message = messageOf(error).toLowerCase()
+  const name =
+    typeof error === 'object' && error !== null
+      ? String((error as { name?: unknown }).name ?? '')
+      : ''
+  if (status === 401 || status === 403) {
+    return new SyncPushTransportError('unauthorized', 'unauthorized')
+  }
+  if (status === 413) return new SyncPushTransportError('too_large', 'batch_too_large')
+  if (status === 429) return new SyncPushTransportError('server', 'rate_limit')
+  if (status === 0) {
+    const offline = offlineOfNavigator()
+    return new SyncPushTransportError(offline ? 'offline' : 'network', offline ? 'offline' : 'network')
+  }
+  if (code === '28000' || code === '42501') {
+    return new SyncPushTransportError('unauthorized', 'unauthorized')
+  }
+  if (code === '54000' || /quota_exceeded/.test(message)) {
+    return new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
+  }
+  if (/batch_too_large/.test(message)) {
+    return new SyncPushTransportError('too_large', 'batch_too_large')
+  }
+  if (/invalid_batch/.test(message)) {
+    return new SyncPushTransportError('invalid_batch', 'invalid_batch')
+  }
+  if (status !== undefined && status >= 500) {
+    return new SyncPushTransportError('server', 'http_' + String(status))
+  }
   if (
-    status === 401 ||
-    status === 403 ||
-    code === '28000' ||
-    code === '42501' ||
     /refresh_token_not_found|refresh_token_already_used|session_expired|session_not_found|invalid_grant/.test(code) ||
     /jwt|token|unauthorized|not authenticated|permission denied|refresh/.test(message)
   ) {
     return new SyncPushTransportError('unauthorized', 'unauthorized')
   }
-  if (status === 413 || /batch_too_large/.test(message)) {
-    return new SyncPushTransportError('too_large', 'batch_too_large')
+  if (status === undefined) {
+    if (name === 'TypeError' || name === 'AuthRetryableFetchError' || name === 'AbortError') {
+      const offline = offlineOfNavigator()
+      return new SyncPushTransportError(offline ? 'offline' : 'network', offline ? 'offline' : 'network')
+    }
+    if (/offline/.test(message)) return new SyncPushTransportError('offline', 'offline')
+    if (/network|failed to fetch/.test(message)) {
+      return new SyncPushTransportError('network', 'network')
+    }
+    return new SyncPushTransportError('server', 'transport_error')
   }
-  if (/quota_exceeded/.test(message)) {
-    return new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
-  }
-  if (/invalid_batch/.test(message)) {
-    return new SyncPushTransportError('invalid_batch', 'invalid_batch')
-  }
-  if (status === 0 || status === undefined || isNetworkName(error)) {
-    const offline =
-      typeof navigator !== 'undefined' && navigator.onLine === false
-    return new SyncPushTransportError(offline ? 'offline' : 'network', offline ? 'offline' : 'network')
-  }
-  if (status === 429) return new SyncPushTransportError('server', 'rate_limit')
-  return new SyncPushTransportError('server', 'http_' + String(status))
+  if (status >= 400) return new SyncPushTransportError('server', 'http_' + String(status))
+  return new SyncPushTransportError('server', 'transport_error')
 }
 
 // F150 U4: el repositorio real suma la subida por RPC reutilizando su cliente/sesión.
@@ -769,8 +787,8 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): SupabaseA
         throw new SyncPushTransportError('unauthorized', 'session_mismatch')
       }
       try {
-        const { data, error } = await client.rpc('sync_push', { p_rows: rows })
-        if (error) throw mapSyncError(error)
+        const { data, error, status } = await client.rpc('sync_push', { p_rows: rows })
+        if (error) throw mapSyncError(error, typeof status === 'number' ? status : undefined)
         if (
           !data ||
           typeof data !== 'object' ||

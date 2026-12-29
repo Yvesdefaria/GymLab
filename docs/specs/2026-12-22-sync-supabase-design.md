@@ -137,28 +137,31 @@ No están en `SYNCABLE_TABLES` porque no tienen `uid` estable (C3), pero **sí s
 
 ### 3.3 Índices y restricciones
 
-- Índice `sync_records_table_rev_idx (user_id, table_name, revision)`: sirve el pull por cursor de cada tabla (§3.5) y la RLS (`user_id`).
-- `check`: `jsonb_typeof(data) = 'object'`, `pg_column_size(data) <= 65536` (64 KiB por fila; el cliente corta en 32 KiB), `char_length(record_key) between 1 and 120`, `(deleted and deleted_at is not null) or (not deleted and deleted_at is null)`.
+- Índice `sync_records_pull_idx (user_id, table_name, revision)`: sirve el pull por cursor de cada tabla (§3.5) y la RLS (`user_id`). Índice parcial `sync_records_purge_idx (server_updated_at) where deleted` para la purga diaria de tombstones.
+- `check`: `jsonb_typeof(data) = 'object'`, `octet_length(data::text) <= 65536` (64 KiB de texto JSON lógico en UTF-8, sin depender de la compresión TOAST de `pg_column_size`), `char_length(record_key) between 1 and 120`, `(deleted and deleted_at is not null) or (not deleted and deleted_at is null)`, `revision > 0` y `char_length(device_id) between 1 and 64`.
+- **Medida del servidor y fila grande (T2b)**: el RPC mide `octet_length(v_data::text)` (`jsonb` con los espacios que agrega Postgres) y el cliente replica esa misma medida antes de enviar (`serverJsonbByteLength`). Una fila que supera los 64 KiB del servidor se detecta en el cliente antes de llamar al RPC y queda `failed` visible con `invalid_data`, sin enviarla. La misma medida se usa para el límite de 1 MB del lote (`octet_length(p_rows::text)`), con margen de cliente de 1.000.000 bytes.
 - `sync_tables(name, identity_kind)`: lista cerrada de las 21 tablas y su tipo de identidad (`uid`, `local_date`, `claim_key`, `singleton`, `exercise_note`, `meta_key`, `supplement`). Es la copia servidor de `TABLE_POLICY` + C3; un test vigila la paridad (§7.3).
-- `sync_meta_keys(key)`: allowlist de las 10 claves sincronizadas; un test vigila la paridad con `SYNCED_META_KEYS`.
+- `sync_meta_keys(key)`: allowlist de las 11 claves sincronizadas (incluye `periodization.activeUid`, C8); un test vigila la paridad con `SYNCED_META_KEYS`.
+- `sync_clipped_sends (user_id, table_name, record_key, send_id)`: memoria de envíos recortados (D1, §3.4), con `raw_client_updated_at`, `raw_deleted_at`, `applied_at`, `created_at`, PK `(user_id, table_name, record_key, send_id)`, `char_length(send_id) between 1 and 120`, FK en cascada a `auth.users` e índice `sync_clipped_sends_purge_idx (created_at)` para la purga >= 90 días.
 
 ### 3.4 Escritura: `sync_push` (LWW de C7, recorte, revisión e idempotencia)
 
 Un solo RPC `sync_push(p_rows jsonb)` (lote de hasta **500 filas o 1 MB**), `security definer` con `set search_path = ''` y `auth.uid()` como único dueño posible. Por cada fila:
 
-1. **Valida**: tabla en `sync_tables`; `data` objeto ≤ 64 KiB; `uid` parseable; clave derivada válida; en `meta`, clave en `sync_meta_keys` (un cliente manipulado no puede colar preferencias de dispositivo ni fotos).
+1. **Valida**: tabla en `sync_tables`; `data` objeto y `octet_length(data::text) <= 64 KiB`; `uid` parseable; `send_id` no vacío de hasta 120 caracteres (obligatorio); `deleted` booleano de Postgres; `client_updated_at` y `deleted_at` (si borra) válidos; clave derivada válida; en `meta`, clave en `sync_meta_keys` (un cliente manipulado no puede colar preferencias de dispositivo ni fotos).
 2. **Deriva `record_key`** en el servidor y exige que coincida con la pista del cliente (si viene); no se confía en la clave enviada.
-3. **Recorta** la hora del cliente a `clock_timestamp()` del servidor: `ts = least(client_updated_at, clock_timestamp())`; igual para `deleted_at`. Se usa `clock_timestamp()` (no `now()`, que es fija por transacción) para que dos ediciones futuras en el mismo lote no queden empatadas.
-4. **Compara** con la fila existente (si hay): `ts_efectiva = deleted ? deleted_at : client_updated_at`.
+3. **Recorta** la hora del cliente a `clock_timestamp()` del servidor: `ts = least(client_updated_at, clock_timestamp())`; igual para `deleted_at`. Se usa `clock_timestamp()` (no `now()`, que es fija por transacción) para que dos ediciones futuras en el mismo lote no queden empatadas. Se guarda aparte la hora cruda original.
+4. **Consulta la memoria de envíos recortados (D1)** por `(user_id, table_name, record_key, send_id)` **siempre antes de aplicar**. Si ese `send_id` ya está en `sync_clipped_sends`, la fila responde `stale` y no escribe ni gasta revisión: **un mismo envío del mismo teléfono se aplica como mucho una vez**, pase el tiempo que pase entre reintentos, aunque la hora recortada original vuelva a superar a la fila vigente o la hora cruda ya haya quedado en el pasado. `send_id` lo genera el cliente por envío lógico y lo persiste en la entrada de la outbox (`sendId?`); los reintentos reutilizan el mismo y cada edición nueva (o borrado nuevo) estrena uno. La memoria está indexada por `send_id` y no por registro, así que una edición nueva del mismo teléfono **sí** se aplica aunque el reloj se haya corregido hacia atrás o la hora futura recordada sea mayor que la nueva hora cruda.
+5. **Compara** con la fila existente (si hay): `ts_efectiva = deleted ? deleted_at : client_updated_at`.
    - `ts_entrante > ts_actual` → **gana la entrante** (update, `revision = nextval`, `server_updated_at = clock_timestamp()`, `uid` de la entrante).
    - `ts_entrante = ts_actual` y la entrante es borrado y la actual no → **gana el borrado** (C7).
    - cualquier otro caso (más vieja, empate entre ediciones, reenvío idéntico) → **`stale`**, no escribe. El reenvío de la misma fila es idempotente.
    - No hay desempate por `device_id`: ante empate entre dos ediciones gana la que ya estaba en el servidor, y el perdedor la recibe en su próximo pull; todos convergen a la misma fila.
-5. **Inserta o actualiza** y responde por fila: `applied | stale | rejected(reason)` con el índice del lote. `rejected` = `unknown_table`, `invalid_data`, `invalid_fields`, `invalid_key`, o excepción `batch_too_large` para el lote entero.
+6. **Inserta o actualiza** y, si la hora cruda de la fila aplicada fue recortada (`client_updated_at > clock_timestamp()` o `deleted_at > clock_timestamp()`), inserta el recuerdo en `sync_clipped_sends` con la hora original y `applied_at`. Solo se recuerdan los envíos recortados; un envío cuya hora no se recortó ya queda protegido por el empate (`stale`) y no necesita memoria. Responde por fila: `applied | stale | rejected(reason)` con el índice del lote. `rejected` = `unknown_table`, `invalid_data`, `invalid_fields`, `invalid_key`, o excepción `batch_too_large` para el lote entero y `quota_exceeded` si el lote supera la cuota (§3.6).
 
-**Por qué RPC y no un `upsert` de PostgREST**: `.upsert()` con `onConflict` es la forma recomendada para insertar-o-reemplazar por clave (`https://supabase.com/docs/reference/javascript/upsert`), pero no expresa «reemplazar solo si la marca de tiempo es más reciente, y en empate gana el borrado», ni devuelve un estado por fila sin devolver todas las filas (el doc dice que por defecto las filas no se devuelven y hay que encadenar `.select()`). Las reglas de C6/C7 se implementan una vez, en el servidor, y el cliente solo interpreta `applied/stale/rejected`. El `upsert` por `(user_id, table_name, record_key)` se usa **dentro** del RPC.
+**Por qué RPC y no un `upsert` de PostgREST**: `.upsert()` con `onConflict` es la forma recomendada para insertar-o-reemplazar por clave (`https://supabase.com/docs/reference/javascript/upsert`), pero no expresa «reemplazar solo si la marca de tiempo es más reciente, y en empate gana el borrado», ni devuelve un estado por fila sin devolver todas las filas (el doc dice que por defecto las filas no se devuelven y hay que encadenar `.select()`). Las reglas de C6/C7 y la memoria D1 se implementan una vez, en el servidor, y el cliente solo interpreta `applied/stale/rejected`.
 
-**Idempotencia**: reprocesar el mismo lote devuelve `stale` para las filas ya aplicadas; no crea revisiones nuevas ni duplica filas.
+**Idempotencia**: reprocesar el mismo lote devuelve `stale` para las filas ya aplicadas; si eran recortadas lo garantiza `sync_clipped_sends`, si no, el empate de horas. No crea revisiones nuevas ni duplica filas.
 
 **Secuencia**: `revision` la asigna el servidor; el cliente no tiene privilegio de secuencia ni puede fijarla.
 
@@ -190,12 +193,14 @@ limit least(greatest(coalesce(p_limit, 500), 1), 1000);
 ### 3.6 Retención, cuota y borrado de cuenta
 
 - **Tombstones**: se conservan **90 días** y se purgan con un job diario (`pg_cron`/cron de Cloudflare o el job diario de 148.4). Un dispositivo no puede escribir offline más de 30 días sin revalidar online (F149.2: `domain/sessionValidity.ts:4-5`, solo lectura al vencer), así que 90 días cubren con margen el caso real; un dispositivo offline > 90 días podría resucitar una fila y se acepta y documenta (heredado de D10).
-- **Borrado de cuenta (C14, 148.8)**: la Edge Function `delete-account` (service role solo en servidor) borra el usuario de Auth → `on delete cascade` borra `sync_records`. El cliente además limpia la base de la cuenta y la cola. Nada resucita porque las tombstones desaparecieron junto con el usuario y el otro dispositivo no tiene sesión válida de esa cuenta.
-- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: rechazar el lote con `quota_exceeded` si el total almacenado del usuario supera 20 MB o 50.000 filas; el cliente marca las filas `failed` visibles sin borrar nada local. Protege la cuota compartida de 500 MB (§6).
+- **Memoria de envíos recortados (`sync_clipped_sends`, D1)**: se purga en la misma pasada diaria con retención **>= 90 días** (`greatest(p_days, 90)`; un `p_days` menor no la purga). Mientras exista, el reintento del mismo `send_id` queda `stale` aunque haya pasado mucho tiempo desde el envío original; pasado el plazo de retención se acepta el mismo límite de 90 días que los tombstones.
+- **Borrado de cuenta (C14, 148.8)**: la Edge Function `delete-account` (service role solo en servidor) borra el usuario de Auth → `on delete cascade` borra `sync_records` **y** `sync_clipped_sends`. El cliente además limpia la base de la cuenta y la cola. Nada resucita porque las tombstones desaparecieron junto con el usuario y el otro dispositivo no tiene sesión válida de esa cuenta.
+- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: el servidor rechaza el lote entero con `quota_exceeded` (sin escrituras parciales) si el total almacenado del usuario supera 20 MB o 50.000 filas. El cliente **no toca la cola** (D4/U8): las filas siguen `pending` sin incrementar intentos, el ciclo se detiene y `syncState.lastError` guarda `quota_exceeded`; nunca borra nada local.
 
 ### 3.7 RLS, permisos y `service_role`
 
 - RLS **encendida** en `sync_records`; `revoke all on table ... from anon, authenticated`; **solo `grant select` a `authenticated`** con una política de selección (`(select auth.uid()) = user_id`, `to authenticated`). No hay privilegios de `insert`/`update`/`delete` para roles cliente, así que no se crean políticas de escritura: el único camino de escritura es `sync_push`. Es exactamente el patrón de la guía de RLS («Enable RLS and set the grants» → «Rewrite the grants so each role only has what it needs»; «Adding policies doesn't take those grants back»), aplicado al caso de una tabla que solo se lee por la API.
+- `sync_clipped_sends` (D1): RLS **encendida** y `revoke all ... from public, anon, authenticated`, **sin grants ni políticas**: ningún rol cliente la lee ni la escribe directo; solo la usan `sync_push` y la purga (`security definer`, dueño `postgres`). Se borra en cascada con `auth.users`.
 - `sync_tables` y `sync_meta_keys`: `select` para `authenticated` (no son sensibles); sin escritura.
 - `sync_push`: `revoke execute ... from public, anon`; `grant execute ... to authenticated`. `sync_pull`: ídem.
 - `security definer` **solo** en `sync_push` (necesita escribir sin dar `insert`/`update` a los clientes). Riesgos cubiertos: `set search_path = ''`, todos los objetos calificados con su esquema, `user_id` tomado de `auth.uid()` e ignorado si viene en el payload, sentencias estáticas con parámetros, validación completa antes de escribir. La alternativa (RPC `security invoker` + `grant insert/update` + trigger normalizador) se descartó porque deja un segundo camino de escritura directa a la tabla.
@@ -235,7 +240,7 @@ erDiagram
   }
 ```
 
-El SQL completo (borrador, **no aplicado**) está en el Apéndice A.
+El SQL completo vigente (aplicado solo en local; el proyecto real no se tocó) está en el Apéndice A.
 
 ## 4. Cliente (app)
 
@@ -245,7 +250,7 @@ Viven **dentro de la base de la cuenta** (`GymLabDB__<userId>`, `domain/accountD
 
 | Tabla | Clave / índices | Campos | Notas |
 |---|---|---|---|
-| `syncOutbox` | `++seq, &[tableName+recordKey], state, nextAttemptAt` | `tableName`, `recordKey`, `uid?`, `deleted`, `clientUpdatedAt`, `deletedAt?`, `state: 'pending' \| 'sent' \| 'failed'`, `attempts`, `nextAttemptAt?`, `lastError?`, `enqueuedAt` | **Una entrada por registro** (`&[tableName+recordKey]`): editar dos veces seguidas coalesce; `clientUpdatedAt` es la hora efectiva a subir (la de la fila, o la época de restauración en C5). Es la misma outbox que pide 149.4: se implementa una vez |
+| `syncOutbox` | `++seq, &[tableName+recordKey], status, nextAttemptAt` | `tableName`, `recordKey`, `uid?`, `op: 'upsert' \| 'delete'`, `status: 'pending' \| 'sent' \| 'failed' \| 'superseded'`, `clientUpdatedAt`, `deletedAt?`, `attempts`, `nextAttemptAt?`, `lastError?`, `createdAt`, `lastAckedAt?`, `sendId?` | **Una entrada por registro** (`&[tableName+recordKey]`): editar dos veces seguidas coalesce; `clientUpdatedAt` es la hora efectiva a subir (la de la fila, o la época de restauración en C5). `sendId` identifica el envío lógico (D1): los reintentos lo conservan y cada edición/borrado nuevo estrena uno; en bases existentes falta y el motor lo crea y persiste antes del primer envío, sin subir la versión de Dexie. Es la misma outbox que pide 149.4: se implementa una vez |
 | `syncTombstones` | `&[tableName+recordKey], deletedAt` | `tableName`, `recordKey`, `uid?`, `deletedAt`, `pushedAt?` | Memoria local del borrado para que una edición remota más vieja no resucite; retención 90 días |
 | `syncCursors` | `tableName` | `revision` | Cursor por tabla (C6) |
 | `syncState` | `key` | `deviceId`, `lastSyncAt`, `lastError`, `status`, `bootstrap` (por tabla/clave) | Estado del motor, no del usuario |
@@ -298,14 +303,16 @@ erDiagram
 
 1. **Disparador** (§4.6) → si hay entreno activo o sesión vencida, no corre.
 2. Toma entradas `pending` y `failed` reintentables con `nextAttemptAt <= ahora`, en **orden padre→hijo** (`routines` → `routineDays` → `routineItems`; `workouts` → `workoutSets`; `foods` → `mealEntries`; `sessionJournals` después de `workouts`; singletons al final), en lotes de ≤ 500 filas / 1 MB.
-3. Lee la fila actual de la base (o el tombstone) y arma el payload: `{ table, record_key, uid, data (sin id ni campos de dispositivo, con exerciseSlug derivado), deleted, client_updated_at: outbox.clientUpdatedAt, deleted_at, device }`.
+3. Lee la fila actual de la base (o el tombstone) y arma el payload: `{ table, record_key, uid, data (sin id ni campos de dispositivo, con exerciseSlug derivado), deleted, client_updated_at: outbox.clientUpdatedAt, deleted_at, device, send_id: outbox.sendId }`. Antes de armar el lote mide `data` con la misma medida del servidor (`serverJsonbByteLength`, §3.3); si supera 64 KiB la entrada pasa a `failed` visible con `invalid_data` sin llamar al RPC.
 4. `sync_push`. Respuesta por fila:
    - `applied` / `stale` → `sent` (con `stale` se registra en el log de conflictos: tabla, clave y horas; el ganador llega en el pull).
    - `rejected` → `failed` con `lastError` (`invalid_key`, `invalid_data`, …); visible y exportable.
-   - Error de red / 5xx / 429 → sigue `pending`, `attempts++`, `nextAttemptAt = ahora + min(15 min, 30 s · 2^(attempts-1)) + jitter`; tras 8 intentos pasa a `failed` (reintentable a mano o al siguiente ciclo). **Backoff acotado**, nada se descarta.
-   - 413 / lote demasiado grande → partir el lote y reintentar.
-   - 401/refresh fallido definitivo → `status: needs_reauth`; la cola queda intacta (F149 S7).
-   - Sin red → `status: offline`; no se toca nada.
+   - Error de red / 5xx / 429 (según el estado HTTP del RPC si existe) → sigue `pending`, `attempts++`, `nextAttemptAt = ahora + min(15 min, 30 s · 2^(attempts-1)) + jitter`; tras 8 intentos pasa a `failed` (reintentable a mano o al siguiente ciclo). **Backoff acotado**, nada se descarta.
+   - 413 (también el de la pasarela) / lote demasiado grande → partir el lote y reintentar.
+   - 401/403 o refresh fallido definitivo → `status: needs_reauth`; la cola queda intacta (F149 S7).
+   - Sin respuesta de red (fetch fallido o `status 0`) → `status: offline`; el error de red cuenta como reintento con backoff, sin borrar nada.
+   - `quota_exceeded` (D4/U8) → **no se toca la cola**: las filas siguen `pending`, el ciclo se detiene y `syncState.lastError` guarda el error.
+   - Padre en `failed` definitivo → sus hijos dependientes pasan a `failed` con `lastError: 'parent_failed'` sin consumir intentos ni enviarse huérfanos; cuando el padre se acepta (`applied`/`stale`) sus hijos se re-encolan y vuelven en orden padre→hijo estable.
 5. Al confirmar, si la entrada de la outbox cambió desde que se armó el lote (otra edición con otro `clientUpdatedAt`/`seq`), no se pisa su estado: se deja `pending` para el próximo ciclo (concurrencia optimista por `seq`).
 
 ### 4.4 Bajada (pull) y aplicación de cambios remotos
@@ -519,6 +526,7 @@ Patrón de la guía (`supabase test new sync_records_rls`, `supabase test db`, `
 11. `sync_pull`: respeta el cursor por tabla (dos tablas con cursores distintos), el `limit` y el orden por `revision`; una tabla ausente del mapa de cursores se lee desde 0; no devuelve filas de otro usuario.
 12. Cascada: borrar el usuario en `auth.users` elimina sus filas de `sync_records`.
 13. `sync_usage_by_user` no es legible por `authenticated` ni `anon`.
+14. `sync_clipped_sends` (D1): sin grants ni acceso directo para `authenticated`/`anon`, RLS encendida, cascada al borrar `auth.users`, purga >= 90 días y retención de la memoria por `send_id` (un mismo envío no se aplica dos veces; uno nuevo sí).
 
 Las pruebas de servidor requieren Supabase CLI/Docker o un proyecto de pruebas; mientras no haya CLI, se ejecutan en el proyecto real con `supabase test db` o, como mínimo, con un script `psql` equivalente (decisión abierta n.º 9).
 
@@ -588,19 +596,24 @@ Nota: en el índice oficial de documentación de Supabase (`https://supabase.com
 
 ---
 
-## Apéndice A — Migración SQL propuesta (BORRADOR, no aplicada)
+## Apéndice A — Migración SQL vigente
 
-Destino propuesto: `supabase/migrations/20261222000000_sync_records.sql` (raíz del repo, junto a `supabase/tests/`). Revisar en U1 antes de aplicar; el proyecto ya existe y hay que confirmar que es la región EU.
+Destino: `supabase/migrations/20261222000000_sync_records.sql` (raíz del repo, junto a `supabase/tests/`). La versión aplicada en local (T2b, D1–D4 y medida de fila/lote) es la copia siguiente; el proyecto real no se tocó.
 
 ```sql
--- F150 — sync_records: esquema, RLS y RPC. BORRADOR.
--- Este archivo NO se aplicó: lo revisa y aplica el owner/agente en U1 tras aprobar el diseño.
+-- F150 U1 — sync_records: esquema, RLS y RPC de sincronización.
+-- Diseño: docs/specs/2026-12-22-sync-supabase-design.md §3, §6, §7 y Apéndice A (revisado en U1).
+-- Decisiones: C3 (clave natural), C4 (localDate), C6 (cursor por revision), C7 (LWW con recorte de reloj).
+-- Modelo de escritura: único escritor public.sync_push (security definer). Los roles cliente solo
+-- pueden leer sus propias filas por RLS; no tienen privilegios de escritura directa.
 
-create sequence if not exists public.sync_revision_seq as bigint;
+-- 1. Cursor de revisión (C6): cada insert/update aplicado consume un nextval.
+create sequence public.sync_revision_seq as bigint;
+revoke all on sequence public.sync_revision_seq from public, anon, authenticated;
 
--- Catálogo de orígenes que viajan + tipo de identidad (copia servidor de TABLE_POLICY + C3/C4/extra).
-create table if not exists public.sync_tables (
-  name          text primary key,
+-- 2. Allowlists de orígenes (copia servidor de SYNCABLE_TABLES + singletons + meta; diseño §2.1-2.2).
+create table public.sync_tables (
+  name text primary key,
   identity_kind text not null check (identity_kind in
     ('uid', 'local_date', 'claim_key', 'singleton', 'exercise_note', 'meta_key', 'supplement'))
 );
@@ -626,20 +639,34 @@ insert into public.sync_tables (name, identity_kind) values
   ('achievementClaims', 'claim_key'),
   ('activeProgram', 'singleton'),
   ('exerciseNotes', 'exercise_note'),
-  ('meta', 'meta_key')
-on conflict (name) do nothing;
+  ('meta', 'meta_key');
 
--- Allowlist de claves de meta (copia de SYNCED_META_KEYS; un test vigila la paridad).
-create table if not exists public.sync_meta_keys (
+-- Allowlist de claves de meta (copia de SYNCED_META_KEYS; la paridad la vigila un test).
+create table public.sync_meta_keys (
   key text primary key
 );
 
 insert into public.sync_meta_keys (key) values
-  ('profileName'), ('heightCm'), ('bodySex'), ('birthDate'), ('stepsGoal'), ('strideLengthCm'),
-  ('onboardingAnswers'), ('onboardingDone'), ('exerciseFavorites'), ('routineFavorites')
-on conflict (key) do nothing;
+  ('profileName'),
+  ('heightCm'),
+  ('bodySex'),
+  ('birthDate'),
+  ('stepsGoal'),
+  ('strideLengthCm'),
+  ('onboardingAnswers'),
+  ('onboardingDone'),
+  ('exerciseFavorites'),
+  ('routineFavorites'),
+  -- C8: puntero al plan de periodización activo (U2, Dexie v25).
+  ('periodization.activeUid');
 
-create table if not exists public.sync_records (
+revoke all on table public.sync_tables from public, anon, authenticated;
+revoke all on table public.sync_meta_keys from public, anon, authenticated;
+grant select on table public.sync_tables to authenticated;
+grant select on table public.sync_meta_keys to authenticated;
+
+-- 3. Registros genéricos: una fila por (cuenta, tabla, clave natural).
+create table public.sync_records (
   user_id           uuid        not null references auth.users (id) on delete cascade,
   table_name        text        not null references public.sync_tables (name),
   record_key        text        not null,
@@ -652,34 +679,85 @@ create table if not exists public.sync_records (
   revision          bigint      not null,
   device_id         text        null,
   constraint sync_records_pkey primary key (user_id, table_name, record_key),
-  constraint sync_records_key_len check (char_length(record_key) between 1 and 120),
+  constraint sync_records_record_key_len check (char_length(record_key) between 1 and 120),
   constraint sync_records_data_object check (jsonb_typeof(data) = 'object'),
-  constraint sync_records_data_size check (pg_column_size(data) <= 65536),
+  -- Tamaño lógico del JSON (sin depender de la compresión TOAST del almacenamiento).
+  constraint sync_records_data_size check (octet_length(data::text) <= 65536),
   constraint sync_records_deleted_at check (
     (deleted and deleted_at is not null) or (not deleted and deleted_at is null)
-  )
+  ),
+  constraint sync_records_revision_positive check (revision > 0),
+  constraint sync_records_device_id_len check (device_id is null or char_length(device_id) between 1 and 64)
 );
 
--- Pull por cursor de cada tabla dentro de un usuario + filtro de RLS.
-create index if not exists sync_records_table_rev_idx
-  on public.sync_records (user_id, table_name, revision);
+-- Pull: cursor por tabla dentro de un usuario.
+create index sync_records_pull_idx on public.sync_records (user_id, table_name, revision);
+-- Purga diaria de tombstones: solo filas borradas.
+create index sync_records_purge_idx on public.sync_records (server_updated_at) where deleted;
 
--- RLS: solo lectura de lo propio por la API; las escrituras van por sync_push().
+-- RLS: lectura de lo propio por la API; las escrituras van por sync_push().
 alter table public.sync_records enable row level security;
-revoke all on table public.sync_records from anon, authenticated;
-grant select on table public.sync_records to authenticated;
-grant select on table public.sync_tables    to authenticated;
-grant select on table public.sync_meta_keys to authenticated;
 
-create policy "sync_records_select_own"
-  on public.sync_records for select
+revoke all on table public.sync_records from public, anon, authenticated;
+grant select on table public.sync_records to authenticated;
+
+create policy sync_records_select_own
+  on public.sync_records
+  for select
   to authenticated
   using ((select auth.uid()) = user_id);
--- Sin políticas de insert/update/delete: no hay privilegios de escritura para roles cliente.
 
--- Clave de identidad derivada del payload (nunca se confía en la clave enviada).
-create or replace function public.sync_record_key(
-  p_table text, p_kind text, p_uid uuid, p_data jsonb, p_hint text
+-- Defensa en profundidad para escrituras privilegiadas: la clave de meta debe estar en la allowlist.
+create function public.sync_records_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.table_name = 'meta'
+     and not exists (select 1 from public.sync_meta_keys k where k.key = new.record_key) then
+    raise exception 'invalid_meta_key' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_records_guard() from public, anon, authenticated;
+
+create trigger sync_records_guard
+  before insert or update on public.sync_records
+  for each row execute function public.sync_records_guard();
+
+-- 3b. Memoria de envíos recortados (D1): solo se recuerdan los envíos cuya hora el
+-- servidor recortó, con su send_id, para que un mismo envío no se aplique dos veces
+-- aunque la hora recortada vuelva a superar a la fila vigente. Sin acceso directo de
+-- roles cliente, en cascada con la cuenta y purgada junto a los tombstones (>= 90 días).
+create table public.sync_clipped_sends (
+  user_id               uuid        not null references auth.users (id) on delete cascade,
+  table_name            text        not null references public.sync_tables (name),
+  record_key            text        not null,
+  send_id               text        not null,
+  raw_client_updated_at timestamptz not null,
+  raw_deleted_at        timestamptz null,
+  applied_at            timestamptz not null,
+  created_at            timestamptz not null default clock_timestamp(),
+  constraint sync_clipped_sends_pkey primary key (user_id, table_name, record_key, send_id),
+  constraint sync_clipped_sends_send_id_len check (char_length(send_id) between 1 and 120),
+  constraint sync_clipped_sends_record_key_len check (char_length(record_key) between 1 and 120)
+);
+
+create index sync_clipped_sends_purge_idx on public.sync_clipped_sends (created_at);
+
+alter table public.sync_clipped_sends enable row level security;
+revoke all on table public.sync_clipped_sends from public, anon, authenticated;
+
+-- 4. Clave de identidad derivada del payload (nunca se confía en la clave enviada).
+create function public.sync_record_key(
+  p_table text,
+  p_kind text,
+  p_uid uuid,
+  p_data jsonb,
+  p_hint text
 ) returns text
 language plpgsql
 stable
@@ -690,19 +768,35 @@ declare
 begin
   case p_kind
     when 'uid' then
-      if p_uid is null then return null; end if;
+      if p_uid is null then
+        return null;
+      end if;
+      if (p_data ->> 'uid') is not null and (p_data ->> 'uid') <> p_uid::text then
+        return null;
+      end if;
       v_key := p_uid::text;
     when 'local_date' then
       v_key := p_data ->> 'localDate';
-      if v_key is null or v_key !~ '^\d{4}-\d{2}-\d{2}$' then return null; end if;
+      if v_key is null or v_key !~ '^\d{4}-\d{2}-\d{2}$' then
+        return null;
+      end if;
+      begin
+        perform v_key::date;
+      exception when others then
+        return null;
+      end;
     when 'claim_key' then
       v_key := p_data ->> 'claimKey';
-      if v_key is null or char_length(v_key) not between 1 and 120 then return null; end if;
+      if v_key is null or btrim(v_key) = '' or char_length(v_key) > 120 then
+        return null;
+      end if;
     when 'singleton' then
       v_key := '1';
     when 'exercise_note' then
       v_key := p_data ->> 'exerciseId';
-      if v_key is null or v_key !~ '^\d{1,9}$' then return null; end if;
+      if v_key is null or v_key !~ '^\d{1,9}$' then
+        return null;
+      end if;
       v_key := 'ex:' || v_key;
     when 'meta_key' then
       v_key := p_data ->> 'key';
@@ -711,7 +805,7 @@ begin
         return null;
       end if;
     when 'supplement' then
-      if p_hint ~ '^seed:[a-z0-9-]{1,40}$' then
+      if p_hint is not null and p_hint ~ '^seed:[a-z0-9-]{1,60}$' then
         v_key := p_hint;
       elsif p_uid is not null then
         v_key := p_uid::text;
@@ -721,6 +815,7 @@ begin
     else
       return null;
   end case;
+
   if p_hint is not null and p_hint <> '' and p_hint <> v_key then
     return null;
   end if;
@@ -730,68 +825,127 @@ $$;
 
 revoke all on function public.sync_record_key(text, text, uuid, jsonb, text) from public, anon, authenticated;
 
--- Subida: LWW de C7 (hora del dispositivo recortada), empate gana borrado, revision nueva en
--- cada insert y update (C6). Devuelve un estado por fila. Idempotente.
--- Nota de cuota (decisión abierta n.º 6): si se activa, calcular el tamaño del usuario al
--- entrar y rechazar el lote con 'quota_exceeded' (p. ej. > 20 MB o > 50.000 filas).
-create or replace function public.sync_push(p_rows jsonb)
+-- 5. Subida: LWW de C7 con recorte de reloj, empate gana borrado, revision nueva en cada
+--    insert/update aplicado (C6), estado por fila y cuota por cuenta (20 MB o 50.000 filas).
+create function public.sync_push(p_rows jsonb)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_user    uuid := auth.uid();
-  v_now     timestamptz;
-  v_row     jsonb;
-  v_idx     int := 0;
-  v_out     jsonb := '[]'::jsonb;
-  v_table   text;
-  v_kind    text;
-  v_key     text;
-  v_uid     uuid;
-  v_data    jsonb;
-  v_deleted boolean;
-  v_ts      timestamptz;
-  v_del_at  timestamptz;
-  v_eff     timestamptz;
-  v_cur     public.sync_records%rowtype;
-  v_cur_eff timestamptz;
-  v_wins    boolean;
+  c_max_batch_rows  constant bigint := 500;
+  c_max_batch_bytes constant bigint := 1048576;
+  c_quota_rows      constant bigint := 50000;
+  c_quota_bytes     constant bigint := 20971520; -- 20 MiB
+  v_user        uuid := auth.uid();
+  v_row         jsonb;
+  v_idx         int := 0;
+  v_out         jsonb := '[]'::jsonb;
+  v_table       text;
+  v_kind        text;
+  v_key         text;
+  v_uid         uuid;
+  v_data        jsonb;
+  v_device      text;
+  v_deleted     boolean;
+  v_ts          timestamptz;
+  v_raw_ts      timestamptz;
+  v_del_at      timestamptz;
+  v_raw_del_at  timestamptz;
+  v_was_clipped boolean;
+  v_send        text;
+  v_eff         timestamptz;
+  v_now         timestamptz;
+  v_cur         public.sync_records%rowtype;
+  v_cur_eff     timestamptz;
+  v_wins        boolean;
+  v_used_rows   bigint;
+  v_used_bytes  bigint;
+  v_old_bytes   bigint;
+  v_proj_bytes  bigint;
 begin
   if v_user is null then
     raise exception 'unauthorized' using errcode = '28000';
   end if;
+
   if jsonb_typeof(p_rows) is distinct from 'array' then
     raise exception 'invalid_batch' using errcode = '22023';
   end if;
-  if jsonb_array_length(p_rows) > 500 or pg_column_size(p_rows) > 1048576 then
+
+  if jsonb_array_length(p_rows) > c_max_batch_rows
+     or octet_length(p_rows::text) > c_max_batch_bytes then
     raise exception 'batch_too_large' using errcode = '22023';
   end if;
 
+  -- Serializa los pushes de un mismo usuario para que el orden de commit respete la revisión (C6).
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user::text, 0));
+
+  select count(*), coalesce(sum(pg_column_size(r.data)), 0)
+    into v_used_rows, v_used_bytes
+    from public.sync_records r
+   where r.user_id = v_user;
+
   for v_row in select value from jsonb_array_elements(p_rows) loop
     v_idx := v_idx + 1;
+
+    if jsonb_typeof(v_row) is distinct from 'object' then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_fields');
+      continue;
+    end if;
+
+    -- clock_timestamp() por fila: dos horas futuras del mismo lote no quedan empatadas al recortarse.
     v_now := clock_timestamp();
     v_table := v_row ->> 'table';
-    select t.identity_kind into v_kind from public.sync_tables t where t.name = v_table;
+
+    select t.identity_kind into v_kind
+      from public.sync_tables t
+     where t.name = v_table;
     if v_kind is null then
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'unknown_table');
       continue;
     end if;
 
     v_data := v_row -> 'data';
-    if v_data is null or jsonb_typeof(v_data) <> 'object' or pg_column_size(v_data) > 65536 then
+    if v_data is null
+       or jsonb_typeof(v_data) <> 'object'
+       or octet_length(v_data::text) > 65536 then
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_data');
       continue;
     end if;
 
     begin
-      v_uid     := nullif(v_row ->> 'uid', '')::uuid;
+      v_uid := nullif(v_row ->> 'uid', '')::uuid;
       v_deleted := coalesce((v_row ->> 'deleted')::boolean, false);
-      v_ts      := least(coalesce((v_row ->> 'client_updated_at')::timestamptz, v_now), v_now);
-      v_del_at  := case when v_deleted
-                        then least(coalesce((v_row ->> 'deleted_at')::timestamptz, v_ts), v_now)
-                   end;
+      v_device := nullif(v_row ->> 'device', '');
+      if char_length(coalesce(v_device, '')) > 64 then
+        raise exception 'device_id too long';
+      end if;
+
+      v_send := nullif(v_row ->> 'send_id', '');
+      if v_send is null or btrim(v_send) = '' or char_length(v_send) > 120 then
+        raise exception 'invalid send_id';
+      end if;
+
+      v_ts := (v_row ->> 'client_updated_at')::timestamptz;
+      if v_ts is null then
+        raise exception 'missing client_updated_at';
+      end if;
+      v_raw_ts := v_ts;
+      v_ts := least(v_ts, v_now);
+
+      if v_deleted then
+        v_del_at := (v_row ->> 'deleted_at')::timestamptz;
+        if v_del_at is null then
+          raise exception 'deleted without deleted_at';
+        end if;
+        v_raw_del_at := v_del_at;
+        v_del_at := least(v_del_at, v_now);
+      else
+        v_del_at := null;
+        v_raw_del_at := null;
+      end if;
+      v_was_clipped := v_raw_ts > v_now or (v_deleted and v_raw_del_at > v_now);
     exception when others then
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'rejected', 'reason', 'invalid_fields');
       continue;
@@ -803,62 +957,123 @@ begin
       continue;
     end if;
 
-    select * into v_cur from public.sync_records r
-     where r.user_id = v_user and r.table_name = v_table and r.record_key = v_key
-     for update;
+    -- D1: el recuerdo del envío recortado se consulta siempre antes de aplicar.
+    if exists (
+      select 1
+        from public.sync_clipped_sends c
+       where c.user_id = v_user
+         and c.table_name = v_table
+         and c.record_key = v_key
+         and c.send_id = v_send
+    ) then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
+      continue;
+    end if;
+
+    select * into v_cur
+      from public.sync_records r
+     where r.user_id = v_user
+       and r.table_name = v_table
+       and r.record_key = v_key
+       for update;
 
     if not found then
-      begin
-        insert into public.sync_records (
-          user_id, table_name, record_key, uid, data, deleted, deleted_at,
-          client_updated_at, server_updated_at, revision, device_id
+      if v_used_rows + 1 > c_quota_rows
+         or v_used_bytes + pg_column_size(v_data) > c_quota_bytes then
+        raise exception 'quota_exceeded' using errcode = '54000';
+      end if;
+
+      insert into public.sync_records (
+        user_id, table_name, record_key, uid, data, deleted, deleted_at,
+        client_updated_at, server_updated_at, revision, device_id
+      ) values (
+        v_user, v_table, v_key, v_uid, v_data, v_deleted, v_del_at,
+        v_ts, v_now, nextval('public.sync_revision_seq'), v_device
+      );
+
+      v_used_rows := v_used_rows + 1;
+      v_used_bytes := v_used_bytes + pg_column_size(v_data);
+      if v_was_clipped then
+        insert into public.sync_clipped_sends (
+          user_id, table_name, record_key, send_id,
+          raw_client_updated_at, raw_deleted_at, applied_at
         ) values (
-          v_user, v_table, v_key, v_uid, v_data, v_deleted, v_del_at,
-          v_ts, v_now, nextval('public.sync_revision_seq'), nullif(v_row ->> 'device', '')
+          v_user, v_table, v_key, v_send,
+          v_raw_ts, v_raw_del_at, v_now
         );
-        v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
-        continue;
-      exception when unique_violation then
-        select * into v_cur from public.sync_records r
-         where r.user_id = v_user and r.table_name = v_table and r.record_key = v_key
-         for update;
-      end;
-    end if;
-
-    v_cur_eff := case when v_cur.deleted then coalesce(v_cur.deleted_at, v_cur.client_updated_at)
-                      else v_cur.client_updated_at end;
-    v_eff     := case when v_deleted then coalesce(v_del_at, v_ts) else v_ts end;
-    v_wins    := (v_eff > v_cur_eff) or (v_eff = v_cur_eff and v_deleted and not v_cur.deleted);
-
-    if v_wins then
-      update public.sync_records r
-         set uid = v_uid,
-             data = v_data,
-             deleted = v_deleted,
-             deleted_at = v_del_at,
-             client_updated_at = v_ts,
-             server_updated_at = v_now,
-             revision = nextval('public.sync_revision_seq'),
-             device_id = nullif(v_row ->> 'device', '')
-       where r.user_id = v_user and r.table_name = v_table and r.record_key = v_key;
+      end if;
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
-    else
-      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
+      continue;
     end if;
+
+    v_cur_eff := case when v_cur.deleted then v_cur.deleted_at else v_cur.client_updated_at end;
+    v_eff := case when v_deleted then v_del_at else v_ts end;
+    v_wins := v_eff > v_cur_eff
+              or (v_eff = v_cur_eff and v_deleted and not v_cur.deleted);
+
+    if not v_wins then
+      v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
+      continue;
+    end if;
+
+    select pg_column_size(r.data) into v_old_bytes
+      from public.sync_records r
+     where r.user_id = v_user
+       and r.table_name = v_table
+       and r.record_key = v_key;
+    v_proj_bytes := v_used_bytes - coalesce(v_old_bytes, 0) + pg_column_size(v_data);
+    if v_used_rows > c_quota_rows or v_proj_bytes > c_quota_bytes then
+      raise exception 'quota_exceeded' using errcode = '54000';
+    end if;
+
+    update public.sync_records r
+       set uid = v_uid,
+           data = v_data,
+           deleted = v_deleted,
+           deleted_at = v_del_at,
+           client_updated_at = v_ts,
+           server_updated_at = v_now,
+           revision = nextval('public.sync_revision_seq'),
+           device_id = v_device
+     where r.user_id = v_user
+       and r.table_name = v_table
+       and r.record_key = v_key;
+
+    v_used_bytes := v_proj_bytes;
+    if v_was_clipped then
+      insert into public.sync_clipped_sends (
+        user_id, table_name, record_key, send_id,
+        raw_client_updated_at, raw_deleted_at, applied_at
+      ) values (
+        v_user, v_table, v_key, v_send,
+        v_raw_ts, v_raw_del_at, v_now
+      );
+    end if;
+    v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'applied');
   end loop;
 
   return jsonb_build_object('results', v_out);
 end;
 $$;
 
-revoke all on function public.sync_push(jsonb) from public, anon;
+revoke all on function public.sync_push(jsonb) from public, anon, authenticated;
 grant execute on function public.sync_push(jsonb) to authenticated;
 
--- Bajada: una página por llamada, cursor independiente por tabla.
-create or replace function public.sync_pull(p_cursors jsonb default '{}'::jsonb, p_limit int default 500)
+-- 6. Bajada: una página por llamada, cursor independiente por tabla y orden por revisión (C6).
+create function public.sync_pull(
+  p_cursors jsonb default '{}'::jsonb,
+  p_limit int default 500
+)
 returns table (
-  table_name text, record_key text, uid uuid, data jsonb, deleted boolean,
-  deleted_at timestamptz, client_updated_at timestamptz, server_updated_at timestamptz, revision bigint
+  table_name text,
+  record_key text,
+  uid uuid,
+  data jsonb,
+  deleted boolean,
+  deleted_at timestamptz,
+  client_updated_at timestamptz,
+  server_updated_at timestamptz,
+  revision bigint
 )
 language sql
 stable
@@ -867,51 +1082,64 @@ set search_path = ''
 as $$
   with cursors as (
     select t.name as table_name,
-           coalesce(nullif(p_cursors ->> t.name, '')::bigint, 0) as rev
-    from public.sync_tables t
+           case
+             when (p_cursors ->> t.name) ~ '^[0-9]{1,18}$' then (p_cursors ->> t.name)::bigint
+             else 0
+           end as rev
+      from public.sync_tables t
   )
   select r.table_name, r.record_key, r.uid, r.data, r.deleted, r.deleted_at,
          r.client_updated_at, r.server_updated_at, r.revision
-  from cursors c
-  join public.sync_records r
-    on r.table_name = c.table_name
-   and r.revision > c.rev
-   and r.user_id = (select auth.uid())
-  order by r.revision
-  limit least(greatest(coalesce(p_limit, 500), 1), 1000);
+    from cursors c
+    join public.sync_records r
+      on r.table_name = c.table_name
+     and r.revision > c.rev
+     and r.user_id = (select auth.uid())
+   order by r.revision
+   limit least(greatest(coalesce(p_limit, 500), 1), 1000);
 $$;
 
-revoke all on function public.sync_pull(jsonb, int) from public, anon;
-grant execute on function public.sync_pull(jsonb, int) to authenticated;
+revoke all on function public.sync_pull(jsonb, integer) from public, anon, authenticated;
+grant execute on function public.sync_pull(jsonb, integer) to authenticated;
 
--- Uso por usuario para los avisos del owner. Se crea con dueño postgres: las vistas saltan
--- RLS por defecto, así que NO se da select a roles cliente.
-create or replace view public.sync_usage_by_user as
-  select user_id,
-         count(*) as rows,
-         coalesce(sum(pg_column_size(data)), 0) as payload_bytes
-  from public.sync_records
-  group by user_id;
+-- 7. Uso por usuario para los avisos del owner (diseño §6.4). La vista es del dueño (postgres) y
+--    salta RLS por defecto: NO se da select a roles cliente.
+create view public.sync_usage_by_user as
+  select r.user_id,
+         count(*)::bigint as rows,
+         coalesce(sum(pg_column_size(r.data)), 0)::bigint as payload_bytes
+    from public.sync_records r
+   group by r.user_id;
 
-revoke all on public.sync_usage_by_user from anon, authenticated;
+revoke all on table public.sync_usage_by_user from public, anon, authenticated;
 
--- Purga diaria de tombstones (90 días). Programar con pg_cron o con el job diario de 148.4.
-create or replace function public.sync_purge_tombstones(p_days int default 90)
+-- 8. Purga de tombstones con más de 90 días (job diario del owner; no ejecutable por roles cliente).
+create function public.sync_purge_tombstones(p_days int default 90)
 returns bigint
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  with gone as (
-    delete from public.sync_records r
-     where r.deleted
-       and r.server_updated_at < clock_timestamp() - make_interval(days => p_days)
-    returning 1
-  )
-  select count(*) from gone;
+declare
+  v_deleted bigint;
+begin
+  if p_days is null or p_days < 1 then
+    raise exception 'invalid_days' using errcode = '22023';
+  end if;
+
+  delete from public.sync_records r
+   where r.deleted
+     and r.server_updated_at < clock_timestamp() - make_interval(days => p_days);
+  get diagnostics v_deleted = row_count;
+
+  -- La memoria de envíos recortados se conserva al menos 90 días (misma purga diaria).
+  delete from public.sync_clipped_sends c
+   where c.created_at < clock_timestamp() - make_interval(days => greatest(p_days, 90));
+  return v_deleted;
+end;
 $$;
 
-revoke all on function public.sync_purge_tombstones(int) from public, anon, authenticated;
+revoke all on function public.sync_purge_tombstones(integer) from public, anon, authenticated;
 ```
 
 ## Apéndice B — Ejemplos del contrato
@@ -923,15 +1151,18 @@ revoke all on function public.sync_purge_tombstones(int) from public, anon, auth
   { "table": "workouts", "record_key": "0193b0c4-7a11-7c3e-9a10-5f0c2b8e4d21",
     "uid": "0193b0c4-7a11-7c3e-9a10-5f0c2b8e4d21", "deleted": false,
     "client_updated_at": "2026-12-22T10:15:00.000Z", "device": "3f9c2a7e",
+    "send_id": "6e0f7c1a-2b3d-4e5f-8a9b-0c1d2e3f4a5b",
     "data": { "startedAt": "2026-12-22T09:00:00.000Z", "localDate": "2026-12-22",
               "routineId": 12, "routineDayId": 41, "routineSlug": "full-body-3",
               "dayIndex": 2, "notes": "", "uid": "0193b0c4-…", "updatedAt": "2026-12-22T10:15:00.000Z" } },
   { "table": "bodyWeight", "record_key": "2026-12-22", "uid": "0193b0c4-…",
     "deleted": false, "client_updated_at": "2026-12-22T07:01:00.000Z",
+    "send_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
     "data": { "localDate": "2026-12-22", "weightKg": 78.4, "createdAt": "2026-12-22T07:01:00.000Z",
               "uid": "0193b0c4-…", "updatedAt": "2026-12-22T07:01:00.000Z" } },
   { "table": "workoutSets", "record_key": "0193b0c4-…", "uid": "0193b0c4-…", "deleted": true,
     "client_updated_at": "2026-12-22T10:20:00.000Z", "deleted_at": "2026-12-22T10:20:00.000Z",
+    "send_id": "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
     "data": {} }
 ]
 ```

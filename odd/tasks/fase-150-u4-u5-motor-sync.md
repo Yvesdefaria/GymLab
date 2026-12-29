@@ -29,7 +29,7 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 
 - [x] T1 (S1, S3, S4) motor de subida + puerto del reset, probado con servidor falso y con Supabase local
 - [x] T2 verificación independiente de T1 (13 min): FAIL por D1
-- [ ] T2b corregir D1–D4 y el recorte de 32 KiB (S6), y repetir solo eso
+- [x] T2b corregir D1–D4 y el recorte de 32 KiB (S6), y repetir solo eso
 - [ ] T3 (S2, S3, S5) descarga y aplicación
 - [ ] T4 verificación independiente de T3 (45 min de límite)
 
@@ -40,3 +40,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - **Defecto del SQL (abierto)**: si el teléfono tiene la hora adelantada, repetir el mismo envío vuelve a aplicarse y gasta una revisión, porque el servidor recorta la hora en cada llamada (§3.4). ~~No pierde datos~~ **Sí pierde datos (L3)**; reproducido con `it.fails` en `supabasePushLocal.test.ts`. Corregir en la migración antes de aplicarla al proyecto real.
   - A vigilar en T2: un entreno recién empezado tarda hasta 400 ms en verse desde el motor; el candado de un titular muerto espera 60 s.
 - **L3** (T2, verificación independiente contra Supabase local, 13 min): cumplen orden padre→hijo, cortes de red (240 operaciones al azar, 0 diferencias), dos motores a la vez, cambio y cierre de sesión a mitad, guardas, datos prohibidos fuera del cable y 2.500 filas en 6 llamadas y 5 s. **Fallan** D1 (grave) y D2; avisos D3 y D4. Detalle y pruebas de regresión en S6.
+- **L4** (2026-12-29): T2b hecho. **D1**: cada edición estrena un `sendId` guardado en la cola; el servidor recuerda en `sync_clipped_sends` los envíos con hora recortada y no aplica dos veces el mismo; una edición nueva siempre lleva otro id, así que un reloj corregido no la bloquea. D2, D3, D4 y la fila demasiado grande como en S6. Batería de contrato compartida entre el servidor falso y el SQL (22 casos). 4040 tests, 165 pgTAP. Migración editada en su sitio: nunca se aplicó al proyecto real.

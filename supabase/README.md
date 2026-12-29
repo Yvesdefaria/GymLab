@@ -2,8 +2,12 @@
 
 Esta carpeta contiene el esquema del servidor de sincronización: la migración
 `migrations/20261222000000_sync_records.sql` (tablas `sync_records`, `sync_tables`,
-`sync_meta_keys`, RPC `sync_push`/`sync_pull`, vista `sync_usage_by_user` y purga de
-tombstones) y las pruebas pgTAP de `tests/`. El diseño de referencia es
+`sync_meta_keys` y `sync_clipped_sends` —memoria de envíos con hora recortada para D1,
+sin acceso directo de roles cliente—, RPC `sync_push`/`sync_pull`, vista
+`sync_usage_by_user` y purga de tombstones + memoria >= 90 días) y las pruebas pgTAP de
+`tests/` (incluye `sync_records_clipped_sends_test.sql`). `sync_push` exige `send_id`
+por fila: un mismo envío con el mismo `send_id` se aplica como mucho una vez aunque su
+hora se haya recortado. El diseño de referencia es
 [`docs/specs/2026-12-22-sync-supabase-design.md`](../docs/specs/2026-12-22-sync-supabase-design.md).
 
 CLI fijada: **Supabase CLI 3.8.0** (`npx supabase@3.8.0 …`). Los comandos se corren desde la

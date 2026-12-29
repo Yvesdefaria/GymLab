@@ -10,10 +10,10 @@ select ok(not has_function_privilege('authenticated', 'public.sync_record_key(te
 select ok(not has_function_privilege('anon', 'public.sync_record_key(text,text,uuid,jsonb,text)', 'execute'), 'anon no ejecuta sync_record_key');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"99000000-0000-4000-8000-000000000001"}';
-select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01"}'::jsonb,'deleted',true,'deleted_at','2026-01-01T00:00:00Z')))->'results'->0->>'status','applied','tombstone inicial');
-select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01"}'::jsonb,'deleted',true,'deleted_at','2026-01-01T00:00:00Z')))->'results'->0->>'status','stale','empate borrado/borrado queda stale');
-select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01","w":1}'::jsonb)))->'results'->0->>'status','stale','edición empatada no revive el tombstone');
-select is(sync_push(jsonb_build_array(jsonb_build_object('table','meta','client_updated_at','2026-01-01T00:00:00Z','data','{"key":"periodization.activeUid","value":null}'::jsonb)))->'results'->0->>'status','applied','periodization.activeUid está permitida');
+select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01"}'::jsonb,'deleted',true,'deleted_at','2026-01-01T00:00:00Z','send_id','probe-tomb')))->'results'->0->>'status','applied','tombstone inicial');
+select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01"}'::jsonb,'deleted',true,'deleted_at','2026-01-01T00:00:00Z','send_id','probe-tomb')))->'results'->0->>'status','stale','empate borrado/borrado queda stale');
+select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01","w":1}'::jsonb,'deleted',false,'send_id','probe-edit')))->'results'->0->>'status','stale','edición empatada no revive el tombstone');
+select is(sync_push(jsonb_build_array(jsonb_build_object('table','meta','client_updated_at','2026-01-01T00:00:00Z','data','{"key":"periodization.activeUid","value":null}'::jsonb,'deleted',false,'send_id','probe-meta')))->'results'->0->>'status','applied','periodization.activeUid está permitida');
 select is((select count(*)::int from sync_pull('{}'::jsonb, 0)), 1, 'p_limit 0 se acota a 1');
 select is((select count(*)::int from sync_pull('{"bodyWeight":"abc"}'::jsonb, 500)), 2, 'cursor inválido lee desde 0');
 reset role;

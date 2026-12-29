@@ -61,6 +61,10 @@ export interface SyncOutboxRow {
   // Contador de versión de la entrada (sube en cada coalescido): detecta ediciones
   // en vuelo aunque caigan en el mismo milisegundo.
   version?: number
+  // F150 T2b (D1): identidad del envío lógico; los reintentos la conservan y cada
+  // edición nueva (coalescido o borrado) estrena una. Opcional en bases existentes:
+  // el motor la crea y persiste antes del primer envío (sin subir la versión Dexie).
+  sendId?: string
 }
 
 export interface SyncTombstoneRow {
@@ -119,6 +123,14 @@ export interface SyncTombstoneInput {
 const identityFields = (uid: string | undefined): { uid?: string } =>
   typeof uid === 'string' && uid !== '' ? { uid } : {}
 
+// F150 T2b (D1): UUID aleatorio por envío lógico; sin crypto.randomUUID cae a un
+// identificador de suficiente entropía para el outbox local.
+export const newSyncSendId = (): string => {
+  const cryptoObj = globalThis.crypto as { randomUUID?: () => string } | undefined
+  if (cryptoObj?.randomUUID) return cryptoObj.randomUUID()
+  return 'send-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 14)
+}
+
 // Una entrada por (tabla, clave): editar/borrar reemplaza el estado pendiente y
 // reinicia reintentos; nunca se descarta fila local ni se duplica la entrada.
 export const buildUpsertOutboxRow = (
@@ -133,6 +145,7 @@ export const buildUpsertOutboxRow = (
   clientUpdatedAt: input.clientUpdatedAt,
   ...(existing?.lastAckedAt ? { lastAckedAt: existing.lastAckedAt } : {}),
   version: (existing?.version ?? 0) + 1,
+  sendId: newSyncSendId(),
   status: 'pending',
   attempts: 0,
   createdAt: existing?.createdAt ?? input.createdAt ?? input.clientUpdatedAt,
@@ -151,6 +164,7 @@ export const buildDeleteOutboxRow = (
   deletedAt: input.deletedAt,
   ...(existing?.lastAckedAt ? { lastAckedAt: existing.lastAckedAt } : {}),
   version: (existing?.version ?? 0) + 1,
+  sendId: newSyncSendId(),
   status: 'pending',
   attempts: 0,
   createdAt: existing?.createdAt ?? input.createdAt ?? input.deletedAt,
@@ -303,6 +317,34 @@ export const SYNC_PUSH_MAX_ROWS = 500
 // Margen bajo el limite de 1 MiB del RPC (que mide el texto jsonb, no el JSON crudo).
 export const SYNC_PUSH_MAX_BYTES = 1_000_000
 
+// F150 T2b: medidas del servidor (Postgres §3.3): jsonb se serializa como texto con
+// espacios tras ':' y ','; el cliente usa la misma medida antes de enviar.
+export const SYNC_SERVER_MAX_DATA_BYTES = 65_536
+export const SYNC_SERVER_MAX_BATCH_BYTES = 1_048_576
+
+const textEncoder = new TextEncoder()
+
+export const serverJsonbText = (value: unknown): string => {
+  if (value === null || value === undefined) return 'null'
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : 'null'
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (Array.isArray(value)) return '[' + value.map((item) => serverJsonbText(item)).join(', ') + ']'
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    const parts: string[] = []
+    for (const key of Object.keys(record)) {
+      if (record[key] === undefined) continue
+      parts.push(JSON.stringify(key) + ': ' + serverJsonbText(record[key]))
+    }
+    return '{' + parts.join(', ') + '}'
+  }
+  return 'null'
+}
+
+export const serverJsonbByteLength = (value: unknown): number =>
+  textEncoder.encode(serverJsonbText(value)).length
+
 export interface SyncPushRow {
   table: string
   record_key?: string
@@ -312,6 +354,7 @@ export interface SyncPushRow {
   client_updated_at: string
   deleted_at?: string
   device?: string
+  send_id: string
 }
 
 export type SyncPushRowStatus = 'applied' | 'stale' | 'rejected'
@@ -375,6 +418,7 @@ export type SyncPushDeferredReason =
 export interface SyncPushCycleResult {
   status: SyncPushCycleStatus
   reason?: SyncPushDeferredReason
+  errorCode?: string
   pushed: number
   failed: number
   remaining: number

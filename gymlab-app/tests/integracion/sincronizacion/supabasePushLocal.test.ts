@@ -146,7 +146,7 @@ const outbox = async (db: GymLabDB): Promise<SyncOutboxRow[]> =>
 const serverRowsFor = async (client: SupabaseClient, recordKey: string) => {
   const { data, error } = await client
     .from('sync_records')
-    .select('record_key, table_name, data, deleted, revision')
+    .select('record_key, table_name, data, deleted, revision, client_updated_at')
     .eq('record_key', recordKey)
   if (error) throw error
   return (data ?? []) as Array<Record<string, unknown>>
@@ -259,7 +259,14 @@ localIt('subida real contra Supabase local (UI de cuentas en tests)', () => {
     )
     expect(older.results).toEqual([{ index: 1, status: 'stale' }])
     const newer = await realTransport.push(
-      [{ ...sentRows[0], client_updated_at: '2026-01-02T00:00:00.000Z', data: { ...sentRows[0].data, notes: 'v2' } }],
+      [
+        {
+          ...sentRows[0],
+          send_id: randomUUID(),
+          client_updated_at: '2026-01-02T00:00:00.000Z',
+          data: { ...sentRows[0].data, notes: 'v2' },
+        },
+      ],
       { userId: userA.session.user.id },
     )
     expect(newer.results).toEqual([{ index: 1, status: 'applied' }])
@@ -268,7 +275,7 @@ localIt('subida real contra Supabase local (UI de cuentas en tests)', () => {
     expect((rows[0].data as Record<string, unknown>).notes).toBe('v2')
   }, 60_000)
 
-  it.fails('DEFECTO SQL conocido: reenvío idéntico con hora futura recortada vuelve a aplicarse en vez de stale', async () => {
+  it('D1: reenvío idéntico con hora futura recortada queda stale y no pisa una edición posterior', async () => {
     const uid = randomUUID()
     const authRepo = authRepoFor(userA)
     const transport = createAuthRepoSyncTransport(authRepo)
@@ -279,11 +286,29 @@ localIt('subida real contra Supabase local (UI de cuentas en tests)', () => {
       data: { uid, localDate: '2026-12-22', notes: 'futura' },
       deleted: false,
       client_updated_at: '2099-01-01T00:00:00.000Z',
+      send_id: 'integration-d1-a1',
     }
     const first = await transport.push([row], { userId: userA.session.user.id })
     expect(first.results).toEqual([{ index: 1, status: 'applied' }])
+    const stored = (await serverRowsFor(userA.client, uid))[0]
+    const storedTs = Date.parse(String(stored?.['client_updated_at'] ?? ''))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const bRow: SyncPushRow = {
+      table: 'workouts',
+      record_key: uid,
+      uid,
+      data: { uid, localDate: '2026-12-22', notes: 'correcta' },
+      deleted: false,
+      client_updated_at: new Date(storedTs + 1000).toISOString(),
+      send_id: 'integration-d1-b1',
+    }
+    const bResult = await transport.push([bRow], { userId: userA.session.user.id })
+    expect(bResult.results).toEqual([{ index: 1, status: 'applied' }])
     const replay = await transport.push([row], { userId: userA.session.user.id })
     expect(replay.results).toEqual([{ index: 1, status: 'stale' }])
+    const rows = await serverRowsFor(userA.client, uid)
+    expect(rows).toHaveLength(1)
+    expect((rows[0].data as Record<string, unknown>).notes).toBe('correcta')
   }, 60_000)
 
   it('una fila rechazada por el servidor queda failed visible sin frenar a las demás', async () => {
