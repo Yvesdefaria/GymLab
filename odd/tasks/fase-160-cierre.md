@@ -7,7 +7,7 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - [x] T1 (160.F) libras y fechas locales — `de5f0517`
 - [x] T2 (160.F) nombre accesible en 13 campos, ficha de técnica como diálogo que se cierra con Atrás/Escape, y guarda `formFieldNames.test.ts` — `6ba71f68`
 - [x] T3 (P2) retirar cuatro hooks sin uso (registro abajo)
-- [ ] T4 `liveHeartRatePageRender` falla de forma intermitente
+- [x] T4 `liveHeartRatePageRender` fallaba de forma intermitente: se precarga el módulo diferido del chip antes de medir (L3)
 - [ ] T5 resto de P2/P3, documentación y decisiones del dueño
 
 ## Registro de código retirado (T3, 2026-12-28)
@@ -29,3 +29,4 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 
 - **L1** (2026-12-28): «vamos a continua por f160». Repaso de solo lectura de qué sigue vigente. Ya resuelto y sin marcar en PLAN: acceso UI→datos, sondas e2e sin asserts, tests Android de plantilla/«Probe», Site map/TabBar, estado global de `healthSyncController`.
 - **L2** (2026-12-28): sobre el retiro: «ok, si no tienen uso , hazlo, pero documenta por que lo quitas, que hacia y que lo sustituye, asi en caso de retroceder , se tiene todo el contexto, motivos, etc, despues continua con lo que hacias». **Regla para futuros retiros**: misma tabla y forma de volver atrás.
+- **L3** (2026-12-28): T4 falló 2 veces en pasadas completas y nunca aislada, ni con 20 procesos cargando el equipo; la línea exacta no quedó registrada. Causa probable: la primera transformación del módulo diferido agotaba los 10 s de `findByRole` compitiendo con toda la suite. Tras precargarlo, 2 pasadas completas con 3857 bien. Si reaparece, guardar el log antes de repetir.

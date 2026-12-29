@@ -118,6 +118,9 @@ vi.mock('@/components/session/SessionHeaderNote', () => ({ SessionHeaderNote: ()
 vi.mock('@/components/ui/UndoToast', () => ({ UndoToast: () => null }))
 
 const { EntrenamientoPage } = await import('@/pages/EntrenamientoPage')
+// La página carga el chip en diferido: se precarga aquí para que la primera transformación
+// (lenta con toda la suite en paralelo) no consuma el plazo de `findByRole`.
+await import('@/components/wearables/LiveHeartRateChip')
 
 beforeEach(() => {
   hoisted.progressRenders.count = 0
