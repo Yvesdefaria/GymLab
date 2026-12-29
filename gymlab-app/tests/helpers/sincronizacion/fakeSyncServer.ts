@@ -2,9 +2,11 @@
 // Cubre: F150 U4 (diseño §3.4, §4.3, §8 fila U4) · Ejecutar: helper de tests de sincronizacion
 import { SYNC_TABLE_IDENTITIES } from '@/domain/recordIdentity'
 import { SYNCED_META_KEYS } from '@/domain/metaKeys'
+import type { SyncPullRow } from '@/domain/syncPull'
 import {
   SyncPushTransportError,
   serverJsonbByteLength,
+  serverJsonbText,
   type SyncPushResponse,
   type SyncPushResultRow,
   type SyncPushRow,
@@ -21,23 +23,7 @@ const compactBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).length
 
 // Texto jsonb con los espacios que agrega Postgres (medida del servidor y ->>).
-const jsonbText = (value: unknown): string => {
-  if (value === null || value === undefined) return 'null'
-  if (typeof value === 'string') return JSON.stringify(value)
-  if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : 'null'
-  if (typeof value === 'boolean') return value ? 'true' : 'false'
-  if (Array.isArray(value)) return '[' + value.map(jsonbText).join(', ') + ']'
-  if (typeof value === 'object') {
-    const rec = value as Record<string, unknown>
-    const parts: string[] = []
-    for (const key of Object.keys(rec)) {
-      if (rec[key] === undefined) continue
-      parts.push(JSON.stringify(key) + ': ' + jsonbText(rec[key]))
-    }
-    return '{' + parts.join(', ') + '}'
-  }
-  return 'null'
-}
+const jsonbText = (value: unknown): string => serverJsonbText(value)
 
 // Equivalente a jsonb ->> 'campo': null queda null; escalares a texto; objeto/arreglo a su texto jsonb.
 const asText = (value: unknown): string | null => {
@@ -175,6 +161,39 @@ export class FakeSyncServer {
     return this.users.get(userId.toLowerCase())?.get(`${table}\u0000${recordKey}`)
   }
 
+  // Contrato sync_pull: cursors por tabla (tabla ausente o inválida = 0), orden por
+  // revisión ascendente, límite 1..1000 y solo filas del usuario.
+  pull(userId: string, cursors: Record<string, unknown> = {}, limit = 500): SyncPullRow[] {
+    const source = this.users.get(userId.toLowerCase())
+    if (!source) return []
+    const requested = typeof limit === 'number' && Number.isFinite(limit) ? Math.trunc(limit) : 500
+    const maxRows = Math.min(Math.max(requested, 1), 1000)
+    const cursorOf = (table: string): number => {
+      const raw = cursors?.[table]
+      if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0) return raw
+      if (typeof raw === 'string' && /^\d{1,18}$/.test(raw)) {
+        const parsed = Number(raw)
+        return Number.isSafeInteger(parsed) ? parsed : 0
+      }
+      return 0
+    }
+    return [...source.values()]
+      .filter((record) => record.revision > cursorOf(record.table))
+      .sort((a, b) => a.revision - b.revision)
+      .slice(0, maxRows)
+      .map((record) => ({
+        table_name: record.table,
+        record_key: record.recordKey,
+        uid: record.uid,
+        data: JSON.parse(JSON.stringify(record.data)) as Record<string, unknown>,
+        deleted: record.deleted,
+        deleted_at: record.deletedAt === null ? null : new Date(record.deletedAt).toISOString(),
+        client_updated_at: new Date(record.clientUpdatedAt).toISOString(),
+        server_updated_at: new Date(record.serverUpdatedAt).toISOString(),
+        revision: record.revision,
+      }))
+  }
+
   clippedSendsFor(userId: string): ClippedSend[] {
     return [...(this.clipped.get(userId.toLowerCase())?.values() ?? [])].map((entry) => ({ ...entry }))
   }
@@ -206,8 +225,10 @@ export class FakeSyncServer {
         { ...value, data: JSON.parse(JSON.stringify(value.data)) as Record<string, unknown> },
       ]),
     )
-    let usedRows = staged.size
-    let usedBytes = [...staged.values()].reduce((sum, r) => sum + compactBytes(r.data), 0)
+    let usedRows = staged.size + clippedMap.size
+    let usedBytes =
+      [...staged.values()].reduce((sum, r) => sum + compactBytes(r.data), 0) +
+      [...clippedMap.values()].reduce((sum, entry) => sum + compactBytes(entry), 0)
     const newClipped: ClippedSend[] = []
     const clippedStagedKeys = new Set<string>()
 
@@ -266,8 +287,9 @@ export class FakeSyncServer {
           rawDeletedMs = parseDate(asText(row.deleted_at))
           if (rawDeletedMs === null) throw new Error('deleted_at')
         }
-        const sendText = asText(row.send_id)
-        if (sendText === null || btrimSpaces(sendText) === '' || codePoints(sendText) > 120) {
+        if (typeof row.send_id !== 'string') throw new Error('send')
+        const sendText = row.send_id
+        if (btrimSpaces(sendText) === '' || codePoints(sendText) > 120) {
           throw new Error('send')
         }
         sendId = sendText
@@ -334,25 +356,29 @@ export class FakeSyncServer {
       const clippedTs = Math.min(rawClientMs!, rowNow)
       const clippedDelAt = deleted ? Math.min(rawDeletedMs!, rowNow) : null
       const wasClipped = rawClientMs! > rowNow || (deleted && rawDeletedMs! > rowNow)
-      const remember = (): void => {
-        if (!wasClipped) return
-        const entry: ClippedSend = {
-          table,
-          recordKey: key,
-          sendId,
-          rawClientUpdatedAt: rawClientMs!,
-          rawDeletedAt: rawDeletedMs,
-          appliedAt: rowNow,
-        }
+      const newMemoryEntry = (): ClippedSend => ({
+        table,
+        recordKey: key,
+        sendId,
+        rawClientUpdatedAt: rawClientMs!,
+        rawDeletedAt: rawDeletedMs,
+        appliedAt: rowNow,
+      })
+      const remember = (): number => {
+        if (!wasClipped) return 0
+        const entry = newMemoryEntry()
         newClipped.push(entry)
         clippedStagedKeys.add(clippedKey)
+        return compactBytes(entry)
       }
+      const memoryBytes = wasClipped ? compactBytes(newMemoryEntry()) : 0
+      const extraRows = wasClipped ? 1 : 0
 
       const current = staged.get(mapKey)
       if (!current) {
         if (
-          usedRows + 1 > this.quotaRows ||
-          usedBytes + compactBytes(rec) > this.quotaBytes
+          usedRows + 1 + extraRows > this.quotaRows ||
+          usedBytes + compactBytes(rec) + memoryBytes > this.quotaBytes
         ) {
           throw new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
         }
@@ -371,7 +397,11 @@ export class FakeSyncServer {
         staged.set(mapKey, record)
         usedRows += 1
         usedBytes += compactBytes(rec)
-        remember()
+        if (wasClipped) {
+          remember()
+          usedRows += 1
+          usedBytes += memoryBytes
+        }
         results.push({ index: i, status: 'applied' })
         return
       }
@@ -379,11 +409,23 @@ export class FakeSyncServer {
       const effective = deleted ? clippedDelAt! : clippedTs
       const wins = effective > currentEff || (effective === currentEff && deleted && !current.deleted)
       if (!wins) {
+        // D1/S7: un envío recortado que sale stale también se recuerda.
+        if (wasClipped) {
+          if (
+            usedRows + 1 > this.quotaRows ||
+            usedBytes + memoryBytes > this.quotaBytes
+          ) {
+            throw new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
+          }
+          remember()
+          usedRows += 1
+          usedBytes += memoryBytes
+        }
         results.push({ index: i, status: 'stale' })
         return
       }
-      const projected = usedBytes - compactBytes(current.data) + compactBytes(rec)
-      if (usedRows > this.quotaRows || projected > this.quotaBytes) {
+      const projected = usedBytes - compactBytes(current.data) + compactBytes(rec) + memoryBytes
+      if (usedRows + extraRows > this.quotaRows || projected > this.quotaBytes) {
         throw new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
       }
       const updated: StoredRecord = {
@@ -400,7 +442,10 @@ export class FakeSyncServer {
       }
       staged.set(mapKey, updated)
       usedBytes = projected
-      remember()
+      if (wasClipped) {
+        remember()
+        usedRows += 1
+      }
       results.push({ index: i, status: 'applied' })
     })
 

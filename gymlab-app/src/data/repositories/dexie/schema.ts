@@ -1,6 +1,6 @@
 // Schema Dexie de GymLab (F144.7): tablas tipadas, versión de seed y tablas de sync.
 // Solo los repositorios importan la base; la UI nunca la toca.
-import Dexie, { type EntityTable, type Table } from 'dexie'
+import Dexie, { type DexieOptions, type EntityTable, type Table } from 'dexie'
 import { ORIGINAL_SYNC_TABLES } from '@/domain/syncableTables'
 import type { TableName } from '@/domain/tableRegistry'
 import type {
@@ -108,7 +108,8 @@ export type SchemaMatchesTableRegistry = Assert<
 export const SYNC_TABLES = ORIGINAL_SYNC_TABLES
 
 // F148.4: el nombre depende de la cuenta activa (dbNameFor); sin cuenta, 'GymLabDB'.
-export const createDb = (name: string = ANON_DB_NAME): GymLabDB => new Dexie(name) as GymLabDB
+export const createDb = (name: string = ANON_DB_NAME, options?: DexieOptions): GymLabDB =>
+  new Dexie(name, options) as GymLabDB
 
 // Versión del seed: al cambiarla, reseeder vuelve a sembrar catálogo y rutinas.
 export const SEED_VERSION = '34'

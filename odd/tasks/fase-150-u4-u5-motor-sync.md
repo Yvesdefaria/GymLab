@@ -40,7 +40,7 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T1 (S1, S3, S4) motor de subida + puerto del reset, probado con servidor falso y con Supabase local
 - [x] T2 verificación independiente de T1 (13 min): FAIL por D1
 - [x] T2b corregir D1–D4 y el recorte de 32 KiB (S6), y repetir solo eso
-- [ ] T3 (S2, S3, S5) descarga y aplicación
+- [x] T3 (S2, S3, S5) descarga y aplicación
 - [ ] T4 verificación independiente de T3 (45 min de límite)
 
 ## Log
@@ -52,3 +52,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **L3** (T2, verificación independiente contra Supabase local, 13 min): cumplen orden padre→hijo, cortes de red (240 operaciones al azar, 0 diferencias), dos motores a la vez, cambio y cierre de sesión a mitad, guardas, datos prohibidos fuera del cable y 2.500 filas en 6 llamadas y 5 s. **Fallan** D1 (grave) y D2; avisos D3 y D4. Detalle y pruebas de regresión en S6.
 - **L4** (2026-12-29): T2b hecho. **D1**: cada edición estrena un `sendId` guardado en la cola; el servidor recuerda en `sync_clipped_sends` los envíos con hora recortada y no aplica dos veces el mismo; una edición nueva siempre lleva otro id, así que un reloj corregido no la bloquea. D2, D3, D4 y la fila demasiado grande como en S6. Batería de contrato compartida entre el servidor falso y el SQL (22 casos). 4040 tests, 165 pgTAP. Migración editada en su sitio: nunca se aplicó al proyecto real.
 - **L5** (segunda verificación independiente de `d90cacdd`, 19 min): **PASS**. D1 en SQL real: reintentos al momento, tarde, con borrados, dos teléfonos adelantados y dos transacciones a la vez, siempre `stale`. Modelo al azar: 2.560 operaciones y ~950 repeticiones, 0 diferencias salvo 2 causadas porque el reloj del contenedor retrocedió 4 s. El mismo modelo contra el SQL anterior detecta 54 y 93 repeticiones aplicadas de más. Seguridad de la tabla nueva correcta. Avisos en S7.
+- **L6** (2026-12-29): T3 hecho y S7 cerrado. `pull.ts` (páginas por cursor, una transacción por página), `runtime.ts` (guardas y candado compartidos con la subida), `domain/syncPull.ts` (reglas puras), `cycle.ts`. Un disparador en el servidor ordena las escrituras de un mismo usuario para que ninguna revisión tardía quede sin leer. Sin subir la versión de la base local. 4123 tests, 181 pgTAP; convergencia de dos teléfonos: 540 operaciones con el servidor falso y 80 con el SQL real. Decisión a revisar en T4: borrar un padre desde otro teléfono borra también sus hijos y suelta los entrenos de su rutina.

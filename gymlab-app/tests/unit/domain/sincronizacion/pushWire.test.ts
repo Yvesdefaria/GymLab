@@ -10,6 +10,8 @@ import {
   isPushOutboxEligible,
   isSyncBootstrapped,
   resolveSyncWireTimestamps,
+  serverJsonbByteLength,
+  serverJsonbText,
   type SyncOutboxRow,
   type SyncWireLookup,
 } from '@/domain/sync'
@@ -39,6 +41,17 @@ const entry = (over: Partial<SyncOutboxRow> = {}): SyncOutboxRow => ({
   attempts: 0,
   createdAt: T1,
   ...over,
+})
+
+describe('medida de tamaño del servidor (jsonb)', () => {
+  it('expande los números con exponente como el texto jsonb de Postgres', () => {
+    expect(serverJsonbText({ n: 1e21 })).toBe('{"n": 1000000000000000000000}')
+    expect(serverJsonbText({ n: 1e-7 })).toBe('{"n": 0.0000001}')
+    expect(serverJsonbText({ n: 1.5e-7 })).toBe('{"n": 0.00000015}')
+    expect(serverJsonbText({ n: -1.23e21 })).toBe('{"n": -1230000000000000000000}')
+    const expanded = '{"a": 1000000000000000000000, "b": [0.0000001]}'
+    expect(serverJsonbByteLength({ a: 1e21, b: [1e-7] })).toBe(expanded.length)
+  })
 })
 
 describe('orden de subida', () => {
@@ -333,6 +346,27 @@ describe('referencias portables §2.4', () => {
       expect(catalog.data).toMatchObject({ routineId: 1, routineDayId: 2, routineSlug: 'full-body', dayIndex: 1 })
       expect(catalog.data).not.toHaveProperty('routineUid')
       expect(catalog.references).toEqual([])
+    }
+  })
+
+  it('workouts deriva snapshotExerciseSlugs por slug para remapear muscleSnapshot/planSnapshot', () => {
+    const result = buildSyncWireData(
+      'workouts',
+      {
+        id: 1,
+        uid: UID_A,
+        routineId: null,
+        routineDayId: null,
+        localDate: '2026-12-22',
+        muscleSnapshot: { 5: { pecho: 1 } },
+        planSnapshot: { 5: { sets: 3, reps: 8 } },
+        updatedAt: T2,
+      },
+      emptyLookup({ exercise: (id) => (id === 5 ? { slug: 'press-banca' } : undefined) }),
+    )
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.snapshotExerciseSlugs).toEqual({ '5': 'press-banca' })
     }
   })
 

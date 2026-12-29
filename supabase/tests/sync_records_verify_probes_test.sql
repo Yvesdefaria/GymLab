@@ -3,11 +3,29 @@
 create extension if not exists pgtap with schema extensions;
 begin;
 set local search_path = public, extensions;
-select plan(9);
+select plan(12);
 insert into auth.users (id, email) values ('99000000-0000-4000-8000-000000000001', 'probe@sync.test');
 select ok(not has_function_privilege('anon', 'public.sync_purge_tombstones(integer)', 'execute'), 'anon no ejecuta la purga');
 select ok(not has_function_privilege('authenticated', 'public.sync_record_key(text,text,uuid,jsonb,text)', 'execute'), 'authenticated no ejecuta sync_record_key');
 select ok(not has_function_privilege('anon', 'public.sync_record_key(text,text,uuid,jsonb,text)', 'execute'), 'anon no ejecuta sync_record_key');
+select ok(
+  exists(
+    select 1 from pg_trigger t
+     where t.tgname = 'sync_records_serialize'
+       and t.tgrelid = 'public.sync_records'::regclass
+       and not t.tgisinternal
+       and t.tgenabled <> 'D'
+  ),
+  'C6: trigger sync_records_serialize existe y está habilitado'
+);
+select ok(
+  not has_function_privilege('authenticated', 'public.sync_records_serialize()', 'execute'),
+  'authenticated no ejecuta sync_records_serialize'
+);
+select ok(
+  not has_function_privilege('anon', 'public.sync_records_serialize()', 'execute'),
+  'anon no ejecuta sync_records_serialize'
+);
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"99000000-0000-4000-8000-000000000001"}';
 select is(sync_push(jsonb_build_array(jsonb_build_object('table','bodyWeight','client_updated_at','2026-01-01T00:00:00Z','data','{"localDate":"2026-01-01"}'::jsonb,'deleted',true,'deleted_at','2026-01-01T00:00:00Z','send_id','probe-tomb')))->'results'->0->>'status','applied','tombstone inicial');

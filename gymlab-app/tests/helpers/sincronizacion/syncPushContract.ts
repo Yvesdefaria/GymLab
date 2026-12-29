@@ -8,6 +8,7 @@ import {
   type SyncPushResultRow,
   type SyncPushRow,
 } from '@/domain/sync'
+import type { SyncPullRow } from '@/domain/syncPull'
 import type { FakeSyncServer } from './fakeSyncServer'
 
 export interface ContractStoredRecord {
@@ -24,9 +25,14 @@ export type ContractPushOutcome =
   | { ok: true; results: SyncPushResultRow[] }
   | { ok: false; kind: string; code: string }
 
+export type ContractPullOutcome =
+  | { ok: true; rows: SyncPullRow[] }
+  | { ok: false; kind: string; code: string }
+
 export interface ContractBackend {
   push(rows: SyncPushRow[]): Promise<ContractPushOutcome>
   pushRaw(rows: unknown): Promise<ContractPushOutcome>
+  pull(cursors: Record<string, number>, limit?: number): Promise<ContractPullOutcome>
   record(table: string, recordKey: string): Promise<ContractStoredRecord | undefined>
 }
 
@@ -47,6 +53,16 @@ export const createFakeContractBackend = (server: FakeSyncServer): ContractBacke
   return {
     push: (rows) => toOutcome(async () => server.push(userId, rows)),
     pushRaw: (rows) => toOutcome(async () => server.push(userId, rows as SyncPushRow[])),
+    async pull(cursors, limit = 500) {
+      try {
+        return { ok: true, rows: server.pull(userId, cursors, limit) }
+      } catch (error) {
+        if (error instanceof SyncPushTransportError) {
+          return { ok: false, kind: error.kind, code: error.code ?? error.kind }
+        }
+        throw error
+      }
+    },
     async record(table, recordKey) {
       const stored = server.record(userId, table, recordKey)
       if (!stored) return undefined
@@ -185,6 +201,50 @@ export const runSyncPushContract = (label: string, makeBackend: () => Promise<Co
       const bracedResult = await backend.push([braced])
       expect(bracedResult.ok && bracedResult.results).toEqual([{ index: 1, status: 'applied' }])
       expect((await backend.record('workouts', bracedUid))?.data.notes).toBe('uuid')
+    })
+
+    contractIt('send_id debe ser texto: número, booleano, objeto y arreglo se rechazan', async () => {
+      const uid = randomUUID()
+      const base = makeRow(uid, 'send-id')
+      for (const send_id of [123, true, { a: 1 }, ['x']]) {
+        const row = { ...base, send_id } as unknown as SyncPushRow
+        const outcome = await backend.push([row])
+        expect(outcome.ok && outcome.results[0]).toEqual({
+          index: 1,
+          status: 'rejected',
+          reason: 'invalid_fields',
+        })
+      }
+      expect(await backend.record('workouts', uid)).toBeUndefined()
+    })
+
+    contractIt('D1: un envío recortado que salió stale se recuerda y un reintento posterior no aplica', async () => {
+      const uid = randomUUID()
+      const t0 = pastIso(60_000)
+      const existing = makeRow(uid, 'existente', { client_updated_at: t0 })
+      expect((await backend.push([existing])).ok).toBe(true)
+      const future = new Date(Date.now() + 24 * 3600 * 1000).toISOString()
+      const clippedStale = makeRow(uid, '', {
+        deleted: true,
+        deleted_at: pastIso(120_000),
+        client_updated_at: future,
+        data: {},
+        send_id: 'stale-clipped-send-1',
+      })
+      const stale = await backend.push([clippedStale])
+      expect(stale.ok && stale.results).toEqual([{ index: 1, status: 'stale' }])
+      expect((await backend.record('workouts', uid))?.deleted).toBe(false)
+
+      const mutatedRetry = {
+        ...clippedStale,
+        deleted_at: future,
+        client_updated_at: future,
+      }
+      const retry = await backend.push([mutatedRetry])
+      expect(retry.ok && retry.results).toEqual([{ index: 1, status: 'stale' }])
+      const rec = await backend.record('workouts', uid)
+      expect(rec?.deleted).toBe(false)
+      expect(rec?.data.notes).toBe('existente')
     })
 
     contractIt('medida del servidor: data y lote usan el texto jsonb, no el JSON compacto', async () => {

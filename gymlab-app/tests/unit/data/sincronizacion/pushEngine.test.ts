@@ -237,6 +237,22 @@ describe('identidad de envío (D1) y límites del servidor', () => {
     expect((await outboxRows(db))[0].status).toBe('sent')
   })
 
+  it('los números con exponente cuentan con la expansión del jsonb del servidor', async () => {
+    const db = await openAccount()
+    await addWorkout(db, 1, {
+      notes: 'exponente',
+      blobNumbers: Array.from({ length: 3000 }, () => 1e21),
+    })
+    const server = new FakeSyncServer()
+    const transport = createFakeSyncTransport(server)
+    const result = await makeEngine(db, transport).push()
+    expect(result.status).toBe('done')
+    expect(result.failed).toBe(1)
+    expect(transport.calls).toHaveLength(0)
+    expect((await outboxRows(db))[0]).toMatchObject({ status: 'failed', lastError: 'invalid_data' })
+    expect(server.recordsFor(ACCOUNT_A)).toHaveLength(0)
+  })
+
   it('una fila mayor que el límite del servidor se detecta antes de enviar con la medida del servidor y queda failed', async () => {
     const db = await openAccount()
     await addWorkout(db, 1, { notes: 'ok' })

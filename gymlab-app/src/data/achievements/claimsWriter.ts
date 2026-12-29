@@ -33,6 +33,7 @@ import {
   ACHIEVEMENT_PR_BASE_KEY,
 } from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
+import { getRemoteApplyEpoch } from '@/contracts/syncActivity'
 import type {
   AchievementClaimRow,
   DailyStepsEntry,
@@ -45,6 +46,10 @@ import type {
 // mutaciones Dexie; evaluamos tras un debounce para no escribir claims con una
 // lista parcial de candidatos.
 export const EVALUATION_DEBOUNCE_MS = 600
+
+// F150 U5: un cambio de datos aplicado desde remoto no evalúa ni celebra en este
+// teléfono; los logros llegan como achievementClaims. El siguiente cambio local sí.
+let lastRemoteEpoch = getRemoteApplyEpoch()
 
 // Digests del key de cambio: capturan ediciones que conservan longitudes y
 // totales pero cambian la DISTRIBUCIÓN que miden las medidas de ciclo.
@@ -94,6 +99,11 @@ const EMPTY_OUTCOME: ClaimEvaluationOutcome = {
 export const evaluateAchievementClaims = async (
   snapshot: ClaimEvaluationSnapshot,
 ): Promise<ClaimEvaluationOutcome> => {
+  const remoteEpoch = getRemoteApplyEpoch()
+  if (remoteEpoch !== lastRemoteEpoch) {
+    lastRemoteEpoch = remoteEpoch
+    return EMPTY_OUTCOME
+  }
   const {
     activationLocalDate,
     workouts,

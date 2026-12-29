@@ -3,10 +3,6 @@
 // pruebas/integraciones; los guards (interruptor, cuenta, entreno activo, solo
 // lectura, reset/restauracion, sesion valida) se revisan antes de tocar la cola.
 import type { GymLabDB } from '@/data/repositories/dexie/schema'
-import type { AuthSession } from '@/domain/auth'
-import { isAccountDbName, isValidAccountId } from '@/domain/accountDb'
-import { accountsUiEnabled } from '@/contracts/featureFlags'
-import { STORAGE_KEYS } from '@/contracts/storage'
 import { isSyncedMetaKey } from '@/domain/metaKeys'
 import { identityKindOf, recordIdentity } from '@/domain/recordIdentity'
 import {
@@ -31,37 +27,17 @@ import {
   type SyncPushDeferredReason,
   type SyncPushRow,
   type SyncPushTransport,
-  type SyncStateRow,
   type SyncTombstoneRow,
   type SyncWireLookup,
   type SyncWireReference,
 } from '@/domain/sync'
-import { isUserDataReadOnly } from '@/data/readOnlyGuard'
-import { readResetInProgress } from '@/data/maintenance/resetStorage'
-import { isRestoreInProgress } from '@/data/repositories/dexie/syncMarks'
-import { currentSessionValidity } from '@/data/sessionRevalidation'
+import type { SyncEngineBaseDeps } from './runtime'
+import { countLiveOutbox, markPullResetTables, startSyncCycle } from './runtime'
+import { normalizeSyncTransportError } from './transportError'
 
-export interface PushEngineDeps {
-  db: GymLabDB
+export interface PushEngineDeps extends SyncEngineBaseDeps {
   // Puerto de transporte; por defecto el adaptador Supabase (carga diferida).
   transport?: SyncPushTransport
-  // Cuenta duena de la base; por defecto se deriva de GymLabDB__<userId>.
-  accountId?: string
-  now?: () => Date
-  getSession?: () => Promise<AuthSession | null>
-  isSessionValid?: (
-    accountId: string,
-    session: AuthSession | null,
-    now: Date,
-  ) => boolean | Promise<boolean>
-  isActiveWorkout?: () => boolean
-  isReadOnly?: () => boolean
-  isResetInProgress?: () => boolean
-  isRestoreInProgress?: () => boolean
-  accountsEnabled?: () => boolean
-  // Lock de runner unico entre pestanas (lease renovable; se recupera si vence).
-  lockLeaseMs?: number
-  ownerId?: string
   jitterMs?: () => number
   onConflict?: (info: { tableName: string; recordKey: string; clientUpdatedAt: string }) => void
 }
@@ -104,54 +80,9 @@ interface Outcome {
   errorCode?: string
 }
 
-const ACCOUNT_DB_PREFIX = 'GymLabDB__'
-const DEFAULT_LOCK_LEASE_MS = 60_000
-const STATE_ROW = 'state'
-const LOCK_ROW = 'lock'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const keyOf = (tableName: string, recordKey: string): string => tableName + '\u0000' + recordKey
 const tableOrder = new Map<string, number>(SYNC_PUSH_ORDER.map((table, index) => [table, index]))
-
-const accountIdFromDbName = (name: string): string | null => {
-  if (!isAccountDbName(name)) return null
-  const id = name.slice(ACCOUNT_DB_PREFIX.length)
-  return isValidAccountId(id) ? id.toLowerCase() : null
-}
-
-const newDeviceId = (): string => {
-  const cryptoObj = globalThis.crypto as { randomUUID?: () => string } | undefined
-  if (cryptoObj?.randomUUID) return cryptoObj.randomUUID().slice(0, 64)
-  return ('dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)).slice(0, 64)
-}
-
-const newOwnerId = (): string =>
-  'owner-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
-
-const readActiveWorkoutFromStorage = (): boolean => {
-  try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEYS.activeWorkout)
-    if (!raw) return false
-    const parsed = JSON.parse(raw) as { state?: { startedAt?: unknown } } | null
-    const startedAt = parsed?.state?.startedAt
-    return typeof startedAt === 'string' && startedAt !== ''
-  } catch {
-    return false
-  }
-}
-
-const defaultGetSession = async (): Promise<AuthSession | null> => {
-  const { authRepo } = await import('@/data/repositories/authRepo')
-  return authRepo.getSession()
-}
-
-const defaultIsSessionValid = async (
-  accountId: string,
-  session: AuthSession | null,
-): Promise<boolean> => {
-  if (!session) return false
-  return currentSessionValidity(accountId).state !== 'expired'
-}
-
 const defaultTransport: SyncPushTransport = {
   async push(rows, options) {
     const { pushSyncRowsWithAuthRepo } = await import('./supabaseTransport')
@@ -199,7 +130,6 @@ const sameOutboxSnapshot = (snapshot: OutboxSnapshot, current: SyncOutboxRow): b
 
 const outboxTable = (db: GymLabDB) => db.table('syncOutbox')
 const tombstoneTable = (db: GymLabDB) => db.table('syncTombstones')
-const stateTable = (db: GymLabDB) => db.table('syncState')
 
 const readOutboxEntry = async (
   db: GymLabDB,
@@ -215,148 +145,6 @@ const readOutboxEntry = async (
       .equals([snapshot.tableName, snapshot.recordKey])
       .first(),
   )
-}
-
-const acquirePushLock = async (
-  db: GymLabDB,
-  ownerId: string,
-  leaseMs: number,
-  rawNowMs: number,
-): Promise<{ acquired: boolean; nowMs: number; deviceId: string }> =>
-  db.transaction('rw', stateTable(db), async () => {
-    const state = (await stateTable(db).get(STATE_ROW)) as SyncStateRow | undefined
-    const priorClock =
-      typeof state?.clockMs === 'number' && Number.isFinite(state.clockMs) ? state.clockMs : 0
-    const effective = Math.max(rawNowMs, priorClock)
-    const deviceId = state?.deviceId ?? newDeviceId()
-    const currentState: SyncStateRow = { ...(state ?? { key: STATE_ROW }), key: STATE_ROW, deviceId, clockMs: effective }
-    const lock = (await stateTable(db).get(LOCK_ROW)) as SyncStateRow | undefined
-    const expiresMs = lock?.lockExpiresAt ? Date.parse(lock.lockExpiresAt) : Number.NaN
-    if (
-      lock?.lockOwner &&
-      lock.lockOwner !== ownerId &&
-      Number.isFinite(expiresMs) &&
-      expiresMs > effective
-    ) {
-      return { acquired: false, nowMs: effective, deviceId }
-    }
-    await stateTable(db).put(currentState)
-    await stateTable(db).put({
-      key: LOCK_ROW,
-      lockOwner: ownerId,
-      lockExpiresAt: new Date(effective + leaseMs).toISOString(),
-    } as SyncStateRow)
-    return { acquired: true, nowMs: effective, deviceId }
-  })
-
-const renewPushLock = async (
-  db: GymLabDB,
-  ownerId: string,
-  leaseMs: number,
-  rawNowMs: number,
-): Promise<number | null> =>
-  db.transaction('rw', stateTable(db), async () => {
-    const state = (await stateTable(db).get(STATE_ROW)) as SyncStateRow | undefined
-    const priorClock =
-      typeof state?.clockMs === 'number' && Number.isFinite(state.clockMs) ? state.clockMs : 0
-    const effective = Math.max(rawNowMs, priorClock)
-    const lock = (await stateTable(db).get(LOCK_ROW)) as SyncStateRow | undefined
-    if (!lock || lock.lockOwner !== ownerId) return null
-    await stateTable(db).put({
-      ...lock,
-      key: LOCK_ROW,
-      lockOwner: ownerId,
-      lockExpiresAt: new Date(effective + leaseMs).toISOString(),
-    } as SyncStateRow)
-    await stateTable(db).put({ ...(state ?? { key: STATE_ROW }), key: STATE_ROW, clockMs: effective } as SyncStateRow)
-    return effective
-  })
-
-const releasePushLock = async (db: GymLabDB, ownerId: string): Promise<void> => {
-  try {
-    await db.transaction('rw', stateTable(db), async () => {
-      const lock = (await stateTable(db).get(LOCK_ROW)) as SyncStateRow | undefined
-      if (lock?.lockOwner === ownerId) await stateTable(db).delete(LOCK_ROW)
-    })
-  } catch {
-    // La base puede haberse cerrado a mitad del cierre de la pestana; el lease vence igual.
-  }
-}
-
-const saveFinalState = async (
-  db: GymLabDB,
-  patch: { status: string; lastError?: string; clearError?: boolean; lastSyncAt?: string; clockMs: number },
-): Promise<void> => {
-  try {
-    await db.transaction('rw', stateTable(db), async () => {
-      const current = (await stateTable(db).get(STATE_ROW)) as SyncStateRow | undefined
-      const next: SyncStateRow = {
-        ...(current ?? { key: STATE_ROW, deviceId: newDeviceId() }),
-        key: STATE_ROW,
-        status: patch.status,
-        clockMs: Math.max(
-          patch.clockMs,
-          typeof current?.clockMs === 'number' && Number.isFinite(current.clockMs) ? current.clockMs : 0,
-        ),
-      }
-      if (patch.lastError !== undefined) next.lastError = patch.lastError
-      else if (patch.clearError) delete next.lastError
-      if (patch.lastSyncAt !== undefined) next.lastSyncAt = patch.lastSyncAt
-      await stateTable(db).put(next)
-    })
-  } catch {
-    // Estado best-effort: no cambia el resultado de la subida ya confirmada.
-  }
-}
-
-const countLiveOutbox = async (db: GymLabDB): Promise<number> => {
-  try {
-    const rows = (await outboxTable(db).toArray()) as SyncOutboxRow[]
-    return rows.filter((row) => isLiveOutboxStatus(row.status)).length
-  } catch {
-    return 0
-  }
-}
-
-const checkStaticGuards = (
-  deps: PushEngineDeps,
-  db: GymLabDB,
-): SyncPushDeferredReason | null => {
-  const accounts = deps.accountsEnabled ?? accountsUiEnabled
-  if (!accounts()) return 'accounts_disabled'
-  if (!accountIdFromDbName(db.name)) return 'not_account_db'
-  const reset = deps.isResetInProgress ?? readResetInProgress
-  if (reset()) return 'reset_in_progress'
-  const restore = deps.isRestoreInProgress ?? isRestoreInProgress
-  if (restore()) return 'restore_in_progress'
-  const readOnly = deps.isReadOnly ?? isUserDataReadOnly
-  if (readOnly()) return 'read_only'
-  const active = deps.isActiveWorkout ?? readActiveWorkoutFromStorage
-  if (active()) return 'active_workout'
-  return null
-}
-
-const checkSessionGuard = async (
-  deps: PushEngineDeps,
-  accountId: string,
-  now: Date,
-): Promise<SyncPushDeferredReason | null> => {
-  const getSession = deps.getSession ?? defaultGetSession
-  let session: AuthSession | null
-  try {
-    session = await getSession()
-  } catch {
-    return 'session_unavailable'
-  }
-  if (!session) return 'session_missing'
-  if (session.userId.toLowerCase() !== accountId.toLowerCase()) return 'session_mismatch'
-  const valid = deps.isSessionValid ?? defaultIsSessionValid
-  try {
-    if (!(await valid(accountId, session, now))) return 'session_expired'
-  } catch {
-    return 'session_expired'
-  }
-  return null
 }
 
 const getLocalRowByRecordKey = async (
@@ -498,77 +286,6 @@ const loadLookup = async (db: GymLabDB, candidates: SyncOutboxRow[]): Promise<Sy
 
 const validWireUid = (value: unknown): string | undefined =>
   typeof value === 'string' && UUID_RE.test(value) ? value : undefined
-
-// Tolera errores de transporte que no sean la clase tipada (p. ej. HTTP 413 o
-// batch_too_large desde un adaptador mínimo) y prioriza el estado HTTP (D3).
-const normalizeTransportError = (error: unknown): SyncPushTransportError => {
-  if (error instanceof SyncPushTransportError) return error
-  const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {}
-  const status =
-    typeof record.status === 'number'
-      ? record.status
-      : typeof record.statusCode === 'number'
-        ? record.statusCode
-        : undefined
-  const code =
-    typeof record.code === 'string'
-      ? record.code
-      : typeof record.error_code === 'string'
-        ? record.error_code
-        : undefined
-  const message = String(record.message ?? (typeof error === 'string' ? error : '')).toLowerCase()
-  const name = typeof record.name === 'string' ? record.name : ''
-  const isOfflineNavigator = (): boolean =>
-    typeof navigator !== 'undefined' && navigator.onLine === false
-  if (status === 401 || status === 403) return new SyncPushTransportError('unauthorized', 'unauthorized')
-  if (status === 413) return new SyncPushTransportError('too_large', 'batch_too_large')
-  if (status === 429) return new SyncPushTransportError('server', 'rate_limit')
-  if (status === 0) {
-    return isOfflineNavigator()
-      ? new SyncPushTransportError('offline', 'offline')
-      : new SyncPushTransportError('network', 'network')
-  }
-  if (code === '28000' || code === '42501') {
-    return new SyncPushTransportError('unauthorized', 'unauthorized')
-  }
-  if (code === '54000' || message.includes('quota_exceeded')) {
-    return new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
-  }
-  if (message.includes('batch_too_large')) {
-    return new SyncPushTransportError('too_large', 'batch_too_large')
-  }
-  if (message.includes('invalid_batch')) {
-    return new SyncPushTransportError('invalid_batch', 'invalid_batch')
-  }
-  if (status !== undefined && status >= 500) {
-    return new SyncPushTransportError('server', 'http_' + String(status))
-  }
-  if (status === undefined) {
-    if (
-      /unauthorized|not authenticated|jwt|token|refresh_token|permission denied/.test(message)
-    ) {
-      return new SyncPushTransportError('unauthorized', 'unauthorized')
-    }
-    if (message.includes('offline')) return new SyncPushTransportError('offline', 'offline')
-    if (
-      message.includes('network') ||
-      message.includes('failed to fetch') ||
-      name === 'TypeError' ||
-      name === 'AuthRetryableFetchError' ||
-      name === 'AbortError'
-    ) {
-      return new SyncPushTransportError('network', 'network')
-    }
-    return new SyncPushTransportError('server', 'transport_error')
-  }
-  if (
-    /unauthorized|not authenticated|jwt|token|refresh_token|permission denied/.test(message)
-  ) {
-    return new SyncPushTransportError('unauthorized', 'unauthorized')
-  }
-  if (status >= 400) return new SyncPushTransportError('server', 'http_' + String(status))
-  return new SyncPushTransportError('server', 'transport_error')
-}
 
 const ensureSendIdForEntry = async (
   db: GymLabDB,
@@ -806,49 +523,20 @@ const requeueParentFailedChildren = async (
 }
 
 const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
-  const db = deps.db
-  const nowFn = deps.now ?? (() => new Date())
-  const rawNow = (): number => {
-    const ms = nowFn().getTime()
-    return Number.isFinite(ms) ? Math.floor(ms) : Date.now()
-  }
-  const initialRaw = rawNow()
-
-  const staticGuard = checkStaticGuards(deps, db)
-  if (staticGuard) {
-    return { status: 'deferred', reason: staticGuard, pushed: 0, failed: 0, remaining: 0 }
-  }
-  const derivedAccountId = accountIdFromDbName(db.name)
-  if (!derivedAccountId || !isValidAccountId(derivedAccountId)) {
-    return { status: 'deferred', reason: 'not_account_db', pushed: 0, failed: 0, remaining: 0 }
-  }
-  if (deps.accountId && deps.accountId.toLowerCase() !== derivedAccountId) {
-    return { status: 'deferred', reason: 'not_account_db', pushed: 0, failed: 0, remaining: 0 }
-  }
-  const accountId = derivedAccountId
-  const sessionGuard = await checkSessionGuard(deps, accountId, new Date(initialRaw))
-  if (sessionGuard) {
-    return { status: 'deferred', reason: sessionGuard, pushed: 0, failed: 0, remaining: 0 }
-  }
-
-  const ownerId = deps.ownerId ?? newOwnerId()
-  const leaseMs = deps.lockLeaseMs ?? DEFAULT_LOCK_LEASE_MS
-  const acquired = await acquirePushLock(db, ownerId, leaseMs, initialRaw)
-  if (!acquired.acquired) {
+  const start = await startSyncCycle(deps)
+  if (!start.ok) {
     return {
-      status: 'in_progress',
+      status: start.status,
+      ...(start.reason ? { reason: start.reason } : {}),
       pushed: 0,
       failed: 0,
-      remaining: await countLiveOutbox(db),
+      remaining: start.remaining,
     }
   }
-
-  let highestMs = acquired.nowMs
-  const tick = (): number => {
-    highestMs = Math.max(highestMs, rawNow())
-    return highestMs
-  }
-  const deviceId = acquired.deviceId
+  const ctx = start.ctx
+  const { db, accountId } = ctx
+  const tick = ctx.tick
+  const deviceId = ctx.deviceId
   const transport = deps.transport ?? defaultTransport
   const jitterMs = (): number =>
     deps.jitterMs ? Math.max(0, deps.jitterMs()) : Math.floor(Math.random() * 5_000)
@@ -880,13 +568,8 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
     }
 
     const runtimeGuard = async (): Promise<Outcome | null> => {
-      const reason = checkStaticGuards(deps, db)
-      if (reason) return { status: 'deferred', reason }
-      const sessionReason = await checkSessionGuard(deps, accountId, new Date(tick()))
-      if (sessionReason) return { status: 'deferred', reason: sessionReason }
-      const renewed = await renewPushLock(db, ownerId, leaseMs, tick())
-      if (renewed === null) return { status: 'deferred', reason: 'lock_lost' }
-      highestMs = Math.max(highestMs, renewed)
+      const failure = await ctx.guard()
+      if (failure) return { status: failure.status, reason: failure.reason }
       return null
     }
 
@@ -919,6 +602,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
       }
       const processedAt = new Date(tick()).toISOString()
       const acceptedKeys = new Set<string>()
+      const staleTables = new Set<string>()
       await db.transaction('rw', [outboxTable(db), tombstoneTable(db)], async () => {
         for (let i = 0; i < items.length; i += 1) {
           const item = items[i]
@@ -929,12 +613,15 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
           if (status === 'applied' || status === 'stale') {
             confirmedKeys.add(item.key)
             acceptedKeys.add(item.key)
-            if (status === 'stale' && deps.onConflict) {
-              deps.onConflict({
-                tableName: item.snapshot.tableName,
-                recordKey: item.snapshot.recordKey,
-                clientUpdatedAt: item.snapshot.clientUpdatedAt,
-              })
+            if (status === 'stale') {
+              staleTables.add(item.snapshot.tableName)
+              if (deps.onConflict) {
+                deps.onConflict({
+                  tableName: item.snapshot.tableName,
+                  recordKey: item.snapshot.recordKey,
+                  clientUpdatedAt: item.snapshot.clientUpdatedAt,
+                })
+              }
             }
             if (!unchanged || !current) {
               // El servidor confirmó una versión que ya fue reemplazada en la outbox:
@@ -994,6 +681,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
         }
       })
       for (const item of items) item.done = true
+      if (staleTables.size > 0) await markPullResetTables(db, staleTables)
       if (acceptedKeys.size > 0) {
         const requeued = await requeueParentFailedChildren(db, acceptedKeys, lookup, deviceId)
         for (const entry of requeued) {
@@ -1041,7 +729,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
         await processResponse(items, response as { results?: unknown })
         return null
       } catch (rawError) {
-        const error = normalizeTransportError(rawError)
+        const error = normalizeSyncTransportError(rawError)
         switch (error.kind) {
           case 'too_large': {
             if (items.length === 1) {
@@ -1121,25 +809,23 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
     }
     if (stop) outcome = stop
   } finally {
-    await releasePushLock(db, ownerId)
+    await ctx.release()
   }
 
   if (outcome.status === 'done') {
-    await saveFinalState(db, {
+    await ctx.saveState({
       status: 'idle',
       clearError: true,
       ...(didCommunicate ? { lastSyncAt: new Date(tick()).toISOString() } : {}),
-      clockMs: highestMs,
     })
   } else if (
     outcome.status === 'offline' ||
     outcome.status === 'retry' ||
     outcome.status === 'needs_reauth'
   ) {
-    await saveFinalState(db, {
+    await ctx.saveState({
       status: outcome.status,
       lastError: outcome.errorCode ?? outcome.status,
-      clockMs: highestMs,
     })
   }
 

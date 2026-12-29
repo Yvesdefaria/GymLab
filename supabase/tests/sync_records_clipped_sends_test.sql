@@ -7,7 +7,7 @@ begin;
 
 set local search_path = public, extensions;
 
-select plan(47);
+select plan(58);
 
 create function public.sync_clip_row(
   p_table text,
@@ -388,6 +388,119 @@ select is(
   'validación: un send_id vacío se rechaza'
 );
 reset role;
+
+-- ============================================================================
+-- S7: send_id no texto se rechaza
+-- ============================================================================
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "c1000000-0000-4000-8000-000000000003"}';
+select is(
+  public.sync_push(jsonb_build_array(public.sync_clip_row(
+    'workouts', 'd3000000-0000-4000-8000-000000000009', 'd3000000-0000-4000-8000-000000000009'::uuid,
+    timestamptz '2026-01-01T00:00:00Z',
+    '{"uid":"d3000000-0000-4000-8000-000000000009"}'::jsonb, 'x'
+  ) || jsonb_build_object('send_id', 123))) -> 'results' -> 0 ->> 'reason',
+  'invalid_fields',
+  'validación: un send_id numérico se rechaza'
+);
+select is(
+  public.sync_push(jsonb_build_array(public.sync_clip_row(
+    'workouts', 'd3000000-0000-4000-8000-000000000009', 'd3000000-0000-4000-8000-000000000009'::uuid,
+    timestamptz '2026-01-01T00:00:00Z',
+    '{"uid":"d3000000-0000-4000-8000-000000000009"}'::jsonb, 'x'
+  ) || jsonb_build_object('send_id', true))) -> 'results' -> 0 ->> 'reason',
+  'invalid_fields',
+  'validación: un send_id booleano se rechaza'
+);
+select is(
+  public.sync_push(jsonb_build_array(public.sync_clip_row(
+    'workouts', 'd3000000-0000-4000-8000-000000000009', 'd3000000-0000-4000-8000-000000000009'::uuid,
+    timestamptz '2026-01-01T00:00:00Z',
+    '{"uid":"d3000000-0000-4000-8000-000000000009"}'::jsonb, 'x'
+  ) || jsonb_build_object('send_id', '{"a":1}'::jsonb))) -> 'results' -> 0 ->> 'reason',
+  'invalid_fields',
+  'validación: un send_id objeto se rechaza'
+);
+reset role;
+
+-- ============================================================================
+-- S7: un envío recortado que salió stale también se recuerda
+-- ============================================================================
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "c1000000-0000-4000-8000-000000000003"}';
+select is(
+  public.sync_push(jsonb_build_array(public.sync_clip_row(
+    'workouts', 'd3000000-0000-4000-8000-000000000002', 'd3000000-0000-4000-8000-000000000002'::uuid,
+    timestamptz '2026-01-01T00:00:00Z',
+    '{"uid":"d3000000-0000-4000-8000-000000000002","notes":"vivo"}'::jsonb, 'stale-base-1'
+  ))) -> 'results' -> 0 ->> 'status',
+  'applied',
+  'stale recortado: la fila base se aplica'
+);
+select is(
+  public.sync_push(jsonb_build_array(public.sync_clip_row(
+    'workouts', 'd3000000-0000-4000-8000-000000000002', 'd3000000-0000-4000-8000-000000000002'::uuid,
+    timestamptz '2099-01-02T00:00:00Z',
+    '{}'::jsonb, 'stale-clipped-1', true, timestamptz '2025-01-01T00:00:00Z'
+  ))) -> 'results' -> 0 ->> 'status',
+  'stale',
+  'stale recortado: un borrado con hora futura recortada y deleted_at viejo queda stale'
+);
+reset role;
+select ok(
+  exists(
+    select 1 from public.sync_clipped_sends c
+     where c.user_id = 'c1000000-0000-4000-8000-000000000003'
+       and c.send_id = 'stale-clipped-1'
+  ),
+  'stale recortado: el envío stale con hora recortada queda en la memoria'
+);
+select is(
+  (select data ->> 'notes' from public.sync_records
+    where user_id = 'c1000000-0000-4000-8000-000000000003'
+      and table_name = 'workouts'
+      and record_key = 'd3000000-0000-4000-8000-000000000002'
+      and not deleted),
+  'vivo',
+  'stale recortado: la fila vigente sigue viva tras el stale'
+);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "c1000000-0000-4000-8000-000000000003"}';
+select is(
+  public.sync_push(jsonb_build_array(public.sync_clip_row(
+    'workouts', 'd3000000-0000-4000-8000-000000000002', 'd3000000-0000-4000-8000-000000000002'::uuid,
+    timestamptz '2099-01-05T00:00:00Z',
+    '{}'::jsonb, 'stale-clipped-1', true, timestamptz '2099-01-05T00:00:00Z'
+  ))) -> 'results' -> 0 ->> 'status',
+  'stale',
+  'stale recortado: el reintento del mismo send_id sigue stale aunque ahora su hora futura ganaría'
+);
+reset role;
+select is(
+  (select data ->> 'notes' from public.sync_records
+    where user_id = 'c1000000-0000-4000-8000-000000000003'
+      and table_name = 'workouts'
+      and record_key = 'd3000000-0000-4000-8000-000000000002'
+      and not deleted),
+  'vivo',
+  'stale recortado: el reintento no mata la fila vigente'
+);
+select is(
+  (select rows from public.sync_usage_by_user
+    where user_id = 'c1000000-0000-4000-8000-000000000003'),
+  (select count(*) from public.sync_records
+    where user_id = 'c1000000-0000-4000-8000-000000000003')
+  + (select count(*) from public.sync_clipped_sends
+    where user_id = 'c1000000-0000-4000-8000-000000000003'),
+  'uso: la vista de uso suma las filas de la memoria de envíos recortados'
+);
+select ok(
+  (select payload_bytes from public.sync_usage_by_user
+    where user_id = 'c1000000-0000-4000-8000-000000000003')
+  > (select coalesce(sum(pg_column_size(data)), 0) from public.sync_records
+    where user_id = 'c1000000-0000-4000-8000-000000000003'),
+  'uso: la vista de uso suma los bytes de la memoria de envíos recortados'
+);
 
 -- ============================================================================
 -- RLS, grants y cascada de sync_clipped_sends

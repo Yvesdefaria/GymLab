@@ -16,6 +16,7 @@ import {
   runSyncPushContract,
   type ContractBackend,
 } from '../../helpers/sincronizacion/syncPushContract'
+import { runSyncPullContract } from '../../helpers/sincronizacion/syncPullContract'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(HERE, '../../../..')
@@ -144,6 +145,20 @@ const createSqlBackend = async (cfg: StackConfig): Promise<ContractBackend> => {
         throw error
       }
     },
+    async pull(cursors, limit = 500) {
+      const { data, error } = await client.rpc('sync_pull', {
+        p_cursors: cursors,
+        p_limit: limit,
+      })
+      if (error) {
+        return { ok: false, kind: 'error', code: String(error.code ?? error.message ?? 'error') }
+      }
+      const rows = ((Array.isArray(data) ? data : []) as Array<Record<string, unknown>>).map((row) => ({
+        ...row,
+        revision: Number(row.revision),
+      }))
+      return { ok: true, rows: rows as never }
+    },
     async record(table, recordKey) {
       const { data, error } = await client
         .from('sync_records')
@@ -178,9 +193,13 @@ const createSqlBackend = async (cfg: StackConfig): Promise<ContractBackend> => {
 runSyncPushContract('servidor falso', async () =>
   createFakeContractBackend(new FakeSyncServer()),
 )
+runSyncPullContract('servidor falso', async () =>
+  createFakeContractBackend(new FakeSyncServer()),
+)
 
 if (stack) {
   runSyncPushContract('Supabase local', () => createSqlBackend(stack))
+  runSyncPullContract('Supabase local', () => createSqlBackend(stack))
 } else {
   describe.skip('contrato sync_push · Supabase local (stack no disponible)', () => {
     it('se saltea sin stack local', () => {

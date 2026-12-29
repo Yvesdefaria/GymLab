@@ -90,8 +90,12 @@ const LAZY_AUTH_MODULES = [
   'components/account/SessionValidityProvider.tsx',
   'components/account/SessionMoreNotice.tsx',
   'components/account/SessionHomeLine.tsx',
-  // F150 U4: motor de subida, adaptador RPC y puerto del reset, detras del interruptor.
+  // F150 U4/U5: motores de subida y bajada, runtime, adaptador RPC y puerto del reset,
+  // detras del interruptor (sin entrar al grafo estatico de arranque).
   'data/sync/push.ts',
+  'data/sync/pull.ts',
+  'data/sync/runtime.ts',
+  'data/sync/transportError.ts',
   'data/sync/supabaseTransport.ts',
   'data/sync/resetUploadPort.ts',
 ] as const

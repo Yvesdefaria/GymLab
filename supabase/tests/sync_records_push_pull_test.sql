@@ -8,7 +8,7 @@ begin;
 
 set local search_path = public, extensions;
 
-select plan(65);
+select plan(67);
 
 -- Ayuda de prueba: arma una fila del contrato de sync_push (Apéndice B del diseño).
 create function public.sync_engine_row(
@@ -56,7 +56,8 @@ insert into auth.users (id, email) values
   ('d0000000-0000-4000-8000-000000000005', 'other@sync.engine.test'),
   ('d0000000-0000-4000-8000-000000000006', 'qrows@sync.engine.test'),
   ('d0000000-0000-4000-8000-000000000007', 'qbytes@sync.engine.test'),
-  ('d0000000-0000-4000-8000-000000000008', 'purge@sync.engine.test');
+  ('d0000000-0000-4000-8000-000000000008', 'purge@sync.engine.test'),
+  ('d0000000-0000-4000-8000-000000000009', 'memquota@sync.engine.test');
 
 -- ============================================================================
 -- Bloque 6: LWW (C7), empate gana borrado y reenvío idempotente
@@ -692,6 +693,40 @@ select is(
       and record_key in ('2027-03-01', '2027-03-02')),
   0,
   'cuota bytes: el rechazo por tamaño no deja escrituras parciales'
+);
+
+-- La memoria de envíos recortados cuenta en la cuota de filas.
+insert into public.sync_records (
+  user_id, table_name, record_key, uid, data, deleted, deleted_at,
+  client_updated_at, server_updated_at, revision, device_id
+)
+select 'd0000000-0000-4000-8000-000000000009', 'workouts', 'mem-seed-' || g, null,
+       '{}'::jsonb, false, null, now(), now(), nextval('public.sync_revision_seq'), null
+  from generate_series(1, 49999) g;
+insert into public.sync_clipped_sends (
+  user_id, table_name, record_key, send_id, raw_client_updated_at, applied_at
+) values (
+  'd0000000-0000-4000-8000-000000000009', 'workouts', 'mem-seed-1', 'mem-send-1',
+  now() + interval '1 hour', now()
+);
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "d0000000-0000-4000-8000-000000000009"}';
+select throws_ok(
+  $$ select public.sync_push(jsonb_build_array(
+       public.sync_engine_row(
+         'bodyWeight', '2026-03-01', null, timestamptz '2026-01-01T00:00:00Z',
+         '{"localDate":"2026-03-01","weightKg":80}'::jsonb)
+     )) $$,
+  '54000', 'quota_exceeded',
+  'cuota: la memoria de envíos recortados cuenta en el límite de 50.000 filas'
+);
+reset role;
+select is(
+  (select count(*)::int from public.sync_records
+    where user_id = 'd0000000-0000-4000-8000-000000000009'
+      and record_key = '2026-03-01'),
+  0,
+  'cuota: el rechazo por memoria llena no escribe la fila nueva'
 );
 
 -- ============================================================================

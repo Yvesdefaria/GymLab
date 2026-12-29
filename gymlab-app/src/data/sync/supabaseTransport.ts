@@ -7,6 +7,7 @@ import {
   type SyncPushRow,
   type SyncPushTransport,
 } from '@/domain/sync'
+import type { SyncPullRow, SyncPullTransport } from '@/domain/syncPull'
 
 export interface SyncPushAuthLike {
   pushSyncRows?(rows: SyncPushRow[], expectedUserId?: string): Promise<SyncPushResponse>
@@ -30,4 +31,32 @@ export const pushSyncRowsWithAuthRepo = async (
     throw new SyncPushTransportError('server', 'sync_not_configured')
   }
   return authRepo.pushSyncRows(rows, options.userId)
+}
+
+export interface SyncPullAuthLike {
+  pullSyncRows?(
+    cursors: Record<string, number>,
+    limit: number,
+    expectedUserId?: string,
+  ): Promise<SyncPullRow[]>
+}
+
+export const createAuthRepoSyncPullTransport = (repo: SyncPullAuthLike): SyncPullTransport => ({
+  async pull(cursors, options) {
+    if (!repo.pullSyncRows) {
+      throw new SyncPushTransportError('server', 'sync_not_configured')
+    }
+    return repo.pullSyncRows(cursors, options.limit, options.userId)
+  },
+})
+
+export const pullSyncRowsWithAuthRepo = async (
+  cursors: Record<string, number>,
+  options: { userId: string; limit: number },
+): Promise<SyncPullRow[]> => {
+  const { authRepo } = await import('@/data/repositories/authRepo')
+  if (!authRepo.pullSyncRows) {
+    throw new SyncPushTransportError('server', 'sync_not_configured')
+  }
+  return authRepo.pullSyncRows(cursors, options.limit, options.userId)
 }

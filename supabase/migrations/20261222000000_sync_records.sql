@@ -125,6 +125,30 @@ create trigger sync_records_guard
   before insert or update on public.sync_records
   for each row execute function public.sync_records_guard();
 
+-- C6: serializa las escrituras de un mismo usuario hasta el commit para que la
+-- revision asignada por nextval respete el orden de commit tambien si otra via
+-- (mantenimiento/pruebas) escribe sin pasar por sync_push. Sin esto, una
+-- transaccion que confirma tarde con una revision menor podria quedar por debajo
+-- del cursor y no volver a salir nunca en sync_pull.
+create function public.sync_records_serialize()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(new.user_id::text, 0)
+  );
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_records_serialize() from public, anon, authenticated;
+
+create trigger sync_records_serialize
+  before insert or update on public.sync_records
+  for each row execute function public.sync_records_serialize();
+
 -- 3b. Memoria de envíos recortados (D1): solo se recuerdan los envíos cuya hora el
 -- servidor recortó, con su send_id, para que un mismo envío no se aplique dos veces
 -- aunque la hora recortada vuelva a superar a la fila vigente. Sin acceso directo de
@@ -260,7 +284,10 @@ declare
   v_used_rows   bigint;
   v_used_bytes  bigint;
   v_old_bytes   bigint;
+  v_proj_rows   bigint;
   v_proj_bytes  bigint;
+  v_mem_bytes   bigint;
+  v_need_mem    boolean;
 begin
   if v_user is null then
     raise exception 'unauthorized' using errcode = '28000';
@@ -278,10 +305,12 @@ begin
   -- Serializa los pushes de un mismo usuario para que el orden de commit respete la revisión (C6).
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user::text, 0));
 
-  select count(*), coalesce(sum(pg_column_size(r.data)), 0)
-    into v_used_rows, v_used_bytes
-    from public.sync_records r
-   where r.user_id = v_user;
+  -- La cuota incluye la memoria de envíos recortados (S7) para que no crezca sin límite.
+  select coalesce((select count(*) from public.sync_records r where r.user_id = v_user), 0)
+           + coalesce((select count(*) from public.sync_clipped_sends c where c.user_id = v_user), 0),
+         coalesce((select sum(pg_column_size(r.data)) from public.sync_records r where r.user_id = v_user), 0)
+           + coalesce((select sum(pg_column_size(c)) from public.sync_clipped_sends c where c.user_id = v_user), 0)
+    into v_used_rows, v_used_bytes;
 
   for v_row in select value from jsonb_array_elements(p_rows) loop
     v_idx := v_idx + 1;
@@ -319,6 +348,9 @@ begin
         raise exception 'device_id too long';
       end if;
 
+      if jsonb_typeof(v_row -> 'send_id') is distinct from 'string' then
+        raise exception 'invalid send_id';
+      end if;
       v_send := nullif(v_row ->> 'send_id', '');
       if v_send is null or btrim(v_send) = '' or char_length(v_send) > 120 then
         raise exception 'invalid send_id';
@@ -375,8 +407,16 @@ begin
        for update;
 
     if not found then
-      if v_used_rows + 1 > c_quota_rows
-         or v_used_bytes + pg_column_size(v_data) > c_quota_bytes then
+      v_need_mem := v_was_clipped;
+      if v_need_mem then
+        v_mem_bytes := pg_column_size(row(
+          v_user, v_table, v_key, v_send, v_raw_ts, v_raw_del_at, v_now, v_now
+        )::public.sync_clipped_sends);
+      else
+        v_mem_bytes := 0;
+      end if;
+      if v_used_rows + 1 + (case when v_need_mem then 1 else 0 end) > c_quota_rows
+         or v_used_bytes + pg_column_size(v_data) + v_mem_bytes > c_quota_bytes then
         raise exception 'quota_exceeded' using errcode = '54000';
       end if;
 
@@ -388,8 +428,8 @@ begin
         v_ts, v_now, nextval('public.sync_revision_seq'), v_device
       );
 
-      v_used_rows := v_used_rows + 1;
-      v_used_bytes := v_used_bytes + pg_column_size(v_data);
+      v_used_rows := v_used_rows + 1 + (case when v_need_mem then 1 else 0 end);
+      v_used_bytes := v_used_bytes + pg_column_size(v_data) + v_mem_bytes;
       if v_was_clipped then
         insert into public.sync_clipped_sends (
           user_id, table_name, record_key, send_id,
@@ -409,6 +449,25 @@ begin
               or (v_eff = v_cur_eff and v_deleted and not v_cur.deleted);
 
     if not v_wins then
+      -- S7: el recuerdo cubre también los envíos recortados que salieron stale.
+      if v_was_clipped then
+        v_mem_bytes := pg_column_size(row(
+          v_user, v_table, v_key, v_send, v_raw_ts, v_raw_del_at, v_now, v_now
+        )::public.sync_clipped_sends);
+        if v_used_rows + 1 > c_quota_rows
+           or v_used_bytes + v_mem_bytes > c_quota_bytes then
+          raise exception 'quota_exceeded' using errcode = '54000';
+        end if;
+        insert into public.sync_clipped_sends (
+          user_id, table_name, record_key, send_id,
+          raw_client_updated_at, raw_deleted_at, applied_at
+        ) values (
+          v_user, v_table, v_key, v_send,
+          v_raw_ts, v_raw_del_at, v_now
+        );
+        v_used_rows := v_used_rows + 1;
+        v_used_bytes := v_used_bytes + v_mem_bytes;
+      end if;
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
       continue;
     end if;
@@ -418,8 +477,17 @@ begin
      where r.user_id = v_user
        and r.table_name = v_table
        and r.record_key = v_key;
-    v_proj_bytes := v_used_bytes - coalesce(v_old_bytes, 0) + pg_column_size(v_data);
-    if v_used_rows > c_quota_rows or v_proj_bytes > c_quota_bytes then
+    v_need_mem := v_was_clipped;
+    if v_need_mem then
+      v_mem_bytes := pg_column_size(row(
+        v_user, v_table, v_key, v_send, v_raw_ts, v_raw_del_at, v_now, v_now
+      )::public.sync_clipped_sends);
+    else
+      v_mem_bytes := 0;
+    end if;
+    v_proj_rows := v_used_rows + (case when v_need_mem then 1 else 0 end);
+    v_proj_bytes := v_used_bytes - coalesce(v_old_bytes, 0) + pg_column_size(v_data) + v_mem_bytes;
+    if v_proj_rows > c_quota_rows or v_proj_bytes > c_quota_bytes then
       raise exception 'quota_exceeded' using errcode = '54000';
     end if;
 
@@ -436,6 +504,7 @@ begin
        and r.table_name = v_table
        and r.record_key = v_key;
 
+    v_used_rows := v_proj_rows;
     v_used_bytes := v_proj_bytes;
     if v_was_clipped then
       insert into public.sync_clipped_sends (
@@ -502,11 +571,23 @@ grant execute on function public.sync_pull(jsonb, integer) to authenticated;
 -- 7. Uso por usuario para los avisos del owner (diseño §6.4). La vista es del dueño (postgres) y
 --    salta RLS por defecto: NO se da select a roles cliente.
 create view public.sync_usage_by_user as
-  select r.user_id,
-         count(*)::bigint as rows,
-         coalesce(sum(pg_column_size(r.data)), 0)::bigint as payload_bytes
-    from public.sync_records r
-   group by r.user_id;
+  select u.user_id,
+         sum(u.rows)::bigint as rows,
+         sum(u.payload_bytes)::bigint as payload_bytes
+    from (
+      select r.user_id,
+             count(*)::bigint as rows,
+             coalesce(sum(pg_column_size(r.data)), 0)::bigint as payload_bytes
+        from public.sync_records r
+       group by r.user_id
+      union all
+      select c.user_id,
+             count(*)::bigint as rows,
+             coalesce(sum(pg_column_size(c)), 0)::bigint as payload_bytes
+        from public.sync_clipped_sends c
+       group by c.user_id
+    ) u
+   group by u.user_id;
 
 revoke all on table public.sync_usage_by_user from public, anon, authenticated;
 

@@ -43,6 +43,16 @@ export const isRemoteApply = (tx: unknown): boolean => isMarked(remoteApplyTrans
 export const isSyncSuppressed = (tx: unknown): boolean =>
   isMigration(tx) || isRestore(tx) || isRemoteApply(tx)
 
+// F150 U5: la época de aplicación remota vive en data/sync/activity (sin Dexie)
+// para que los hooks no importen repositories/dexie; se re-exporta acá por compatibilidad.
+export {
+  beginRemoteApplyActivity,
+  bumpRemoteApplyEpoch,
+  endRemoteApplyActivity,
+  getRemoteApplyEpoch,
+  isRemoteApplyActive,
+} from '@/data/sync/activity'
+
 // F150 U4: una restauración en curso no debe cruzarse con un ciclo de subida.
 let restoreActivities = 0
 export const beginRestoreActivity = (): void => {

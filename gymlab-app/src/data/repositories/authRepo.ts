@@ -19,6 +19,7 @@ import {
   type SyncPushResponse,
   type SyncPushRow,
 } from '@/domain/sync'
+import type { SyncPullRow } from '@/domain/syncPull'
 import { getLaunchUrl, isNative, onUrlOpen } from '@/platform'
 import { SecureStorageError, secureSessionStorage } from '@/platform/secureStorage'
 import {
@@ -404,6 +405,11 @@ export const mapSyncError = (error: unknown, httpStatus?: number): SyncPushTrans
 // F150 U4: el repositorio real suma la subida por RPC reutilizando su cliente/sesión.
 export interface SupabaseAuthRepository extends RevalidatingAuthRepository {
   pushSyncRows: (rows: SyncPushRow[], expectedUserId?: string) => Promise<SyncPushResponse>
+  pullSyncRows: (
+    cursors: Record<string, number>,
+    limit: number,
+    expectedUserId?: string,
+  ) => Promise<SyncPullRow[]>
 }
 
 export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): SupabaseAuthRepository => {
@@ -797,6 +803,56 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): SupabaseA
           throw new SyncPushTransportError('server', 'invalid_response')
         }
         return data as SyncPushResponse
+      } catch (error) {
+        throw mapSyncError(error)
+      }
+    },
+
+    async pullSyncRows(
+      cursors: Record<string, number>,
+      limit: number,
+      expectedUserId?: string,
+    ): Promise<SyncPullRow[]> {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new SyncPushTransportError('offline', 'offline')
+      }
+      let client: SupabaseClient
+      try {
+        client = await loadClient()
+      } catch (error) {
+        const mapped = mapSyncError(error)
+        if (mapped.code === 'not_configured') {
+          throw new SyncPushTransportError('server', 'not_configured')
+        }
+        throw mapped
+      }
+      let session: SupabaseSession | null = null
+      try {
+        const result = await client.auth.getSession()
+        if (result.error) throw mapSyncError(result.error)
+        session = result.data.session
+      } catch (error) {
+        throw mapSyncError(error)
+      }
+      if (!session?.access_token || !session.user?.id) {
+        throw new SyncPushTransportError('unauthorized', 'unauthorized')
+      }
+      if (
+        expectedUserId &&
+        session.user.id.toLowerCase() !== expectedUserId.toLowerCase()
+      ) {
+        throw new SyncPushTransportError('unauthorized', 'session_mismatch')
+      }
+      try {
+        const { data, error, status } = await client.rpc('sync_pull', {
+          p_cursors: cursors,
+          p_limit: limit,
+        })
+        if (error) throw mapSyncError(error, typeof status === 'number' ? status : undefined)
+        if (!Array.isArray(data)) {
+          throw new SyncPushTransportError('server', 'invalid_response')
+        }
+        return data as SyncPullRow[]
       } catch (error) {
         throw mapSyncError(error)
       }

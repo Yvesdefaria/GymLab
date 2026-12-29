@@ -10,6 +10,7 @@ import {
 } from '@/domain/notifications'
 import { DEFAULT_SETTINGS } from '@/domain/settings'
 import type { AppSettings } from '@/domain/settings'
+import { bumpRemoteApplyEpoch } from '@/contracts/syncActivity'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -154,5 +155,16 @@ describe('checkTriggers', () => {
     vi.spyOn(Date.prototype, 'getMinutes').mockReturnValue(0)
     const r = checkTriggers(settings, new Date(), 0, null)
     expect(r.find((n) => n.trigger === 'training_reminder')).toBeUndefined()
+  })
+
+  it('un cambio aplicado desde remoto no dispara avisos; el siguiente cambio local sí', () => {
+    vi.spyOn(Date.prototype, 'getHours').mockReturnValue(12)
+    vi.spyOn(Date.prototype, 'getMinutes').mockReturnValue(0)
+    const lastWorkout = new Date()
+    lastWorkout.setDate(lastWorkout.getDate() - 5)
+    bumpRemoteApplyEpoch()
+    expect(checkTriggers(settings, lastWorkout, 0, null)).toEqual([])
+    const next = checkTriggers(settings, lastWorkout, 0, null)
+    expect(next.some((n) => n.trigger === 'inactivity')).toBe(true)
   })
 })

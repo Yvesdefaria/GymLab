@@ -17,6 +17,7 @@ import {
   UNLOCKED_ACHIEVEMENTS_KEY,
 } from '@/domain/achievementKeys'
 import type { Workout } from '@/domain/types'
+import { bumpRemoteApplyEpoch } from '@/contracts/syncActivity'
 
 const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats => ({
   workoutCount: 0,
@@ -93,6 +94,33 @@ describe('claimsWriter (servicio sin UI)', () => {
         (claim) => claim.achievementId === 'inaugural' && claim.claimKey === 'inaugural:once',
       ),
     ).toBe(true)
+  })
+
+  it('un cambio aplicado desde remoto no evalúa ni celebra; el siguiente cambio local sí', async () => {
+    await metaRepo.setJson(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, '2026-11-01')
+    bumpRemoteApplyEpoch()
+    const skipped = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts: [workout(1, '2026-12-01')],
+      completedSets: [],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 1 }),
+      collectibles: [],
+    })
+    expect(skipped.inserted).toEqual([])
+    expect(await achievementClaimRepo.getAll()).toEqual([])
+
+    const local = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts: [workout(1, '2026-12-01')],
+      completedSets: [],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 1 }),
+      collectibles: [],
+    })
+    expect(local.inserted.length).toBeGreaterThan(0)
   })
 
   it('bootstrap legacy escribe activación y claims sin UI', async () => {

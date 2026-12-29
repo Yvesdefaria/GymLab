@@ -81,6 +81,22 @@ export interface SyncCursorRow {
   revision: number
 }
 
+export interface SyncPullRetryState {
+  tableName: string
+  recordKey: string
+  uid?: string
+  data?: Record<string, unknown>
+  deleted: boolean
+  deletedAt?: string | null
+  clientUpdatedAt?: string
+  serverUpdatedAt?: string | null
+  revision: number
+  reason: string
+  kind: 'blocked' | 'remap'
+  firstSeenAt: string
+  updatedAt: string
+}
+
 export interface SyncStateRow {
   key: string
   deviceId?: string
@@ -93,6 +109,14 @@ export interface SyncStateRow {
   // Fila separada `key: 'lock'` del lock de runner único entre pestañas.
   lockOwner?: string
   lockExpiresAt?: string
+  // F150 U5: cursor de lectura ya procesado por tabla (incluye filas bloqueadas
+  // en reintento) para no quedar trabado repitiendo la misma página.
+  pullTraversal?: Record<string, number>
+  // Fila separada `pullRetry:<tabla>:<clave>`: fila remota pendiente de reintento.
+  pullRetry?: SyncPullRetryState
+  // F150 U5: tablas cuyo cursor hay que reiniciar porque un push salió stale
+  // contra una fila que ya estaba por debajo del cursor local.
+  pullResetTables?: string[]
 }
 
 export interface SyncOutboxUpsertInput {
@@ -324,10 +348,40 @@ export const SYNC_SERVER_MAX_BATCH_BYTES = 1_048_576
 
 const textEncoder = new TextEncoder()
 
+// Postgres jsonb guarda los números como numeric y los imprime en notación decimal
+// expandida (1e+21 -> 1000000000000000000000). El cliente mide con esa misma forma
+// para no subestimar filas con números con exponente.
+const expandExponentNumber = (text: string): string => {
+  if (!/[eE]/.test(text)) return text
+  const [mantissa, exponentText] = text.toLowerCase().split('e')
+  const exponent = Number.parseInt(exponentText ?? '0', 10)
+  if (!Number.isFinite(exponent)) return text
+  let sign = ''
+  let digitsPart = mantissa
+  if (digitsPart.startsWith('-')) {
+    sign = '-'
+    digitsPart = digitsPart.slice(1)
+  } else if (digitsPart.startsWith('+')) {
+    digitsPart = digitsPart.slice(1)
+  }
+  const [integerPart, fractionPart = ''] = digitsPart.split('.')
+  const digits = integerPart + fractionPart
+  const point = integerPart.length + exponent
+  if (point >= digits.length) return sign + digits + '0'.repeat(point - digits.length)
+  if (point > 0) return sign + digits.slice(0, point) + '.' + digits.slice(point)
+  return sign + '0.' + '0'.repeat(-point) + digits
+}
+
+const serverJsonbNumber = (value: number): string => {
+  if (!Number.isFinite(value)) return 'null'
+  const text = JSON.stringify(value)
+  return text === undefined ? 'null' : expandExponentNumber(text)
+}
+
 export const serverJsonbText = (value: unknown): string => {
   if (value === null || value === undefined) return 'null'
   if (typeof value === 'string') return JSON.stringify(value)
-  if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : 'null'
+  if (typeof value === 'number') return serverJsonbNumber(value)
   if (typeof value === 'boolean') return value ? 'true' : 'false'
   if (Array.isArray(value)) return '[' + value.map((item) => serverJsonbText(item)).join(', ') + ']'
   if (typeof value === 'object') {
@@ -533,6 +587,7 @@ export const stripNonSyncableFields = (
       break
   }
   delete copy.exerciseSlug
+  delete copy.snapshotExerciseSlugs
   delete copy.routineUid
   delete copy.routineDayUid
   delete copy.workoutUid
@@ -567,6 +622,18 @@ export const buildSyncWireData = (
 
   switch (table) {
     case 'workouts': {
+      const snapshotSlugs: Record<string, string> = {}
+      for (const snapshotKey of ['muscleSnapshot', 'planSnapshot'] as const) {
+        const snapshot = raw[snapshotKey]
+        if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) continue
+        for (const exerciseKey of Object.keys(snapshot as Record<string, unknown>)) {
+          const exerciseId = Number(exerciseKey)
+          if (!Number.isInteger(exerciseId)) continue
+          const slug = str(lookup.exercise(exerciseId)?.slug)
+          if (slug) snapshotSlugs[exerciseKey] = slug
+        }
+      }
+      if (Object.keys(snapshotSlugs).length > 0) copy.snapshotExerciseSlugs = snapshotSlugs
       const routineId = num(raw.routineId)
       if (routineId === undefined) break
       const routine = lookup.routine(routineId)

@@ -142,13 +142,13 @@ No están en `SYNCABLE_TABLES` porque no tienen `uid` estable (C3), pero **sí s
 - **Medida del servidor y fila grande (T2b)**: el RPC mide `octet_length(v_data::text)` (`jsonb` con los espacios que agrega Postgres) y el cliente replica esa misma medida antes de enviar (`serverJsonbByteLength`). Una fila que supera los 64 KiB del servidor se detecta en el cliente antes de llamar al RPC y queda `failed` visible con `invalid_data`, sin enviarla. La misma medida se usa para el límite de 1 MB del lote (`octet_length(p_rows::text)`), con margen de cliente de 1.000.000 bytes.
 - `sync_tables(name, identity_kind)`: lista cerrada de las 21 tablas y su tipo de identidad (`uid`, `local_date`, `claim_key`, `singleton`, `exercise_note`, `meta_key`, `supplement`). Es la copia servidor de `TABLE_POLICY` + C3; un test vigila la paridad (§7.3).
 - `sync_meta_keys(key)`: allowlist de las 11 claves sincronizadas (incluye `periodization.activeUid`, C8); un test vigila la paridad con `SYNCED_META_KEYS`.
-- `sync_clipped_sends (user_id, table_name, record_key, send_id)`: memoria de envíos recortados (D1, §3.4), con `raw_client_updated_at`, `raw_deleted_at`, `applied_at`, `created_at`, PK `(user_id, table_name, record_key, send_id)`, `char_length(send_id) between 1 and 120`, FK en cascada a `auth.users` e índice `sync_clipped_sends_purge_idx (created_at)` para la purga >= 90 días.
+- `sync_clipped_sends (user_id, table_name, record_key, send_id)`: memoria de envíos recortados (D1, §3.4) tanto `applied` como `stale` (S7), con `raw_client_updated_at`, `raw_deleted_at`, `applied_at`, `created_at`, PK `(user_id, table_name, record_key, send_id)`, `char_length(send_id) between 1 and 120`, FK en cascada a `auth.users` e índice `sync_clipped_sends_purge_idx (created_at)` para la purga >= 90 días. Sus filas cuentan en la cuota por usuario y en la vista `sync_usage_by_user`.
 
 ### 3.4 Escritura: `sync_push` (LWW de C7, recorte, revisión e idempotencia)
 
 Un solo RPC `sync_push(p_rows jsonb)` (lote de hasta **500 filas o 1 MB**), `security definer` con `set search_path = ''` y `auth.uid()` como único dueño posible. Por cada fila:
 
-1. **Valida**: tabla en `sync_tables`; `data` objeto y `octet_length(data::text) <= 64 KiB`; `uid` parseable; `send_id` no vacío de hasta 120 caracteres (obligatorio); `deleted` booleano de Postgres; `client_updated_at` y `deleted_at` (si borra) válidos; clave derivada válida; en `meta`, clave en `sync_meta_keys` (un cliente manipulado no puede colar preferencias de dispositivo ni fotos).
+1. **Valida**: tabla en `sync_tables`; `data` objeto y `octet_length(data::text) <= 64 KiB`; `uid` parseable; `send_id` texto no vacío de hasta 120 caracteres (obligatorio; un valor que no sea JSON string se rechaza); `deleted` booleano de Postgres; `client_updated_at` y `deleted_at` (si borra) válidos; clave derivada válida; en `meta`, clave en `sync_meta_keys` (un cliente manipulado no puede colar preferencias de dispositivo ni fotos).
 2. **Deriva `record_key`** en el servidor y exige que coincida con la pista del cliente (si viene); no se confía en la clave enviada.
 3. **Recorta** la hora del cliente a `clock_timestamp()` del servidor: `ts = least(client_updated_at, clock_timestamp())`; igual para `deleted_at`. Se usa `clock_timestamp()` (no `now()`, que es fija por transacción) para que dos ediciones futuras en el mismo lote no queden empatadas. Se guarda aparte la hora cruda original.
 4. **Consulta la memoria de envíos recortados (D1)** por `(user_id, table_name, record_key, send_id)` **siempre antes de aplicar**. Si ese `send_id` ya está en `sync_clipped_sends`, la fila responde `stale` y no escribe ni gasta revisión: **un mismo envío del mismo teléfono se aplica como mucho una vez**, pase el tiempo que pase entre reintentos, aunque la hora recortada original vuelva a superar a la fila vigente o la hora cruda ya haya quedado en el pasado. `send_id` lo genera el cliente por envío lógico y lo persiste en la entrada de la outbox (`sendId?`); los reintentos reutilizan el mismo y cada edición nueva (o borrado nuevo) estrena uno. La memoria está indexada por `send_id` y no por registro, así que una edición nueva del mismo teléfono **sí** se aplica aunque el reloj se haya corregido hacia atrás o la hora futura recordada sea mayor que la nueva hora cruda.
@@ -157,7 +157,11 @@ Un solo RPC `sync_push(p_rows jsonb)` (lote de hasta **500 filas o 1 MB**), `sec
    - `ts_entrante = ts_actual` y la entrante es borrado y la actual no → **gana el borrado** (C7).
    - cualquier otro caso (más vieja, empate entre ediciones, reenvío idéntico) → **`stale`**, no escribe. El reenvío de la misma fila es idempotente.
    - No hay desempate por `device_id`: ante empate entre dos ediciones gana la que ya estaba en el servidor, y el perdedor la recibe en su próximo pull; todos convergen a la misma fila.
-6. **Inserta o actualiza** y, si la hora cruda de la fila aplicada fue recortada (`client_updated_at > clock_timestamp()` o `deleted_at > clock_timestamp()`), inserta el recuerdo en `sync_clipped_sends` con la hora original y `applied_at`. Solo se recuerdan los envíos recortados; un envío cuya hora no se recortó ya queda protegido por el empate (`stale`) y no necesita memoria. Responde por fila: `applied | stale | rejected(reason)` con el índice del lote. `rejected` = `unknown_table`, `invalid_data`, `invalid_fields`, `invalid_key`, o excepción `batch_too_large` para el lote entero y `quota_exceeded` si el lote supera la cuota (§3.6).
+6. **Inserta o actualiza** y, si la hora cruda de la fila fue recortada (`client_updated_at > clock_timestamp()` o `deleted_at > clock_timestamp()`), inserta el recuerdo en `sync_clipped_sends` con la hora original y `applied_at`; también recuerda los envíos recortados que salieron `stale` (S7), para que un reintento posterior no los aplique cuando el reloj avance. Solo se recuerdan los envíos recortados; un envío cuya hora no se recortó ya queda protegido por el empate (`stale`) y no necesita memoria. Responde por fila: `applied | stale | rejected(reason)` con el índice del lote. `rejected` = `unknown_table`, `invalid_data`, `invalid_fields`, `invalid_key`, o excepción `batch_too_large` para el lote entero y `quota_exceeded` si el lote supera la cuota (§3.6).
+
+**Medida del cliente**: `serverJsonbText` expande los números con exponente a la notación decimal de `jsonb` (p. ej. `1e+21` → `1000000000000000000000`) para medir bytes de fila y lote como el servidor (S7).
+
+**Orden de commit y cursor (C6, U5)**: `sync_push` toma un advisory lock por usuario al empezar y el trigger `sync_records_serialize` lo toma también en cada `insert/update` de `sync_records`, retenido hasta el commit. Así toda escritura del mismo usuario (incluso fuera del RPC) confirma en orden de revisión: una transacción que confirma tarde con una revisión menor no puede quedar por debajo del cursor de `sync_pull` y perderse para siempre.
 
 **Por qué RPC y no un `upsert` de PostgREST**: `.upsert()` con `onConflict` es la forma recomendada para insertar-o-reemplazar por clave (`https://supabase.com/docs/reference/javascript/upsert`), pero no expresa «reemplazar solo si la marca de tiempo es más reciente, y en empate gana el borrado», ni devuelve un estado por fila sin devolver todas las filas (el doc dice que por defecto las filas no se devuelven y hay que encadenar `.select()`). Las reglas de C6/C7 y la memoria D1 se implementan una vez, en el servidor, y el cliente solo interpreta `applied/stale/rejected`.
 
@@ -190,12 +194,14 @@ limit least(greatest(coalesce(p_limit, 500), 1), 1000);
 - **Un `revision` por insert/update**: el pull siguiente ve los cambios de cualquier dispositivo aunque hayan ocurrido en el mismo milisegundo, y no depende de relojes (C6).
 - **Por qué no basta `server_updated_at` como cursor**: dos updates en el mismo instante o con reloj del servidor empatado dejarían filas fuera. Esa hora queda para el recorte de C7 y para auditoría.
 
+**Cursor aplicado vs. traversal (U5)**: el cliente guarda en `syncCursors` el prefijo aplicado por tabla y, en `syncState.pullTraversal`, hasta qué revisión ya procesó (incluidas filas bloqueadas). El RPC recibe el máximo de ambos: así una fila bloqueada no frena las páginas siguientes ni se repite la misma página sin fin, mientras el cursor aplicado no avanza hasta resolverla. Las filas bloqueadas (padre ausente, tabla/clave desconocida o fila dañada) se guardan como `pullRetry` en `syncState` y se reintentan al llegar lo que falta o actualizar la app.
+
 ### 3.6 Retención, cuota y borrado de cuenta
 
 - **Tombstones**: se conservan **90 días** y se purgan con un job diario (`pg_cron`/cron de Cloudflare o el job diario de 148.4). Un dispositivo no puede escribir offline más de 30 días sin revalidar online (F149.2: `domain/sessionValidity.ts:4-5`, solo lectura al vencer), así que 90 días cubren con margen el caso real; un dispositivo offline > 90 días podría resucitar una fila y se acepta y documenta (heredado de D10).
 - **Memoria de envíos recortados (`sync_clipped_sends`, D1)**: se purga en la misma pasada diaria con retención **>= 90 días** (`greatest(p_days, 90)`; un `p_days` menor no la purga). Mientras exista, el reintento del mismo `send_id` queda `stale` aunque haya pasado mucho tiempo desde el envío original; pasado el plazo de retención se acepta el mismo límite de 90 días que los tombstones.
 - **Borrado de cuenta (C14, 148.8)**: la Edge Function `delete-account` (service role solo en servidor) borra el usuario de Auth → `on delete cascade` borra `sync_records` **y** `sync_clipped_sends`. El cliente además limpia la base de la cuenta y la cola. Nada resucita porque las tombstones desaparecieron junto con el usuario y el otro dispositivo no tiene sesión válida de esa cuenta.
-- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: el servidor rechaza el lote entero con `quota_exceeded` (sin escrituras parciales) si el total almacenado del usuario supera 20 MB o 50.000 filas. El cliente **no toca la cola** (D4/U8): las filas siguen `pending` sin incrementar intentos, el ciclo se detiene y `syncState.lastError` guarda `quota_exceeded`; nunca borra nada local.
+- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: el servidor rechaza el lote entero con `quota_exceeded` (sin escrituras parciales) si el total almacenado del usuario (filas y bytes de `sync_records` **más** la memoria `sync_clipped_sends`, S7) supera 20 MB o 50.000 filas. El cliente **no toca la cola** (D4/U8): las filas siguen `pending` sin incrementar intentos, el ciclo se detiene y `syncState.lastError` guarda `quota_exceeded`; nunca borra nada local.
 
 ### 3.7 RLS, permisos y `service_role`
 
@@ -334,6 +340,8 @@ Un ciclo de pull: `sync_pull(cursors, 500)` → aplicar el lote → avanzar curs
 6. **Remapeo**: FKs por `uid` resueltas contra la base local (`workoutSets.workoutId` → `workouts.uid`, `sessionJournals.workoutId`, `routineDays.routineId`, `routineItems.routineDayId`, `mealEntries.items[].foodId` por `foodKey`); rutinas del catálogo por `routineSlug`+`dayIndex` (`remapRoutineRef`, `identityMerge.ts:175-199`); ejercicios por `exerciseSlug` (§2.4); `muscleSnapshot`/`planSnapshot` remapeados por el mismo mapa.
 7. **Padre ausente**: si un hijo llega sin que su padre exista todavía en local (p. ej. un lote cortado por un fallo de disco), **no se bloquea el resto**: esa fila no se aplica, **su cursor de tabla no avanza más allá de ella** (el cursor avanza solo el prefijo aplicado) y se reintenta en el siguiente ciclo. Un padre ausente de verdad (no debería ocurrir porque el orden por `revision` es causal: un hijo siempre se crea después de su padre) queda visible en el log de sync.
 8. **Avance de cursores**: por cada tabla, `cursor[tabla] = max(revision)` de las filas **aplicadas** de esa tabla en el lote; si una fila falló, el cursor de esa tabla se queda en la última revisión aplicada anterior a la fallida.
+
+**Decisiones de implementación de U5**: aplicar un tombstone de padre borra en cascada sus hijos locales (aunque tengan outbox más nuevo, que pasa a `superseded`) y desprende los entrenos que apuntaban a la rutina borrada; un hijo remoto que referencia un padre ya borrado se ignora (`parent_deleted`) en vez de quedar huérfano. `profile` conserva `id`/`uid`/`userId`, `meta` conserva `key` y los singletons su id fijo; los conflictos de índices únicos (`uid`, `localDate`, `claimKey`) se resuelven preservando la identidad local o generando un `uid` libre. Si un `push` devuelve `stale`, el motor marca la tabla en `syncState.pullResetTables` y el siguiente pull reinicia su cursor/traversal a 0 para que el ganador del servidor (que puede tener una revisión ya vista) llegue al dispositivo. Los snapshots de ejercicios viajan con un mapa derivado `snapshotExerciseSlugs` que se descarta al aplicar.
 
 **Reutilización del motor de identidad (148.6)**: `planIdentityMerge` (`identityMerge.ts:580`) trabaja con tablas completas y no entiende tombstones ni deltas, así que **no** se usa tal cual para el pull. Lo que se comparte es la **definición de identidad y las reglas puras** (clave por tabla, ganador por `updatedAt` y empate al destino, `isNewerPerDayRow` de `perDayTables.ts:14`, asignación de ids, remapeo de catálogo/alimentos, filtros de seeds), extraídas a `domain/recordIdentity.ts` en U2. `identityMerge` se queda con su semántica (adopción y «añadir»); el pull usa las mismas funciones puras con la variante de tombstones y «sin pendiente gana el remoto». El test de paridad compara ambas rutas con las mismas entradas cuando no hay tombstones.
 
@@ -728,6 +736,30 @@ create trigger sync_records_guard
   before insert or update on public.sync_records
   for each row execute function public.sync_records_guard();
 
+-- C6: serializa las escrituras de un mismo usuario hasta el commit para que la
+-- revision asignada por nextval respete el orden de commit tambien si otra via
+-- (mantenimiento/pruebas) escribe sin pasar por sync_push. Sin esto, una
+-- transaccion que confirma tarde con una revision menor podria quedar por debajo
+-- del cursor y no volver a salir nunca en sync_pull.
+create function public.sync_records_serialize()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(new.user_id::text, 0)
+  );
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_records_serialize() from public, anon, authenticated;
+
+create trigger sync_records_serialize
+  before insert or update on public.sync_records
+  for each row execute function public.sync_records_serialize();
+
 -- 3b. Memoria de envíos recortados (D1): solo se recuerdan los envíos cuya hora el
 -- servidor recortó, con su send_id, para que un mismo envío no se aplique dos veces
 -- aunque la hora recortada vuelva a superar a la fila vigente. Sin acceso directo de
@@ -863,7 +895,10 @@ declare
   v_used_rows   bigint;
   v_used_bytes  bigint;
   v_old_bytes   bigint;
+  v_proj_rows   bigint;
   v_proj_bytes  bigint;
+  v_mem_bytes   bigint;
+  v_need_mem    boolean;
 begin
   if v_user is null then
     raise exception 'unauthorized' using errcode = '28000';
@@ -881,10 +916,12 @@ begin
   -- Serializa los pushes de un mismo usuario para que el orden de commit respete la revisión (C6).
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user::text, 0));
 
-  select count(*), coalesce(sum(pg_column_size(r.data)), 0)
-    into v_used_rows, v_used_bytes
-    from public.sync_records r
-   where r.user_id = v_user;
+  -- La cuota incluye la memoria de envíos recortados (S7) para que no crezca sin límite.
+  select coalesce((select count(*) from public.sync_records r where r.user_id = v_user), 0)
+           + coalesce((select count(*) from public.sync_clipped_sends c where c.user_id = v_user), 0),
+         coalesce((select sum(pg_column_size(r.data)) from public.sync_records r where r.user_id = v_user), 0)
+           + coalesce((select sum(pg_column_size(c)) from public.sync_clipped_sends c where c.user_id = v_user), 0)
+    into v_used_rows, v_used_bytes;
 
   for v_row in select value from jsonb_array_elements(p_rows) loop
     v_idx := v_idx + 1;
@@ -922,6 +959,9 @@ begin
         raise exception 'device_id too long';
       end if;
 
+      if jsonb_typeof(v_row -> 'send_id') is distinct from 'string' then
+        raise exception 'invalid send_id';
+      end if;
       v_send := nullif(v_row ->> 'send_id', '');
       if v_send is null or btrim(v_send) = '' or char_length(v_send) > 120 then
         raise exception 'invalid send_id';
@@ -978,8 +1018,16 @@ begin
        for update;
 
     if not found then
-      if v_used_rows + 1 > c_quota_rows
-         or v_used_bytes + pg_column_size(v_data) > c_quota_bytes then
+      v_need_mem := v_was_clipped;
+      if v_need_mem then
+        v_mem_bytes := pg_column_size(row(
+          v_user, v_table, v_key, v_send, v_raw_ts, v_raw_del_at, v_now, v_now
+        )::public.sync_clipped_sends);
+      else
+        v_mem_bytes := 0;
+      end if;
+      if v_used_rows + 1 + (case when v_need_mem then 1 else 0 end) > c_quota_rows
+         or v_used_bytes + pg_column_size(v_data) + v_mem_bytes > c_quota_bytes then
         raise exception 'quota_exceeded' using errcode = '54000';
       end if;
 
@@ -991,8 +1039,8 @@ begin
         v_ts, v_now, nextval('public.sync_revision_seq'), v_device
       );
 
-      v_used_rows := v_used_rows + 1;
-      v_used_bytes := v_used_bytes + pg_column_size(v_data);
+      v_used_rows := v_used_rows + 1 + (case when v_need_mem then 1 else 0 end);
+      v_used_bytes := v_used_bytes + pg_column_size(v_data) + v_mem_bytes;
       if v_was_clipped then
         insert into public.sync_clipped_sends (
           user_id, table_name, record_key, send_id,
@@ -1012,6 +1060,25 @@ begin
               or (v_eff = v_cur_eff and v_deleted and not v_cur.deleted);
 
     if not v_wins then
+      -- S7: el recuerdo cubre también los envíos recortados que salieron stale.
+      if v_was_clipped then
+        v_mem_bytes := pg_column_size(row(
+          v_user, v_table, v_key, v_send, v_raw_ts, v_raw_del_at, v_now, v_now
+        )::public.sync_clipped_sends);
+        if v_used_rows + 1 > c_quota_rows
+           or v_used_bytes + v_mem_bytes > c_quota_bytes then
+          raise exception 'quota_exceeded' using errcode = '54000';
+        end if;
+        insert into public.sync_clipped_sends (
+          user_id, table_name, record_key, send_id,
+          raw_client_updated_at, raw_deleted_at, applied_at
+        ) values (
+          v_user, v_table, v_key, v_send,
+          v_raw_ts, v_raw_del_at, v_now
+        );
+        v_used_rows := v_used_rows + 1;
+        v_used_bytes := v_used_bytes + v_mem_bytes;
+      end if;
       v_out := v_out || jsonb_build_object('index', v_idx, 'status', 'stale');
       continue;
     end if;
@@ -1021,8 +1088,17 @@ begin
      where r.user_id = v_user
        and r.table_name = v_table
        and r.record_key = v_key;
-    v_proj_bytes := v_used_bytes - coalesce(v_old_bytes, 0) + pg_column_size(v_data);
-    if v_used_rows > c_quota_rows or v_proj_bytes > c_quota_bytes then
+    v_need_mem := v_was_clipped;
+    if v_need_mem then
+      v_mem_bytes := pg_column_size(row(
+        v_user, v_table, v_key, v_send, v_raw_ts, v_raw_del_at, v_now, v_now
+      )::public.sync_clipped_sends);
+    else
+      v_mem_bytes := 0;
+    end if;
+    v_proj_rows := v_used_rows + (case when v_need_mem then 1 else 0 end);
+    v_proj_bytes := v_used_bytes - coalesce(v_old_bytes, 0) + pg_column_size(v_data) + v_mem_bytes;
+    if v_proj_rows > c_quota_rows or v_proj_bytes > c_quota_bytes then
       raise exception 'quota_exceeded' using errcode = '54000';
     end if;
 
@@ -1039,6 +1115,7 @@ begin
        and r.table_name = v_table
        and r.record_key = v_key;
 
+    v_used_rows := v_proj_rows;
     v_used_bytes := v_proj_bytes;
     if v_was_clipped then
       insert into public.sync_clipped_sends (
@@ -1105,11 +1182,23 @@ grant execute on function public.sync_pull(jsonb, integer) to authenticated;
 -- 7. Uso por usuario para los avisos del owner (diseño §6.4). La vista es del dueño (postgres) y
 --    salta RLS por defecto: NO se da select a roles cliente.
 create view public.sync_usage_by_user as
-  select r.user_id,
-         count(*)::bigint as rows,
-         coalesce(sum(pg_column_size(r.data)), 0)::bigint as payload_bytes
-    from public.sync_records r
-   group by r.user_id;
+  select u.user_id,
+         sum(u.rows)::bigint as rows,
+         sum(u.payload_bytes)::bigint as payload_bytes
+    from (
+      select r.user_id,
+             count(*)::bigint as rows,
+             coalesce(sum(pg_column_size(r.data)), 0)::bigint as payload_bytes
+        from public.sync_records r
+       group by r.user_id
+      union all
+      select c.user_id,
+             count(*)::bigint as rows,
+             coalesce(sum(pg_column_size(c)), 0)::bigint as payload_bytes
+        from public.sync_clipped_sends c
+       group by c.user_id
+    ) u
+   group by u.user_id;
 
 revoke all on table public.sync_usage_by_user from public, anon, authenticated;
 
@@ -1140,6 +1229,7 @@ end;
 $$;
 
 revoke all on function public.sync_purge_tombstones(integer) from public, anon, authenticated;
+
 ```
 
 ## Apéndice B — Ejemplos del contrato

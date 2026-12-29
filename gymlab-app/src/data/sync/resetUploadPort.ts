@@ -114,3 +114,8 @@ export const createResetUploadPort = (
 
 export const runDefaultResetUpload = (): Promise<ResetUploadOutcome> =>
   createResetUploadPort()()
+
+// F150 U5: composición del ciclo completo (push + pull) para los disparadores de
+// U6; se re-exporta desde el chunk diferido del puerto para conservar el módulo
+// fuera del grafo estático de arranque.
+export { runSyncCycle, type SyncCycleDeps, type SyncCycleResult } from './cycle'
