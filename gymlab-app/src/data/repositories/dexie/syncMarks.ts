@@ -42,3 +42,13 @@ export const isRestore = (tx: unknown): boolean => isMarked(restoreTransactions,
 export const isRemoteApply = (tx: unknown): boolean => isMarked(remoteApplyTransactions, tx)
 export const isSyncSuppressed = (tx: unknown): boolean =>
   isMigration(tx) || isRestore(tx) || isRemoteApply(tx)
+
+// F150 U4: una restauración en curso no debe cruzarse con un ciclo de subida.
+let restoreActivities = 0
+export const beginRestoreActivity = (): void => {
+  restoreActivities += 1
+}
+export const endRestoreActivity = (): void => {
+  restoreActivities = Math.max(0, restoreActivities - 1)
+}
+export const isRestoreInProgress = (): boolean => restoreActivities > 0

@@ -14,6 +14,11 @@ import {
   type AuthProvider,
   type AuthSession,
 } from '@/domain/auth'
+import {
+  SyncPushTransportError,
+  type SyncPushResponse,
+  type SyncPushRow,
+} from '@/domain/sync'
 import { getLaunchUrl, isNative, onUrlOpen } from '@/platform'
 import { SecureStorageError, secureSessionStorage } from '@/platform/secureStorage'
 import {
@@ -35,6 +40,8 @@ export interface AuthRepoDeps {
   readEnv?: () => AuthRepoEnv
   // URL a la que vuelve el enlace por correo / OAuth; por defecto la raíz de la app.
   redirectTo?: () => string
+  // Fetch opcional (pruebas de red); por defecto el del entorno.
+  fetch?: typeof fetch
 }
 
 const readViteEnv = (): AuthRepoEnv => ({
@@ -324,7 +331,64 @@ const clearPersistedAuthSession = async (
   }
 }
 
-export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): RevalidatingAuthRepository => {
+
+const isNetworkName = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null) return false
+  const name = (error as { name?: unknown }).name
+  return name === 'TypeError' || name === 'AuthRetryableFetchError' || name === 'AbortError'
+}
+
+// Traduce errores del RPC sync_push a codigos propios: nunca sale el mensaje crudo,
+// ni tokens, ni payloads hacia afuera.
+export const mapSyncError = (error: unknown): SyncPushTransportError => {
+  if (error instanceof SyncPushTransportError) return error
+  if (error instanceof AuthError) {
+    if (error.code === 'network') {
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+      return new SyncPushTransportError(offline ? 'offline' : 'network', offline ? 'offline' : 'network')
+    }
+    if (error.code === 'not-configured') {
+      return new SyncPushTransportError('server', 'not_configured')
+    }
+    return new SyncPushTransportError('server', 'auth_error')
+  }
+  const status = statusOf(error)
+  const code = codeOf(error)
+  const message = messageOf(error).toLowerCase()
+  if (
+    status === 401 ||
+    status === 403 ||
+    code === '28000' ||
+    code === '42501' ||
+    /refresh_token_not_found|refresh_token_already_used|session_expired|session_not_found|invalid_grant/.test(code) ||
+    /jwt|token|unauthorized|not authenticated|permission denied|refresh/.test(message)
+  ) {
+    return new SyncPushTransportError('unauthorized', 'unauthorized')
+  }
+  if (status === 413 || /batch_too_large/.test(message)) {
+    return new SyncPushTransportError('too_large', 'batch_too_large')
+  }
+  if (/quota_exceeded/.test(message)) {
+    return new SyncPushTransportError('quota_exceeded', 'quota_exceeded')
+  }
+  if (/invalid_batch/.test(message)) {
+    return new SyncPushTransportError('invalid_batch', 'invalid_batch')
+  }
+  if (status === 0 || status === undefined || isNetworkName(error)) {
+    const offline =
+      typeof navigator !== 'undefined' && navigator.onLine === false
+    return new SyncPushTransportError(offline ? 'offline' : 'network', offline ? 'offline' : 'network')
+  }
+  if (status === 429) return new SyncPushTransportError('server', 'rate_limit')
+  return new SyncPushTransportError('server', 'http_' + String(status))
+}
+
+// F150 U4: el repositorio real suma la subida por RPC reutilizando su cliente/sesión.
+export interface SupabaseAuthRepository extends RevalidatingAuthRepository {
+  pushSyncRows: (rows: SyncPushRow[], expectedUserId?: string) => Promise<SyncPushResponse>
+}
+
+export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): SupabaseAuthRepository => {
   const readEnv = deps.readEnv ?? readViteEnv
   const redirectTo = deps.redirectTo ?? defaultRedirectTo
   let clientPromise: Promise<SupabaseClient> | null = null
@@ -419,6 +483,7 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): Revalidat
               detectSessionInUrl: true,
               ...(storage ? { storage } : {}),
             },
+            ...(deps.fetch ? { global: { fetch: deps.fetch } } : {}),
           })
           attachNativeCallback(client)
           return client
@@ -671,8 +736,55 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): Revalidat
         linkErrorListeners.delete(listener)
       }
     },
+
+    async pushSyncRows(rows: SyncPushRow[], expectedUserId?: string): Promise<SyncPushResponse> {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new SyncPushTransportError('offline', 'offline')
+      }
+      let client: SupabaseClient
+      try {
+        client = await loadClient()
+      } catch (error) {
+        const mapped = mapSyncError(error)
+        if (mapped.code === 'not_configured') {
+          throw new SyncPushTransportError('server', 'not_configured')
+        }
+        throw mapped
+      }
+      let session: SupabaseSession | null = null
+      try {
+        const result = await client.auth.getSession()
+        if (result.error) throw mapSyncError(result.error)
+        session = result.data.session
+      } catch (error) {
+        throw mapSyncError(error)
+      }
+      if (!session?.access_token || !session.user?.id) {
+        throw new SyncPushTransportError('unauthorized', 'unauthorized')
+      }
+      if (
+        expectedUserId &&
+        session.user.id.toLowerCase() !== expectedUserId.toLowerCase()
+      ) {
+        throw new SyncPushTransportError('unauthorized', 'session_mismatch')
+      }
+      try {
+        const { data, error } = await client.rpc('sync_push', { p_rows: rows })
+        if (error) throw mapSyncError(error)
+        if (
+          !data ||
+          typeof data !== 'object' ||
+          !Array.isArray((data as { results?: unknown }).results)
+        ) {
+          throw new SyncPushTransportError('server', 'invalid_response')
+        }
+        return data as SyncPushResponse
+      } catch (error) {
+        throw mapSyncError(error)
+      }
+    },
   }
 }
 
 // Instancia por defecto para la app (sin costo hasta el primer uso: no carga el SDK).
-export const authRepo: RevalidatingAuthRepository = createSupabaseAuthRepository()
+export const authRepo: SupabaseAuthRepository = createSupabaseAuthRepository()

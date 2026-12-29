@@ -19,7 +19,7 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 
 ## Tasks
 
-- [ ] T1 (S1, S3, S4) motor de subida + puerto del reset, probado con servidor falso y con Supabase local
+- [x] T1 (S1, S3, S4) motor de subida + puerto del reset, probado con servidor falso y con Supabase local
 - [ ] T2 verificación independiente de T1 (45 min de límite)
 - [ ] T3 (S2, S3, S5) descarga y aplicación
 - [ ] T4 verificación independiente de T3 (45 min de límite)
@@ -27,3 +27,6 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 ## Log
 
 - **L1** (2026-12-29): S3. U6 (disparadores y estado visible) y U7 (primera subida) quedan fuera: hasta entonces el motor existe pero nadie lo lanza solo.
+- **L2** (2026-12-29): T1 hecho. Motor `src/data/sync/push.ts`, transporte `supabaseTransport.ts` y puerto del reset `resetUploadPort.ts`. 4013 tests bien, 1 omitido, 1 fallo esperado (defecto del SQL, abajo); Supabase local: 113 pgTAP y 5 de integración con dos usuarios, RLS, repetición, corte de red y sesión vencida. El reset con sesión sigue bloqueado hasta U7 (sin primera subida nada prueba que la nube tenga los datos).
+  - **Defecto del SQL (abierto)**: si el teléfono tiene la hora adelantada, repetir el mismo envío vuelve a aplicarse y gasta una revisión, porque el servidor recorta la hora en cada llamada (§3.4). No pierde datos; reproducido con `it.fails` en `supabasePushLocal.test.ts`. Corregir en la migración antes de aplicarla al proyecto real.
+  - A vigilar en T2: un entreno recién empezado tarda hasta 400 ms en verse desde el motor; el candado de un titular muerto espera 60 s.

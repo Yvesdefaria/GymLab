@@ -3,6 +3,7 @@
 import type Dexie from 'dexie'
 import { db } from './db'
 import { markRestoreTransaction } from './syncHooks'
+import { beginRestoreActivity, endRestoreActivity } from './syncMarks'
 import type {
   MaintenancePort,
   MaintenanceTable,
@@ -51,11 +52,15 @@ export const createDexieMaintenance = (database: Dexie): MaintenancePort => ({
   },
   read: (tables, scope) =>
     database.transaction('r', [...tables], (tx) => scope(txOf(tx))),
-  write: (tables, scope, options) =>
-    database.transaction('rw', [...tables], async (tx) => {
-      if (options?.restore) markRestoreTransaction(tx)
+  write: (tables, scope, options) => {
+    const restoring = options?.restore === true
+    if (restoring) beginRestoreActivity()
+    const run = database.transaction('rw', [...tables], async (tx) => {
+      if (restoring) markRestoreTransaction(tx)
       return scope(txOf(tx))
-    }),
+    })
+    return restoring ? run.finally(() => endRestoreActivity()) : run
+  },
 })
 
 // Implementación por defecto sobre la base activa de la app.
