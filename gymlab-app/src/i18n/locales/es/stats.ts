@@ -181,14 +181,8 @@
   },
 
   weekly: {
-    title: 'Resumen de la semana',
-    sessions: 'Sesiones',
-    volume: 'Volumen',
     prs: 'PRs',
     bestDay: 'Mejor día',
-    trendUp: '↑ {{pct}}% vs semana pasada',
-    trendDown: '↓ {{pct}}% vs semana pasada',
-    trendStable: 'Volumen estable vs semana pasada',
   },
 
   progress: {
@@ -200,8 +194,6 @@
   },
 
   plateau: {
-    title: 'Estancamiento',
-    none: 'Sin estancamientos detectados. Sigue así!',
     stagnant: 'Sin mejora en {{weeks}} semanas',
     e1rm: 'e1rm: {{previous}} → {{current}}',
     suggestVolume: 'Prueba volumen',
@@ -211,10 +203,6 @@
 
   pastSelf: {
     title: 'Yo del pasado',
-    none: 'Registra entrenos y peso para ver tu evolución.',
-    e1rm: 'Fuerza (e1rm)',
-    weeklyVolume: 'Volumen semanal',
-    weight: 'Peso corporal',
     strengthShort: 'Fuerza',
     volumeShort: 'Volumen',
     weightShort: 'Peso',
@@ -223,7 +211,6 @@
       '3m': '3 meses',
       '6m': '6 meses',
     },
-    summary: 'En {{period}} hiciste {{workouts}} entrenos (vs {{pastWorkouts}} antes).',
   },
 
   goals: {
@@ -249,7 +236,6 @@
   },
 
   goalSetter: {
-    title: 'Objetivos e1RM',
     add: 'Agregar objetivo',
     new: 'Nuevo objetivo',
     edit: 'Editar objetivo',
@@ -366,17 +352,12 @@
     titulo: 'Bitácora',
     subtitulo: 'Cómo te sentiste tras el entreno',
     energia: 'Energía',
-    energiaDesc: '¿Cómo de energético te sientes?',
     sueno: 'Sueño',
-    suenoDesc: '¿Has dormido bien esta noche?',
     animo: 'Ánimo',
-    animoDesc: '¿Cómo de bien de ánimo estás?',
     dolor: 'Dolor muscular',
-    dolorDesc: '¿Tienes dolor muscular?',
     nota: 'Nota libre (opcional)',
     notaPlaceholder: 'Algo que quieras recordar de hoy...',
     guardar: 'Guardar bitácora',
-    guardarOk: 'Bitácora guardada',
     saveError: 'No se pudo guardar. Inténtalo de nuevo.',
     notaNoCargada: 'No se pudo cargar la nota; se guardará el resto.',
     omitir: 'Omitir',

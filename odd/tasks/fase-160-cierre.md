@@ -21,7 +21,8 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - [x] T4 `liveHeartRatePageRender` fallaba de forma intermitente: se precarga el módulo diferido del chip antes de medir (L3)
 - [x] T5 (S1) unidades en calculadoras y discos
 - [x] T6 (S2–S4) versión única, smoke en CI y guías
-- [ ] T7 resto de P2/P3 (hojas duplicadas, casts, claves sin uso)
+- [x] T7 ventanas con envoltorio común, claves de texto con tipo y textos sin uso
+- [ ] T8 consumidores de la fachada ancha `useAchievementsData` y estado de módulo de `stepsSync`
 
 ## Registro de código retirado (T3, 2026-12-28)
 
@@ -38,6 +39,31 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 
 **Cómo volver atrás**: `git show 6ba71f68:gymlab-app/src/hooks/usePRs.ts` (igual para los otros tres) o revertir el commit `refactor(hooks): remove four unused full-table readers`. Antes de restaurar: un consumidor nuevo que necesite series **incompletas** no las tiene en `useCompletedSets()`; conviene ampliar el proveedor y no reabrir otra lectura completa.
 
+## Registro de textos retirados (T7, 2026-12-29)
+
+**Por qué**: ningún archivo de `src/` ni de `tests/` los pedía, ni directo ni con clave armada por partes; el compilador valida las claves y pasó sin ellos. Quedaron de pantallas ya rediseñadas. **Qué los sustituye**: nada; las pantallas actuales usan otros textos. **Efecto**: el inglés, que se descarga entero al abrir, baja de 126,8 a 124,6 kB. **Cómo volver atrás**: `git log -S"<clave>" -- gymlab-app/src/i18n/locales` da el commit; copiar la línea en `es` y `en`.
+
+| Grupo | Clave: texto en español |
+|---|---|
+| `comun` | `sinDatos`: Sin datos |
+| `achievements` | `stepsTitle`: Logros de pasos |
+| `app` | `loading`: Cargando GymLab... |
+| `home` | `subtitulo`: Registra series, reps y peso · `eligeRutinaSigueme`: Elige una rutina y síguela · `programaActivo`: Programa activo · `progreso`: Progreso · `ultimoEntreno`: Último entreno · `historialReciente`: Historial reciente · `sinSesiones`: Aún no hay sesiones. · `ultimoPeso`: Último peso registrado · `sesionCorto`: sesión · `calendario`: Calendario · `cuerpo`: Cuerpo · `deloadDescripcion`: Reduce volumen e intensidad esta semana para recuperarte y seguir progresando. · `semanaDeload`: Semana deload · `descanso`: Descanso |
+| `home.recovery` | `title`: ¿Entreno hoy? |
+| `seo` | `descMacros`: Calcula tu distribución de macros (proteína, carbohidratos y grasas) según tu objetivo con GymLab. |
+| `weekly` | `title`: Resumen de la semana · `sessions`: Sesiones · `volume`: Volumen · `trendUp`: ↑ {{pct}}% vs semana pasada · `trendDown`: ↓ {{pct}}% vs semana pasada · `trendStable`: Volumen estable vs semana pasada |
+| `plateau` | `title`: Estancamiento · `none`: Sin estancamientos detectados. Sigue así! |
+| `pastSelf` | `none`: Registra entrenos y peso para ver tu evolución. · `e1rm`: Fuerza (e1rm) · `weeklyVolume`: Volumen semanal · `weight`: Peso corporal · `summary`: En {{period}} hiciste {{workouts}} entrenos (vs {{pastWorkouts}} antes). |
+| `goalSetter` | `title`: Objetivos e1RM |
+| `journal` | `energiaDesc`: ¿Cómo de energético te sientes? · `suenoDesc`: ¿Has dormido bien esta noche? · `animoDesc`: ¿Cómo de bien de ánimo estás? · `dolorDesc`: ¿Tienes dolor muscular? · `guardarOk`: Bitácora guardada |
+| `quickTemplates` | `new`: Nuevo · `newTitle`: Crear template · `namePlaceholder`: Nombre del template · `descPlaceholder`: Descripción · `exerciseList`: Ejercicios · `warmup`: Calentamiento · `warmupHint`: Toca el icono de fuego para marcar ejercicios de calentamiento · `exerciseName`: Nombre del ejercicio · `addExercise`: Añadir ejercicio · `save`: Guardar template · `delete`: Eliminar template · `builtin`: Predefinido |
+| `quickTemplates.exercises` | `burpees`: Burpees · `burpeesDesc`: Salta, flexión, salta de nuevo · `legRaises`: Elevaciones de piernas · `legRaisesDesc`: Sube las piernas acostado |
+| `insights` | `volumenAlza`: Volumen al alza esta semana · `alzaCuerpo`: {{pct}}% más que la semana anterior ({{volumen}} {{unidades}}). Sigue así. · `volumenDescenso`: Volumen en descenso · `descensoCuerpo`: {{pct}}% menos que la semana anterior ({{volumen}} {{unidades}}). Mantén la constancia para seguir progresando. · `volumenEstable`: Volumen estable · `estableCuerpo`: {{volumen}} {{unidades}} esta semana. Mantén el ritmo. |
+| `challenge` | `done`: ¡Completado! |
+| `adaptive` | `title`: Sugerencias adaptativas |
+| `technique` | `allChecked`: ¡Todos los puntos verificados! |
+| `periodization` | `title`: Periodización · `current`: Mesociclo actual |
+
 ## Log
 
 - **L1** (2026-12-28): «vamos a continua por f160». Repaso de solo lectura de qué sigue vigente. Ya resuelto y sin marcar en PLAN: acceso UI→datos, sondas e2e sin asserts, tests Android de plantilla/«Probe», Site map/TabBar, estado global de `healthSyncController`.
@@ -46,3 +72,5 @@ Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Si
 - **L4** (2026-12-28): decisiones S1–S4 («recomendada» en las cuatro). 2026-12-29: «informame como van los cambios mientras continuas con la tarea»: el resto se hace en primer plano con avisos por paso.
 - **L5** (2026-12-29): T5. Fallo encontrado al revisar y corregido: el redondeo en libras imponía 45 lb (barra) como mínimo a todo ejercicio, así que una mancuerna de 15 lb se precargaba con 45. Ahora no hay mínimo; la serie de trabajo repite el peso exacto a media libra y lo calculado va a saltos de 5 lb. En kg, resultados idénticos (`kgParity.test.ts`, valores generados con el código anterior). Siguen en kg a propósito: conversor, «35 ml/kg», umbrales de logros.
 - **L6** (2026-12-29): T6. `VERSION_NAME` de Android comprobado en BuildConfig (1.0.0; `VERSION_CODE` sigue en 1). Smoke local: 9/10 en 12 min; `test_achievement_modal` medía el botón a mitad de su animación (31 px = 48 × 0,65), corregido y 3/3. Un test usa `vite preview`, por eso el job compila antes. Sin verificar: el job en GitHub (requiere subir la rama). Las guías no nombran los archivos locales de claves: la protección del entorno bloqueó el comando que los citaba.
+- **L7** (2026-12-29): «si subelo pero sin hacer el merge a main, solo push sin prod despues continua con f160 y cuando termines avisame, para la verificacion independiente del borrado por un time out de 45 min, si en ese tiempo no termina la tarea entonces me avisas y vemos como corregirlo». Subidas las 8 ramas; `origin/main` sin cambios.
+- **L8** (2026-12-29): T7. `ui/DialogShell.tsx` reúne el envoltorio de 9 diálogos idénticos (HTML comparado antes/después: igual byte a byte). Quedan aparte a propósito: `AvatarPicker` (abre otra ventana dentro), hojas inferiores, celebraciones y pantallas completas. Dos fallos corregidos: con el calentamiento o el tour abiertos, el back de Android actuaba sobre lo que había detrás. `dialogSemantics.test.ts` vigila rol, nombre y cierre de toda ventana. Casts de tipo: 64 → 11 (quedan los de la capa Dexie y datos guardados); `contracts/i18nKey.ts` tipa las claves que declara el dominio.

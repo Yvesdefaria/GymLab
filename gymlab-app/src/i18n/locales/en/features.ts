@@ -39,20 +39,11 @@
     heatmapAria: 'Last 365 days: {{dias}} active days and {{horas}} h trained',
   },
 
-  insights: {
-    volumenAlza: 'Volume up this week',
-    alzaCuerpo: '{{pct}}% more than last week ({{volumen}} {{unidades}}). Keep it up.',
-    volumenDescenso: 'Volume down',
-    descensoCuerpo: '{{pct}}% less than last week ({{volumen}} {{unidades}}). Stay consistent to keep progressing.',
-    volumenEstable: 'Volume steady',
-    estableCuerpo: '{{volumen}} {{unidades}} this week. Keep the pace.',
-  },
 
   challenge: {
     title: 'Challenges',
     active: 'Active',
     available: 'Available',
-    done: 'Completed!',
     noneActive: 'No active challenges yet',
     noneAvailable: 'No challenges available for your level',
     unit: {
@@ -159,9 +150,6 @@ share: {
     modeAria: 'Comparison mode',
   },
 
-  adaptive: {
-    title: 'Adaptive Suggestions',
-  },
 
   import: {
     selectApp: 'Supports CSV from Strong, Hevy and JEFIT',
@@ -212,7 +200,6 @@ share: {
 
   technique: {
     noData: 'No technique checklist available for this exercise.',
-    allChecked: 'All points verified!',
     squat: {
       neutralBack: 'Neutral back',
       neutralBackDesc: 'Keep your back straight without rounding the lower back.',
@@ -855,10 +842,8 @@ share: {
   },
 
   periodization: {
-    title: 'Periodization',
     week: 'Week',
     weeksShort: 'wk',
-    current: 'Current mesocycle',
     description: 'Plan your training in blocks: volume for base, hypertrophy for muscle, strength for max weight, and deload to recover.',
     progress: 'Progress',
     totalWeeks: 'Weeks',

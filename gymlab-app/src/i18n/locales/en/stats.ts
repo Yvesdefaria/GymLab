@@ -181,14 +181,8 @@
   },
 
   weekly: {
-    title: 'Weekly summary',
-    sessions: 'Sessions',
-    volume: 'Volume',
     prs: 'PRs',
     bestDay: 'Best day',
-    trendUp: '↑ {{pct}}% vs last week',
-    trendDown: '↓ {{pct}}% vs last week',
-    trendStable: 'Volume stable vs last week',
   },
 
   progress: {
@@ -200,8 +194,6 @@
   },
 
   plateau: {
-    title: 'Plateau',
-    none: 'No plateaus detected. Keep it up!',
     stagnant: 'No improvement for {{weeks}} weeks',
     e1rm: 'e1rm: {{previous}} → {{current}}',
     suggestVolume: 'Try more volume',
@@ -211,10 +203,6 @@
 
   pastSelf: {
     title: 'Past self',
-    none: 'Log workouts and weight to see your progress.',
-    e1rm: 'Strength (e1rm)',
-    weeklyVolume: 'Weekly volume',
-    weight: 'Body weight',
     strengthShort: 'Strength',
     volumeShort: 'Volume',
     weightShort: 'Weight',
@@ -223,7 +211,6 @@
       '3m': '3 months',
       '6m': '6 months',
     },
-    summary: 'In {{period}} you did {{workouts}} workouts (vs {{pastWorkouts}} before).',
   },
 
   goals: {
@@ -249,7 +236,6 @@
   },
 
   goalSetter: {
-    title: 'e1RM Goals',
     add: 'Add goal',
     new: 'New goal',
     edit: 'Edit goal',
@@ -366,17 +352,12 @@
     titulo: 'Journal',
     subtitulo: 'How you felt after the workout',
     energia: 'Energy',
-    energiaDesc: 'How energetic do you feel?',
     sueno: 'Sleep',
-    suenoDesc: 'Did you sleep well last night?',
     animo: 'Mood',
-    animoDesc: 'How is your mood?',
     dolor: 'Muscle soreness',
-    dolorDesc: 'Do you have muscle soreness?',
     nota: 'Free note (optional)',
     notaPlaceholder: 'Something you want to remember about today...',
     guardar: 'Save journal',
-    guardarOk: 'Journal saved',
     saveError: "Couldn't save. Try again.",
     notaNoCargada: "Couldn't load the note; the rest will be saved.",
     omitir: 'Skip',

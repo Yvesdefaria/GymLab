@@ -39,20 +39,11 @@
     heatmapAria: 'Últimos 365 días: {{dias}} días activos y {{horas}} h entrenadas',
   },
 
-  insights: {
-    volumenAlza: 'Volumen al alza esta semana',
-    alzaCuerpo: '{{pct}}% más que la semana anterior ({{volumen}} {{unidades}}). Sigue así.',
-    volumenDescenso: 'Volumen en descenso',
-    descensoCuerpo: '{{pct}}% menos que la semana anterior ({{volumen}} {{unidades}}). Mantén la constancia para seguir progresando.',
-    volumenEstable: 'Volumen estable',
-    estableCuerpo: '{{volumen}} {{unidades}} esta semana. Mantén el ritmo.',
-  },
 
   challenge: {
     title: 'Retos',
     active: 'Activos',
     available: 'Disponibles',
-    done: '¡Completado!',
     noneActive: 'No tienes retos activos aún',
     noneAvailable: 'No hay retos disponibles para tu nivel',
     unit: {
@@ -159,9 +150,6 @@ share: {
     modeAria: 'Modo de comparación',
   },
 
-  adaptive: {
-    title: 'Sugerencias adaptativas',
-  },
 
   import: {
     selectApp: 'Soporta CSV de Strong, Hevy y JEFIT',
@@ -212,7 +200,6 @@ share: {
 
   technique: {
     noData: 'No hay checklist de técnica disponible para este ejercicio.',
-    allChecked: '¡Todos los puntos verificados!',
     squat: {
       neutralBack: 'Espalda neutra',
       neutralBackDesc: 'Mantén la espalda recta, sin redondear la lumbar.',
@@ -855,10 +842,8 @@ share: {
   },
 
   periodization: {
-    title: 'Periodización',
     week: 'Semana',
     weeksShort: 'sem',
-    current: 'Mesociclo actual',
     description: 'Planifica tu entrenamiento en bloques: volumen para base, hipertrofia para músculo, fuerza para peso máximo y deload para recuperarte.',
     progress: 'Progreso',
     totalWeeks: 'Semanas',
