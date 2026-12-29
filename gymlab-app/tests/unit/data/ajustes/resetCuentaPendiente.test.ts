@@ -81,11 +81,11 @@ beforeEach(async () => {
   secure.keys.mockReset().mockResolvedValue([])
   secure.removeItem.mockReset().mockResolvedValue(undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  for (const name of ALL) await Dexie.delete(name)
+  for (const name of [...ALL, 'GymLabReset']) await Dexie.delete(name)
 })
 afterEach(async () => {
   vi.restoreAllMocks()
-  for (const name of ALL) await Dexie.delete(name)
+  for (const name of [...ALL, 'GymLabReset']) await Dexie.delete(name)
 })
 
 describe('borrado incompleto', () => {

@@ -21,7 +21,7 @@ import { waitAtMost } from '@/lib/waitAtMost'
 import type { MaintenancePort, MaintenanceTableName, MaintenanceTx } from './port'
 import { deleteAllSnapshots } from './snapshot'
 import { clearResetStorage, markResetInProgress, clearResetInProgress } from './resetStorage'
-import { clearResetJournal, markSameRun, writeResetJournal } from './resetJournal'
+import { clearResetJournal, newResetId, sealStorage, writeResetJournal } from './resetJournal'
 import {
   defaultResetUploadPort,
   type ResetUploadOutcome,
@@ -161,10 +161,9 @@ export const createFactoryResetDefaultDeps = (
     ensureUploaded: defaultResetUploadPort,
     hasOtherUnsyncedData: (activeAccountId) => hasOtherAccountUnsyncedData(activeAccountId),
     beginWipe: async () => {
-      markSameRun(false)
       markResetInProgress()
       try {
-        await writeResetJournal({ phase: 'wiping', names: [] })
+        await writeResetJournal({ id: newResetId(), phase: 'wiping', names: [] })
       } catch (error) {
         clearResetInProgress()
         throw error
@@ -186,8 +185,9 @@ export const createFactoryResetDefaultDeps = (
     clearStoredSession: () => clearSupabaseSession(),
     endWipe: async () => {
       clearResetInProgress()
-      await writeResetJournal({ phase: 'settling', names: [] })
-      markSameRun(true)
+      const id = newResetId()
+      sealStorage(id)
+      await writeResetJournal({ id, phase: 'settling', names: [] })
     },
     cancelWipe: async () => {
       clearResetInProgress()

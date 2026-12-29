@@ -3,13 +3,15 @@
 // están pero la marca de localStorage nunca existió y vuelven claves viejas. Por eso la
 // marca vive también en una base propia, escrita antes de borrar y quitada un rato después
 // de arrancar. Sin reset en curso esa base no existe y no se abre nada.
-import { RESET_SAME_RUN_STORAGE_KEY } from '@/contracts/storage'
+import { RESET_SEAL_STORAGE_KEY } from '@/contracts/storage'
 import { withTimeout } from '@/lib/withTimeout'
 
 // wiping: falta el borrado entero · settling: terminado, pero localStorage puede no haber
 // llegado a disco · pending: solo queda reintentar `names`.
 export type ResetPhase = 'wiping' | 'settling' | 'pending'
 export interface ResetJournal {
+  // Identifica cada reset; el sello de localStorage lleva el mismo.
+  id: string
   phase: ResetPhase
   names: string[]
 }
@@ -85,16 +87,26 @@ export const readResetJournal = async (): Promise<ResetJournal | null> => {
     const value = (await run('readonly', (store) => store.get(KEY))) as Partial<ResetJournal> | undefined
     if (value?.phase !== 'wiping' && value?.phase !== 'settling' && value?.phase !== 'pending') return null
     const names = Array.isArray(value.names) ? value.names.filter((name) => typeof name === 'string') : []
-    return { phase: value.phase, names }
+    return { id: typeof value.id === 'string' ? value.id : '', phase: value.phase, names }
   } catch {
     return null
   }
 }
 
-export const writeResetJournal = async (journal: ResetJournal): Promise<void> => {
+const writeJournal = async (journal: ResetJournal): Promise<void> => {
   if (!supported()) return
   await run('readwrite', (store) => store.put(journal, KEY))
 }
+
+let settleInFlight: Promise<void> | null = null
+
+// Un reset nuevo espera al cierre del anterior: si no, ese cierre borraría su marca.
+export const writeResetJournal = async (journal: ResetJournal): Promise<void> => {
+  await settleInFlight?.catch(() => undefined)
+  await writeJournal(journal)
+}
+
+export const newResetId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 
 export const clearResetJournal = async (): Promise<void> => {
   if (!(await resetJournalExists())) return
@@ -109,29 +121,37 @@ export const clearResetJournal = async (): Promise<void> => {
   )
 }
 
-// localStorage ya llegó a disco: la marca se quita, o queda solo con lo pendiente.
-export const settleReset = async (): Promise<void> => {
+// localStorage ya llegó a disco: la marca se quita, o queda solo con lo pendiente. Si no
+// llega a correr no pasa nada: con el sello puesto, el próximo arranque no toca las claves.
+const settle = async (): Promise<void> => {
   const journal = await readResetJournal()
   if (journal?.phase !== 'settling') return
   if (journal.names.length === 0) await clearResetJournal()
-  else await writeResetJournal({ phase: 'pending', names: journal.names })
+  else await writeJournal({ ...journal, phase: 'pending' })
 }
 
-// Distingue la recarga que hace el propio reset (sessionStorage sigue) de un arranque tras
-// cerrarse la app (sessionStorage se pierde y localStorage pudo volver atrás).
-export const isSameRun = (): boolean => {
+export const settleReset = (): Promise<void> => {
+  settleInFlight = settle().finally(() => {
+    settleInFlight = null
+  })
+  return settleInFlight
+}
+
+// El sello viaja con localStorage: si la app se cierra antes de que llegue a disco, se pierde
+// junto con la limpieza y las claves viejas vuelven sin él. Así se sabe que son viejas sin
+// depender de la pestaña ni del tiempo; con sello, son de después del reset.
+export const isStorageSealed = (journal: ResetJournal): boolean => {
   try {
-    return globalThis.sessionStorage?.getItem(RESET_SAME_RUN_STORAGE_KEY) === '1'
+    return globalThis.localStorage?.getItem(RESET_SEAL_STORAGE_KEY) === journal.id
   } catch {
     return false
   }
 }
 
-export const markSameRun = (value: boolean): void => {
+export const sealStorage = (id: string): void => {
   try {
-    if (value) globalThis.sessionStorage?.setItem(RESET_SAME_RUN_STORAGE_KEY, '1')
-    else globalThis.sessionStorage?.removeItem(RESET_SAME_RUN_STORAGE_KEY)
+    globalThis.localStorage?.setItem(RESET_SEAL_STORAGE_KEY, id)
   } catch {
-    // Sin sessionStorage el arranque repite la limpieza de claves; no toca bases.
+    // Storage bloqueado: tampoco hay claves que proteger.
   }
 }

@@ -37,8 +37,8 @@ export const RESET_IN_PROGRESS_STORAGE_KEY = 'gymlab.resetInProgress'
 // '1' = falta el borrado entero. Cualquier otro valor es la lista JSON de lo que no se
 // pudo borrar: repetir el borrado entero se llevaría lo que el usuario creó después.
 export const RESET_FULL_MARKER = '1'
-// En sessionStorage: distingue la recarga del propio reset de un arranque tras cerrarse la app.
-export const RESET_SAME_RUN_STORAGE_KEY = 'gymlab.resetSameRun'
+// Sello que el reset deja en localStorage después de limpiarlo: si está, lo que hay es posterior.
+export const RESET_SEAL_STORAGE_KEY = 'gymlab.resetSeal'
 
 export type StorageKey = keyof typeof STORAGE_KEYS
 

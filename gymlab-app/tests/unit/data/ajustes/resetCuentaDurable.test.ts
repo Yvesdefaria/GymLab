@@ -69,6 +69,12 @@ const kill = (disk: Map<string, string>) => {
   for (const [key, value] of disk) memory.set(key, value)
   sessionMemory.clear()
 }
+// El sello interno no es un dato del usuario.
+const visible = () => {
+  const { 'gymlab.resetSeal': seal, ...rest } = Object.fromEntries(memory)
+  expect(seal).toBeTruthy()
+  return rest
+}
 const reset = (over: object = {}) =>
   runFactoryReset(
     { ...defaultDeps, resetStores: () => undefined, reload: () => undefined, ...over },
@@ -100,7 +106,7 @@ describe('cierre de la app durante el reset', () => {
 
     expect(await completeInterruptedReset()).toEqual({ reload: true })
     expect(await names()).toEqual([JOURNAL])
-    expect(Object.fromEntries(memory)).toEqual({ 'gymlab.debug': '1' })
+    expect(visible()).toEqual({ 'gymlab.debug': '1' })
     expect(await completeInterruptedReset()).toEqual({ reload: false })
   })
 
@@ -112,7 +118,7 @@ describe('cierre de la app durante el reset', () => {
     await write('GymLabDB', 'nuevo')
 
     expect(await completeInterruptedReset()).toEqual({ reload: true })
-    expect(Object.fromEntries(memory)).toEqual({ 'gymlab.debug': '1' })
+    expect(visible()).toEqual({ 'gymlab.debug': '1' })
     expect(await names()).toContain('GymLabDB')
   })
 
@@ -128,6 +134,30 @@ describe('cierre de la app durante el reset', () => {
     sessionMemory.clear()
     expect(await completeInterruptedReset()).toEqual({ reload: false })
     expect(memory.get('gymlab-goals')).toBe('nuevo')
+  })
+
+  it('si la marca nunca se retira, los arranques siguientes no borran claves ni sesión nuevas', async () => {
+    await seed()
+    await reset()
+    memory.set('gymlab-goals', 'nuevo')
+    memory.set('sb-p-auth-token', 'nueva')
+    // Otra pestaña u otro arranque: sin sessionStorage y con la marca aún en settling.
+    for (let boot = 0; boot < 3; boot += 1) {
+      sessionMemory.clear()
+      expect((await readResetJournal())?.phase).toBe('settling')
+      expect(await completeInterruptedReset()).toEqual({ reload: false })
+    }
+    expect(memory.get('gymlab-goals')).toBe('nuevo')
+    expect(memory.get('sb-p-auth-token')).toBe('nueva')
+  })
+
+  it('un segundo reset no pierde su marca por el cierre del primero', async () => {
+    await seed()
+    await reset()
+    const settling = settleReset()
+    await defaultDeps.beginWipe?.()
+    await settling
+    expect((await readResetJournal())?.phase).toBe('wiping')
   })
 
   it('lo que quedó pendiente también sobrevive a la pérdida de localStorage', async () => {

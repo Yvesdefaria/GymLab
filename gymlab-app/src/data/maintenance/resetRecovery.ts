@@ -14,9 +14,10 @@ import { secureSessionStorage } from '@/platform/secureStorage'
 import { withTimeout } from '@/lib/withTimeout'
 import {
   clearResetJournal,
-  isSameRun,
-  markSameRun,
+  isStorageSealed,
+  newResetId,
   readResetJournal,
+  sealStorage,
   writeResetJournal,
 } from './resetJournal'
 
@@ -397,31 +398,32 @@ export const completeInterruptedReset = async (): Promise<ResetRecoveryResult> =
     clearAllKeys()
     const names = withoutNextDb(failed)
     writePending(names)
+    const id = newResetId()
+    sealStorage(id)
     try {
-      await writeResetJournal({ phase: 'settling', names })
+      await writeResetJournal({ id, phase: 'settling', names })
     } catch {
       // Una marca que siguiera en `wiping` repetiría el borrado sobre datos nuevos.
       await clearResetJournal().catch(() => undefined)
       return { reload: false }
     }
-    markSameRun(true)
     return { reload: true }
   }
 
   // Terminó, pero la app se cerró antes de que localStorage llegara a disco: solo claves.
-  const stale = journal?.phase === 'settling' && !isSameRun()
-  if (stale) {
+  const stale = journal?.phase === 'settling' && !isStorageSealed(journal)
+  if (journal && stale) {
     clearAllKeys()
     await clearSupabaseLocal().catch(() => undefined)
-    markSameRun(true)
+    sealStorage(journal.id)
   }
   const pending = journal ? journal.names.filter(isPendingName) : parsePending(marker ?? '')
   const names = withoutNextDb(await wipePending(pending, false))
   writePending(names)
   if (journal) {
     if (names.length === 0 && journal.phase === 'pending') await clearResetJournal()
-    else await writeResetJournal({ phase: journal.phase, names })
+    else await writeResetJournal({ ...journal, names })
   }
-  // Sin sessionStorage la próxima vuelta volvería a verse como otro arranque: no recargar.
-  return { reload: stale && isSameRun() }
+  // Si el sello no queda guardado, recargar daría vueltas: se sigue sin recargar.
+  return { reload: journal !== null && stale && isStorageSealed(journal) }
 }
