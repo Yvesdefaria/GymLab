@@ -75,9 +75,10 @@ export const CuerpoStats = ({
   const weightDelta =
     deltaKg != null
       ? t('stats.delta30d', {
-          delta: `${deltaKg > 0 ? '+' : ''}${formatNumber(deltaKg, lang, {
+          delta: `${deltaKg > 0 ? '+' : ''}${formatNumber(applyUnits(deltaKg, settings.units), lang, {
             maximumFractionDigits: 1,
           })}`,
+          unit: weightUnit,
         })
       : undefined
 

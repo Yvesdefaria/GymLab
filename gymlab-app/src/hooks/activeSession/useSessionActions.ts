@@ -8,6 +8,7 @@ import { playBoxingBellSound } from '@/lib/feedback'
 import { haptics } from '@/lib/haptics'
 import { guardUserDataWrite } from '@/hooks/readOnlyGuard'
 import { clearLiveHeartRateCaptureStorage } from '@/lib/liveHeartRateCaptureStorage'
+import { formatWeight } from '@/domain/settings'
 import type { Exercise } from '@/domain/types'
 import type { LastCompletedExercise, SessionSettings } from './types'
 
@@ -108,9 +109,9 @@ export const useSessionActions = ({
   const handleApplyWeight = useCallback((exerciseId: number, targetKg: number) => {
     if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)
-    pushUndo(ex ? `${ex.exerciseName} (${targetKg} kg)` : t('workout.pesoShort'))
+    pushUndo(ex ? `${ex.exerciseName} (${formatWeight(targetKg, settings.units)})` : t('workout.pesoShort'))
     useActiveWorkoutStore.getState().applyWeightToRemaining(exerciseId, targetKg)
-  }, [pushUndo, t])
+  }, [pushUndo, t, settings.units])
   const handleAddWarmup = useCallback((exerciseId: number, warmupWeightKg: number) => {
     if (!guardUserDataWrite('workout')) return
     const ex = useActiveWorkoutStore.getState().exercises.find((e) => e.exerciseId === exerciseId)

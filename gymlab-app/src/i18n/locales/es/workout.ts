@@ -272,10 +272,10 @@
   },
 
 suggestions: {
-    decreaseWeight: 'Baja {{amount}} kg — RPE muy alto.',
+    decreaseWeight: 'Baja {{amount}} {{unit}} — RPE muy alto.',
     restMore: 'Descansa {{minutes}} min — necesitas recuperarte.',
     performanceDrop: 'Rendimiento bajó en las últimas series.',
-    applyDecrease: 'Aplicar −{{amount}} kg',
+    applyDecrease: 'Aplicar −{{amount}} {{unit}}',
     warmupHighWeight: 'Empiezas al {{pct}}% de tu máximo — añade un calentamiento.',
     addWarmupSetLabel: 'Añadir set de calentamiento',
   },

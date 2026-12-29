@@ -121,7 +121,7 @@
     heroNivelFuerza: 'Nivel de fuerza',
     heroBloqueActual: 'Bloque actual',
     deltaVsPrevWeek: '{{pct}}% vs semana pasada',
-    delta30d: '{{delta}} kg en 30 d',
+    delta30d: '{{delta}} {{unit}} en 30 d',
     moreData: 'Más datos',
     moreDataHint: 'Bitácora · Cardio · Balance',
     imcCorto: 'IMC',

@@ -121,7 +121,7 @@
     heroNivelFuerza: 'Strength level',
     heroBloqueActual: 'Current block',
     deltaVsPrevWeek: '{{pct}}% vs last week',
-    delta30d: '{{delta}} kg in 30 d',
+    delta30d: '{{delta}} {{unit}} in 30 d',
     moreData: 'More data',
     moreDataHint: 'Journal · Cardio · Balance',
     imcCorto: 'BMI',

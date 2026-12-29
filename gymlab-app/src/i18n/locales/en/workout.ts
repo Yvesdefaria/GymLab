@@ -272,10 +272,10 @@
   },
 
 suggestions: {
-    decreaseWeight: 'Drop {{amount}} kg — RPE too high.',
+    decreaseWeight: 'Drop {{amount}} {{unit}} — RPE too high.',
     restMore: 'Rest {{minutes}} min — you need recovery.',
     performanceDrop: 'Performance dropped in later sets.',
-    applyDecrease: 'Apply −{{amount}} kg',
+    applyDecrease: 'Apply −{{amount}} {{unit}}',
     warmupHighWeight: 'You start at {{pct}}% of your max — add a warm-up set.',
     addWarmupSetLabel: 'Add warm-up set',
   },

@@ -270,6 +270,7 @@ export const ExerciseBlock = memo(({
         <SuggestionChip
           key={liveSuggestion.id}
           suggestion={liveSuggestion}
+          units={units}
           onApply={onSuggestionApply}
           onWarmup={onSuggestionWarmup}
         />

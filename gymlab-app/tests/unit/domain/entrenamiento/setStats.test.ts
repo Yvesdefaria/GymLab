@@ -25,7 +25,19 @@ const makeSet = (overrides: Partial<WorkoutSet> & { createdAt: string }): Workou
 
 describe('setLocalDate', () => {
   it('extrae YYYY-MM-DD de un ISO completo', () => {
-    expect(setLocalDate({ createdAt: '2026-08-28T21:30:00.000Z' })).toBe('2026-08-28')
+    expect(setLocalDate({ createdAt: '2026-08-28T12:00:00.000Z' })).toBe('2026-08-28')
+  })
+
+  it('usa el día local, no el UTC, a ambos lados de la medianoche (F160)', () => {
+    // Un solo caso no basta: según la zona del equipo, el corte UTC cae antes o después.
+    for (const [hour, minute] of [[0, 15], [12, 0], [23, 45]]) {
+      const createdAt = new Date(2026, 7, 28, hour, minute).toISOString()
+      expect(setLocalDate({ createdAt }), createdAt).toBe('2026-08-28')
+    }
+  })
+
+  it('una fecha ilegible conserva su prefijo en vez de dar NaN', () => {
+    expect(setLocalDate({ createdAt: '2026-08-28Troto' })).toBe('2026-08-28')
   })
 
   it('deja intacta una fecha de solo día', () => {

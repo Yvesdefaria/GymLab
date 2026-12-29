@@ -6,11 +6,13 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TrendingUp, TrendingDown, Clock, AlertTriangle, Flame, X } from 'lucide-react'
 import type { SessionSuggestion, SuggestionAction } from '@/domain/sessionSuggestions'
+import { applyUnits, formatUnits, type Units } from '@/domain/settings'
 import type { AppLanguage } from '@/contracts/language'
 import { formatNumber } from '@/lib/intl'
 
 type SuggestionChipProps = {
   suggestion: SessionSuggestion
+  units: Units
   onApply?: (exerciseId: number, amountKg: number) => void
   onWarmup?: (exerciseId: number, warmupWeightKg: number) => void
 }
@@ -33,7 +35,7 @@ const colorMap: Record<SessionSuggestion['type'], string> = {
   warmup: 'border-warning/40 bg-warning/10 text-warning',
 }
 
-export const SuggestionChip = ({ suggestion, onApply, onWarmup }: SuggestionChipProps) => {
+export const SuggestionChip = ({ suggestion, units, onApply, onWarmup }: SuggestionChipProps) => {
   const { t, i18n } = useTranslation()
   const [dismissed, setDismissed] = useState(false)
   const [applied, setApplied] = useState(false)
@@ -46,10 +48,14 @@ export const SuggestionChip = ({ suggestion, onApply, onWarmup }: SuggestionChip
   // decimales: se formatean según el idioma (2.5 → «2,5» en es-ES, «2.5» en en-GB).
   // La localización vive acá y no en el dominio, que es puro y no conoce el idioma.
   const lang = i18n.language as AppLanguage
+  // El motor calcula en kg; el texto usa la unidad elegida y la acción sigue en kg (F160).
+  const unit = formatUnits(units)
+  const formatAmount = (kg: number): string =>
+    formatNumber(applyUnits(kg, units), lang, { maximumFractionDigits: 1 })
   const rawAmount = suggestion.data?.amount
   const localizedData =
     typeof rawAmount === 'number'
-      ? { ...suggestion.data, amount: formatNumber(rawAmount, lang) }
+      ? { ...suggestion.data, amount: formatAmount(rawAmount), unit }
       : suggestion.data
 
   // Traduce el mensaje según la clave que emite el motor.
@@ -72,8 +78,7 @@ export const SuggestionChip = ({ suggestion, onApply, onWarmup }: SuggestionChip
       // F118: la acción lleva el objetivo ABSOLUTO; el delta visible sale del `data`.
       // F122: el único ajuste de peso que queda es la bajada de seguridad.
       const delta = Number(suggestion.data?.amount ?? 0)
-      const amount = formatNumber(Math.abs(delta), lang)
-      return t('suggestions.applyDecrease', { amount })
+      return t('suggestions.applyDecrease', { amount: formatAmount(Math.abs(delta)), unit })
     }
     return t('suggestions.addWarmupSetLabel')
   }

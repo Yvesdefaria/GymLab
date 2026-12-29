@@ -6,8 +6,13 @@ import { averageE1rmPerSession } from './prs'
 import { isWorkingSet } from './setFilters'
 
 // Fecha local (YYYY-MM-DD) de una serie a partir de createdAt (tolera ISO completo o solo día).
-export const setLocalDate = (s: { createdAt: string }): string =>
-  s.createdAt.length >= 10 ? s.createdAt.slice(0, 10) : toLocalDateStr(new Date(s.createdAt))
+// createdAt se guarda en UTC: cortar el texto daba el día siguiente (o el anterior) cerca de
+// la medianoche (F160). Un día suelto ya es local; una fecha ilegible conserva su prefijo.
+export const setLocalDate = (s: { createdAt: string }): string => {
+  if (s.createdAt.length === 10) return s.createdAt
+  const date = new Date(s.createdAt)
+  return Number.isNaN(date.getTime()) ? s.createdAt.slice(0, 10) : toLocalDateStr(date)
+}
 
 // e1rm promedio en [start, end) de series completadas, sin calentamientos y con peso/reps válidos.
 // `exerciseId` es opcional: solo filtra por ejercicio si se indica.

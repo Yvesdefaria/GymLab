@@ -8,10 +8,12 @@ import {
   shareFiles,
   writeCacheTextFile,
 } from '@/platform'
+import { toLocalDateStr } from '@/domain/dates'
 import type { BackupFile } from './backupFormat'
 
-const backupFileName = (): string =>
-  `gymlab-backup-${new Date().toISOString().slice(0, 10)}.json`
+// Día local: con el día UTC, una copia hecha de noche salía con la fecha de mañana (F160).
+export const backupFileName = (now: Date = new Date()): string =>
+  `gymlab-backup-${toLocalDateStr(now)}.json`
 
 // Barrido de exports anteriores: la limpieza se difiere al PRÓXIMO export para no
 // correr carrera con la app receptora (R3-BACKUP-CLEANUP: borrar justo después de
