@@ -34,6 +34,9 @@ export const STORAGE_KEYS = {
 // en el registro de claves de usuario. Se escribe antes del primer borrado y se
 // limpia último (no lo barre clearStorage, lo limpia el propio reset/recovery).
 export const RESET_IN_PROGRESS_STORAGE_KEY = 'gymlab.resetInProgress'
+// '1' = falta el borrado entero. Cualquier otro valor es la lista JSON de lo que no se
+// pudo borrar: repetir el borrado entero se llevaría lo que el usuario creó después.
+export const RESET_FULL_MARKER = '1'
 
 export type StorageKey = keyof typeof STORAGE_KEYS
 

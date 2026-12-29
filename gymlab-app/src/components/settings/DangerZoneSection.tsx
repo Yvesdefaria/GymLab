@@ -32,6 +32,7 @@ export const DangerZoneSection = () => {
     needsOtherAccountsConfirm,
     clearError,
     cancelOtherAccounts,
+    hasPendingWipe,
   } = useFactoryReset()
   // D5: aviso (no bloqueo) si hay una sesión empezada con ejercicios cargados.
   const hasActiveSession = useActiveWorkoutStore(
@@ -45,6 +46,11 @@ export const DangerZoneSection = () => {
         {t('ajustes.zonaPeligro')}
       </h2>
       <p className="pb-1 pt-1 text-xs leading-relaxed text-muted">{t('ajustes.resetFabricaDesc')}</p>
+      {hasPendingWipe && (
+        <p role="status" className="pb-1 text-xs leading-relaxed text-danger">
+          {t('ajustes.resetPendiente')}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => {

@@ -331,6 +331,7 @@ backupRestoreError: 'No se pudo restaurar el backup.',
       'Sin conexión: no se pueden subir a la nube los datos que faltan. No se borró nada; vuelve a intentarlo cuando tengas red.',
     resetUploadFailed:
       'No se pudieron confirmar en la nube los datos que faltan. No se borró nada; inténtalo de nuevo.',
+    resetPendiente: 'Quedaron datos antiguos que no se pudieron borrar. GymLab lo vuelve a intentar cada vez que se abre.',
     resetOtrasCuentasTitulo: 'Datos sin subir de otra cuenta',
     resetOtrasCuentasMensaje:
       'Hay datos sin subir de otra cuenta en este dispositivo. Si restableces ahora, se perderán. Inicia sesión con esa cuenta para subirlos primero o confirma otra vez para borrar todo.',

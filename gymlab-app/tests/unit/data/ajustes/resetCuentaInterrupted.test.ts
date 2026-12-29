@@ -209,8 +209,9 @@ describe('base bloqueada por otra pestaña', () => {
   })
 
   it('informa el fallo si no puede vaciar una base de cuenta y no la da por borrada', async () => {
+    // Abierta por otra pestaña: tampoco se puede borrar el archivo, así que quedan datos.
     const database = await makeDb(DB_A)
-    database.close()
+    database.on('versionchange', () => false)
     const clearSpy = vi.spyOn(IDBObjectStore.prototype, 'clear').mockImplementation(() => {
       throw new Error('sin espacio')
     })
@@ -220,8 +221,9 @@ describe('base bloqueada por otra pestaña', () => {
         includeActive: false,
         deleteTimeoutMs: 120,
       }),
-    ).rejects.toThrow()
+    ).rejects.toThrow('sin espacio')
     clearSpy.mockRestore()
+    database.close()
     await Dexie.delete(DB_A).catch(() => undefined)
   })
 })

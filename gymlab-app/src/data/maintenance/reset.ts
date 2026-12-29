@@ -205,7 +205,6 @@ export const runFactoryReset = async (
   try {
     if (session.sessionActive && deps.signOutSession) {
       await deps.signOutSession()
-      committed = true
     }
     // 1) Notificaciones del OS: una alerta pendiente no debe sonar tras el reset.
     await deps.cancelNotifications(RESET_NOTIFICATION_IDS)
@@ -272,11 +271,18 @@ export const runFactoryReset = async (
     deps.reload()
     return { status: 'done' }
   } catch (error) {
-    // Un fallo antes de empezar a borrar deja todo intacto y sin marcador.
+    // Sin nada borrado no hay nada que completar: se quita el marcador para que el
+    // próximo arranque no borre lo que el usuario siga registrando.
     if (!committed) {
       bestEffort(() => endWipe?.())
+      throw error
     }
-    throw error
+    // Con la base activa ya vacía, seguir en esta pantalla mezclaría datos nuevos con un
+    // borrado a medias: se recarga y el arranque completa lo que falta.
+    console.error('El reset se completará al arrancar', error)
+    bestEffort(() => deps.resetStores())
+    deps.reload()
+    return { status: 'done' }
   }
 }
 

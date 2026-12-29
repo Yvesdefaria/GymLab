@@ -2,10 +2,7 @@
 // copias). Las bases de cuenta se vacían por tablas antes de intentar borrarlas, así
 // una pestaña que mantiene la conexión abierta no deja el reset colgado ni datos
 // visibles. Nunca toca bases ajenas a GymLab.
-import {
-  isGymLabBackupDbName,
-  listGymLabDatabaseNames,
-} from '@/data/accountDbInspection'
+import { isGymLabBackupDbName, listGymLabDatabaseNames } from '@/data/accountDbInspection'
 
 export interface WipeDatabasesOptions {
   activeDbName?: string | null
@@ -91,7 +88,9 @@ const openExistingRaw = (name: string): Promise<IDBDatabase | null> =>
     }
     request.onsuccess = () => {
       const database = request.result
-      finish(() => resolve(database))
+      // Respondió tarde: nadie la espera ya y una conexión abierta bloquearía el borrado.
+      if (settled) database.close()
+      else finish(() => resolve(database))
     }
     request.onerror = () => {
       finish(() => {
@@ -128,23 +127,20 @@ const clearAllStores = async (name: string): Promise<void> => {
   }
 }
 
-const wipeBackupDatabase = async (name: string, timeoutMs: number): Promise<void> => {
-  try {
-    await deleteDatabase(name, timeoutMs)
-  } catch (error) {
-    // Una copia bloqueada por otra pestaña no puede dar el reset por bueno en silencio.
-    console.error('No se pudo borrar una copia de seguridad de GymLab', error)
-  }
-}
-
 const wipeGymLabDatabase = async (name: string, timeoutMs: number): Promise<void> => {
   // Primero se vacían las tablas: si otra pestaña bloquea el deleteDatabase, los datos
   // ya no quedan visibles ni recuperables por la app.
-  await clearAllStores(name)
+  let clearError: unknown
+  try {
+    await clearAllStores(name)
+  } catch (error) {
+    clearError = error ?? new Error('clear-error')
+  }
   try {
     await deleteDatabase(name, timeoutMs)
   } catch {
-    // Tablas ya vacías: el delete pendiente se resolverá cuando cierre la otra pestaña.
+    // Con las tablas vacías basta: el delete se resolverá cuando cierre la otra pestaña.
+    if (clearError !== undefined) throw clearError
   }
 }
 
@@ -157,8 +153,16 @@ export const wipeGymLabDatabases = async (options: WipeDatabasesOptions = {}): P
     if (options.includeActive) targets.add(active)
     else targets.delete(active)
   }
+  // Una base dañada no frena al resto; el fallo se informa al final.
+  let failure: unknown
   for (const name of [...targets]) {
-    if (isGymLabBackupDbName(name)) await wipeBackupDatabase(name, timeoutMs)
-    else await wipeGymLabDatabase(name, timeoutMs)
+    try {
+      // Una copia se borra sin abrirla; si otra pestaña lo impide, el arranque la completa.
+      if (isGymLabBackupDbName(name)) await deleteDatabase(name, timeoutMs)
+      else await wipeGymLabDatabase(name, timeoutMs)
+    } catch (error) {
+      failure ??= error
+    }
   }
+  if (failure !== undefined) throw failure
 }

@@ -11,6 +11,7 @@ const hook = vi.hoisted(() => ({
     error: false,
     blockedReason: null as string | null,
     needsOtherAccountsConfirm: false,
+    hasPendingWipe: false,
     run: vi.fn(async () => undefined),
     clearError: vi.fn(),
     cancelOtherAccounts: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('@/hooks/useFactoryReset', () => ({
     error: hook.state.error,
     blockedReason: hook.state.blockedReason,
     needsOtherAccountsConfirm: hook.state.needsOtherAccountsConfirm,
+    hasPendingWipe: hook.state.hasPendingWipe,
     clearError: hook.state.clearError,
     cancelOtherAccounts: hook.state.cancelOtherAccounts,
   }),
@@ -42,6 +44,7 @@ const resetHook = () => {
   hook.state.error = false
   hook.state.blockedReason = null
   hook.state.needsOtherAccountsConfirm = false
+  hook.state.hasPendingWipe = false
   hook.state.run.mockClear()
   hook.state.clearError.mockClear()
   hook.state.cancelOtherAccounts.mockClear()
@@ -112,5 +115,20 @@ describe('DangerZoneSection · mensajes de sesión y segunda confirmación', () 
     expect(dialog.textContent).not.toContain('Sin conexión')
     expect(dialog.textContent).not.toContain('todavía no está disponible')
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1)
+  })
+})
+
+describe('restos de un reset anterior', () => {
+  const text = 'Quedaron datos antiguos que no se pudieron borrar. GymLab lo vuelve a intentar cada vez que se abre.'
+
+  it('avisa si algo no se pudo borrar', () => {
+    hook.state.hasPendingWipe = true
+    render(<DangerZoneSection />)
+    expect(screen.getByRole('status').textContent).toBe(text)
+  })
+
+  it('sin restos no muestra nada', () => {
+    render(<DangerZoneSection />)
+    expect(screen.queryByText(text)).toBeNull()
   })
 })

@@ -7,12 +7,15 @@ import {
   runFactoryReset,
   type FactoryResetBlockedReason,
 } from '@/data/maintenance/reset'
+import { pendingResetNames } from '@/data/maintenance/resetStorage'
 
 export const useFactoryReset = () => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [blockedReason, setBlockedReason] = useState<FactoryResetBlockedReason | null>(null)
   const [needsOtherAccountsConfirm, setNeedsOtherAccountsConfirm] = useState(false)
+  // Un reset anterior dejó algo sin borrar; solo cambia al arrancar.
+  const [hasPendingWipe] = useState(() => pendingResetNames().length > 0)
   // Doble toque: el ref corta el segundo disparo antes de que React actualice busy.
   const inFlight = useRef(false)
 
@@ -69,5 +72,6 @@ export const useFactoryReset = () => {
     needsOtherAccountsConfirm,
     clearError,
     cancelOtherAccounts,
+    hasPendingWipe,
   }
 }

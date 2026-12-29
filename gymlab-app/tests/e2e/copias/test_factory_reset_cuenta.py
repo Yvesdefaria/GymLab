@@ -336,6 +336,73 @@ def main():
             if s["clock"] != "2026-12-27T10:00:00.000Z" or s["debug"] != "1" or s["accountsUi"] != "0" or s["foreignKey"] != "sobrevive":
                 errors.append(f"Interrumpido: faltan claves que sobreviven ({s})")
             print("OK interrumpido: el arranque completa el wipe antes de sembrar")
+
+            # T1b — cuenta dañada (no abre ni se deja borrar): el reset borra el resto y lo que
+            # el usuario registra después sobrevive a todos los arranques siguientes.
+            page.add_init_script(
+                """(() => {
+                  const damaged = () => localStorage.getItem('e2e.damaged');
+                  for (const method of ['open', 'deleteDatabase']) {
+                    const real = IDBFactory.prototype[method];
+                    IDBFactory.prototype[method] = function (name, ...rest) {
+                      if (name === damaged()) throw new Error('dañada');
+                      return real.call(this, name, ...rest);
+                    };
+                  }
+                })()"""
+            )
+            seed_ids = {"idA": ID_A, "idB": ID_B, "dbA": DB_A, "dbB": DB_B, "backupA": BACKUP_A, "backupB": BACKUP_B}
+            assert page.evaluate(SEED_DBS_JS, seed_ids) is True
+            boot_app(page, "es")  # el reset anterior devolvió el idioma por defecto
+            page.evaluate("(name) => localStorage.setItem('e2e.damaged', name)", DB_A)
+            page.goto(f"{BASE}/ajustes", wait_until="load")
+            run_reset_confirm(page)
+            page.wait_for_selector('div[role="alertdialog"]:has-text("Datos sin subir de otra cuenta")', timeout=5000)
+            page.locator('div[role="alertdialog"] button', has_text="Confirmar y borrar").click(timeout=5000)
+            page.wait_for_url(f"{BASE}/", timeout=20000)
+            wait_for_app_ready(page, timeout_ms=45000)
+            marker = page.evaluate("() => localStorage.getItem('gymlab.resetInProgress')")
+            if marker != f'["{DB_A}"]':
+                errors.append(f"Dañada: debía quedar pendiente solo la cuenta dañada ({marker})")
+            write_new = """async () => {
+              const db = await new Promise((res, rej) => {
+                const r = indexedDB.open('GymLabDB'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+              });
+              await new Promise((res, rej) => {
+                const tx = db.transaction('meta', 'readwrite');
+                tx.objectStore('meta').put({ key: 'e2e.nuevo', value: 'se-queda' });
+                tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+              });
+              db.close();
+            }"""
+            read_new = """async () => {
+              const db = await new Promise((res, rej) => {
+                const r = indexedDB.open('GymLabDB'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+              });
+              const row = await new Promise((res) => {
+                const q = db.transaction('meta').objectStore('meta').get('e2e.nuevo'); q.onsuccess = () => res(q.result);
+              });
+              db.close();
+              return row ? row.value : null;
+            }"""
+            page.evaluate(write_new)
+            for boot in (1, 2):
+                page.reload(wait_until="load")
+                wait_for_app_ready(page, timeout_ms=45000)
+                if page.evaluate(read_new) != "se-queda":
+                    errors.append(f"Dañada: el arranque {boot} borró datos nuevos")
+            boot_app(page, "es")
+            page.goto(f"{BASE}/ajustes", wait_until="load")
+            page.wait_for_selector("text=Quedaron datos antiguos que no se pudieron borrar", timeout=10000)
+            page.evaluate("() => localStorage.removeItem('e2e.damaged')")
+            page.reload(wait_until="load")
+            wait_for_app_ready(page, timeout_ms=45000)
+            names = page.evaluate(NAMES_JS)
+            if DB_A in names or page.evaluate("() => localStorage.getItem('gymlab.resetInProgress')") is not None:
+                errors.append(f"Dañada: al recuperarse no se terminó de borrar ({names})")
+            if page.evaluate(read_new) != "se-queda":
+                errors.append("Dañada: terminar el borrado se llevó datos nuevos")
+            print("OK dañada: solo queda pendiente la cuenta dañada y los datos nuevos sobreviven")
         except Exception as e:  # noqa: BLE001
             errors.append(f"Exception: {e}")
         finally:

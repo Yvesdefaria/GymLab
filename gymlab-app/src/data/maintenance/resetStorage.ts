@@ -2,11 +2,13 @@
 // liviano (sin Dexie ni Supabase) para poder usarlo tanto en el reset como en el
 // arranque que completa un wipe cortado.
 import {
+  RESET_FULL_MARKER,
   RESET_IN_PROGRESS_STORAGE_KEY,
   RESET_LOCAL_STORAGE_KEYS,
   RESET_SESSION_STORAGE_KEYS,
   STORAGE_KEYS,
 } from '@/contracts/storage'
+import { isGymLabDbName } from '@/data/accountDbInspection'
 import {
   listStorageKeys,
   localStorageOrNull,
@@ -34,10 +36,21 @@ export const readResetInProgress = (storage: WritableStorage | undefined = local
   }
 }
 
+// Bases que un reset anterior no pudo borrar; el arranque las reintenta por nombre.
+export const pendingResetNames = (storage: WritableStorage | undefined = localStorageOrNull()): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(storage?.getItem(markerKey()) ?? 'null')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((name): name is string => typeof name === 'string' && isGymLabDbName(name))
+  } catch {
+    return []
+  }
+}
+
 // Se escribe antes del primer borrado: si falla, el reset no empieza a borrar.
 export const markResetInProgress = (storage: WritableStorage | undefined = localStorageOrNull()): void => {
   if (!storage) throw new Error('No se pudo marcar el reset en curso')
-  storage.setItem(markerKey(), '1')
+  storage.setItem(markerKey(), RESET_FULL_MARKER)
 }
 
 // Se limpia último, cuando ya no queda nada por borrar.

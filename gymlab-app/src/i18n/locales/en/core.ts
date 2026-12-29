@@ -328,6 +328,7 @@ backupRestoreError: 'Could not restore the backup.',
       'No connection: the missing data could not be uploaded to the cloud. Nothing was deleted; try again when you are online.',
     resetUploadFailed:
       'Could not confirm the missing data in the cloud. Nothing was deleted; please try again.',
+    resetPendiente: 'Some old data could not be deleted. GymLab tries again every time it opens.',
     resetOtrasCuentasTitulo: 'Unsynced data from another account',
     resetOtrasCuentasMensaje:
       'There is unsynced data from another account on this device. If you reset now, it will be lost. Sign in with that account to upload it first, or confirm again to delete everything.',

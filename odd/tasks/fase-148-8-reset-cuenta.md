@@ -25,7 +25,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 ## Tasks
 
 - [x] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
-- [ ] T1b: el borrado incompleto no puede llevarse datos creados después (L6)
+- [x] T1b: el borrado incompleto no puede llevarse datos creados después (L6)
 - [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
 
 ## Log
@@ -41,3 +41,13 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
   - Defecto menor corregido: `test_factory_reset_cuenta.py` esperaba el texto anterior de `resetUploadUnavailable`.
   - Observación: si `localStorage` no deja listar claves, el reset ahora se niega sin borrar nada; antes borraba.
   - Sin verificar: emulador (la APK de prueba compila) y revisión de código (C).
+- **L7** (2026-12-29): T1b corregido. Causa: una sola marca para todo el borrado; si una base fallaba, cada arranque repetía el borrado entero sobre los datos nuevos. Ahora:
+  - `gymlab.resetInProgress` vale `1` solo mientras falta el borrado completo. Después guarda la lista JSON de lo que no se pudo borrar, y solo eso se reintenta.
+  - La base que la app va a abrir nunca queda en la lista. Si no se pudo borrar, se conserva y el usuario puede repetir el reset.
+  - Una base cuenta como borrada si sus tablas quedaron vacías, aunque otra pestaña impida borrar el archivo.
+  - Una apertura que responde después del plazo ya no vacía nada (antes podía hacerlo con la app en uso).
+  - Si falla antes de vaciar la base activa, se quita la marca y se informa. Si falla después, recarga y el arranque completa el resto.
+  - Sesión segura de Android que no se pudo quitar: se reintenta, salvo que haya un ingreso posterior.
+  - Aviso en Ajustes (`resetPendiente`): «Quedaron datos antiguos que no se pudieron borrar. GymLab lo vuelve a intentar cada vez que se abre.»
+  - Pruebas: `resetCuentaPendiente.test.ts` y caso de cuenta dañada en `test_factory_reset_cuenta.py`. Test previo modificado: «informa el fallo si no puede vaciar una base de cuenta» mantiene la base abierta por otra pestaña, porque una base que no se vacía pero sí se borra ya no es un fallo.
+  - Suite: 3915 bien, 1 omitida. **Falta T2** sobre este cambio: emulador y revisión independiente.

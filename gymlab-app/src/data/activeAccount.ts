@@ -2,7 +2,7 @@
 // Solo guarda el id de usuario (nunca tokens ni credenciales). Cambiar de cuenta escribe
 // el nuevo id y recarga la app: la base nunca se cambia en caliente.
 import { isValidAccountId } from '@/domain/accountDb'
-import { RESET_IN_PROGRESS_STORAGE_KEY, STORAGE_KEYS } from '@/contracts/storage'
+import { RESET_FULL_MARKER, RESET_IN_PROGRESS_STORAGE_KEY, STORAGE_KEYS } from '@/contracts/storage'
 
 export const ACTIVE_ACCOUNT_STORAGE_KEY = STORAGE_KEYS.activeAccountId
 
@@ -46,7 +46,7 @@ export const writeActiveAccountId = (
 // todavía esté en localStorage).
 const hasPendingReset = (): boolean => {
   try {
-    return defaultStorage()?.getItem(RESET_IN_PROGRESS_STORAGE_KEY) !== null
+    return defaultStorage()?.getItem(RESET_IN_PROGRESS_STORAGE_KEY) === RESET_FULL_MARKER
   } catch {
     return false
   }

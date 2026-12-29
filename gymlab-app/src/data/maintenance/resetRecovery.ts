@@ -3,6 +3,7 @@
 // cuenta a medio borrar. Módulo autocontenido a propósito: no importa el esquema
 // Dexie ni los módulos de cuentas del reset para no abrir ni migrar bases al pasar.
 import {
+  RESET_FULL_MARKER,
   RESET_IN_PROGRESS_STORAGE_KEY,
   RESET_LOCAL_STORAGE_KEYS,
   RESET_SESSION_STORAGE_KEYS,
@@ -192,6 +193,11 @@ const clearExistingStores = (name: string): Promise<void> =>
     request.onblocked = () => finish(() => reject(new Error('open-blocked')))
     request.onsuccess = () => {
       const database = request.result
+      // Respondió tarde: la app ya puede estar usando esta base; vaciarla borraría lo nuevo.
+      if (settled) {
+        database.close()
+        return
+      }
       const storeNames = Array.from(database.objectStoreNames)
       if (storeNames.length === 0) {
         database.close()
@@ -264,40 +270,106 @@ const clearSupabaseLocal = async (): Promise<void> => {
   }
 }
 
-// Completa el wipe y limpia las claves; el marcador se quita último y solo si el
-// borrado de bases terminó bien (si no, el próximo arranque lo reintenta).
-export const completeInterruptedReset = async (): Promise<void> => {
-  let wiped = true
-  for (const name of await listOwnNames()) {
-    const backup = name === 'GymLabBackup' || name.startsWith('GymLabBackup__')
-    if (!backup) {
-      try {
-        await clearExistingStores(name)
-      } catch (error) {
-        wiped = false
-        console.error('No se pudo vaciar una base local del reset interrumpido', error)
-      }
+// Sesión segura que no se pudo quitar: se reintenta igual que una base.
+const PENDING_SESSION = '@session'
+
+const readMarker = (): string | null => {
+  try {
+    return local()?.getItem(RESET_IN_PROGRESS_STORAGE_KEY) ?? null
+  } catch {
+    return null
+  }
+}
+
+const parsePending = (marker: string): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(marker)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (name): name is string =>
+        typeof name === 'string' && (name === PENDING_SESSION || isOwnDbName(name)),
+    )
+  } catch {
+    return []
+  }
+}
+
+const activeAccountId = (): string | null => {
+  try {
+    const id = local()?.getItem(STORAGE_KEYS.activeAccountId)
+    return typeof id === 'string' && UUID_RE.test(id) ? id.toLowerCase() : null
+  } catch {
+    return null
+  }
+}
+
+// Ante la duda se pierde la marca, no los datos: dejar una marca que no refleja lo
+// pendiente repetiría el borrado sobre lo que el usuario cree después.
+const writePending = (names: readonly string[]): void => {
+  const storage = local()
+  try {
+    if (names.length > 0) {
+      storage?.setItem(RESET_IN_PROGRESS_STORAGE_KEY, JSON.stringify(names))
+      return
     }
-    try {
-      await deleteDatabase(name)
-    } catch (error) {
-      wiped = false
-      console.error('No se pudo borrar una base local del reset interrumpido', error)
-    }
+  } catch {
+    // Sin espacio: se quita abajo.
   }
   try {
-    await clearSupabaseLocal()
-  } catch (error) {
-    wiped = false
-    console.error('No se pudo limpiar la sesión local del reset interrumpido', error)
+    storage?.removeItem(RESET_IN_PROGRESS_STORAGE_KEY)
+  } catch {
+    // Storage bloqueado.
   }
-  clearStoredKeys(local(), [...RESET_LOCAL_STORAGE_KEYS, ...ACCOUNT_KEYS])
-  clearStoredKeys(session(), RESET_SESSION_STORAGE_KEYS)
-  if (wiped) {
+}
+
+// Vacía y borra. Vaciada ya no guarda nada, aunque otra pestaña impida borrar el archivo;
+// si no abre, borrarla entera también sirve. Solo queda pendiente si fallan las dos.
+const wipeDatabase = async (name: string): Promise<boolean> => {
+  let cleared = false
+  try {
+    await clearExistingStores(name)
+    cleared = true
+  } catch (error) {
+    console.error('No se pudo vaciar una base local del reset interrumpido', error)
+  }
+  try {
+    await deleteDatabase(name)
+    return true
+  } catch (error) {
+    if (!cleared) console.error('No se pudo borrar una base local del reset interrumpido', error)
+    return cleared
+  }
+}
+
+// Completa un reset cortado antes de abrir ninguna base. La primera vez borra todo; lo
+// que no se pudo queda anotado por nombre y es lo único que se reintenta después. La
+// base que la app abrirá a continuación nunca queda anotada: desde este arranque puede
+// tener datos nuevos.
+export const completeInterruptedReset = async (): Promise<void> => {
+  const marker = readMarker()
+  if (marker === null) return
+  const full = marker === RESET_FULL_MARKER
+  const targets = full ? [...(await listOwnNames()), PENDING_SESSION] : parsePending(marker)
+  const failed: string[] = []
+
+  for (const name of targets) {
+    if (name === PENDING_SESSION) continue
+    if (!(await wipeDatabase(name))) failed.push(name)
+  }
+  // En un reintento, con cuenta activa la sesión guardada es de un ingreso posterior.
+  if (targets.includes(PENDING_SESSION) && (full || activeAccountId() === null)) {
     try {
-      local()?.removeItem(RESET_IN_PROGRESS_STORAGE_KEY)
-    } catch {
-      // Storage bloqueado: el marcador queda para el próximo arranque.
+      await clearSupabaseLocal()
+    } catch (error) {
+      failed.push(PENDING_SESSION)
+      console.error('No se pudo limpiar la sesión local del reset interrumpido', error)
     }
   }
+  if (full) {
+    clearStoredKeys(local(), [...RESET_LOCAL_STORAGE_KEYS, ...ACCOUNT_KEYS])
+    clearStoredKeys(session(), RESET_SESSION_STORAGE_KEYS)
+  }
+  const active = activeAccountId()
+  const nextDb = active === null ? 'GymLabDB' : `GymLabDB__${active}`
+  writePending(failed.filter((name) => name.toLowerCase() !== nextDb.toLowerCase()))
 }
