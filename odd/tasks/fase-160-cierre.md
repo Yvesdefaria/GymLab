@@ -2,13 +2,26 @@
 
 Rama `fix/f160-unidades-y-fechas` (apilada sobre `feat/f148-8-reset-cuenta`). Sin push ni merge sin OK del dueño.
 
+## Specs (decisiones del dueño, 2026-12-28)
+
+- **S1**: «Calculadoras y discos en libras»: «Todo sigue la unidad elegida; con libras, los discos usan medidas de gimnasio en libras». Reglas:
+  - Con kg elegidos, nada cambia: mismos textos, valores, redondeos y sugerencias.
+  - Lo guardado sigue en kg. Lo que el usuario escribe en libras se convierte una sola vez al guardar o calcular; volver a mostrarlo da el mismo número que escribió.
+  - Con libras: barra de 45 lb y discos de 45, 35, 25, 10, 5 y 2,5 lb por defecto; los pesos que la calculadora propone se pueden montar con esos discos. El inventario de discos en kg y el de libras son independientes: cambiar de unidad y volver no pierde ninguno. Una copia de seguridad vieja sin inventario en libras se restaura sin error.
+  - El conversor lb ↔ kg no cambia. Las fórmulas siguen calculando en kg.
+- **S2**: «Un solo sitio, empezando en 1.0.0»: «Se cambia en package.json y la web y Android lo toman de ahí». `versionCode` de Android es otro número (sube con cada envío a Play) y no se toca. iOS no puede leer package.json: una prueba falla si no coincide.
+- **S3**: «Sí, en cada propuesta de cambio»: GitHub corre el subconjunto `smoke` en cada pull request.
+- **S4**: «Actualizarlas»: `docs/guias/MULTIPLATAFORMA.md` y `REQUISITOS-SO.md` con lo que hay hoy en el proyecto.
+
 ## Tasks
 
 - [x] T1 (160.F) libras y fechas locales — `de5f0517`
 - [x] T2 (160.F) nombre accesible en 13 campos, ficha de técnica como diálogo que se cierra con Atrás/Escape, y guarda `formFieldNames.test.ts` — `6ba71f68`
 - [x] T3 (P2) retirar cuatro hooks sin uso (registro abajo)
 - [x] T4 `liveHeartRatePageRender` fallaba de forma intermitente: se precarga el módulo diferido del chip antes de medir (L3)
-- [ ] T5 resto de P2/P3, documentación y decisiones del dueño
+- [ ] T5 (S1) unidades en calculadoras y discos
+- [ ] T6 (S2–S4) versión única, smoke en CI y guías
+- [ ] T7 resto de P2/P3 (hojas duplicadas, casts, claves sin uso)
 
 ## Registro de código retirado (T3, 2026-12-28)
 
