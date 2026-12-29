@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>GymLab · base de la versión publicada</title>
+  </head>
+  <body>
+    <p id="estado">Sembrando…</p>
+    <script type="module">
+      // Crea la base que tiene hoy quien usa la app publicada, con el esquema y los datos
+      // históricos que ya usan los tests de migraciones. Requiere el servidor dev de Vite.
+      import Dexie from 'dexie'
+      import { storesForVersion } from '/tests/helpers/migraciones/historicalSchemas.ts'
+      import { FIXTURE, fixtureRowsForVersion } from '/tests/helpers/migraciones/historicalFixtures.ts'
+
+      const version = Number(new URLSearchParams(location.search).get('version'))
+      await Dexie.delete('GymLabDB')
+      await Dexie.delete('GymLabBackup')
+      const db = new Dexie('GymLabDB')
+      db.version(version).stores(storesForVersion(version))
+      await db.open()
+      const fixture = fixtureRowsForVersion(version)
+      // Las rutinas propias numeran sus días y ejercicios desde 10000 (routineRepo).
+      const ownDays = new Map(fixture.routineDays.filter((d) => d.routineId >= 10000).map((d) => [d.id, d.id + 10000]))
+      for (const day of fixture.routineDays) day.id = ownDays.get(day.id) ?? day.id
+      for (const item of fixture.routineItems) {
+        if (!ownDays.has(item.routineDayId)) continue
+        item.id += 10000
+        item.routineDayId = ownDays.get(item.routineDayId)
+      }
+      for (const row of [...fixture.workouts, ...fixture.activeProgram]) {
+        row.routineDayId = ownDays.get(row.routineDayId) ?? row.routineDayId
+      }
+      // Un ejercicio que el usuario añadió desde el catálogo a una rutina predefinida.
+      const [sample] = fixture.routineItems
+      fixture.routineItems.push({ ...sample, id: 10900, routineDayId: 1, uid: '0190a000-0000-7000-8000-00000000a900' })
+      for (const [table, rows] of Object.entries(fixture)) {
+        await db.table(table).bulkAdd(rows)
+      }
+      db.close()
+      window.droppedDuplicateIds = FIXTURE.droppedDuplicateIds
+      document.querySelector('#estado').textContent = 'listo'
+    </script>
+  </body>
+</html>

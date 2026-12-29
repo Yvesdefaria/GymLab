@@ -54,7 +54,7 @@ jobs:
         run: npm run build
 
   e2e-migration:
-    name: E2E migración Dexie v15 → v18
+    name: E2E actualización de datos
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -84,6 +84,10 @@ jobs:
 
       - name: Migración v15 → v18
         run: python tests/e2e/scripts/with_server.py tests/e2e/migraciones/test_calculos_migracion_v18.py --port 5173
+
+      # Quien usa la app publicada abre la nueva sin perder nada.
+      - name: Desde la versión publicada
+        run: python tests/e2e/scripts/run_suite.py tests/e2e/migraciones/test_actualizacion_desde_publicada.py
 
   # F160.B: recorrido básico de la app (tests/e2e/smoke.txt) en cada propuesta de cambio.
   e2e-smoke:

@@ -26,7 +26,14 @@ const preserveCustom = async () => {
       items.push(...dayItems)
     }
   }
-  return { custom, days, items }
+  // Ejercicios que el usuario añadió a un día del catálogo (F98.3): su rutina se vuelve a
+  // sembrar, así que hay que devolverlos aparte. Si ese día ya no existe, no tienen dónde ir.
+  const customDayIds = new Set(days.map((day) => day.id))
+  const seedDayIds = new Set(seedRoutineDays.map((day) => day.id))
+  const addedToCatalog = (
+    await db.routineItems.where('id').aboveOrEqual(CUSTOM_ID_BASE).toArray()
+  ).filter((item) => !customDayIds.has(item.routineDayId) && seedDayIds.has(item.routineDayId))
+  return { custom, days, items, addedToCatalog }
 }
 
 // Si el seed ya está al día solo garantiza el perfil; si no, re-siembra todo.
@@ -84,6 +91,7 @@ export const ensureSeeded = async () => {
       await db.guides.bulkAdd(seedGuides)
 
       // Restaura las rutinas del usuario que no vienen del seed.
+      await db.routineItems.bulkAdd(preserved.addedToCatalog)
       if (preserved.custom.length > 0) {
         await db.routines.bulkAdd(preserved.custom)
         await db.routineDays.bulkAdd(preserved.days)
