@@ -30,7 +30,13 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 
 - **S9** (T4, correcciones de la descarga):
   - **D1 (pierde datos)**: si un entreno se borra en un teléfono y una edición más nueva lo recupera, sus series no vuelven a bajar nunca en ese teléfono (`pull.ts:358-433`, `:832-833`). Regla: un hijo que se ignora o se borra por su padre se recuerda, y vuelve cuando el padre vuelve.
-  - **D2 (decisión del dueño, ver Log)**: borrar un entreno en un teléfono descarta una serie editada **después** en otro, sin subirla.
+  - **D2 (decisión del dueño, L8)**: «Recuperar el entreno con tu corrección (recomendada)»: «Gana lo último que hiciste. Lo peor que puede pasar es que un entreno borrado reaparezca y lo borres otra vez». Regla:
+    - Editar o añadir un hijo **después** del borrado del padre cuenta como editar el padre: el padre y los hijos que cayeron con él vuelven, con la corrección. Vale para entreno → series y diario, y rutina → días → ejercicios.
+    - Un hijo que el usuario había borrado por separado antes sigue borrado.
+    - Lo recupera el teléfono que todavía tiene el contenido, tanto si la edición estaba pendiente como si ya se había subido. Si dos lo hacen a la vez, el resultado es el mismo.
+    - Un borrado **posterior** a la corrección vuelve a ganar. Empate: gana el borrado (C7).
+    - El teléfono que borró el padre guarda aparte el hijo que llega hasta que vuelva el padre; nunca inventa un padre vacío.
+    - Borrar una rutina nunca borra entrenos: solo los desvincula (ya cumple).
   - **D3**: tras cualquier descarga, también vacía, se salta la siguiente revisión de logros y avisos ganados en este teléfono; y la revisión posterior celebra como propios los que vinieron de otro. Regla: se decide por el origen de los datos, no por saltarse una vez.
   - **D4**: una fila por día cuya clave y fecha no coinciden bloquea toda la tabla; debe apartarse solo esa fila.
   - Avisos: filas con campos inválidos quedan apartadas sin poder recuperarse; no se validan tipos (`weightKg: "abc"` se guarda); cada subida `stale` vuelve a bajar la tabla entera.
@@ -62,3 +68,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **L5** (segunda verificación independiente de `d90cacdd`, 19 min): **PASS**. D1 en SQL real: reintentos al momento, tarde, con borrados, dos teléfonos adelantados y dos transacciones a la vez, siempre `stale`. Modelo al azar: 2.560 operaciones y ~950 repeticiones, 0 diferencias salvo 2 causadas porque el reloj del contenedor retrocedió 4 s. El mismo modelo contra el SQL anterior detecta 54 y 93 repeticiones aplicadas de más. Seguridad de la tabla nueva correcta. Avisos en S7.
 - **L6** (2026-12-29): T3 hecho y S7 cerrado. `pull.ts` (páginas por cursor, una transacción por página), `runtime.ts` (guardas y candado compartidos con la subida), `domain/syncPull.ts` (reglas puras), `cycle.ts`. Un disparador en el servidor ordena las escrituras de un mismo usuario para que ninguna revisión tardía quede sin leer. Sin subir la versión de la base local. 4123 tests, 181 pgTAP; convergencia de dos teléfonos: 540 operaciones con el servidor falso y 80 con el SQL real. Decisión a revisar en T4: borrar un padre desde otro teléfono borra también sus hijos y suelta los entrenos de su rutina.
 - **L7** (T4, verificación independiente de `420e14e8`, 18 min): **FAIL**. Modelo propio con 3 teléfonos, SQL real y árbitro independiente: 50 semillas y ~7.700 operaciones, solo fallan casos de D1. Cumplen: páginas todo o nada, sin reenvíos, entreno activo respetado, filas hostiles sin caídas, aislamiento con el interruptor apagado y S7. Rendimiento: 10.000 filas en 2,2 s (Node). Pruebas de regresión listas en el informe del verificador; detalle en S9.
+- **L8** (dueño, 2026-12-29): entreno borrado en un teléfono y serie corregida después en otro → «Recuperar el entreno con tu corrección (recomendada)».
