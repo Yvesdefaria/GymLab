@@ -28,6 +28,13 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - `prs`, volúmenes y todo lo derivado se recalcula después de aplicar, solo para lo afectado.
   - Durante un entreno activo no se aplica nada (§4.5).
 
+- **S9** (T4, correcciones de la descarga):
+  - **D1 (pierde datos)**: si un entreno se borra en un teléfono y una edición más nueva lo recupera, sus series no vuelven a bajar nunca en ese teléfono (`pull.ts:358-433`, `:832-833`). Regla: un hijo que se ignora o se borra por su padre se recuerda, y vuelve cuando el padre vuelve.
+  - **D2 (decisión del dueño, ver Log)**: borrar un entreno en un teléfono descarta una serie editada **después** en otro, sin subirla.
+  - **D3**: tras cualquier descarga, también vacía, se salta la siguiente revisión de logros y avisos ganados en este teléfono; y la revisión posterior celebra como propios los que vinieron de otro. Regla: se decide por el origen de los datos, no por saltarse una vez.
+  - **D4**: una fila por día cuya clave y fecha no coinciden bloquea toda la tabla; debe apartarse solo esa fila.
+  - Avisos: filas con campos inválidos quedan apartadas sin poder recuperarse; no se validan tipos (`weightKg: "abc"` se guarda); cada subida `stale` vuelve a bajar la tabla entera.
+
 ## Cambios desde el diseño que hay que respetar
 
 - La cola local se llama como en `fase-150-sync-diseno.md` L6: `op` (`upsert|delete`), `status` (`pending|sent|failed|superseded`), `createdAt`; tombstones con la identidad en `data`.
@@ -41,7 +48,8 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T2 verificación independiente de T1 (13 min): FAIL por D1
 - [x] T2b corregir D1–D4 y el recorte de 32 KiB (S6), y repetir solo eso
 - [x] T3 (S2, S3, S5) descarga y aplicación
-- [ ] T4 verificación independiente de T3 (45 min de límite)
+- [x] T4 verificación independiente de T3 (18 min): FAIL por D1–D3
+- [ ] T4b corregir D1–D4 de T4 (S9) y repetir la verificación
 
 ## Log
 
@@ -53,3 +61,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **L4** (2026-12-29): T2b hecho. **D1**: cada edición estrena un `sendId` guardado en la cola; el servidor recuerda en `sync_clipped_sends` los envíos con hora recortada y no aplica dos veces el mismo; una edición nueva siempre lleva otro id, así que un reloj corregido no la bloquea. D2, D3, D4 y la fila demasiado grande como en S6. Batería de contrato compartida entre el servidor falso y el SQL (22 casos). 4040 tests, 165 pgTAP. Migración editada en su sitio: nunca se aplicó al proyecto real.
 - **L5** (segunda verificación independiente de `d90cacdd`, 19 min): **PASS**. D1 en SQL real: reintentos al momento, tarde, con borrados, dos teléfonos adelantados y dos transacciones a la vez, siempre `stale`. Modelo al azar: 2.560 operaciones y ~950 repeticiones, 0 diferencias salvo 2 causadas porque el reloj del contenedor retrocedió 4 s. El mismo modelo contra el SQL anterior detecta 54 y 93 repeticiones aplicadas de más. Seguridad de la tabla nueva correcta. Avisos en S7.
 - **L6** (2026-12-29): T3 hecho y S7 cerrado. `pull.ts` (páginas por cursor, una transacción por página), `runtime.ts` (guardas y candado compartidos con la subida), `domain/syncPull.ts` (reglas puras), `cycle.ts`. Un disparador en el servidor ordena las escrituras de un mismo usuario para que ninguna revisión tardía quede sin leer. Sin subir la versión de la base local. 4123 tests, 181 pgTAP; convergencia de dos teléfonos: 540 operaciones con el servidor falso y 80 con el SQL real. Decisión a revisar en T4: borrar un padre desde otro teléfono borra también sus hijos y suelta los entrenos de su rutina.
+- **L7** (T4, verificación independiente de `420e14e8`, 18 min): **FAIL**. Modelo propio con 3 teléfonos, SQL real y árbitro independiente: 50 semillas y ~7.700 operaciones, solo fallan casos de D1. Cumplen: páginas todo o nada, sin reenvíos, entreno activo respetado, filas hostiles sin caídas, aislamiento con el interruptor apagado y S7. Rendimiento: 10.000 filas en 2,2 s (Node). Pruebas de regresión listas en el informe del verificador; detalle en S9.
