@@ -107,6 +107,13 @@ def assert_achievements(page, view_name, shot):
     # 2. Botón «¡Genial!» dentro de la thumb-zone (≥44px, dentro del viewport).
     ok_btn = dialog.get_by_role("button", name="¡Genial!")
     expect(ok_btn).to_be_visible()
+    # La entrada del modal escala su contenido: se mide con la animación terminada, no a
+    # mitad (con el equipo cargado daba 31 px = 48 × 0,65).
+    # Si en reposo midiera menos de 44 px, la espera vence y el test falla igual.
+    page.wait_for_function(
+        "el => el.getBoundingClientRect().height >= 44",
+        arg=ok_btn.element_handle(), timeout=5000,
+    )
     box = ok_btn.bounding_box()
     assert box is not None, "botón sin bounding box"
     assert box["height"] >= 44, f"botón <44px en {view_name}: {box['height']}"
