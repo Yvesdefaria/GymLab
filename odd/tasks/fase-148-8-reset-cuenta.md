@@ -26,6 +26,7 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
 
 - [x] T1 (S1–S5): borrado local completo, cierre de sesión, bloqueo con sesión y aviso de otra cuenta, con tests
 - [x] T1b: el borrado incompleto no puede llevarse datos creados después (L6)
+- [ ] T1c: marca de borrado que resista un cierre inmediato en Android (D1), sesión del Keystore (D2) y menores de L8
 - [ ] T2: verificación independiente (riesgo ítem 1 y 2), web y emulador
 
 ## Log
@@ -51,3 +52,8 @@ Rama `feat/f148-8-reset-cuenta` (apilada sobre `feat/f161-wearables`). Detrás d
   - Aviso en Ajustes (`resetPendiente`): «Quedaron datos antiguos que no se pudieron borrar. GymLab lo vuelve a intentar cada vez que se abre.»
   - Pruebas: `resetCuentaPendiente.test.ts` y caso de cuenta dañada en `test_factory_reset_cuenta.py`. Test previo modificado: «informa el fallo si no puede vaciar una base de cuenta» mantiene la base abierta por otra pestaña, porque una base que no se vacía pero sí se borra ya no es un fallo.
   - Suite: 3915 bien, 1 omitida. **Falta T2** sobre este cambio: emulador y revisión independiente.
+- **L8** (2026-12-29, T2 en emulador API 37 sobre `2d97d9ee`, 14 min de un límite de 45): **no se cierra**. Pasa: S5, S1 y S4 en Android; cuenta dañada con datos nuevos que sobreviven a 2 reinicios; sin ids de cuenta en registros; ningún camino borra datos creados después ni borra sin confirmar. Defectos:
+  - **D1 (importante, Android)**: la marca de borrado en curso vive en `localStorage`, que el WebView escribe a disco cerca de 1 s después; IndexedDB persiste antes. Cerrando la app a 0,18, 0,38 y 0,69 s: bases borradas, pero sin marca, y vuelven objetivos, equipo y `gymlab.sessionValidated.<id>`. A 1,56 s, bien. No pierde datos nuevos.
+  - **D2 (medio, inalcanzable con cuentas apagadas)**: un reset completado no quita la sesión del Keystore si `localStorage` no tiene marcas de cuenta (`reset.ts` solo cierra sesión si la detecta; `accountReset.ts:58-63`). En ese estado también se salta S3.
+  - Menores, por lectura: `secure.keys()` e `indexedDB.databases()` sin plazo en el arranque; una apertura tardía sin cerrar en `accountDbInspection.ts:81-84`; una copia `GymLabBackup` pendiente podría borrar una copia posterior; el aviso de Ajustes no sale si solo queda pendiente la sesión.
+  - Sin verificar: otras pestañas escribiendo durante el borrado, pulso y pasos en vivo (solo lectura de código), y si D1 existía antes de este cambio.
