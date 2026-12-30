@@ -84,6 +84,13 @@ export interface SyncTombstoneRow {
   localId?: number
   detachedWorkouts?: Array<{ recordKey: string; dayKey?: string }>
   detachedWorkout?: { routineKey?: string; dayKey?: string }
+  // F150 T4f (S11): identidades del padre resueltas al ocultar la fila (nunca se
+  // vuelve a buscar por número interno). `parentTable/parentRecordKey` para hijos de
+  // cascada; en workouts, sus vínculos a rutina/día vigentes al borrarse.
+  parentTable?: string
+  parentRecordKey?: string
+  routineKey?: string
+  dayKey?: string
 }
 
 export interface SyncCursorRow {
@@ -525,7 +532,11 @@ export interface SyncWireLookup {
   workout(workoutId: number): { uid?: string } | undefined
   routine(routineId: number): { id?: number; uid?: string; slug?: string; isCustom?: boolean } | undefined
   routineDay(dayId: number): { id?: number; uid?: string; dayIndex?: number; routineId?: number } | undefined
+  routineDayByKey?(uid: string): { id?: number; uid?: string; dayIndex?: number; routineId?: number } | undefined
   food(foodId: number): { uid?: string } | undefined
+  // S11: los alimentos propios se resuelven por su identidad foodKey, no por el
+  // número local que puede haberse reutilizado.
+  foodByKey?(foodKey: string): { uid?: string } | undefined
 }
 
 export type SyncWireBuildResult =
@@ -648,10 +659,16 @@ const unresolved: SyncWireBuildResult = { ok: false, reason: 'unresolved_referen
 
 // Referencias portables (§2.4): rutinas propias por uid, catalogo por slug + dayIndex,
 // ejercicios por slug derivado y alimentos propios por foodKey (se quita el id local).
+export interface SyncWireHiddenParent {
+  parentTable?: string
+  parentRecordKey?: string
+}
+
 export const buildSyncWireData = (
   table: string,
   row: Record<string, unknown>,
   lookup: SyncWireLookup,
+  hiddenParent?: SyncWireHiddenParent,
 ): SyncWireBuildResult => {
   const copy = stripNonSyncableFields(table, row)
   const references: SyncWireReference[] = []
@@ -702,16 +719,25 @@ export const buildSyncWireData = (
         copy.routineUid = routine.uid
         references.push({ tableName: 'routines', recordKey: routine.uid })
         const dayId = num(raw.routineDayId)
-        if (dayId !== undefined) {
+        let resolvedDayUid: string | undefined
+        if (detachedDayUid) {
+          // S11: con la rutina viva, un vínculo de día guardado solo se sube si ese
+          // mismo día (por uid) sigue vivo; si murió o su número se reutilizó, se
+          // sube sin día y nunca apuntando a otro.
+          const liveByKey = lookup.routineDayByKey?.(detachedDayUid)
+          if (liveByKey?.uid) resolvedDayUid = liveByKey.uid
+        } else if (dayId !== undefined) {
           const day = lookup.routineDay(dayId)
           if (day?.uid && (day.routineId === undefined || day.routineId === routineId)) {
-            copy.routineDayUid = day.uid
-            references.push({ tableName: 'routineDays', recordKey: day.uid })
-          } else if (detachedDayUid) {
-            copy.routineDayUid = detachedDayUid
+            resolvedDayUid = day.uid
           }
-        } else if (detachedDayUid) {
-          copy.routineDayUid = detachedDayUid
+        }
+        if (resolvedDayUid) {
+          copy.routineDayUid = resolvedDayUid
+          references.push({ tableName: 'routineDays', recordKey: resolvedDayUid })
+        } else {
+          delete copy.routineDayUid
+          delete copy.dayIndex
         }
       } else {
         const slug = str(raw.routineSlug) ?? str(routine?.slug)
@@ -730,6 +756,13 @@ export const buildSyncWireData = (
       break
     }
     case 'activeProgram': {
+      if (hiddenParent?.parentTable === 'routines' && hiddenParent.parentRecordKey) {
+        delete copy.routineId
+        delete copy.routineSlug
+        copy.routineUid = hiddenParent.parentRecordKey
+        references.push({ tableName: 'routines', recordKey: hiddenParent.parentRecordKey })
+        break
+      }
       const routineId = num(raw.routineId)
       if (routineId === undefined) return unresolved
       const routine = lookup.routine(routineId)
@@ -748,6 +781,12 @@ export const buildSyncWireData = (
       break
     }
     case 'routineDays': {
+      if (hiddenParent?.parentTable === 'routines' && hiddenParent.parentRecordKey) {
+        delete copy.routineId
+        copy.routineUid = hiddenParent.parentRecordKey
+        references.push({ tableName: 'routines', recordKey: hiddenParent.parentRecordKey })
+        break
+      }
       const routineId = num(raw.routineId)
       if (routineId === undefined) return unresolved
       const routine = lookup.routine(routineId)
@@ -761,6 +800,15 @@ export const buildSyncWireData = (
       break
     }
     case 'routineItems': {
+      if (hiddenParent?.parentTable === 'routineDays' && hiddenParent.parentRecordKey) {
+        addExerciseSlug(copy, raw, table, lookup)
+        delete copy.routineDayId
+        delete copy.routineSlug
+        delete copy.dayIndex
+        copy.routineDayUid = hiddenParent.parentRecordKey
+        references.push({ tableName: 'routineDays', recordKey: hiddenParent.parentRecordKey })
+        break
+      }
       const dayId = num(raw.routineDayId)
       if (dayId === undefined) return unresolved
       const day = lookup.routineDay(dayId)
@@ -785,6 +833,13 @@ export const buildSyncWireData = (
     }
     case 'workoutSets':
     case 'sessionJournals': {
+      if (hiddenParent?.parentTable === 'workouts' && hiddenParent.parentRecordKey) {
+        delete copy.workoutId
+        copy.workoutUid = hiddenParent.parentRecordKey
+        references.push({ tableName: 'workouts', recordKey: hiddenParent.parentRecordKey })
+        if (table === 'workoutSets') addExerciseSlug(copy, raw, table, lookup)
+        break
+      }
       const workoutId = num(raw.workoutId)
       if (workoutId === undefined) return unresolved
       const workout = lookup.workout(workoutId)
@@ -802,6 +857,15 @@ export const buildSyncWireData = (
       const items = Array.isArray(copy.items) ? copy.items : []
       copy.items = items.map((entry) => {
         const item = { ...asRecord(entry) }
+        const foodKey = str(item.foodKey)
+        if (foodKey && lookup.foodByKey) {
+          const food = lookup.foodByKey(foodKey)
+          delete item.foodId
+          if (food?.uid) {
+            references.push({ tableName: 'foods', recordKey: food.uid })
+          }
+          return item
+        }
         const foodId = num(item.foodId)
         if (foodId !== undefined) {
           const food = lookup.food(foodId)

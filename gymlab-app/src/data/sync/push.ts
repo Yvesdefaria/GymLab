@@ -150,15 +150,16 @@ const readOutboxEntry = async (
   )
 }
 
+interface LocalRowLookup {
+  row: Row
+  parked?: SyncStateRow['parkedLocal']
+}
+
 const getLocalRowByRecordKey = async (
   db: GymLabDB,
   table: string,
   recordKey: string,
-): Promise<Row | undefined> => {
-  const parked = (await db.table('syncState').get(parkedLocalKey(table, recordKey))) as
-    | SyncStateRow
-    | undefined
-  if (parked?.parkedLocal?.row) return parked.parkedLocal.row
+): Promise<LocalRowLookup | undefined> => {
   const kind = identityKindOf(table)
   const dexieTable = db.table(table)
   let row: unknown
@@ -195,7 +196,15 @@ const getLocalRowByRecordKey = async (
     default:
       return undefined
   }
-  return row && typeof row === 'object' ? (row as Row) : undefined
+  // S11: una fila viva manda sobre cualquier copia apartada con la misma clave.
+  if (row && typeof row === 'object') return { row: row as Row }
+  const parked = (await db.table('syncState').get(parkedLocalKey(table, recordKey))) as
+    | SyncStateRow
+    | undefined
+  if (parked?.parkedLocal?.row) {
+    return { row: parked.parkedLocal.row, parked: parked.parkedLocal }
+  }
+  return undefined
 }
 
 const loadLookup = async (db: GymLabDB, candidates: SyncOutboxRow[]): Promise<SyncWireLookup> => {
@@ -235,26 +244,11 @@ const loadLookup = async (db: GymLabDB, candidates: SyncOutboxRow[]): Promise<Sy
   const loaded = new Map<string, Row[]>()
   await Promise.all(
     [...tables].map(async (table) => {
+      // S11: los números internos solo resuelven filas vivas; las copias
+      // apartadas (tombstones/parked) nunca entran en estos mapas.
       loaded.set(table, (await db.table(table).toArray()) as Row[])
     }),
   )
-  const hiddenRows = async (table: string): Promise<Row[]> => {
-    if (!tables.has(table)) return []
-    const stones = (await db.table('syncTombstones').toArray()) as SyncTombstoneRow[]
-    const parkedStates = (await db.table('syncState').toArray()) as SyncStateRow[]
-    const rows: Row[] = []
-    for (const stone of stones) {
-      if (stone.tableName === table && stone.content) rows.push(stone.content as Row)
-    }
-    for (const state of parkedStates) {
-      if (state.parkedLocal?.tableName === table) rows.push(state.parkedLocal.row as Row)
-    }
-    return rows
-  }
-  for (const table of tables) {
-    const hidden = await hiddenRows(table)
-    if (hidden.length > 0) loaded.set(table, [...(loaded.get(table) ?? []), ...hidden])
-  }
   const mapById = (table: string): Map<number, Row> => {
     const map = new Map<number, Row>()
     for (const row of loaded.get(table) ?? []) {
@@ -266,7 +260,15 @@ const loadLookup = async (db: GymLabDB, candidates: SyncOutboxRow[]): Promise<Sy
   const workouts = mapById('workouts')
   const routines = mapById('routines')
   const routineDays = mapById('routineDays')
+  const routineDaysByKey = new Map<string, Row>()
+  for (const row of loaded.get('routineDays') ?? []) {
+    if (typeof row.uid === 'string' && row.uid !== '') routineDaysByKey.set(row.uid, row)
+  }
   const foods = mapById('foods')
+  const foodsByKey = new Map<string, Row>()
+  for (const row of loaded.get('foods') ?? []) {
+    if (typeof row.foodKey === 'string' && row.foodKey !== '') foodsByKey.set(row.foodKey, row)
+  }
   return {
     exercise: (id) => {
       const row = exercises.get(id)
@@ -300,8 +302,23 @@ const loadLookup = async (db: GymLabDB, candidates: SyncOutboxRow[]): Promise<Sy
         routineId: typeof row.routineId === 'number' ? row.routineId : undefined,
       }
     },
+    routineDayByKey: (uid) => {
+      const row = routineDaysByKey.get(uid)
+      if (!row) return undefined
+      return {
+        id: typeof row.id === 'number' ? row.id : undefined,
+        uid: typeof row.uid === 'string' ? row.uid : undefined,
+        dayIndex: typeof row.dayIndex === 'number' ? row.dayIndex : undefined,
+        routineId: typeof row.routineId === 'number' ? row.routineId : undefined,
+      }
+    },
     food: (id) => {
       const row = foods.get(id)
+      if (!row) return undefined
+      return { uid: typeof row.uid === 'string' ? row.uid : undefined }
+    },
+    foodByKey: (foodKey) => {
+      const row = foodsByKey.get(foodKey)
       if (!row) return undefined
       return { uid: typeof row.uid === 'string' ? row.uid : undefined }
     },
@@ -387,12 +404,20 @@ const buildCandidate = async (
   if (table === 'meta' && !isSyncedMetaKey(snapshot.recordKey)) {
     return { kind: 'failed', reason: 'invalid_key' }
   }
-  const row = await getLocalRowByRecordKey(db, table, snapshot.recordKey)
+  const local = await getLocalRowByRecordKey(db, table, snapshot.recordKey)
   const current = await readOutboxEntry(db, snapshot)
   if (!current || !sameOutboxSnapshot(snapshot, current)) return { kind: 'skipped' }
-  if (!row) return { kind: 'failed', reason: 'missing_row' }
+  if (!local) return { kind: 'failed', reason: 'missing_row' }
+  const row = local.row
   if (!shouldSyncRow(table, row)) return { kind: 'failed', reason: 'non_syncable' }
-  const built = buildSyncWireData(table, row, lookup)
+  const built = buildSyncWireData(
+    table,
+    row,
+    lookup,
+    local.parked
+      ? { parentTable: local.parked.parentTable, parentRecordKey: local.parked.parentRecordKey }
+      : undefined,
+  )
   if (!built.ok) return { kind: 'failed', reason: built.reason }
   if (table === 'workouts') {
     const detachedState = (await db.table('syncState').get(
@@ -404,7 +429,12 @@ const buildCandidate = async (
         built.data.routineUid = link.routineKey
       }
       if (typeof built.data.routineDayUid !== 'string' && link.dayKey) {
-        built.data.routineDayUid = link.dayKey
+        // S11: con la rutina viva, el vínculo a un día muerto no se sube (se sube
+        // sin día); solo se conserva para reenganchar cuando vuelva la rutina.
+        const routineLive = link.routineKey
+          ? (await db.table('routines').where('uid').equals(link.routineKey).count()) > 0
+          : false
+        if (!routineLive) built.data.routineDayUid = link.dayKey
       }
     }
   }

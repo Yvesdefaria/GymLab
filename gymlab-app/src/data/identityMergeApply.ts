@@ -41,7 +41,7 @@ export const applyIdentityMerge = async (
   const syncEnabled = syncCaptureEnabled(target.dbName)
   const syncRestore = syncEnabled ? await import('@/data/sync/restoreDiff') : undefined
   const transactionTables: MaintenanceTableName[] = [...tables, 'prs']
-  if (syncEnabled) transactionTables.push('syncOutbox', 'syncTombstones')
+  if (syncEnabled) transactionTables.push('syncOutbox', 'syncTombstones', 'syncState')
   let outcome: MergeOutcome | undefined
   await target.write(
     transactionTables,
@@ -84,7 +84,9 @@ export const applyIdentityMerge = async (
       if (prs.length > 0) await tx.table('prs').bulkAdd(prs as unknown as RawRow[])
       if (syncRestore && beforeSync) {
         const after = await syncRestore.readSyncRestoreSnapshot(tx)
-        await syncRestore.enqueueRestoreSyncDiff(tx, beforeSync, after, restoreEpoch)
+        await syncRestore.enqueueRestoreSyncDiff(tx, beforeSync, after, restoreEpoch, {
+          replaceAll: false,
+        })
       }
       outcome = { status: 'merged', counts: plan.counts, detached: plan.detached }
     },

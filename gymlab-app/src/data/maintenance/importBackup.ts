@@ -50,7 +50,7 @@ export const importBackup = async (
   // Restauración con diff de sync: carga diferida del chunk de sync (no entra al bundle inicial).
   const syncRestore = syncEnabled ? await import('@/data/sync/restoreDiff') : undefined
   const transactionTables = syncEnabled
-    ? [...ALL_TABLES, 'syncOutbox' as const, 'syncTombstones' as const]
+    ? [...ALL_TABLES, 'syncOutbox' as const, 'syncTombstones' as const, 'syncState' as const]
     : ALL_TABLES
 
   await port.write(
@@ -112,7 +112,9 @@ export const importBackup = async (
 
       if (syncRestore && before) {
         const after = await syncRestore.readSyncRestoreSnapshot(tx)
-        await syncRestore.enqueueRestoreSyncDiff(tx, before, after, restoreEpoch)
+        await syncRestore.enqueueRestoreSyncDiff(tx, before, after, restoreEpoch, {
+          replaceAll: true,
+        })
       }
     },
     { restore: true },

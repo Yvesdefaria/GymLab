@@ -327,6 +327,8 @@ interface ApplyHelpers {
   affectedExercises: Set<number>
   onBlocked?: PullEngineDeps['onBlocked']
   pending?: Map<string, SyncPullRetryState>
+  // S11: identidad del padre resuelta en el momento en que la fila viva se oculta.
+  hiddenParentKeys?: Map<string, string>
 }
 
 const getFoodsCache = async (h: ApplyHelpers): Promise<Map<string, Row>> => {
@@ -414,6 +416,10 @@ interface StoreTombstoneOptions {
   content?: Row
   localId?: number
   detachedWorkouts?: Array<{ recordKey: string; dayKey?: string }>
+  parentTable?: string
+  parentRecordKey?: string
+  routineKey?: string
+  dayKey?: string
 }
 
 const storeTombstone = async (
@@ -438,6 +444,10 @@ const storeTombstone = async (
   const detachedWorkouts =
     options.detachedWorkouts ??
     (existing && existing.deletedAt === deletedAt ? existing.detachedWorkouts : undefined)
+  const parentTable = options.parentTable ?? existing?.parentTable
+  const parentRecordKey = options.parentRecordKey ?? existing?.parentRecordKey
+  const routineKey = options.routineKey ?? existing?.routineKey
+  const dayKey = options.dayKey ?? existing?.dayKey
   const stone: SyncTombstoneRow = {
     tableName,
     recordKey,
@@ -448,6 +458,9 @@ const storeTombstone = async (
     ...(content ? { content: cloneData(content) } : {}),
     ...(typeof localId === 'number' ? { localId } : {}),
     ...(detachedWorkouts && detachedWorkouts.length > 0 ? { detachedWorkouts } : {}),
+    ...(parentTable && parentRecordKey ? { parentTable, parentRecordKey } : {}),
+    ...(routineKey ? { routineKey } : {}),
+    ...(dayKey ? { dayKey } : {}),
   }
   await table.put(stone)
 }
@@ -494,12 +507,41 @@ const applyOwnDelete = async (
           ? remoteData.uid
           : undefined
   const localId = typeof existing?.id === 'number' ? existing.id : undefined
+  let parentTable: string | undefined
+  let parentRecordKey: string | undefined
+  let routineKey: string | undefined
+  let dayKey: string | undefined
+  if (existing && tableName === 'routineDays') {
+    const parent = await localParentOfRow(h, tableName, existing)
+    if (parent) {
+      parentTable = parent.tableName
+      parentRecordKey = parent.recordKey
+    }
+  }
+  if (existing && tableName === 'workouts') {
+    if (typeof existing.routineId === 'number' && existing.routineId >= CUSTOM_ID_BASE) {
+      const routine = (await tbl(h.tx, 'routines').get(existing.routineId)) as Row | undefined
+      routineKey = routine ? recordIdentity('routines', routine) ?? undefined : undefined
+      if (!routineKey) routineKey = h.hiddenParentKeys?.get(`routines:${existing.routineId}`)
+    }
+    if (!routineKey && typeof existing.routineLinkUid === 'string') routineKey = existing.routineLinkUid
+    if (typeof existing.routineDayId === 'number' && existing.routineDayId >= CUSTOM_ID_BASE) {
+      const day = (await tbl(h.tx, 'routineDays').get(existing.routineDayId)) as Row | undefined
+      dayKey = day ? recordIdentity('routineDays', day) ?? undefined : undefined
+      if (!dayKey) dayKey = h.hiddenParentKeys?.get(`routineDays:${existing.routineDayId}`)
+    }
+    if (!dayKey && typeof existing.routineDayLinkUid === 'string') dayKey = existing.routineDayLinkUid
+  }
+  if (existing) await recordHiddenParent(h, tableName, existing)
   if (existing) await deleteLocalRow(h.tx, tableName, existing, recordKey)
   await storeTombstone(h, tableName, recordKey, uid, source, deletedAt, {
     ...(existing && (PARENT_TABLES.has(tableName) || tableName === 'activeProgram')
       ? { content: existing }
       : {}),
     ...(typeof localId === 'number' ? { localId } : {}),
+    ...(parentTable && parentRecordKey ? { parentTable, parentRecordKey } : {}),
+    ...(routineKey ? { routineKey } : {}),
+    ...(dayKey ? { dayKey } : {}),
   })
   await supersedeOutbox(h, tableName, recordKey)
   if (!existing) return
@@ -896,10 +938,13 @@ const prepareUpsert = async (
           item.foodId = seedId
         } else {
           const localFood = foods.get(foodKey)
-          if (!localFood || typeof localFood.id !== 'number') {
-            return { ok: false, reason: 'missing_parent' }
+          if (localFood && typeof localFood.id === 'number') {
+            item.foodId = localFood.id
+          } else {
+            // El alimento propio ya no existe (borrado): la comida conserva sus
+            // macros y su foodKey, sin apuntar a otro alimento que reutilice el id.
+            delete item.foodId
           }
-          item.foodId = localFood.id
         }
         nextItems.push(item)
       }
@@ -1022,6 +1067,58 @@ const reattachDetachedWorkouts = async (
   return allAttached
 }
 
+const recordHiddenParent = async (
+  h: ApplyHelpers,
+  tableName: string,
+  row: Row,
+): Promise<SyncCascadeParent | null> => {
+  const key = recordIdentity(tableName, row)
+  if (!key) return null
+  if (typeof row.id === 'number') {
+    if (!h.hiddenParentKeys) h.hiddenParentKeys = new Map()
+    h.hiddenParentKeys.set(`${tableName}:${row.id}`, key)
+  }
+  return { tableName, recordKey: key }
+}
+
+const detachedListForParent = async (
+  h: ApplyHelpers,
+  tableName: string,
+  recordKey: string,
+  extra?: Array<{ recordKey: string; dayKey?: string }>,
+): Promise<Array<{ recordKey: string; dayKey?: string }>> => {
+  const merged: Array<{ recordKey: string; dayKey?: string }> = []
+  const add = (entry: { recordKey: string; dayKey?: string }): void => {
+    if (!merged.some((item) => item.recordKey === entry.recordKey && item.dayKey === entry.dayKey)) {
+      merged.push(entry)
+    }
+  }
+  for (const entry of extra ?? []) add(entry)
+  for (const state of (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]) {
+    if (state.detachedWorkout && state.key.startsWith('detachedWorkout:')) {
+      const link = state.detachedWorkout
+      const matches =
+        (tableName === 'routines' && link.routineKey === recordKey) ||
+        (tableName === 'routineDays' && link.dayKey === recordKey)
+      if (matches) {
+        const workoutKey = decodeURIComponent(state.key.slice('detachedWorkout:'.length))
+        add({ recordKey: workoutKey, ...(link.dayKey ? { dayKey: link.dayKey } : {}) })
+      }
+    }
+    if (state.detachedWorkouts && state.key.startsWith('detached:')) {
+      const rest = state.key.slice('detached:'.length)
+      const sep = rest.indexOf(':')
+      if (sep < 0) continue
+      const stateTable = decodeURIComponent(rest.slice(0, sep))
+      const stateKey = decodeURIComponent(rest.slice(sep + 1))
+      if (stateTable === tableName && stateKey === recordKey) {
+        for (const entry of state.detachedWorkouts) add(entry)
+      }
+    }
+  }
+  return merged
+}
+
 const localParentOfRow = async (
   h: ApplyHelpers,
   tableName: string,
@@ -1032,26 +1129,35 @@ const localParentOfRow = async (
     fk: unknown,
   ): Promise<SyncCascadeParent | null> => {
     if (typeof fk !== 'number') return null
+    // S11: una fila viva resuelve su padre contra filas vivas. Si el padre se ocultó
+    // en esta misma transacción, se usa la identidad ya resuelta al ocultarlo.
     const parentRow = (await tbl(h.tx, parentTable).get(fk)) as Row | undefined
     if (parentRow) {
       const key = recordIdentity(parentTable, parentRow)
       return key ? { tableName: parentTable, recordKey: key } : null
     }
-    const stones = (await tbl(h.tx, 'syncTombstones').toArray()) as SyncTombstoneRow[]
-    const stone = stones.find(
-      (candidate) => candidate.tableName === parentTable && candidate.localId === fk,
-    )
-    if (stone) return { tableName: parentTable, recordKey: stone.recordKey }
-    {
-      const parkedStates = (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]
-      for (const state of parkedStates) {
-        const parked = state.parkedLocal
-        if (parked?.tableName !== parentTable) continue
-        if (typeof parked.row.id === 'number' && parked.row.id === fk) {
-          return { tableName: parentTable, recordKey: parked.recordKey }
-        }
+    const hidden = h.hiddenParentKeys?.get(`${parentTable}:${fk}`)
+    if (hidden) return { tableName: parentTable, recordKey: hidden }
+    // El padre se ocultó en un ciclo anterior: la referencia quedó grabada en su
+    // tombstone/copia apartada (si hay una fila viva con ese número, ya ganó arriba).
+    let latestStone: SyncTombstoneRow | undefined
+    for (const stone of (await tbl(h.tx, 'syncTombstones').toArray()) as SyncTombstoneRow[]) {
+      if (stone.tableName !== parentTable || stone.localId !== fk) continue
+      if (!latestStone || compareSyncTimestamps(stone.deletedAt, latestStone.deletedAt) > 0) {
+        latestStone = stone
       }
     }
+    if (latestStone) return { tableName: parentTable, recordKey: latestStone.recordKey }
+    let latestParked: SyncParkedLocal | undefined
+    for (const state of (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]) {
+      const parked = state.parkedLocal
+      if (!parked || parked.tableName !== parentTable) continue
+      if (parked.row.id !== fk) continue
+      if (!latestParked || compareSyncTimestamps(parked.updatedAt, latestParked.updatedAt) > 0) {
+        latestParked = parked
+      }
+    }
+    if (latestParked) return { tableName: parentTable, recordKey: latestParked.recordKey }
     return null
   }
   switch (tableName) {
@@ -1119,6 +1225,7 @@ const reconcileCascade = async (
     if (replace) nodes.set(id, node)
   }
 
+  let changed = false
   const stateRows = (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]
   const outboxRows = (await tbl(h.tx, 'syncOutbox').toArray()) as SyncOutboxRow[]
   const liveUpsertTs = new Map<string, string>()
@@ -1130,12 +1237,14 @@ const reconcileCascade = async (
     )
   }
 
+  const liveKeys = new Set<string>()
   for (const tableName of CASCADE_TABLES) {
     const tableRows = (await tbl(h.tx, tableName).toArray()) as Row[]
     for (const row of tableRows) {
       if (!shouldSyncRow(tableName, row)) continue
       const key = recordIdentity(tableName, row)
       if (!key) continue
+      liveKeys.add(`${tableName}\u0000${key}`)
       const rowTs = typeof row.updatedAt === 'string' && row.updatedAt !== '' ? row.updatedAt : h.nowIso
       const outTs = liveUpsertTs.get(`${tableName}\u0000${key}`)
       const ts = outTs ? (maxIsoTimestamp(rowTs, outTs) ?? rowTs) : rowTs
@@ -1157,9 +1266,10 @@ const reconcileCascade = async (
   const stones = (await tbl(h.tx, 'syncTombstones').toArray()) as SyncTombstoneRow[]
   for (const stone of stones) {
     if (!CASCADE_TABLES.has(stone.tableName)) continue
-    const parent = stone.content
-      ? await localParentOfRow(h, stone.tableName, stone.content)
-      : null
+    const parent =
+      stone.parentTable && stone.parentRecordKey
+        ? { tableName: stone.parentTable, recordKey: stone.parentRecordKey }
+        : null
     insert({
       record: {
         tableName: stone.tableName,
@@ -1174,10 +1284,16 @@ const reconcileCascade = async (
   for (const state of stateRows) {
     const parked = state.parkedLocal
     if (!parked || !CASCADE_TABLES.has(parked.tableName)) continue
+    if (liveKeys.has(`${parked.tableName}\u0000${parked.recordKey}`)) {
+      // S11: una fila viva manda sobre la copia apartada con la misma clave.
+      await tbl(h.tx, 'syncState').delete(state.key)
+      changed = true
+      continue
+    }
     const parent =
       parked.parentTable && parked.parentRecordKey
         ? { tableName: parked.parentTable, recordKey: parked.parentRecordKey }
-        : await localParentOfRow(h, parked.tableName, parked.row)
+        : null
     insert({
       record: {
         tableName: parked.tableName,
@@ -1210,7 +1326,6 @@ const reconcileCascade = async (
   }
 
   const resolution = resolveSyncCascade([...nodes.values()].map((node) => node.record))
-  let changed = false
   const restoredRevivals = new Set<string>()
 
   const revivals = [...resolution.revivals].sort((a, b) => {
@@ -1236,6 +1351,46 @@ const reconcileCascade = async (
       )
       if (!parentRow) continue
       applyParentFk(revival.tableName, content, node.record.parent.tableName, parentRow.id)
+    }
+    if (revival.tableName === 'workouts') {
+      // S11: los vínculos del entreno se resuelven por las identidades grabadas al
+      // ocultarlo; nunca por números internos que pudieron reutilizarse.
+      const routineKey =
+        stone.routineKey ??
+        (typeof content.routineLinkUid === 'string' ? content.routineLinkUid : undefined)
+      const dayKey =
+        stone.dayKey ??
+        (typeof content.routineDayLinkUid === 'string' ? content.routineDayLinkUid : undefined)
+      if (routineKey) {
+        const routine = (await tbl(h.tx, 'routines')
+          .where('uid')
+          .equals(routineKey)
+          .first()) as Row | undefined
+        if (routine) {
+          content.routineId = routine.id
+          delete content.routineLinkUid
+        } else {
+          content.routineId = null
+          content.routineLinkUid = routineKey
+        }
+        content.routineDayId = null
+        delete content.routineSlug
+        delete content.dayIndex
+        if (dayKey) {
+          const day = (await tbl(h.tx, 'routineDays')
+            .where('uid')
+            .equals(dayKey)
+            .first()) as Row | undefined
+          if (day && (typeof content.routineId !== 'number' || day.routineId === content.routineId)) {
+            content.routineDayId = day.id
+            delete content.routineDayLinkUid
+          } else {
+            content.routineDayLinkUid = dayKey
+          }
+        } else {
+          delete content.routineDayLinkUid
+        }
+      }
     }
     let restoredId: number | undefined
     if (revival.tableName === 'activeProgram') {
@@ -1272,12 +1427,16 @@ const reconcileCascade = async (
       await enqueueRevivalUpsert(h, revival.tableName, revival.recordKey, undefined, revival.timestamp)
     }
     await markRemoteOrigin(h, revival.tableName, revival.recordKey, revival.timestamp)
-    if (
-      (revival.tableName === 'routines' || revival.tableName === 'routineDays') &&
-      stone.detachedWorkouts &&
-      stone.detachedWorkouts.length > 0
-    ) {
-      await reattachDetachedWorkouts(h, revival.tableName, revival.recordKey, stone.detachedWorkouts)
+    if (revival.tableName === 'routines' || revival.tableName === 'routineDays') {
+      const detached = await detachedListForParent(
+        h,
+        revival.tableName,
+        revival.recordKey,
+        stone.detachedWorkouts,
+      )
+      if (detached.length > 0) {
+        await reattachDetachedWorkouts(h, revival.tableName, revival.recordKey, detached)
+      }
     }
     restoredRevivals.add(id)
     changed = true
@@ -1314,7 +1473,14 @@ const reconcileCascade = async (
     return true
   }
 
-  for (const [id, node] of nodes) {
+  const parkedOrder = [...nodes.entries()]
+    .filter(([, node]) => node.parkedKey)
+    .sort((a, b) => {
+      const order = tableOrder(a[1].record.tableName) - tableOrder(b[1].record.tableName)
+      if (order !== 0) return order
+      return a[1].record.recordKey.localeCompare(b[1].record.recordKey)
+    })
+  for (const [id, node] of parkedOrder) {
     if (node.parkedKey && effectivelyVisible(id)) {
       const parked = node.parked
       if (!parked) continue
@@ -1383,106 +1549,140 @@ const reconcileCascade = async (
     changed = true
   }
 
-  // S10 regla 7: desvincular entrenos de una rutina/día borrado se deduce,
-  // sin subir ni cambiar la hora del entreno, y el vínculo vuelve al revivir.
+  // S10 regla 7 / S11: desvincular entrenos de rutina/día borrado se deduce por
+  // las identidades grabadas al ocultar el padre (nunca por ids reutilizados).
   const allStones = (await tbl(h.tx, 'syncTombstones').toArray()) as SyncTombstoneRow[]
-  const deadRoutineStones = new Map<number, SyncTombstoneRow>()
-  const deadDayStones = new Map<number, SyncTombstoneRow>()
-  const deadRoutineByKey = new Map<string, SyncTombstoneRow>()
-  const deadDayByKey = new Map<string, SyncTombstoneRow>()
-  for (const stone of allStones) {
-    if (stone.tableName === 'routines' && typeof stone.localId === 'number') {
-      deadRoutineStones.set(stone.localId, stone)
-      deadRoutineByKey.set(stone.recordKey, stone)
-    } else if (stone.tableName === 'routineDays' && typeof stone.localId === 'number') {
-      deadDayStones.set(stone.localId, stone)
-      deadDayByKey.set(stone.recordKey, stone)
-    }
+  const liveRoutineIds = new Set<number>()
+  for (const row of (await tbl(h.tx, 'routines').toArray()) as Row[]) {
+    if (typeof row.id === 'number') liveRoutineIds.add(row.id)
   }
-  for (const stone of [...allStones]) {
-    if (stone.tableName === 'routineDays' && typeof stone.localId === 'number') continue
+  const liveDayIds = new Set<number>()
+  for (const row of (await tbl(h.tx, 'routineDays').toArray()) as Row[]) {
+    if (typeof row.id === 'number') liveDayIds.add(row.id)
   }
-  const parkedStatesForUnlink = (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]
-  const parkedDayById = new Map<number, { key: string; row: Row }>()
-  for (const state of parkedStatesForUnlink) {
-    const parked = state.parkedLocal
-    if (parked?.tableName !== 'routineDays') continue
-    const id = typeof parked.row.id === 'number' ? parked.row.id : undefined
-    if (id === undefined) continue
-    parkedDayById.set(id, { key: parked.recordKey, row: parked.row })
-    if (parked.parentRecordKey && deadRoutineByKey.has(parked.parentRecordKey)) {
-      const fake: SyncTombstoneRow = {
-        tableName: 'routineDays',
-        recordKey: parked.recordKey,
-        deletedAt: parked.updatedAt,
-        localId: id,
-        detachedWorkouts: [],
+  const detachWorkoutFromRoutine = async (
+    workout: Row,
+    routineKey: string,
+    dayKey: string | undefined,
+  ): Promise<boolean> => {
+    const next: Row = { ...workout }
+    let dirty = false
+    const currentLink =
+      typeof workout.routineLinkUid === 'string' && workout.routineLinkUid !== ''
+        ? workout.routineLinkUid
+        : undefined
+    const currentDayLink =
+      typeof workout.routineDayLinkUid === 'string' && workout.routineDayLinkUid !== ''
+        ? workout.routineDayLinkUid
+        : undefined
+    if (currentLink && currentLink !== routineKey) return false
+    if (workout.routineId !== null && workout.routineId !== undefined) {
+      if (typeof workout.routineId === 'number' && liveRoutineIds.has(workout.routineId)) {
+        // El número ya es de una rutina viva distinta: este entreno no es de la muerta.
+        if (!currentLink) return false
+      } else {
+        next.routineId = null
+        dirty = true
       }
-      deadDayStones.set(id, deadDayStones.get(id) ?? fake)
-      deadDayByKey.set(parked.recordKey, deadDayByKey.get(parked.recordKey) ?? fake)
     }
-  }
-  if (deadRoutineStones.size > 0 || deadDayStones.size > 0) {
-    const localWorkouts = (await tbl(h.tx, 'workouts').toArray()) as Row[]
-    for (const workout of localWorkouts) {
-      if (!shouldSyncRow('workouts', workout)) continue
-      const routineId = typeof workout.routineId === 'number' ? workout.routineId : undefined
-      const dayId = typeof workout.routineDayId === 'number' ? workout.routineDayId : undefined
-      const deadRoutine = routineId !== undefined ? deadRoutineStones.get(routineId) : undefined
-      const dayInfo = dayId !== undefined ? parkedDayById.get(dayId) : undefined
-      const deadDay =
-        dayId !== undefined
-          ? deadDayStones.get(dayId) ?? (dayInfo ? deadDayByKey.get(dayInfo.key) : undefined)
-          : undefined
-      if (!deadRoutine && !deadDay) continue
-      const workoutKey = recordIdentity('workouts', workout)
-      if (!workoutKey) continue
-      const next: Row = { ...workout }
-      const dayKey = deadDay?.recordKey ?? dayInfo?.key
-      if (deadRoutine) {
+    if (dayKey && currentDayLink && currentDayLink !== dayKey) return false
+    if (
+      workout.routineDayId !== null &&
+      workout.routineDayId !== undefined &&
+      dayKey
+    ) {
+      if (typeof workout.routineDayId !== 'number' || !liveDayIds.has(workout.routineDayId)) {
+        next.routineDayId = null
+        dirty = true
+      }
+    }
+    if (!dirty && currentLink === routineKey) {
+      // Ya estaba desvinculado por esta rutina; asegurar el vínculo recordado.
+      if (next.routineLinkUid !== routineKey) {
+        next.routineLinkUid = routineKey
+        dirty = true
+      }
+      if (dayKey && next.routineDayLinkUid !== dayKey) {
+        next.routineDayLinkUid = dayKey
+        dirty = true
+      }
+      if (dirty) {
         delete next.routineSlug
         delete next.dayIndex
-        next.routineId = null
-        next.routineDayId = null
-        next.routineLinkUid = deadRoutine.recordKey
-        if (dayKey) next.routineDayLinkUid = dayKey
         await tbl(h.tx, 'workouts').put(next)
-        const realStone = (await tbl(h.tx, 'syncTombstones').get([
-          'routines',
-          deadRoutine.recordKey,
-        ])) as SyncTombstoneRow | undefined
-        if (realStone) {
-          const list = realStone.detachedWorkouts ?? []
-          if (!list.some((item) => item.recordKey === workoutKey)) {
-            await tbl(h.tx, 'syncTombstones').put({
-              ...realStone,
-              detachedWorkouts: [
-                ...list,
-                { recordKey: workoutKey, ...(dayKey ? { dayKey } : {}) },
-              ],
-            })
+        changed = true
+      }
+      return false
+    }
+    if (!dirty) return false
+    next.routineId = null
+    next.routineDayId = null
+    delete next.routineSlug
+    delete next.dayIndex
+    next.routineLinkUid = routineKey
+    if (dayKey) next.routineDayLinkUid = dayKey
+    await tbl(h.tx, 'workouts').put(next)
+    changed = true
+    return true
+  }
+  const detachWorkoutFromDay = async (workout: Row, dayKey: string): Promise<void> => {
+    const next: Row = { ...workout }
+    const currentDayLink =
+      typeof workout.routineDayLinkUid === 'string' && workout.routineDayLinkUid !== ''
+        ? workout.routineDayLinkUid
+        : undefined
+    if (currentDayLink && currentDayLink !== dayKey) return
+    const pointsLive =
+      typeof workout.routineDayId === 'number' && liveDayIds.has(workout.routineDayId)
+    if (pointsLive && !currentDayLink) return
+    if (workout.routineDayId === null || workout.routineDayId === undefined) {
+      if (workout.routineDayLinkUid === dayKey) return
+      next.routineDayLinkUid = dayKey
+      await tbl(h.tx, 'workouts').put(next)
+      changed = true
+      return
+    }
+    next.routineDayId = null
+    delete next.dayIndex
+    next.routineDayLinkUid = dayKey
+    await tbl(h.tx, 'workouts').put(next)
+    changed = true
+  }
+  for (const stone of allStones) {
+    if (stone.tableName !== 'routines' && stone.tableName !== 'routineDays') continue
+    const recorded = stone.detachedWorkouts ?? []
+    for (const item of recorded) {
+      const workout = await findLocalByRecordKey(h.tx, 'workouts', item.recordKey)
+      if (!workout) continue
+      if (stone.tableName === 'routines') {
+        await detachWorkoutFromRoutine(workout, stone.recordKey, item.dayKey)
+      } else {
+        await detachWorkoutFromDay(workout, stone.recordKey)
+      }
+    }
+    // Compatibilidad con estados previos sin lista grabada: solo si su número no
+    // está ocupado por una fila viva (una viva manda).
+    if (recorded.length === 0 && typeof stone.localId === 'number') {
+      const occupied =
+        stone.tableName === 'routines'
+          ? liveRoutineIds.has(stone.localId)
+          : liveDayIds.has(stone.localId)
+      if (occupied) continue
+      const localWorkouts = (await tbl(h.tx, 'workouts').toArray()) as Row[]
+      for (const workout of localWorkouts) {
+        if (!shouldSyncRow('workouts', workout)) continue
+        if (stone.tableName === 'routines') {
+          if (workout.routineId === stone.localId) {
+            await detachWorkoutFromRoutine(workout, stone.recordKey, undefined)
           }
-        }
-      } else if (deadDay) {
-        delete next.dayIndex
-        next.routineDayId = null
-        next.routineDayLinkUid = deadDay.recordKey
-        await tbl(h.tx, 'workouts').put(next)
-        const realStone = (await tbl(h.tx, 'syncTombstones').get([
-          'routineDays',
-          deadDay.recordKey,
-        ])) as SyncTombstoneRow | undefined
-        if (realStone) {
-          const list = realStone.detachedWorkouts ?? []
-          if (!list.some((item) => item.recordKey === workoutKey)) {
-            await tbl(h.tx, 'syncTombstones').put({
-              ...realStone,
-              detachedWorkouts: [...list, { recordKey: workoutKey }],
-            })
+        } else if (workout.routineDayId === stone.localId) {
+          const routineId = workout.routineId
+          if (typeof routineId === 'number' && liveRoutineIds.has(routineId)) {
+            // El día muerto no puede ser el día de una rutina viva con ese id.
           }
+          await detachWorkoutFromDay(workout, stone.recordKey)
         }
       }
-      changed = true
     }
   }
 
@@ -1504,6 +1704,35 @@ const reconcileCascade = async (
     )
     if (attached) await tbl(h.tx, 'syncState').delete(state.key)
     changed = true
+  }
+  // S11: un entreno desvinculado de una rutina/día que ya está vivo se reengancha
+  // por la identidad grabada (estado `detachedWorkout:<clave>`).
+  for (const state of detachedStates) {
+    if (!state.key.startsWith('detachedWorkout:') || !state.detachedWorkout) continue
+    const workoutKey = decodeURIComponent(state.key.slice('detachedWorkout:'.length))
+    const link = state.detachedWorkout
+    const entry = { recordKey: workoutKey, ...(link.dayKey ? { dayKey: link.dayKey } : {}) }
+    if (link.routineKey) {
+      const routine = await findLocalByRecordKey(h.tx, 'routines', link.routineKey)
+      if (!routine) {
+        if (!link.dayKey) continue
+        const day = await findLocalByRecordKey(h.tx, 'routineDays', link.dayKey)
+        if (!day) continue
+        const attached = await reattachDetachedWorkouts(h, 'routineDays', link.dayKey, [entry])
+        if (attached) await tbl(h.tx, 'syncState').delete(state.key)
+        changed = true
+        continue
+      }
+      const attached = await reattachDetachedWorkouts(h, 'routines', link.routineKey, [entry])
+      if (attached) await tbl(h.tx, 'syncState').delete(state.key)
+      changed = true
+    } else if (link.dayKey) {
+      const day = await findLocalByRecordKey(h.tx, 'routineDays', link.dayKey)
+      if (!day) continue
+      const attached = await reattachDetachedWorkouts(h, 'routineDays', link.dayKey, [entry])
+      if (attached) await tbl(h.tx, 'syncState').delete(state.key)
+      changed = true
+    }
   }
 
   return { changed }
@@ -1598,7 +1827,14 @@ const processRow = async (
         parentRel.parentTable,
         parentRel.parentKey,
       ])
-      if (parentTombstone || parentHidden) {
+      const parentPending =
+        h.pending?.has(pendingKeyOf(parentRel.parentTable, parentRel.parentKey)) ??
+        Boolean(
+          await tbl(tx, 'syncState').get(
+            pendingKeyOf(parentRel.parentTable, parentRel.parentKey),
+          ),
+        )
+      if (parentTombstone || parentHidden || parentPending) {
         return { kind: 'pending', reason: 'parent_deleted' }
       }
       return { kind: 'blocked', reason: 'missing_parent' }
@@ -1723,6 +1959,20 @@ const processRow = async (
   await tbl(tx, 'syncTombstones').delete([tableName, recordKey])
   await tbl(tx, 'syncState').delete(parkedLocalKey(tableName, recordKey))
   await supersedeOutbox(h, tableName, recordKey)
+  if (tableName === 'routines' || tableName === 'routineDays') {
+    const detached = await detachedListForParent(
+      h,
+      tableName,
+      recordKey,
+      oldTombstone?.detachedWorkouts,
+    )
+    if (detached.length > 0) {
+      const attached = await reattachDetachedWorkouts(h, tableName, recordKey, detached)
+      if (attached) {
+        await tbl(tx, 'syncState').delete(detachedKeyOf(tableName, recordKey))
+      }
+    }
+  }
   const savedUpdatedAt =
     typeof next.updatedAt === 'string' ? next.updatedAt : row.clientUpdatedAt
   await markRemoteOrigin(h, tableName, recordKey, savedUpdatedAt)

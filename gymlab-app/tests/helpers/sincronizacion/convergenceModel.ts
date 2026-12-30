@@ -26,6 +26,19 @@ import { identityKindOf, recordIdentity } from '@/domain/recordIdentity'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
 import { SYNCED_META_KEYS } from '@/domain/metaKeys'
 import { FOOD_SEED } from '@/domain/nutrition'
+import { setActiveDeviceDb } from './activeDeviceDb'
+import { workoutRepo, workoutSetRepo, sessionJournalRepo } from '@/data/repositories/facades/workouts'
+import { routineRepo, activeProgramRepo, periodizationRepo } from '@/data/repositories/facades/routines'
+import { bodyWeightRepo, bodyMeasurementRepo, skinfoldRepo } from '@/data/repositories/facades/body'
+import { mealRepo, foodRepo, supplementRepo } from '@/data/repositories/facades/nutrition'
+import { metaRepo, profileRepo } from '@/data/repositories/facades/meta'
+import { achievementClaimRepo } from '@/data/repositories/facades/achievements'
+import { stepRepo } from '@/data/repositories/dexie/stepRepo'
+import { workoutTemplateRepo } from '@/data/repositories/dexie/workoutTemplateRepo'
+import { benchmarkRepo } from '@/data/repositories/dexie/benchmarkRepo'
+import { exerciseNoteRepo } from '@/data/repositories/dexie/exerciseNoteRepo'
+import { deleteWorkoutSession } from '@/data/workoutDeletion'
+import { FOOD_SEED as FOODS } from '@/domain/nutrition'
 
 export interface ConvergenceServer {
   push(userId: string, rows: SyncPushRow[]): Promise<SyncPushResponse>
@@ -40,6 +53,9 @@ export interface ConvergenceOptions {
   pageSize?: number
   baseClockMs?: number
   maxRounds?: number
+  // T4f (S11): acciones reales de la app (repositorios + casos de uso) con la base
+  // de cada teléfono redirigida por el mock de pruebas de `db`.
+  repositories?: boolean
 }
 
 export interface ConvergenceResult {
@@ -147,7 +163,7 @@ const openDeviceDb = async (
   return database
 }
 
-const seedCatalog = async (db: GymLabDB): Promise<void> => {
+const seedCatalog = async (db: GymLabDB, customExerciseId?: number): Promise<void> => {
   await db.transaction(
     'rw',
     ['exercises', 'routines', 'routineDays', 'syncOutbox', 'syncTombstones'],
@@ -156,6 +172,9 @@ const seedCatalog = async (db: GymLabDB): Promise<void> => {
       await db.table('exercises').bulkPut([
         { id: 5, slug: 'press-banca', name: 'Press banca', muscleGroup: 'pecho', equipment: ['barra'], instructions: '' },
         { id: 7, slug: 'sentadilla', name: 'Sentadilla', muscleGroup: 'piernas', equipment: ['barra'], instructions: '' },
+        ...(customExerciseId !== undefined
+          ? [{ id: customExerciseId, slug: 'ejercicio-propio', name: 'Ejercicio propio', muscleGroup: 'pecho', equipment: ['mancuerna'], instructions: '' }]
+          : []),
       ])
       await db.table('routines').bulkPut([
         {
@@ -190,6 +209,7 @@ const makeDevice = async (
   seed: number,
   accountId: string,
   baseClockMs: number,
+  repositories = false,
 ): Promise<Device> => {
   const indexedDB = new IDBFactory()
   const dexieOptions = { indexedDB, IDBKeyRange } as unknown as DexieOptions
@@ -213,7 +233,10 @@ const makeDevice = async (
   }
   setTime(device)
   device.db = await openDeviceDb(device)
-  await seedCatalog(device.db)
+  await seedCatalog(
+    device.db,
+    repositories ? (id === 'A' ? 5001 : id === 'B' ? 5002 : 5003) : undefined,
+  )
   return device
 }
 
@@ -875,6 +898,647 @@ const runOperation = async (device: Device, opIndex: number): Promise<void> => {
   device.operations += 1
 }
 
+
+const customExerciseIdOf = (device: Device): number =>
+  device.id === 'A' ? 5001 : device.id === 'B' ? 5002 : 5003
+
+const exercisePoolOf = (device: Device): number[] => [5, 7, customExerciseIdOf(device)]
+
+const ensureCustomRoutineLive = async (device: Device, opIndex: number): Promise<Row | undefined> => {
+  const own = (await rows(device, 'routines')).find(
+    (row) => row.isCustom === true || (row.id as number) >= CUSTOM_ID_BASE,
+  )
+  if (own) return own
+  const draft = {
+    slug: `propia-${device.id}-${opIndex}`,
+    title: `Rutina ${device.id}-${opIndex}`,
+    objective: 'fuerza' as const,
+    level: 'principiante' as const,
+    description: '',
+    days: [
+      {
+        name: `Día ${device.id}-${opIndex}`,
+        items: [
+          {
+            exerciseId: pick(device.rng, exercisePoolOf(device)),
+            targetSets: 3,
+            targetReps: 8,
+            restSec: 60,
+            order: 1,
+          },
+        ],
+      },
+    ],
+  }
+  await routineRepo.createRoutine(draft)
+  return (await rows(device, 'routines')).find((row) => row.slug === draft.slug)
+}
+
+const runRepositoryOperation = async (device: Device, opIndex: number): Promise<void> => {
+  setActiveDeviceDb(device.db)
+  setTime(device)
+  const rng = device.rng
+  const FAMILY_TABLES = [
+    'routines',
+    'routineDays',
+    'routineItems',
+    'routineItems',
+    'routineDays',
+    'routineItems',
+    'workouts',
+    'workoutSets',
+    'workoutSets',
+    'sessionJournals',
+    'routines',
+    'workoutSets',
+  ] as const
+  const table =
+    opIndex < TABLES.length
+      ? TABLES[(opIndex + device.tableOffset) % TABLES.length]
+      : rng() < 0.7
+        ? pick(rng, FAMILY_TABLES)
+        : pick(rng, TABLES)
+  const role = rng()
+  const action = role < 0.38 ? 'create' : role < 0.72 ? 'update' : 'delete'
+  const iso = deviceIso(device)
+  const customExerciseId = customExerciseIdOf(device)
+  const pool = exercisePoolOf(device)
+  const dates = DATE_POOL
+
+  switch (table) {
+    case 'routines': {
+      const own = (await rows(device, 'routines')).filter(
+        (row) => row.isCustom === true || (row.id as number) >= CUSTOM_ID_BASE,
+      )
+      if (action === 'delete' && own.length > 0) {
+        await routineRepo.deleteRoutine(pick(rng, own).id as number)
+      } else if (action === 'update' && own.length > 0) {
+        const target = pick(rng, own)
+        const days = (await routineRepo.getDays(target.id as number)).sort(
+          (a, b) => a.dayIndex - b.dayIndex,
+        )
+        let drafts = await Promise.all(
+          days.map(async (day) => ({
+            name: day.name,
+            ...(day.basedOnDayId !== undefined ? { basedOnDayId: day.basedOnDayId } : {}),
+            ...(day.nameAuto ? { nameAuto: day.nameAuto } : {}),
+            items: (await routineRepo.getItems(day.id)).map((item) => ({
+              exerciseId: item.exerciseId,
+              targetSets: item.targetSets,
+              targetReps: item.targetReps,
+              restSec: item.restSec,
+              order: item.order,
+              ...(item.supersetGroup ? { supersetGroup: item.supersetGroup } : {}),
+              ...(item.notes ? { notes: item.notes } : {}),
+            })),
+          })),
+        )
+        if (rng() < 0.45) {
+          // Reordena días e ítems (updateRoutine recrea días con ids nuevos).
+          drafts = drafts.reverse().map((d) => ({ ...d, items: [...d.items].reverse() }))
+        }
+        if (rng() < 0.35) drafts.push({
+          name: `Día nuevo ${device.id}-${opIndex}`,
+          items: [{
+            exerciseId: pick(rng, pool),
+            targetSets: 2 + Math.floor(rng() * 3),
+            targetReps: [6, 8, 10, 12][Math.floor(rng() * 4)],
+            restSec: 60,
+            order: 1,
+          }],
+        })
+        if (rng() < 0.3 && drafts.length > 0) {
+          const idx = Math.floor(rng() * drafts.length)
+          drafts[idx] = { ...drafts[idx], name: `Día editado ${device.id}-${opIndex}` }
+        }
+        if (rng() < 0.25 && drafts.length > 1) drafts = drafts.slice(0, drafts.length - 1)
+        if (drafts.length === 0) drafts = [{ name: `Día ${device.id}-${opIndex}`, items: [] }]
+        const newItems = drafts.map((d) => ({
+          ...d,
+          items: d.items.length > 0 ? d.items.map((it, ii) => ({ ...it, order: ii + 1 })) : [{
+            exerciseId: pick(rng, pool),
+            targetSets: 3,
+            targetReps: 8,
+            restSec: 60,
+            order: 1,
+          }],
+        }))
+        await routineRepo.updateRoutine(target.id as number, {
+          slug: target.slug as string,
+          title: `Rutina ${device.id}-${opIndex}`,
+          objective: target.objective as never,
+          level: target.level as never,
+          description: String(target.description ?? ''),
+          days: newItems,
+        })
+      } else {
+        const draft = {
+          slug: `propia-${device.id}-${opIndex}`,
+          title: `Rutina ${device.id}-${opIndex}`,
+          objective: pick(rng, ['fuerza', 'volumen', 'resistencia'] as const),
+          level: pick(rng, ['principiante', 'intermedio', 'avanzado'] as const),
+          description: '',
+          days: Array.from({ length: 1 + Math.floor(rng() * 2) }, (_, dayIndex) => ({
+            name: `Día ${device.id}-${opIndex}-${dayIndex}`,
+            items: Array.from({ length: 1 + Math.floor(rng() * 3) }, (_, ii) => ({
+              exerciseId: pick(rng, pool),
+              targetSets: 2 + Math.floor(rng() * 3),
+              targetReps: [6, 8, 10, 12][Math.floor(rng() * 4)],
+              restSec: 60,
+              order: ii + 1,
+            })),
+          })),
+        }
+        await routineRepo.createRoutine(draft)
+      }
+      break
+    }
+    case 'routineDays': {
+      const own = (await rows(device, 'routines')).filter(
+        (row) => row.isCustom === true || (row.id as number) >= CUSTOM_ID_BASE,
+      )
+      if (own.length === 0) {
+        await ensureCustomRoutineLive(device, opIndex)
+        break
+      }
+      const target = pick(rng, own)
+      const days = (await routineRepo.getDays(target.id as number)).sort(
+        (a, b) => a.dayIndex - b.dayIndex,
+      )
+      let drafts = await Promise.all(
+        days.map(async (day) => ({
+          name: day.name,
+          items: (await routineRepo.getItems(day.id)).map((item) => ({
+            exerciseId: item.exerciseId,
+            targetSets: item.targetSets,
+            targetReps: item.targetReps,
+            restSec: item.restSec,
+            order: item.order,
+          })),
+        })),
+      )
+      if (action === 'delete' && drafts.length > 1) drafts = drafts.slice(0, drafts.length - 1)
+      else if (action === 'delete') drafts = [{ name: `Día ${device.id}-${opIndex}`, items: [] }]
+      else if (action === 'update' && drafts.length > 1) drafts = drafts.reverse()
+      else drafts.push({
+        name: `Día ${device.id}-${opIndex}`,
+        items: [{
+          exerciseId: pick(rng, pool),
+          targetSets: 3,
+          targetReps: 8,
+          restSec: 60,
+          order: 1,
+        }],
+      })
+      await routineRepo.updateRoutine(target.id as number, {
+        slug: target.slug as string,
+        title: String(target.title ?? ''),
+        objective: target.objective as never,
+        level: target.level as never,
+        description: String(target.description ?? ''),
+        days: drafts.map((d) => ({
+          ...d,
+          items: d.items.length > 0 ? d.items : [{
+            exerciseId: pick(rng, pool),
+            targetSets: 2,
+            targetReps: 10,
+            restSec: 60,
+            order: 1,
+          }],
+        })),
+      })
+      break
+    }
+    case 'routineItems': {
+      const days = await rows(device, 'routineDays')
+      const customDays = days.filter((d) => (d.routineId as number) >= CUSTOM_ID_BASE)
+      const items = (await rows(device, 'routineItems')).filter(
+        (row) => (row.id as number) >= CUSTOM_ID_BASE,
+      )
+      if (action === 'delete' && items.length > 0) {
+        await routineRepo.removeItem(pick(rng, items).id as number)
+      } else if (action === 'update' && customDays.length > 0) {
+        const day = pick(rng, customDays)
+        const dayItems = (await routineRepo.getItems(day.id as number)).sort(
+          (a, b) => a.order - b.order,
+        )
+        if (dayItems.length > 1) {
+          await routineRepo.reorderItems(
+            day.id as number,
+            dayItems.map((it) => it.id).reverse(),
+          )
+        } else {
+          await routineRepo.addItem(day.id as number, {
+            exerciseId: pick(rng, pool),
+            targetSets: 3,
+            targetReps: 8,
+            restSec: 60,
+          })
+        }
+      } else {
+        const day =
+          customDays.length > 0 && rng() < 0.6
+            ? pick(rng, customDays)
+            : { id: 10 }
+        await routineRepo.addItem(day.id as number, {
+          exerciseId: pick(rng, pool),
+          targetSets: 2 + Math.floor(rng() * 3),
+          targetReps: [6, 8, 10, 12][Math.floor(rng() * 4)],
+          restSec: 60,
+        })
+      }
+      break
+    }
+    case 'workouts': {
+      const existing = await rows(device, 'workouts')
+      if (action === 'delete' && existing.length > 0) {
+        const sorted = [...existing].sort((a, b) => (a.id as number) - (b.id as number))
+        const target = rng() < 0.6 ? sorted[sorted.length - 1] : pick(rng, sorted)
+        await deleteWorkoutSession(target.id as number)
+      } else if (action === 'update' && existing.length > 0) {
+        const target = pick(rng, existing)
+        await workoutRepo.update(target.id as number, { notes: `n-${device.id}-${opIndex}` })
+        const sets = await workoutSetRepo.getByWorkout(target.id as number)
+        if (sets.length > 0 && rng() < 0.7) {
+          const set = pick(rng, sets)
+          await workoutSetRepo.update(set.id, {
+            weightKg: 30 + Math.floor(rng() * 90),
+            reps: [5, 8, 10, 12][Math.floor(rng() * 4)],
+          })
+        }
+        if (rng() < 0.35) {
+          await sessionJournalRepo.upsert({
+            workoutId: target.id as number,
+            energy: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+            sleep: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+            mood: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+            soreness: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+          })
+        }
+      } else {
+        const custom = (await rows(device, 'routines')).filter(
+          (row) =>
+            (row.isCustom === true || (row.id as number) >= CUSTOM_ID_BASE) &&
+            (row.id as number) !== 1,
+        )
+        let routineId: number | null = null
+        let routineDayId: number | null = null
+        if (custom.length > 0 && rng() < 0.5) {
+          const routine = pick(rng, custom)
+          const days = (await routineRepo.getDays(routine.id as number))
+          if (days.length > 0) {
+            routineId = routine.id as number
+            routineDayId = days.sort((a, b) => a.dayIndex - b.dayIndex)[0].id
+          }
+        }
+        if (routineId === null && rng() < 0.7) {
+          routineId = 1
+          routineDayId = 10
+        }
+        const id = await workoutRepo.create({
+          startedAt: iso,
+          finishedAt: rng() < 0.3 ? iso : null,
+          routineId,
+          routineDayId,
+          localDate: pick(rng, dates),
+          notes: `w-${device.id}-${opIndex}`,
+        })
+        const count = 1 + Math.floor(rng() * 2)
+        for (let i = 0; i < count; i += 1) {
+          await workoutSetRepo.create({
+            workoutId: id,
+            exerciseId: pick(rng, pool),
+            setNumber: i + 1,
+            weightKg: 30 + Math.floor(rng() * 90),
+            reps: [5, 8, 10, 12][Math.floor(rng() * 4)],
+            completed: true,
+            isWarmup: false,
+            createdAt: iso,
+          })
+        }
+      }
+      break
+    }
+    case 'workoutSets': {
+      let existing = await rows(device, 'workoutSets')
+      if (action === 'create' || existing.length === 0) {
+        let workouts = await rows(device, 'workouts')
+        let workoutId: number
+        if (workouts.length === 0) {
+          workoutId = await workoutRepo.create({
+            startedAt: iso,
+            finishedAt: null,
+            routineId: null,
+            routineDayId: null,
+            localDate: pick(rng, dates),
+            notes: `w-${device.id}-${opIndex}`,
+          })
+        } else {
+          workoutId = pick(rng, workouts).id as number
+        }
+        await workoutSetRepo.create({
+          workoutId,
+          exerciseId: pick(rng, pool),
+          setNumber: 1 + Math.floor(rng() * 5),
+          weightKg: 30 + Math.floor(rng() * 90),
+          reps: [5, 8, 10, 12][Math.floor(rng() * 4)],
+          completed: true,
+          isWarmup: false,
+          createdAt: iso,
+        })
+      } else if (action === 'update') {
+        const target = pick(rng, existing)
+        await workoutSetRepo.update(target.id as number, {
+          weightKg: 30 + Math.floor(rng() * 90),
+          reps: [5, 8, 10, 12][Math.floor(rng() * 4)],
+        })
+      } else {
+        existing = await rows(device, 'workoutSets')
+        if (existing.length > 0) {
+          await workoutSetRepo.delete(pick(rng, existing).id as number)
+        }
+      }
+      break
+    }
+    case 'sessionJournals': {
+      const existing = await rows(device, 'sessionJournals')
+      if (action === 'delete' && existing.length > 0) {
+        const target = pick(rng, existing)
+        await sessionJournalRepo.delete(target.workoutId as number)
+      } else {
+        let workouts = await rows(device, 'workouts')
+        if (workouts.length === 0) {
+          const id = await workoutRepo.create({
+            startedAt: iso,
+            finishedAt: null,
+            routineId: null,
+            routineDayId: null,
+            localDate: pick(rng, dates),
+            notes: `w-${device.id}-${opIndex}`,
+          })
+          workouts = await rows(device, 'workouts')
+          void id
+        }
+        const workout = pick(rng, workouts)
+        await sessionJournalRepo.upsert({
+          workoutId: workout.id as number,
+          energy: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+          sleep: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+          mood: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+          soreness: (1 + Math.floor(rng() * 5)) as 1 | 2 | 3 | 4 | 5,
+        })
+      }
+      break
+    }
+    case 'bodyWeight': {
+      const existing = await rows(device, 'bodyWeight')
+      if (action === 'delete' && existing.length > 0) {
+        await bodyWeightRepo.delete(pick(rng, existing).id as number)
+      } else {
+        await bodyWeightRepo.upsert({
+          localDate: pick(rng, dates),
+          weightKg: 60 + Math.round(rng() * 25),
+          note: `bw-${device.id}-${opIndex}`,
+        })
+      }
+      break
+    }
+    case 'bodyMeasurements': {
+      const existing = await rows(device, 'bodyMeasurements')
+      if (action === 'delete' && existing.length > 0) {
+        await bodyMeasurementRepo.delete(pick(rng, existing).id as number)
+      } else {
+        await bodyMeasurementRepo.upsert({
+          localDate: pick(rng, dates),
+          values: { cintura: 65 + Math.round(rng() * 25) },
+        })
+      }
+      break
+    }
+    case 'skinfolds': {
+      const existing = await rows(device, 'skinfolds')
+      if (action === 'delete' && existing.length > 0) {
+        await skinfoldRepo.delete(pick(rng, existing).id as number)
+      } else {
+        await skinfoldRepo.upsert({
+          localDate: pick(rng, dates),
+          sex: pick(rng, ['male', 'female'] as const),
+          age: 20 + Math.floor(rng() * 30),
+          weightKg: 70,
+          sites: { abdominal: 8 + Math.round(rng() * 15) },
+        })
+      }
+      break
+    }
+    case 'dailySteps': {
+      const existing = await rows(device, 'dailySteps')
+      if (action === 'delete' && existing.length > 0) {
+        await stepRepo.delete(pick(rng, existing).id as number)
+      } else {
+        await stepRepo.upsert({
+          localDate: pick(rng, dates),
+          steps: 3000 + Math.floor(rng() * 12000),
+          distanceKm: 2 + Math.round(rng() * 8),
+          calories: 120 + Math.floor(rng() * 400),
+          source: 'manual',
+        })
+      }
+      break
+    }
+    case 'profile': {
+      await profileRepo.ensure()
+      await profileRepo.update({
+        displayName: `Atleta ${device.id}-${opIndex}`,
+        weeklyGoal: 2 + Math.floor(rng() * 4),
+      })
+      break
+    }
+    case 'foods': {
+      const existing = await rows(device, 'foods')
+      if (action === 'delete' && existing.length > 0) {
+        await foodRepo.delete(pick(rng, existing).id as number)
+      } else {
+        await foodRepo.add({
+          name: `Comida ${device.id}-${opIndex}`,
+          foodKey: `custom-${device.id}-${opIndex}`,
+          kcal: 100 + Math.floor(rng() * 300),
+          proteinG: 5 + Math.floor(rng() * 20),
+          carbsG: 10 + Math.floor(rng() * 30),
+          fatG: 2 + Math.floor(rng() * 12),
+          category: 'otro',
+        })
+      }
+      break
+    }
+    case 'mealEntries': {
+      const existing = await rows(device, 'mealEntries')
+      if (action === 'delete' && existing.length > 0) {
+        await mealRepo.delete(pick(rng, existing).id as number)
+      } else {
+        const foods = await rows(device, 'foods')
+        const useCustom = foods.length > 0 && rng() < 0.65
+        const seedFood = FOODS[Math.floor(rng() * FOODS.length)]
+        const seedId = FOODS.findIndex((f) => f.foodKey === seedFood.foodKey) + 1
+        const item = useCustom
+          ? {
+              foodId: pick(rng, foods).id as number,
+              foodKey: String(pick(rng, foods).foodKey),
+              grams: 50 + Math.floor(rng() * 150),
+              kcal: 120 + Math.floor(rng() * 300),
+              proteinG: 8 + Math.floor(rng() * 20),
+              carbsG: 10 + Math.floor(rng() * 40),
+              fatG: 3 + Math.floor(rng() * 10),
+            }
+          : {
+              foodId: seedId,
+              foodKey: seedFood.foodKey,
+              grams: 100,
+              kcal: seedFood.kcal,
+              proteinG: seedFood.proteinG,
+              carbsG: seedFood.carbsG,
+              fatG: seedFood.fatG,
+            }
+        // Evita foodKey e id de alimentos distintos en la misma fila.
+        if (useCustom) {
+          const food = pick(rng, foods)
+          item.foodId = food.id as number
+          item.foodKey = String(food.foodKey)
+        }
+        await mealRepo.add({
+          localDate: pick(rng, dates),
+          mealType: pick(rng, ['desayuno', 'almacen', 'cena', 'snack'] as never[]) as never,
+          items: [item],
+          note: `meal-${device.id}-${opIndex}`,
+        })
+      }
+      break
+    }
+    case 'activeProgram': {
+      if (action === 'delete') {
+        await activeProgramRepo.clear()
+      } else {
+        const custom = (await rows(device, 'routines')).filter(
+          (row) => row.isCustom === true || (row.id as number) >= CUSTOM_ID_BASE,
+        )
+        const useCustom = custom.length > 0 && rng() < 0.5
+        const routineId = useCustom ? (pick(rng, custom).id as number) : 1
+        await activeProgramRepo.set({
+          routineId,
+          startDate: pick(rng, dates),
+          weekdays: [1, 3, 5].slice(0, 1 + Math.floor(rng() * 3)),
+          createdAt: iso,
+        })
+      }
+      break
+    }
+    case 'meta': {
+      const key = pick(
+        rng,
+        SYNCED_META_KEYS.filter((candidate) => candidate !== 'periodization.activeUid'),
+      )
+      const value =
+        key === 'stepsGoal'
+          ? String(6000 + Math.floor(rng() * 6000))
+          : key === 'profileName'
+            ? `Nombre ${device.id}-${opIndex}`
+            : JSON.stringify({ device: device.id, op: opIndex })
+      await metaRepo.set(key as never, value)
+      break
+    }
+    case 'exerciseNotes': {
+      const exerciseId = pick(rng, [5, 7])
+      await exerciseNoteRepo.set(exerciseId, `nota-${device.id}-${opIndex}`)
+      break
+    }
+    case 'benchmarkResults': {
+      await benchmarkRepo.add({
+        exercise: pick(rng, ['sentadilla', 'banca', 'peso_muerto', 'press_militar'] as const),
+        weightKg: 50 + Math.floor(rng() * 100),
+        reps: 1 + Math.floor(rng() * 5),
+      } as never)
+      break
+    }
+    case 'periodizationPlans': {
+      const existing = await rows(device, 'periodizationPlans')
+      if (action === 'delete' && existing.length > 0) {
+        await periodizationRepo.delete(pick(rng, existing).id as number)
+      } else if (action === 'update' && existing.length > 0) {
+        await periodizationRepo.update(pick(rng, existing).id as number, {
+          name: `Plan ${device.id}-${opIndex}`,
+        })
+      } else {
+        await periodizationRepo.create({
+          name: `Plan ${device.id}-${opIndex}`,
+          startDate: pick(rng, dates),
+          mesocycles: [],
+          isActive: false,
+        } as never)
+      }
+      break
+    }
+    case 'workoutTemplates': {
+      const existing = (await rows(device, 'workoutTemplates')).filter(
+        (row) => row.isBuiltIn !== true,
+      )
+      if (action === 'delete' && existing.length > 0) {
+        await workoutTemplateRepo.delete(pick(rng, existing).id as number)
+      } else if (action === 'update' && existing.length > 0) {
+        await workoutTemplateRepo.update(pick(rng, existing).id as number, {
+          name: `Tpl ${device.id}-${opIndex}`,
+        })
+      } else {
+        await workoutTemplateRepo.create({
+          name: `Tpl ${device.id}-${opIndex}`,
+          description: '',
+          category: 'express',
+          totalMinutes: 10 + Math.floor(rng() * 30),
+          exercises: [],
+          isBuiltIn: false,
+        })
+      }
+      break
+    }
+    case 'supplements': {
+      const existing = (await rows(device, 'supplements')).filter(
+        (row) => !String(row.name ?? '').startsWith('Proteina') && !String(row.name ?? '').startsWith('Creatina'),
+      )
+      if (action === 'delete' && existing.length > 0) {
+        await supplementRepo.delete(pick(rng, existing).id as number)
+      } else if (action === 'update' && existing.length > 0) {
+        await supplementRepo.update(pick(rng, existing).id as number, {
+          active: rng() < 0.5,
+          lastCheckedAt: iso,
+        })
+      } else {
+        await supplementRepo.add({
+          name: `Sup ${device.id}-${opIndex}`,
+          dose: '5g',
+          frequency: 'diario',
+          active: rng() < 0.5,
+        })
+      }
+      break
+    }
+    case 'achievementClaims': {
+      const claimKey = `conv-${device.id}-${opIndex}`
+      await achievementClaimRepo.claimIfAbsent([
+        {
+          achievementId: `conv-${opIndex % 6}`,
+          claimKey,
+          cycleKey: 'once',
+          earnedLocalDate: pick(rng, dates),
+          criteriaVersion: 'v1',
+        },
+      ])
+      break
+    }
+    default:
+      break
+  }
+  device.operations += 1
+  void customExerciseId
+}
+
 const wrapTransportFailure = (device: Device): void => {
   if (!device.online) throw new SyncPushTransportError('offline', 'offline')
   if (device.networkCuts && device.netRng() < 0.1) {
@@ -1132,7 +1796,10 @@ const assertNoOrphans = async (device: Device, seed: number): Promise<void> => {
   const dayIds = new Set((await rows(device, 'routineDays')).map((d) => d.id))
   const workoutIds = new Set((await rows(device, 'workouts')).map((w) => w.id))
   const exerciseIds = new Set((await rows(device, 'exercises')).map((e) => e.id))
-  const foodKeys = new Set((await rows(device, 'foods')).map((f) => f.foodKey))
+  const foodRows = await rows(device, 'foods')
+  const foodKeys = new Set(foodRows.map((f) => f.foodKey))
+  const foodKeyById = new Map(foodRows.map((f) => [f.id, f.foodKey]))
+  const seedFoodKeys = new Set(FOOD_SEED.map((f) => f.foodKey))
   const fail = (message: string): never => {
     throw new Error(`[convergence] seed=${seed} device=${device.id} huérfana: ${message}`)
   }
@@ -1169,12 +1836,21 @@ const assertNoOrphans = async (device: Device, seed: number): Promise<void> => {
     for (const raw of items) {
       const item = raw as Row
       const foodKey = String(item.foodKey)
-      if (foodKey !== 'chickenBreast' && !foodKeys.has(foodKey)) {
-        fail(`mealEntries ${String(meal.id)} referencia foodKey ${foodKey}`)
-      }
-      const expectedId = foodSeedId(foodKey)
-      if (expectedId > 0 && item.foodId !== expectedId) {
-        fail(`mealEntries ${String(meal.id)} foodId incorrecto para ${foodKey}`)
+      if (seedFoodKeys.has(foodKey)) {
+        const expectedId = foodSeedId(foodKey)
+        if (expectedId > 0 && item.foodId !== expectedId) {
+          fail(`mealEntries ${String(meal.id)} foodId incorrecto para ${foodKey}`)
+        }
+      } else if (foodKeys.has(foodKey)) {
+        const expected = foodRows.find((f) => f.foodKey === foodKey)
+        if (item.foodId !== undefined && item.foodId !== expected?.id) {
+          fail(`mealEntries ${String(meal.id)} foodId incorrecto para ${foodKey}`)
+        }
+      } else if (item.foodId !== undefined) {
+        const pointed = foodKeyById.get(item.foodId as number)
+        if (pointed !== undefined && pointed !== foodKey) {
+          fail(`mealEntries ${String(meal.id)} foodId reutilizado para ${foodKey} -> ${String(pointed)}`)
+        }
       }
     }
   }
@@ -1303,9 +1979,9 @@ export const runConvergenceModel = async (
   setAccountsUiEnabledForTests(true)
   vi.useFakeTimers({ toFake: ['Date'] })
   try {
-    const deviceA = await makeDevice('A', seed, accountId, baseClockMs)
-    const deviceB = await makeDevice('B', seed, accountId, baseClockMs)
-    const deviceC = await makeDevice('C', seed, accountId, baseClockMs)
+    const deviceA = await makeDevice('A', seed, accountId, baseClockMs, options.repositories)
+    const deviceB = await makeDevice('B', seed, accountId, baseClockMs, options.repositories)
+    const deviceC = await makeDevice('C', seed, accountId, baseClockMs, options.repositories)
     const devices = [deviceA, deviceB, deviceC]
 
     let rounds = 0
@@ -1319,7 +1995,8 @@ export const runConvergenceModel = async (
         const burst = 1 + Math.floor(device.rng() * 3)
         for (let i = 0; i < burst && device.operations < targetOps; i += 1) {
           tickDevice(device, 1000 + Math.floor(device.rng() * 2000))
-          await runOperation(device, device.operations)
+          if (options.repositories) await runRepositoryOperation(device, device.operations)
+          else await runOperation(device, device.operations)
         }
         if (device.rng() < 0.12 && device.operations < targetOps) {
           closeDevice(device)
