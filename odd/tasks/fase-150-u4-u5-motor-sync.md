@@ -78,7 +78,7 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T4d borrado en cascada derivado, sin subirlo (S10)
 - [x] T4e verificación de T4d (25 min): FAIL solo por números internos reutilizados
 - [x] T4f identidad de filas ocultas sin números internos y simulador con repositorios reales (S11)
-- [ ] T4g verificación independiente de T4f (45 min de límite)
+- [x] T4g verificación independiente de T4f (45 min de límite)
 
 ## Log
 
@@ -101,3 +101,7 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **L12** (2026-12-30): T4d hecho. `resolveSyncCascade` (`domain/syncParentChild.ts`) es la única que decide qué se ve, qué se guarda aparte y qué padre vuelve; producción con 20 líneas netas menos. Corregido además el lector de horas, que sumaba dos veces segundos y minutos. Escenarios SC1–SC9 en el servidor falso y en SQL real; 150 semillas (falso) y 30 (SQL), con la cola vacía en 4 ciclos o menos. 4181 pruebas con el servidor local en marcha, 198 pgTAP. Los hijos ocultos cuentan en la cuota hasta la purga.
 - **L13** (T4e, verificación de `9ed3bf0a`, 25 min): **FAIL** por un solo fallo grave: borrar el último entreno y registrar otro reutiliza su número interno, y `push.ts:241-257` sube las series nuevas con el `uid` del entreno borrado; en los demás teléfonos no aparecen. Cumplen S10 (escenarios, cola vacía en 4 ciclos en 70 de 70 semillas), purga del servidor, lector de horas (20.000 comparaciones contra Postgres, 0 diferencias) y captura. Sin comprobar: restaurar, reiniciar y cerrar sesión con filas guardadas aparte. Smoke del navegador 10/10. Corrección en S11.
 - **L14** (2026-12-30): la app se cerró a las 03:38 antes de empezar T4f; nada perdido. T4f hecho: ninguna fila oculta se relaciona por número interno; las vivas solo se buscan entre las vivas; restaurar una copia limpia lo guardado aparte. Simulador nuevo con los repositorios reales (`repositoryConvergence.test.ts`): 150 semillas × 42 (falso) y 60 × 42 (SQL real), sin diferencias. Encontró y se corrigieron además: comida con alimento propio borrado que bloqueaba la descarga, ejercicio bajo un día pendiente, vínculo de día no recuperado y día recreado por `updateRoutine`. 4192 pruebas, 198 pgTAP.
+- **L15** (T4g, verificación de `b3f7ddf1`, 22 min): **PASS, sin fallos graves**. Modelo propio con repositorios reales y SQL real: 80 semillas, 3.360 operaciones, 259 cortes, 89 cierres de la app; los tres teléfonos siempre iguales y la cola vacía en 3 ciclos o menos. Restaurar, reiniciar y cerrar sesión con filas ocultas, correcto. Sin cuentas, los datos locales son idénticos a los de antes del motor (`0e9c1e28`).
+  - Límite conocido (A1): si un entreno se edita y se borra sin conexión en un teléfono, y otro lo recupera al corregir una serie, vuelve con las **notas** que tenía ese otro teléfono; las series no se ven afectadas.
+  - Aviso (A2): quedan dos puentes por número solo para datos de versiones que nunca se publicaron; se pueden quitar en U8.
+  - U4 y U5 cerradas. Siguen U6 (cuándo sincronizar), U7 (primera subida y adopción), U8 (cuotas y limpieza) y U9 (pantallas).
