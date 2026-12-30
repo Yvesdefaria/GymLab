@@ -19,10 +19,11 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §4.5–§4.7 y fila U6
 - **S7** Cuota llena (`quota_exceeded`): se muestra como error con los cambios guardados, sin prometer que se arreglará solo.
 
 ## Tasks
-- [ ] T1 programador de ciclos (S1–S4) · worker
-- [ ] T2 línea de estado (S5–S7) · worker, misma tanda
-- [ ] T3 comprobación en navegador con servidor simulado y smoke · padre
+- [x] T1 programador de ciclos (S1–S4) · worker
+- [x] T2 línea de estado (S5–S7) · worker, misma tanda
+- [ ] T3 dos navegadores reales contra Supabase local, cada estado visible y smoke · worker + padre
 
 ## Log
 - **L1** (dueño, 2026-12-30): «Subir y seguir con U6 (recomendada)».
 - **L2** (dueño, 2026-12-30): bocetos 01 «Una línea en Más» y 02 «Pantalla Cuenta» → «Una línea dentro de Más (recomendada)».
+- **L3** (2026-12-30): T1 y T2 hechos (63 pruebas nuevas, 4218 en total). Decisiones: el mínimo de 5 min vale para todos los disparos automáticos; estado extra «Cambios sin subir» cuando hay cola y conexión; la cuota llena ofrece exportar y reintentar. La barra no muestra porcentaje porque el motor no sabe cuánto falta. Las simulaciones pesadas pasan de 40 a 12 semillas en la suite normal (vencían 60 s con carga); 150 con `CONV_LARGE=1`. Entrada para U7: `requestSyncNow()` en `data/sync/statusBus.ts`.

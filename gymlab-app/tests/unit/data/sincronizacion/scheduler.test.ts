@@ -1,0 +1,588 @@
+// @vitest-environment jsdom
+/// <reference types="node" />
+// Propósito: Programador de ciclos (S1–S4) con temporizadores falsos y base de cuenta real: ráfaga de 50 escrituras = un ciclo tras el debounce, disparo durante un ciclo en curso, sin conexión y reconexión, entreno activo a mitad de espera que corre al terminar, manual durante un entreno, dos pestañas con un solo ciclo, reloj que retrocede, cambio de cuenta con un ciclo en vuelo, reintento nextAttemptAt con un solo temporizador, restauración aplazada, liveQuery real de la outbox y listeners limpiados al parar.
+// Cubre: F150 U6 (S1–S4, diseño §4.5–§4.6) · Ejecutar: npx vitest run tests/unit/data/sincronizacion/scheduler.test.ts
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setAccountsUiEnabledForTests } from '@/contracts/featureFlags'
+import { dbNameFor } from '@/domain/accountDb'
+import { SyncPushTransportError, type SyncOutboxRow, type SyncPushRow } from '@/domain/sync'
+import { createSyncScheduler, type SyncSchedulerDeps } from '@/data/sync/scheduler'
+import { getSyncControllerSnapshot, setSyncController } from '@/data/sync/statusBus'
+import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
+import { beginRestoreActivity, endRestoreActivity } from '@/data/repositories/dexie/syncMarks'
+import {
+  ACCOUNT_A,
+  ACCOUNT_B,
+  SESSION_A,
+  nextUid,
+  openAccount,
+  transportFor,
+} from '../../../helpers/sincronizacion/pullFixtures'
+import { FakeSyncServer, createFakeSyncTransport } from '../../../helpers/sincronizacion/fakeSyncServer'
+import { closeOpened } from '../../../helpers/sincronizacion/syncDb'
+
+const START = new Date('2026-12-30T12:00:00.000Z').getTime()
+const MIN = 60_000
+
+const flush = async (): Promise<void> => {
+  // Cada request de fake-indexeddb se resuelve en un setImmediate distinto; un ciclo
+  // completo encadena decenas de transacciones/consultas.
+  for (let i = 0; i < 100; i += 1) {
+    for (let j = 0; j < 4; j += 1) await Promise.resolve()
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+}
+
+const advance = async (ms: number): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms)
+  await flush()
+}
+
+const addWorkout = (db: GymLabDB, id: number, over: Record<string, unknown> = {}) =>
+  db.table('workouts').add({
+    id,
+    uid: nextUid(),
+    startedAt: new Date(START).toISOString(),
+    finishedAt: null,
+    routineId: null,
+    routineDayId: null,
+    localDate: `2026-12-${String((id % 28) + 1).padStart(2, '0')}`,
+    notes: `w${id}`,
+    ...over,
+  } as never)
+
+let online = true
+let visible = true
+
+interface Harness {
+  db: GymLabDB
+  server: FakeSyncServer
+  push: ReturnType<typeof createFakeSyncTransport>
+  scheduler: ReturnType<typeof createSyncScheduler>
+  activeWorkout: { value: boolean }
+  sessionValid: { value: boolean }
+  syncOutbox: () => Promise<void>
+  boot: () => Promise<void>
+  stop: () => void
+}
+
+const makeHarness = async (
+  opts: {
+    accountId?: string
+    lastSyncOffsetMs?: number | null
+    overrides?: Partial<SyncSchedulerDeps>
+    beforeCall?: (call: { rows: SyncPushRow[]; index: number }) => Promise<void> | void
+    accountDb?: GymLabDB
+    liveWatch?: boolean
+  } = {},
+): Promise<Harness> => {
+  const db = opts.accountDb ?? (await openAccount(opts.accountId ?? ACCOUNT_A))
+  const session = { ...SESSION_A, userId: opts.accountId ?? ACCOUNT_A }
+  const server = new FakeSyncServer({ now: () => new Date() })
+  const push = createFakeSyncTransport(server, {
+    beforeCall: async (call) => {
+      await opts.beforeCall?.(call)
+    },
+  })
+  if (opts.lastSyncOffsetMs !== undefined && opts.lastSyncOffsetMs !== null) {
+    await db.table('syncState').put({
+      key: 'state',
+      lastSyncAt: new Date(Date.now() + opts.lastSyncOffsetMs).toISOString(),
+    })
+  }
+  const basePull = transportFor(server, session.userId)
+  let pullCalls = 0
+  const pullTransport = {
+    async pull(cursors: Record<string, number>, options: { limit: number }) {
+      pullCalls += 1
+      return basePull.pull(cursors, { userId: session.userId, limit: options.limit })
+    },
+  }
+  const activeWorkout = { value: false }
+  const sessionValid = { value: true }
+  let emitter: ((rows: SyncOutboxRow[]) => void) | null = null
+  const manualWatch = (cb: (rows: SyncOutboxRow[]) => void) => {
+    emitter = cb
+    return () => {
+      if (emitter === cb) emitter = null
+    }
+  }
+  const scheduler = createSyncScheduler({
+    db,
+    getSession: async () => session,
+    accountsEnabled: () => true,
+    isOnline: () => online,
+    isVisible: () => visible,
+    isActiveWorkout: () => activeWorkout.value,
+    isSessionValid: () => sessionValid.value,
+    now: () => new Date(Date.now()),
+    ...(opts.liveWatch ? {} : { watchOutbox: manualWatch }),
+    pushTransport: push,
+    pullTransport,
+    ...opts.overrides,
+  })
+  const syncOutbox = async (): Promise<void> => {
+    if (!emitter) return
+    emitter((await db.table('syncOutbox').toArray()) as SyncOutboxRow[])
+    await flush()
+  }
+  const boot = async (): Promise<void> => {
+    scheduler.start()
+    await flush()
+    // Línea base del liveQuery/suscripción con la cola tal cual está al arrancar.
+    await syncOutbox()
+  }
+  return {
+    db,
+    server,
+    push,
+    scheduler,
+    activeWorkout,
+    sessionValid,
+    syncOutbox,
+    boot,
+    stop: () => scheduler.stop(),
+  }
+}
+
+beforeEach(() => {
+  setAccountsUiEnabledForTests(true)
+  online = true
+  visible = true
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  vi.setSystemTime(START)
+})
+
+afterEach(async () => {
+  setSyncController(null)
+  vi.useRealTimers()
+  setAccountsUiEnabledForTests(false)
+  await closeOpened()
+})
+
+describe('S1 · disparadores', () => {
+  it('una ráfaga de 50 escrituras produce un solo ciclo 5 s después de la última', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: -(5 * MIN - 3_000) })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(0)
+
+    for (let i = 1; i <= 50; i += 1) await addWorkout(h.db, i)
+    await h.syncOutbox()
+    expect(h.push.calls).toHaveLength(0)
+
+    // El mínimo de 5 min venció a los 3 s, pero el debounce de 5 s manda: aún nada.
+    await advance(4_990)
+    expect(h.push.calls).toHaveLength(0)
+
+    await advance(20)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows).toHaveLength(50)
+
+    await advance(30_000)
+    expect(h.push.calls).toHaveLength(1)
+    h.stop()
+  })
+
+  it('el debounce reinicia con cada escritura de la ráfaga (una ráfaga = un ciclo)', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: -(5 * MIN - 1_000) })
+    await h.boot()
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(3_000)
+    await addWorkout(h.db, 2)
+    await h.syncOutbox()
+    await advance(4_900)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(200)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows).toHaveLength(2)
+    h.stop()
+  })
+
+  it('un disparo durante un ciclo en curso no arranca otro a la vez y se ejecuta después', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let first = true
+    const h = await makeHarness({
+      lastSyncOffsetMs: -10 * MIN,
+      beforeCall: async () => {
+        if (!first) return
+        first = false
+        await gate
+      },
+    })
+    await h.boot()
+    // El ciclo inicial (push vacío + pull) ya terminó; el último ciclo es ahora.
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(5 * MIN)
+    expect(h.push.calls).toHaveLength(1)
+    expect(getSyncControllerSnapshot()).toMatchObject({ available: true, running: true })
+
+    // Otra escritura y un manual durante el ciclo: nada concurrente.
+    await addWorkout(h.db, 2)
+    await h.syncOutbox()
+    h.scheduler.syncNow()
+    await flush()
+    expect(h.push.calls).toHaveLength(1)
+
+    release()
+    await flush()
+    await flush()
+    // El manual pendiente corre al terminar y sube lo que llegó durante el ciclo.
+    expect(h.push.calls).toHaveLength(2)
+    expect(h.push.calls[1].rows).toHaveLength(1)
+    expect(getSyncControllerSnapshot()).toMatchObject({ running: false })
+    h.stop()
+  })
+
+  it('un disparo automático durante el ciclo se fusiona y corre al cumplirse los 5 min', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let blocked = true
+    const h = await makeHarness({
+      lastSyncOffsetMs: -10 * MIN,
+      beforeCall: async () => {
+        if (!blocked) return
+        blocked = false
+        await gate
+      },
+    })
+    await h.boot()
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(5 * MIN)
+    expect(h.push.calls).toHaveLength(1)
+    await addWorkout(h.db, 2)
+    await h.syncOutbox()
+    release()
+    await flush()
+    await flush()
+    // Todavía no pasaron 5 min desde el inicio del ciclo en curso.
+    expect(h.push.calls).toHaveLength(1)
+    await advance(4 * MIN)
+    expect(h.push.calls).toHaveLength(1)
+    await advance(MIN)
+    expect(h.push.calls).toHaveLength(2)
+    expect(h.push.calls[1].rows).toHaveLength(1)
+    h.stop()
+  })
+
+  it('sin conexión no corre ni programa; al volver online sincroniza lo guardado', async () => {
+    online = false
+    const h = await makeHarness({ lastSyncOffsetMs: -10 * MIN })
+    await h.boot()
+    await addWorkout(h.db, 1)
+    await addWorkout(h.db, 2)
+    await h.syncOutbox()
+    await advance(5_000)
+    await advance(10 * MIN)
+    expect(h.push.calls).toHaveLength(0)
+
+    online = true
+    window.dispatchEvent(new Event('online'))
+    await flush()
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows).toHaveLength(2)
+    h.stop()
+  })
+
+  it('un entreno que empieza a mitad de la espera aplaza el ciclo y corre al terminar', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: -(5 * MIN - 10_000) })
+    await h.boot()
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(1_000)
+    h.activeWorkout.value = true
+    h.scheduler.setActiveWorkout(true)
+    await flush()
+    await advance(20 * MIN)
+    expect(h.push.calls).toHaveLength(0)
+
+    h.activeWorkout.value = false
+    h.scheduler.setActiveWorkout(false)
+    await flush()
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows).toHaveLength(1)
+    h.stop()
+  })
+
+  it('manual durante un entreno queda diferido (aviso en el puente) y corre al terminar aunque el último ciclo sea reciente', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: 0 })
+    await h.boot()
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(1_000)
+    h.activeWorkout.value = true
+    h.scheduler.setActiveWorkout(true)
+    await flush()
+    h.scheduler.syncNow()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    expect(getSyncControllerSnapshot()).toMatchObject({
+      available: true,
+      running: false,
+      manualDeferred: true,
+    })
+    await advance(60_000)
+    expect(h.push.calls).toHaveLength(0)
+
+    h.activeWorkout.value = false
+    h.scheduler.setActiveWorkout(false)
+    await flush()
+    expect(h.push.calls).toHaveLength(1)
+    expect(getSyncControllerSnapshot()).toMatchObject({ manualDeferred: false })
+    h.stop()
+  })
+
+  it('un reloj que retrocede no traba el mínimo: el ciclo corre a los 5 min, no en una hora', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: 60 * MIN })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(0)
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(5 * MIN - 100)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(200)
+    expect(h.push.calls).toHaveLength(1)
+    h.stop()
+  })
+
+  it('los reintentos nextAttemptAt despiertan un solo temporizador y respetan el mínimo', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await addWorkout(db, 2)
+    let failuresLeft = 1
+    let activeTimers = 0
+    let maxTimers = 0
+    const delays: number[] = []
+    const h = await makeHarness({
+      accountDb: db,
+      lastSyncOffsetMs: -10 * MIN,
+      beforeCall: () => {
+        if (failuresLeft > 0) {
+          failuresLeft -= 1
+          throw new SyncPushTransportError('network', 'network')
+        }
+      },
+      overrides: {
+        setTimer: (fn, ms) => {
+          activeTimers += 1
+          delays.push(ms)
+          maxTimers = Math.max(maxTimers, activeTimers)
+          return globalThis.setTimeout(() => {
+            activeTimers = Math.max(0, activeTimers - 1)
+            fn()
+          }, ms)
+        },
+        clearTimer: (id) => {
+          activeTimers = Math.max(0, activeTimers - 1)
+          globalThis.clearTimeout(id as ReturnType<typeof globalThis.setTimeout>)
+        },
+      },
+    })
+    await h.boot()
+    await flush()
+    await flush()
+    expect(h.push.calls).toHaveLength(1)
+    expect(maxTimers).toBeLessThanOrEqual(1)
+    // El reintento (≈30-35 s) queda fusionado al mínimo de 5 min desde el ciclo.
+    const lastDelay = delays[delays.length - 1]
+    expect(lastDelay).toBeGreaterThanOrEqual(5 * MIN - 5_000)
+    await advance(30_000)
+    expect(h.push.calls).toHaveLength(1)
+    await advance(5 * MIN)
+    expect(h.push.calls.length).toBeGreaterThanOrEqual(2)
+    expect(maxTimers).toBeLessThanOrEqual(1)
+    h.stop()
+  })
+
+  it('con el liveQuery real de la outbox, una escritura capturada programa el ciclo y los cambios del propio sync no', async () => {
+    vi.useRealTimers()
+    let clockMs = Date.now()
+    let timerSeq = 0
+    const timers = new Map<number, { at: number; fn: () => void }>()
+    const runTimersUntil = (ms: number): void => {
+      clockMs += ms
+      for (const [id, timer] of [...timers.entries()].sort((a, b) => a[1].at - b[1].at)) {
+        if (timer.at > clockMs) break
+        timers.delete(id)
+        timer.fn()
+      }
+    }
+    const h = await makeHarness({
+      lastSyncOffsetMs: -(5 * MIN - 2_000),
+      liveWatch: true,
+      overrides: {
+        now: () => new Date(clockMs),
+        setTimer: (fn, ms) => {
+          const id = (timerSeq += 1)
+          timers.set(id, { at: clockMs + ms, fn })
+          return id
+        },
+        clearTimer: (id) => {
+          timers.delete(id as number)
+        },
+      },
+    })
+    h.scheduler.start()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(timers.size).toBe(1)
+    await addWorkout(h.db, 1)
+    // liveQuery (real) avisa del cambio de la outbox y arma el debounce.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(h.push.calls).toHaveLength(0)
+    runTimersUntil(4_000)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(h.push.calls).toHaveLength(0)
+    runTimersUntil(1_100)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(h.push.calls).toHaveLength(1)
+    // El paso a sent de la outbox (cambio del propio sync) no programa otro ciclo.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(timers.size).toBe(1)
+    expect([...timers.values()][0].at).toBeGreaterThanOrEqual(clockMs + 9 * MIN)
+    h.stop()
+  })
+})
+
+describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
+  it('dos pestañas no hacen dos ciclos a la vez: el lock del motor frena a la segunda', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const h1 = await makeHarness({
+      lastSyncOffsetMs: 0,
+      beforeCall: async () => {
+        await gate
+      },
+    })
+    const h2 = await makeHarness({ lastSyncOffsetMs: 0, accountDb: h1.db })
+    await h1.boot()
+    await h2.boot()
+    await addWorkout(h1.db, 1)
+    h1.scheduler.syncNow()
+    await flush()
+    expect(h1.push.calls).toHaveLength(1)
+    h2.scheduler.syncNow()
+    await flush()
+    await flush()
+    expect(h2.push.calls).toHaveLength(0)
+    release()
+    await flush()
+    await flush()
+    expect(h1.push.calls).toHaveLength(1)
+    expect(h2.push.calls).toHaveLength(0)
+    expect(await h1.db.table('syncState').get('lock')).toBeUndefined()
+    h1.stop()
+    h2.stop()
+  })
+
+  it('cambiar de cuenta (o cerrar sesión) detiene listeners y temporizadores; un ciclo en vuelo no toca la otra cuenta', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const hA = await makeHarness({
+      lastSyncOffsetMs: 0,
+      beforeCall: async () => {
+        await gate
+      },
+    })
+    const dbB = await openAccount(ACCOUNT_B)
+    await addWorkout(dbB, 1)
+    const hB = await makeHarness({ accountId: ACCOUNT_B, lastSyncOffsetMs: 0, accountDb: dbB })
+    await hA.boot()
+    await addWorkout(hA.db, 1)
+    hA.scheduler.syncNow()
+    await flush()
+    expect(hA.push.calls).toHaveLength(1)
+    const stateBbefore = await dbB.table('syncState').get('state')
+
+    // Cambio de cuenta: se desmonta A (stop) mientras su ciclo sigue en vuelo.
+    hA.stop()
+    release()
+    await flush()
+    await flush()
+
+    // A no programa nada más ni escucha: ni escrituras ni online despiertan otro ciclo.
+    await addWorkout(hA.db, 2)
+    online = true
+    window.dispatchEvent(new Event('online'))
+    await advance(20 * MIN)
+    expect(hA.push.calls).toHaveLength(1)
+    // La base de la otra cuenta no recibió estado del ciclo de A.
+    expect(await dbB.table('syncState').get('state')).toEqual(stateBbefore)
+    // Al entrar en la otra cuenta, el programador arranca sobre SU base y no toca la de A.
+    const stateAbefore = await hA.db.table('syncState').get('state')
+    await hB.boot()
+    hB.scheduler.syncNow()
+    await flush()
+    expect(hB.push.calls).toHaveLength(1)
+    expect(await hA.db.table('syncState').get('state')).toEqual(stateAbefore)
+    hB.stop()
+  })
+
+  it('sin sesión válida o con cuentas apagadas no arranca, no escucha y no ejecuta nada', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: -10 * MIN })
+    h.sessionValid.value = false
+    h.scheduler.start()
+    await flush()
+    await h.syncOutbox()
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    await advance(15 * MIN)
+    h.scheduler.syncNow()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    expect(h.scheduler.isRunning()).toBe(false)
+    h.stop()
+
+    const disabled = await makeHarness({
+      lastSyncOffsetMs: -10 * MIN,
+      overrides: { accountsEnabled: () => false },
+    })
+    disabled.scheduler.start()
+    disabled.scheduler.syncNow()
+    await flush()
+    expect(getSyncControllerSnapshot().available).toBe(false)
+    expect(disabled.push.calls).toHaveLength(0)
+    disabled.stop()
+  })
+
+  it('una restauración en curso aplaza el ciclo y lo retoma al terminar', async () => {
+    const h = await makeHarness({ lastSyncOffsetMs: 0 })
+    await h.boot()
+    await addWorkout(h.db, 1)
+    await h.syncOutbox()
+    beginRestoreActivity()
+    h.scheduler.syncNow()
+    await flush()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    endRestoreActivity()
+    await advance(5_000)
+    expect(h.push.calls).toHaveLength(1)
+    h.stop()
+  })
+
+  it('la base anónima no arranca el programador', async () => {
+    const anon = createDb('GymLabDB')
+    const scheduler = createSyncScheduler({
+      db: anon,
+      getSession: async () => SESSION_A,
+      accountsEnabled: () => true,
+    })
+    scheduler.start()
+    await flush()
+    expect(getSyncControllerSnapshot().available).toBe(false)
+    expect(dbNameFor(ACCOUNT_A)).not.toBe('GymLabDB')
+    scheduler.stop()
+  })
+})

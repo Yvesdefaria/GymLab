@@ -1343,6 +1343,44 @@ historial: 'History',
       reconnecting: 'Reconnecting…',
       expiredOffline: 'Couldn’t connect. Try again when you have internet.',
     },
+    // F150 U6: sync status line in More (mockup 01).
+    sync: {
+      aria: 'Sync status',
+      synced: 'Synced',
+      relativeNow: 'less than 1 min ago',
+      relativeMinutes: '{{count}} min ago',
+      relativeHours: '{{count}} h ago',
+      relativeDays_one: '{{count}} day ago',
+      relativeDays_other: '{{count}} days ago',
+      syncing: 'Syncing…',
+      syncNow: 'Sync now',
+      offline: 'Offline',
+      offlineChanges_one:
+        '{{count}} change saved on this phone. It will be uploaded when you’re back online.',
+      offlineChanges_other:
+        '{{count}} changes saved on this phone. They will be uploaded when you’re back online.',
+      error: 'Couldn’t sync',
+      savedCount_one: '{{count}} change saved on this phone.',
+      savedCount_other: '{{count}} changes saved on this phone.',
+      lastSeenToday: 'Last sync: today, {{time}}.',
+      lastSeenYesterday: 'Last sync: yesterday, {{time}}.',
+      lastSeenEarlier: 'Last sync: {{date}}, {{time}}.',
+      quota_one:
+        '{{count}} change saved on this phone. Your account reached its storage limit; it won’t upload by itself. Save a copy.',
+      quota_other:
+        '{{count}} changes saved on this phone. Your account reached its storage limit; they won’t upload by themselves. Save a copy.',
+      quotaEmpty:
+        'Your account reached its storage limit; it won’t upload by itself. Save a copy of your data.',
+      failed_one: '{{count}} change couldn’t be uploaded',
+      failed_other: '{{count}} changes couldn’t be uploaded',
+      failedBody: 'They’re still on this phone. Try again or save a copy.',
+      pendingHeadline: 'Changes not uploaded yet',
+      pendingMessage_one: '{{count}} change saved on this phone. It will be uploaded shortly.',
+      pendingMessage_other:
+        '{{count}} changes saved on this phone. They will be uploaded shortly.',
+      never: 'Not synced yet',
+      deferredWorkout: 'It will sync when your workout ends',
+    },
   },
 }
 

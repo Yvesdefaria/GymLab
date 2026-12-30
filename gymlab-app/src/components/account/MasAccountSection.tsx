@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { useAuth } from '@/hooks/authContext'
+import { SyncStatusLine } from './SyncStatusLine'
 
 export const MasAccountSection = () => {
   const { t } = useTranslation()
@@ -63,6 +64,7 @@ export const MasAccountSection = () => {
           {t('legacy.account.signOut')}
         </button>
       </div>
+      <SyncStatusLine />
       {error && (
         <p role="alert" className="mt-2 text-xs text-danger">
           {t('legacy.account.signOutError')}

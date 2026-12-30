@@ -1333,6 +1333,44 @@ historial: 'Historial',
       reconnecting: 'Reconectando…',
       expiredOffline: 'No pudimos conectar. Inténtalo cuando tengas internet.',
     },
+    // F150 U6: línea de estado de sincronización en «Más» (boceto 01).
+    sync: {
+      aria: 'Estado de sincronización',
+      synced: 'Sincronizado',
+      relativeNow: 'hace menos de 1 min',
+      relativeMinutes: 'hace {{count}} min',
+      relativeHours: 'hace {{count}} h',
+      relativeDays_one: 'hace {{count}} día',
+      relativeDays_other: 'hace {{count}} días',
+      syncing: 'Sincronizando…',
+      syncNow: 'Sincronizar ahora',
+      offline: 'Sin conexión',
+      offlineChanges_one:
+        '{{count}} cambio guardado en este teléfono. Se subirá cuando vuelva la conexión.',
+      offlineChanges_other:
+        '{{count}} cambios guardados en este teléfono. Se subirán cuando vuelva la conexión.',
+      error: 'No se pudo sincronizar',
+      savedCount_one: '{{count}} cambio guardado en este teléfono.',
+      savedCount_other: '{{count}} cambios guardados en este teléfono.',
+      lastSeenToday: 'Última vez: hoy, {{time}}.',
+      lastSeenYesterday: 'Última vez: ayer, {{time}}.',
+      lastSeenEarlier: 'Última vez: {{date}}, {{time}}.',
+      quota_one:
+        '{{count}} cambio guardado en este teléfono. Tu cuenta alcanzó el límite de almacenamiento; no se subirá solo. Guarda una copia.',
+      quota_other:
+        '{{count}} cambios guardados en este teléfono. Tu cuenta alcanzó el límite de almacenamiento; no se subirán solos. Guarda una copia.',
+      quotaEmpty:
+        'Tu cuenta alcanzó el límite de almacenamiento; no se subirá solo. Guarda una copia de tus datos.',
+      failed_one: '{{count}} cambio no se pudo subir',
+      failed_other: '{{count}} cambios no se pudieron subir',
+      failedBody: 'Siguen en este teléfono. Vuelve a intentarlo o guarda una copia.',
+      pendingHeadline: 'Cambios sin subir',
+      pendingMessage_one: '{{count}} cambio guardado en este teléfono. Se subirá en breve.',
+      pendingMessage_other:
+        '{{count}} cambios guardados en este teléfono. Se subirán en breve.',
+      never: 'Aún sin sincronizar',
+      deferredWorkout: 'Se sincronizará al terminar tu entreno',
+    },
   },
 
 }

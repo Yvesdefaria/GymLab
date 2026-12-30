@@ -98,6 +98,19 @@ const LAZY_AUTH_MODULES = [
   'data/sync/transportError.ts',
   'data/sync/supabaseTransport.ts',
   'data/sync/resetUploadPort.ts',
+  // F150 U6: programador de ciclos, puente de estado, línea de estado y host,
+  // diferidos tras el interruptor (sin sesión no se importa nada de sync).
+  'domain/syncSchedule.ts',
+  'domain/syncStatus.ts',
+  'data/sync/scheduler.ts',
+  'data/sync/statusBus.ts',
+  'data/sync/statusSource.ts',
+  'data/sync/outboxWatch.ts',
+  'data/sync/retryFailed.ts',
+  'hooks/useSyncStatus.ts',
+  'hooks/useSyncScheduler.ts',
+  'components/account/SyncHost.tsx',
+  'components/account/SyncStatusLine.tsx',
 ] as const
 
 // F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no
