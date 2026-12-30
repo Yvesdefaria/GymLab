@@ -41,6 +41,17 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - **D4**: una fila por día cuya clave y fecha no coinciden bloquea toda la tabla; debe apartarse solo esa fila.
   - Avisos: filas con campos inválidos quedan apartadas sin poder recuperarse; no se validan tipos (`weightKg: "abc"` se guarda); cada subida `stale` vuelve a bajar la tabla entera.
 
+- **S10** (sustituye el mecanismo de S9 D1/D2; la regla del dueño en L8 no cambia). **La cascada se deduce, no se sube**:
+  1. Cada fila (padre o hijo) tiene su propia versión y gana la última, por su propia hora. Nada cambia la hora de un hijo salvo que el usuario edite ese hijo.
+  2. Borrar un padre sube **un** borrado, el del padre. Sus hijos desaparecen en cada teléfono, pero en el servidor siguen vivos con su última versión. Borrar un hijo por separado sí sube su borrado.
+  3. Un hijo se ve si él está vivo y su padre está vivo. Con el padre borrado, cada teléfono guarda aparte la última versión de cada hijo, y también sus borrados propios, y lo sigue actualizando con lo que llega.
+  4. Si algún hijo vivo tiene una hora **mayor** que el borrado del padre, el padre vuelve. Lo sube cualquier teléfono con el contenido del padre: **solo la fila del padre**, con la hora de ese hijo. Con abuelos, se sube por la cadena (ejercicio → día → rutina). Si dos lo hacen a la vez, la hora es la misma y el segundo no repite nada.
+  5. Al volver el padre, los hijos reaparecen desde lo guardado o la nube con **su** contenido y **su** hora. Los borrados por separado siguen borrados.
+  6. Un borrado del padre posterior a todo gana. Empate: gana el borrado.
+  7. Desvincular entrenos de una rutina borrada también se deduce: no se sube ni cambia la hora del entreno, y el vínculo vuelve si vuelve la rutina.
+  8. La purga del servidor a los 90 días se lleva juntos el borrado del padre y sus hijos ocultos, para que ningún teléfono nuevo reciba hijos sin padre.
+  9. La cola se vacía en un número fijo de ciclos: aplicar o deducir no puede encolar dos veces lo mismo.
+
 ## Cambios desde el diseño que hay que respetar
 
 - La cola local se llama como en `fase-150-sync-diseno.md` L6: `op` (`upsert|delete`), `status` (`pending|sent|failed|superseded`), `createdAt`; tombstones con la identidad en `data`.
@@ -56,7 +67,9 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T3 (S2, S3, S5) descarga y aplicación
 - [x] T4 verificación independiente de T3 (18 min): FAIL por D1–D3
 - [x] T4b corregir D1–D4 de T4 (S9)
-- [ ] T4c repetir la verificación independiente (45 min de límite)
+- [x] T4c verificación repetida (18 min): FAIL, tres causas con la misma raíz
+- [ ] T4d borrado en cascada derivado, sin subirlo (S10)
+- [ ] T4e verificación independiente de T4d (45 min de límite)
 
 ## Log
 
@@ -75,3 +88,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - **Avisos** de racha e inactividad: usan todos los entrenos de la cuenta. Haber entrenado ayer con otro teléfono cuenta: avisar de inactividad sería falso.
   - **Para U7**: en un teléfono nuevo, las bases de logros (`meta`) no deben crearse antes de la primera descarga, o su hora más nueva pisaría las buenas de la nube y volvería a premiar historial viejo.
 - **L10** (2026-12-30): T4b hecho con S9 y L9. Regla padre→hijo en `domain/syncParentChild.ts` (tabla en el diseño §4.4); 40 semillas de tres teléfonos contra un árbitro propio, páginas 1, 7 y 500. Suite completa, 181 pgTAP, build y 10 e2e (logros y actualización) en verde.
+- **L11** (T4c, verificación de `88a44827`, 18 min): **FAIL**. (1) Una serie borrada por separado sin conexión reaparece al recuperar el entreno. (2) Recuperar un entreno vuelve a fechar todas sus series y pisa correcciones de otro teléfono. (3) En 8 de 55 simulaciones la cola no se vacía. Misma raíz: la cascada viaja como borrados propios y la recuperación reescribe a los hermanos. Cumplen logros entre teléfonos (L9), las cuatro regresiones de T4 y el comportamiento sin cuentas. Se cambia el mecanismo: S10.
