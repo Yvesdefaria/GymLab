@@ -74,8 +74,7 @@ export const parseSyncTimestampMicros = (value: unknown): number | null => {
     }
     offsetMinutes = sign * (zh * 60 + zm)
   }
-  const seconds = baseMs / 1000 + second >= 60 ? baseMs / 1000 + second - 60 : baseMs / 1000
-  return Math.round(seconds * 1_000_000) + micros - offsetMinutes * 60 * 1_000_000
+  return baseMs * 1000 + micros - offsetMinutes * 60 * 1_000_000
 }
 
 export const compareSyncTimestamps = (a: string, b: string): number => {

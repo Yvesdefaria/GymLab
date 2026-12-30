@@ -7,6 +7,8 @@ import { isSyncedMetaKey } from '@/domain/metaKeys'
 import { identityKindOf, recordIdentity } from '@/domain/recordIdentity'
 import {
   SYNC_CAPTURE_TABLES,
+  detachedWorkoutKey,
+  parkedLocalKey,
   SYNC_PUSH_MAX_BYTES,
   SYNC_PUSH_MAX_ROWS,
   SYNC_PUSH_ORDER,
@@ -22,6 +24,7 @@ import {
   shouldSyncRow,
   syncRetryFailure,
   type SyncOutboxRow,
+  type SyncStateRow,
   type SyncPushCycleResult,
   type SyncPushCycleStatus,
   type SyncPushDeferredReason,
@@ -152,6 +155,10 @@ const getLocalRowByRecordKey = async (
   table: string,
   recordKey: string,
 ): Promise<Row | undefined> => {
+  const parked = (await db.table('syncState').get(parkedLocalKey(table, recordKey))) as
+    | SyncStateRow
+    | undefined
+  if (parked?.parkedLocal?.row) return parked.parkedLocal.row
   const kind = identityKindOf(table)
   const dexieTable = db.table(table)
   let row: unknown
@@ -231,6 +238,23 @@ const loadLookup = async (db: GymLabDB, candidates: SyncOutboxRow[]): Promise<Sy
       loaded.set(table, (await db.table(table).toArray()) as Row[])
     }),
   )
+  const hiddenRows = async (table: string): Promise<Row[]> => {
+    if (!tables.has(table)) return []
+    const stones = (await db.table('syncTombstones').toArray()) as SyncTombstoneRow[]
+    const parkedStates = (await db.table('syncState').toArray()) as SyncStateRow[]
+    const rows: Row[] = []
+    for (const stone of stones) {
+      if (stone.tableName === table && stone.content) rows.push(stone.content as Row)
+    }
+    for (const state of parkedStates) {
+      if (state.parkedLocal?.tableName === table) rows.push(state.parkedLocal.row as Row)
+    }
+    return rows
+  }
+  for (const table of tables) {
+    const hidden = await hiddenRows(table)
+    if (hidden.length > 0) loaded.set(table, [...(loaded.get(table) ?? []), ...hidden])
+  }
   const mapById = (table: string): Map<number, Row> => {
     const map = new Map<number, Row>()
     for (const row of loaded.get(table) ?? []) {
@@ -370,6 +394,20 @@ const buildCandidate = async (
   if (!shouldSyncRow(table, row)) return { kind: 'failed', reason: 'non_syncable' }
   const built = buildSyncWireData(table, row, lookup)
   if (!built.ok) return { kind: 'failed', reason: built.reason }
+  if (table === 'workouts') {
+    const detachedState = (await db.table('syncState').get(
+      detachedWorkoutKey(snapshot.recordKey),
+    )) as SyncStateRow | undefined
+    const link = detachedState?.detachedWorkout
+    if (link) {
+      if (typeof built.data.routineUid !== 'string' && link.routineKey) {
+        built.data.routineUid = link.routineKey
+      }
+      if (typeof built.data.routineDayUid !== 'string' && link.dayKey) {
+        built.data.routineDayUid = link.dayKey
+      }
+    }
+  }
   if (serverJsonbByteLength(built.data) > SYNC_SERVER_MAX_DATA_BYTES) {
     return { kind: 'failed', reason: 'invalid_data' }
   }
@@ -614,7 +652,13 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
             confirmedKeys.add(item.key)
             acceptedKeys.add(item.key)
             if (status === 'stale') {
-              staleTables.add(item.snapshot.tableName)
+              // S10 regla 9: un renacimiento deducido que el servidor ya tiene
+              // (mismo contenido u hora, o ganado por otro teléfono en la misma
+              // hora) se asienta sin reiniciar el cursor; el pull normal trae al
+              // ganador si su revisión es posterior.
+              const deducedRevival =
+                current?.revival === true && current.op === 'upsert'
+              if (!deducedRevival) staleTables.add(item.snapshot.tableName)
               if (deps.onConflict) {
                 deps.onConflict({
                   tableName: item.snapshot.tableName,
@@ -642,6 +686,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
               attempts: 0,
               lastAckedAt: item.wire.client_updated_at,
             }
+            delete next.revival
             delete next.nextAttemptAt
             delete next.lastError
             await outboxTable(db).put(next)

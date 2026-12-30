@@ -467,11 +467,6 @@ export const validatePullRowIdentity = (
   data: Record<string, unknown>,
   deleted: boolean,
 ): 'invalid_fields' | 'invalid_data' | null => {
-  if (deleted) {
-    if (data.deletedByParent !== undefined && typeof data.deletedByParent !== 'boolean') {
-      return 'invalid_fields'
-    }
-  }
   switch (tableName) {
     case 'bodyWeight':
     case 'bodyMeasurements':

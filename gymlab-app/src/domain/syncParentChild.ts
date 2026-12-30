@@ -1,174 +1,182 @@
-// F150 T4b (S9 D1/D2, L8): regla única padre→hijo de la bajada y de las
-// cascadas. Un hijo editado/creado después del borrado del padre cuenta como
-// editar el padre; un hijo borrado por separado sigue borrado; un borrado
-// posterior gana y el empate lo gana el borrado (C7). Pura, sin Dexie ni red.
+// F150 T4d (S10): la cascada se deduce, no se sube. Resolutor puro sobre el
+// estado propio de cada registro (vivo/borrado con su hora) y su relación de
+// padre: devuelve el conjunto visible, el apartado (hijo vivo con padre no
+// visible) y a lo sumo un renacimiento por ancestro muerto, con la hora exacta
+// del descendiente vivo más nuevo. Sin Dexie ni red.
 import { compareSyncTimestamps } from './syncPull'
 
-export type SyncParentChildEvent =
-  | 'parent_delete'
-  | 'parent_alive'
-  | 'child_alive'
-  | 'child_delete'
+export interface SyncCascadeParent {
+  tableName: string
+  recordKey: string
+}
 
-export type SyncParentChildAction =
-  | 'apply_remote'
-  | 'keep_local'
-  | 'apply_delete_cascade'
-  | 'keep_parent_and_revive'
-  | 'restore_cascade_children'
-  | 'remember_child_until_parent'
-  | 'revive_parent_and_children'
-  | 'revive_child_with_parent'
-  | 'ignore_cascade_delete'
-  | 'block_missing_parent'
+export interface SyncCascadeRecord {
+  tableName: string
+  recordKey: string
+  /** Estado propio vigente en el servidor (o deducido localmente). */
+  deleted: boolean
+  /** Hora efectiva: updatedAt si vive, deletedAt si está borrado. */
+  timestamp: string
+  parent?: SyncCascadeParent | null
+}
 
-export type SyncOriginStatus = 'pending' | 'sent' | 'remote' | 'none'
+export interface SyncCascadeRevival {
+  tableName: string
+  recordKey: string
+  timestamp: string
+}
 
-export interface SyncParentChildRecord {
-  exists: boolean
+export interface SyncCascadeResolution {
+  visible: string[]
+  parked: string[]
+  revivals: SyncCascadeRevival[]
+}
+
+export const cascadeIdOf = (tableName: string, recordKey: string): string =>
+  `${tableName}\u0000${recordKey}`
+
+const newer = (left: string, right: string): boolean => compareSyncTimestamps(left, right) > 0
+
+const laterTimestamp = (left: string, right: string): string =>
+  compareSyncTimestamps(left, right) >= 0 ? left : right
+
+interface ResolvedNode {
+  id: string
+  record: SyncCascadeRecord
   alive: boolean
-  timestamp: string | null
-  cascade?: boolean
-  origin?: SyncOriginStatus
-  contentAvailable?: boolean
+  /** Hora efectiva viva de la rama (máximo propio + descendientes vivos). */
+  aliveTime?: string
+  revived: boolean
+  parentId?: string
 }
 
-export interface SyncParentChildInput {
-  event: SyncParentChildEvent
-  incomingTimestamp: string
-  incomingCascade?: boolean
-  local?: SyncParentChildRecord | null
-  parent?: SyncParentChildRecord | null
-  // Para parent_delete: mayor timestamp de hijo vivo editado después del borrado.
-  childCorrectionTimestamp?: string | null
-  // Para hijo con padre borrado: si este teléfono todavía conserva el contenido del padre.
-  parentContentAvailable?: boolean
+// Devuelve el estado resuelto de cada registro. Un registro borrado revive si
+// algún hijo (o nieto) efectivamente vivo tiene una hora estrictamente mayor
+// que su borrado; empate: gana el borrado. El renacimiento usa la hora exacta
+// del descendiente vivo más nuevo (la misma para toda la cadena).
+export const resolveSyncCascade = (
+  records: readonly SyncCascadeRecord[],
+): SyncCascadeResolution => {
+  const byId = new Map<string, SyncCascadeRecord>()
+  for (const input of records) {
+    const id = cascadeIdOf(input.tableName, input.recordKey)
+    const existing = byId.get(id)
+    if (!existing) {
+      byId.set(id, input)
+      continue
+    }
+    const cmp = compareSyncTimestamps(input.timestamp, existing.timestamp)
+    if (cmp > 0 || (cmp === 0 && input.deleted && !existing.deleted)) {
+      byId.set(id, input)
+    } else if (cmp === 0 && !input.deleted && existing.deleted) {
+      // Empate: gana el borrado (C7).
+    }
+  }
+
+  const childrenOf = new Map<string, string[]>()
+  const parentOf = new Map<string, string>()
+  for (const [id, record] of byId) {
+    if (!record.parent) continue
+    const parentId = cascadeIdOf(record.parent.tableName, record.parent.recordKey)
+    // Un padre desconocido sigue siendo un padre ausente: el hijo no se ve.
+    parentOf.set(id, parentId)
+    const list = childrenOf.get(parentId)
+    if (list) list.push(id)
+    else childrenOf.set(parentId, [id])
+  }
+
+  const resolved = new Map<string, ResolvedNode>()
+  const visiting = new Set<string>()
+
+  const compute = (id: string): ResolvedNode | undefined => {
+    const cached = resolved.get(id)
+    if (cached) return cached
+    if (visiting.has(id)) return undefined
+    visiting.add(id)
+    const record = byId.get(id)
+    if (!record) {
+      visiting.delete(id)
+      return undefined
+    }
+
+    let bestChildAlive: string | undefined
+    for (const childId of childrenOf.get(id) ?? []) {
+      const child = compute(childId)
+      if (!child || !child.alive || !child.aliveTime) continue
+      bestChildAlive = bestChildAlive
+        ? laterTimestamp(bestChildAlive, child.aliveTime)
+        : child.aliveTime
+    }
+
+    let alive: boolean
+    let aliveTime: string | undefined
+    let revived = false
+    if (!record.deleted) {
+      alive = true
+      aliveTime = bestChildAlive
+        ? laterTimestamp(record.timestamp, bestChildAlive)
+        : record.timestamp
+    } else if (bestChildAlive && newer(bestChildAlive, record.timestamp)) {
+      alive = true
+      aliveTime = bestChildAlive
+      revived = true
+    } else {
+      alive = false
+    }
+
+    const node: ResolvedNode = {
+      id,
+      record,
+      alive,
+      ...(aliveTime ? { aliveTime } : {}),
+      revived,
+      ...(parentOf.has(id) ? { parentId: parentOf.get(id) } : {}),
+    }
+    resolved.set(id, node)
+    visiting.delete(id)
+    return node
+  }
+
+  for (const id of byId.keys()) compute(id)
+
+  const visible: string[] = []
+  const parked: string[] = []
+  const revivals: SyncCascadeRevival[] = []
+
+  // Visibilidad: un registro se ve si él vive resuelto y toda su cadena de
+  // ancestros vive resuelta (y existe). Si no, y él sigue vivo por su propia
+  // versión, queda apartado.
+  const isVisible = (id: string): boolean => {
+    let current: string | undefined = id
+    const seen = new Set<string>()
+    while (current) {
+      if (seen.has(current)) return false
+      seen.add(current)
+      const node = resolved.get(current)
+      if (!node || !node.alive) return false
+      current = node.parentId
+    }
+    return true
+  }
+
+  for (const [id, node] of resolved) {
+    if (node.revived && node.aliveTime) {
+      revivals.push({
+        tableName: node.record.tableName,
+        recordKey: node.record.recordKey,
+        timestamp: node.aliveTime,
+      })
+    }
+    if (isVisible(id)) visible.push(id)
+    else if (node.alive) parked.push(id)
+  }
+
+  visible.sort()
+  parked.sort()
+  revivals.sort((a, b) => {
+    const table = a.tableName.localeCompare(b.tableName)
+    if (table !== 0) return table
+    return a.recordKey.localeCompare(b.recordKey)
+  })
+  return { visible, parked, revivals }
 }
-
-const newer = (left: string | null | undefined, right: string | null | undefined): boolean =>
-  typeof left === 'string' && typeof right === 'string' && compareSyncTimestamps(left, right) > 0
-
-const atLeast = (left: string | null | undefined, right: string | null | undefined): boolean =>
-  typeof left === 'string' && typeof right === 'string' && compareSyncTimestamps(left, right) >= 0
-
-const decideSameRecord = (
-  local: SyncParentChildRecord | null | undefined,
-  incomingTimestamp: string,
-  incomingDeleted: boolean,
-): 'apply' | 'keep_local' => {
-  if (!local || !local.exists) return 'apply'
-  // `sent` ya fue aceptado por el servidor: no cuenta como cambio local vivo.
-  const live = local.origin === 'pending'
-  if (!live) return 'apply'
-  if (!local.timestamp) return 'apply'
-  const cmp = compareSyncTimestamps(local.timestamp, incomingTimestamp)
-  if (cmp > 0) return 'keep_local'
-  if (cmp < 0) return 'apply'
-  // Empate: gana el borrado; si no decide el borrado, gana el remoto.
-  if (local.alive && !incomingDeleted) return 'apply'
-  if (!local.alive && incomingDeleted) return 'apply'
-  return 'apply'
-}
-
-// Tabla de decisión completa (ver diseño §4.4, «Regla padre→hijo»):
-// 1. Evento sobre el padre borrado:
-//    - outbox local vivo más nuevo -> keep_local.
-//    - algún hijo vivo con timestamp estrictamente mayor -> keep_parent_and_revive
-//      (si hay contenido local) o remember_child_until_parent si no.
-//    - resto -> apply_delete_cascade (recuerda hijos caídos).
-// 2. Evento sobre el padre vivo: si gana el remoto según outbox viva, restaura
-//    los hijos caídos en cascada cuyo borrado sea estrictamente anterior; los
-//    borrados por separado no vuelven.
-// 3. Hijo vivo:
-//    - padre ausente -> block_missing_parent.
-//    - padre vivo -> apply_remote.
-//    - padre borrado y el hijo es estrictamente más nuevo -> revive al padre y
-//      a los hijos que cayeron con él si hay contenido del padre; si no, lo
-//      recuerda hasta que el padre vuelva (nunca inventa un padre vacío).
-//    - padre borrado y el hijo es igual o más viejo -> remember_child_until_parent
-//      (cayó con el padre y vuelve si el padre vuelve).
-// 4. Hijo borrado:
-//    - borrado en cascada con padre vivo estrictamente más nuevo -> ignore_cascade_delete
-//      (el hijo sigue vivo y se revive con el padre).
-//    - cascada con padre ausente/borrado o más viejo -> apply_delete_cascade.
-//    - borrado explícito -> apply_remote si gana contra la outbox viva; si no, keep_local.
-export const decideParentChild = (input: SyncParentChildInput): SyncParentChildAction => {
-  const { event, incomingTimestamp, local, parent } = input
-  const localAlive = Boolean(local?.exists && local.alive)
-  const parentAlive = Boolean(parent?.exists && parent.alive)
-  const parentDeleted = Boolean(parent?.exists && !parent.alive)
-
-  if (event === 'parent_delete') {
-    if (decideSameRecord(local, incomingTimestamp, true) === 'keep_local') return 'keep_local'
-    if (newer(input.childCorrectionTimestamp, incomingTimestamp)) {
-      if (localAlive && local?.contentAvailable !== false) return 'keep_parent_and_revive'
-      return 'remember_child_until_parent'
-    }
-    return 'apply_delete_cascade'
-  }
-
-  if (event === 'parent_alive') {
-    if (decideSameRecord(local, incomingTimestamp, false) === 'keep_local') return 'keep_local'
-    if (local && !local.alive && local.exists && local.cascade === false) {
-      // Un padre borrado por el usuario revive por una edición remota más nueva.
-      return newer(incomingTimestamp, local.timestamp) ? 'apply_remote' : 'keep_local'
-    }
-    return 'apply_remote'
-  }
-
-  if (event === 'child_alive') {
-    if (decideSameRecord(local, incomingTimestamp, false) === 'keep_local') return 'keep_local'
-    if (!parent || !parent.exists) return 'block_missing_parent'
-    if (parentAlive) {
-      if (!newer(incomingTimestamp, parent.timestamp)) return 'apply_remote'
-      return 'apply_remote'
-    }
-    if (parentDeleted) {
-      if (!newer(incomingTimestamp, parent.timestamp)) return 'remember_child_until_parent'
-      if (input.parentContentAvailable ?? parent.contentAvailable) {
-        return 'revive_parent_and_children'
-      }
-      return 'remember_child_until_parent'
-    }
-    return 'block_missing_parent'
-  }
-
-  // child_delete
-  if (decideSameRecord(local, incomingTimestamp, true) === 'keep_local') return 'keep_local'
-  if (input.incomingCascade) {
-    // La cascada es derivada del borrado del padre: si el padre está vivo, no
-    // borra al hijo; el borrado posterior del padre trae su propio tombstone.
-    if (parentAlive) {
-      return localAlive ? 'revive_child_with_parent' : 'ignore_cascade_delete'
-    }
-    return 'apply_delete_cascade'
-  }
-  if (parentAlive || parentDeleted || !parent) return 'apply_remote'
-  return 'apply_remote'
-}
-
-// Utilidad de la tabla: un borrado en cascada nunca se aplica si el padre está
-// vivo con una marca estrictamente posterior (empate: gana el borrado).
-export const shouldIgnoreCascadeDelete = (
-  parent: SyncParentChildRecord | null | undefined,
-  tombstoneTimestamp: string,
-): boolean =>
-  Boolean(parent?.exists && parent.alive && newer(parent.timestamp, tombstoneTimestamp))
-
-export const childEditCountsAsParentEdit = (
-  parent: SyncParentChildRecord | null | undefined,
-  childTimestamp: string,
-): boolean =>
-  Boolean(
-    parent?.exists &&
-      !parent.alive &&
-      parent.timestamp &&
-      newer(childTimestamp, parent.timestamp),
-  )
-
-export const explicitChildDeleteSurvivesParentRevival = (
-  child: SyncParentChildRecord | null | undefined,
-): boolean => Boolean(child?.exists && !child.alive && child.cascade === false)
-
-export const timestampsTie = (a: string | null | undefined, b: string | null | undefined): boolean =>
-  typeof a === 'string' && typeof b === 'string' && atLeast(a, b) && atLeast(b, a)

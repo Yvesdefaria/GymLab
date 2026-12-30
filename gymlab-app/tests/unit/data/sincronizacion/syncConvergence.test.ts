@@ -45,4 +45,33 @@ describe('modelo de convergencia (servidor falso, tres teléfonos y ledger)', ()
     expect([...usedPageSizes].sort((a, b) => a - b)).toEqual([...pageSizes])
     expect(Date.now() - started).toBeLessThan(60_000)
   }, 60_000)
+
+  it.skipIf(process.env.CONV_LARGE !== '1')(
+    'manual/env: 150 semillas x 30 operaciones convergen al ledger con páginas 1, 7 y 500',
+    async () => {
+      const pageSizes = [1, 7, 500] as const
+      for (let index = 0; index < 150; index += 1) {
+        const seed = 5000 + index * 101
+        const pageSize = pageSizes[index % 3]
+        const server = new FakeSyncServer({ now: () => SERVER_NOW })
+        try {
+          const result = await runConvergenceModel({
+            seed,
+            accountId: ACCOUNT_A,
+            server: adapterFor(server),
+            operationsPerDevice: 10,
+            pageSize,
+            baseClockMs: SERVER_NOW.getTime(),
+            maxRounds: 140,
+          })
+          expect(result.operations).toBe(30)
+        } catch (error) {
+          throw new Error(
+            `semilla=${seed} pageSize=${pageSize}: ${error instanceof Error ? error.message : String(error)}`,
+          )
+        }
+      }
+    },
+    240_000,
+  )
 })

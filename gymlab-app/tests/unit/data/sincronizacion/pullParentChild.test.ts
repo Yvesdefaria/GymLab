@@ -223,8 +223,9 @@ describe('D1 · un hijo que cae o se ignora por su padre vuelve cuando el padre 
     const wEntry = outbox.find((e) => e.tableName === 'workouts')
     const sEntry = outbox.find((e) => e.tableName === 'workoutSets')
     expect(wEntry).toMatchObject({ status: 'sent' })
-    expect(sEntry).toMatchObject({ status: 'sent' })
-    // El borrado de W perdió contra la edición remota; el de S es cascada del padre.
+    // S10: el borrado derivado del hijo no se encola ni sube.
+    expect(sEntry).toBeUndefined()
+    // El borrado de W perdió contra la edición remota.
     expect(await srv.record(ACCOUNT_A, 'workouts', wUid)).toMatchObject({ deleted: false, data: { notes: 'editado' } })
 
     const pullResult = await createPullEngine({ ...deps, transport: pullTransport }).pull()
@@ -468,12 +469,11 @@ describe('D2 · editar o añadir un hijo después del borrado del padre recupera
     await pullTo(srv, { db }).pull()
     expect(await rowsOf(db, 'routineDays')).toEqual([])
     expect(await rowsOf(db, 'routineItems')).toEqual([])
-    expect(await tombstoneRows(db)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ tableName: 'routineDays', cascadeDeleted: true }),
-        expect.objectContaining({ tableName: 'routineItems', cascadeDeleted: true }),
-      ]),
-    )
+    expect((await tombstoneRows(db)).map((s) => s.tableName).sort()).toEqual(['routineItems', 'routines'])
+    const parked = ((await db.table('syncState').toArray()) as Array<Record<string, unknown>>)
+      .map((row) => row.parkedLocal as Record<string, unknown> | undefined)
+      .filter(Boolean)
+    expect(parked.map((item) => item!.tableName).sort()).toEqual(['routineDays', 'routineItems'])
     // La rutina vuelve editada después del borrado: vuelven día y el ejercicio que quedaba.
     pushRemote(srv, [
       makeWire('routines', rUid, { uid: rUid, slug: 'mia3', title: 'Mía editada', objective: 'fuerza', level: 'principiante', description: '', daysCount: 1, isCustom: true, createdAt: T0, updatedAt: T3 }, { uid: rUid, client_updated_at: T3 }),

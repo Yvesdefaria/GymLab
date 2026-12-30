@@ -417,8 +417,8 @@ describe('atomicidad de la outbox', () => {
   })
 })
 
-describe('borrado en cascada de un entreno', () => {
-  it('workoutDeletion deja series, workout y journal en la cola como borrados', async () => {
+describe('borrado en cascada derivado de un entreno (S10)', () => {
+  it('workoutDeletion solo sube el borrado del workout y aparta series y journal con su contenido', async () => {
     const db = await openAccountDb()
     await db.table('workouts').add(workoutRow({ id: 1 }))
     await db.table('workoutSets').bulkAdd([
@@ -464,11 +464,16 @@ describe('borrado en cascada de un entreno', () => {
     } as never)
 
     const entries = await outbox(db)
-    expect(entries).toHaveLength(4)
-    expect(entries.every((entry) => entry.op === 'delete')).toBe(true)
-    expect(entries.filter((entry) => entry.tableName === 'workouts')).toHaveLength(1)
-    expect(entries.filter((entry) => entry.tableName === 'workoutSets')).toHaveLength(2)
-    expect(entries.filter((entry) => entry.tableName === 'sessionJournals')).toHaveLength(1)
-    expect(await tombstones(db)).toHaveLength(4)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ tableName: 'workouts', op: 'delete' })
+    const stones = await tombstones(db)
+    expect(stones.map((s) => s.tableName)).toEqual(['workouts'])
+    const parked = (await rows(db, 'syncState')).filter((row) => row.parkedLocal)
+    expect(parked).toHaveLength(3)
+    expect(parked.map((row) => (row.parkedLocal as Row).tableName).sort()).toEqual([
+      'sessionJournals',
+      'workoutSets',
+      'workoutSets',
+    ])
   })
 })

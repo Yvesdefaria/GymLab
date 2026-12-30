@@ -65,6 +65,9 @@ export interface SyncOutboxRow {
   // edición nueva (coalescido o borrado) estrena una. Opcional en bases existentes:
   // el motor la crea y persiste antes del primer envío (sin subir la versión Dexie).
   sendId?: string
+  // F150 T4d (S10): entrada deducida por renacimiento de padre; un stale con la
+  // misma hora asienta la entrada sin reiniciar el cursor de la tabla.
+  revival?: boolean
 }
 
 export interface SyncTombstoneRow {
@@ -74,15 +77,13 @@ export interface SyncTombstoneRow {
   deletedAt: string
   data?: Record<string, unknown>
   pushedAt?: string
-  // F150 T4b (S9 D1/D2): distingue el hijo que cayó en cascada con el padre del
-  // que el usuario borró por separado; guarda su contenido y el padre para
-  // devolverlo cuando el padre vuelva. Campos locales opcionales (sin subir Dexie).
-  cascadeDeleted?: boolean
+  // F150 T4d (S10): contenido local del padre borrado para poder deducir su
+  // renacimiento, y vínculos de entrenos desvinculados al borrar rutina/día.
+  // Campos locales opcionales (sin subir Dexie, nunca viajan).
   content?: Record<string, unknown>
   localId?: number
-  parentTable?: string
-  parentRecordKey?: string
   detachedWorkouts?: Array<{ recordKey: string; dayKey?: string }>
+  detachedWorkout?: { routineKey?: string; dayKey?: string }
 }
 
 export interface SyncCursorRow {
@@ -129,9 +130,30 @@ export interface SyncStateRow {
   // F150 T4b (S9 D3): origen remoto de una fila para logros/avisos; la clave
   // `origin:<tabla>:<clave>` guarda el updatedAt que tenía la fila al aplicarse.
   remoteUpdatedAt?: string
-  // F150 T4b (S9 D1/D2): hijo vivo llegado con el padre borrado; se guarda
+  // F150 T4b/T4d: hijo vivo llegado con el padre borrado o ausente; se guarda
   // aparte (clave `pendingChild:<tabla>:<clave>`) hasta que el padre vuelva.
   pendingChild?: SyncPullRetryState
+  // F150 T4d (S10): hijo vivo que esta app borró en cascada al borrar a su padre
+  // (clave `parkedLocal:<tabla>:<clave>`). Se guarda con su contenido y su hora.
+  parkedLocal?: SyncParkedLocal
+  detachedWorkouts?: Array<{ recordKey: string; dayKey?: string }>
+  detachedWorkout?: { routineKey?: string; dayKey?: string }
+}
+
+export const parkedLocalKey = (tableName: string, recordKey: string): string =>
+  `parkedLocal:${encodeURIComponent(tableName)}:${encodeURIComponent(recordKey)}`
+
+export const detachedWorkoutKey = (recordKey: string): string =>
+  `detachedWorkout:${encodeURIComponent(recordKey)}`
+
+export interface SyncParkedLocal {
+  tableName: string
+  recordKey: string
+  uid?: string
+  updatedAt: string
+  row: Record<string, unknown>
+  parentTable?: string
+  parentRecordKey?: string
 }
 
 export interface SyncOutboxUpsertInput {
@@ -649,13 +671,24 @@ export const buildSyncWireData = (
         }
       }
       if (Object.keys(snapshotSlugs).length > 0) copy.snapshotExerciseSlugs = snapshotSlugs
+      const detachedRoutineUid = str(raw.routineLinkUid)
+      const detachedDayUid = str(raw.routineDayLinkUid)
+      delete copy.routineLinkUid
+      delete copy.routineDayLinkUid
       const routineId = num(raw.routineId)
-      if (routineId === undefined) break
+      if (routineId === undefined) {
+        if (detachedRoutineUid) copy.routineUid = detachedRoutineUid
+        if (detachedDayUid) copy.routineDayUid = detachedDayUid
+        break
+      }
       const routine = lookup.routine(routineId)
       const custom = routineId >= CUSTOM_ID_BASE || routine?.isCustom === true
       if (custom) {
         if (!routine?.uid) {
-          // La rutina propia ya no existe: el entreno no se pierde ni viaja con un id roto.
+          // La rutina propia ya no existe: el vínculo deduce y se conserva aparte
+          // para que vuelva con la rutina sin cambiar la hora del entreno.
+          if (detachedRoutineUid) copy.routineUid = detachedRoutineUid
+          if (detachedDayUid) copy.routineDayUid = detachedDayUid
           copy.routineId = null
           copy.routineDayId = null
           delete copy.routineSlug
@@ -674,7 +707,11 @@ export const buildSyncWireData = (
           if (day?.uid && (day.routineId === undefined || day.routineId === routineId)) {
             copy.routineDayUid = day.uid
             references.push({ tableName: 'routineDays', recordKey: day.uid })
+          } else if (detachedDayUid) {
+            copy.routineDayUid = detachedDayUid
           }
+        } else if (detachedDayUid) {
+          copy.routineDayUid = detachedDayUid
         }
       } else {
         const slug = str(raw.routineSlug) ?? str(routine?.slug)
@@ -688,6 +725,8 @@ export const buildSyncWireData = (
         if (dayIndex !== undefined) copy.dayIndex = dayIndex
         else delete copy.dayIndex
       }
+      delete copy.routineLinkUid
+      delete copy.routineDayLinkUid
       break
     }
     case 'activeProgram': {
@@ -790,15 +829,13 @@ export const buildSyncTombstoneData = (
   data?: Record<string, unknown>,
 ): Record<string, unknown> => {
   const clean = asRecord(sanitizeSyncValue(data ?? {}))
-  const cascadeFlag =
-    clean.deletedByParent === true ? { deletedByParent: true } : {}
   switch (identityKindOf(table)) {
     case 'local_date':
-      return { localDate: str(clean.localDate) ?? recordKey, ...cascadeFlag }
+      return { localDate: str(clean.localDate) ?? recordKey }
     case 'claim_key':
-      return { claimKey: str(clean.claimKey) ?? recordKey, ...cascadeFlag }
+      return { claimKey: str(clean.claimKey) ?? recordKey }
     case 'meta_key':
-      return { key: str(clean.key) ?? recordKey, ...cascadeFlag }
+      return { key: str(clean.key) ?? recordKey }
     case 'exercise_note': {
       const raw = clean.exerciseId
       const id =
@@ -809,14 +846,14 @@ export const buildSyncTombstoneData = (
             : /^ex:\d{1,9}$/.test(recordKey)
               ? Number(recordKey.slice(3))
               : undefined
-      return id === undefined ? { ...cascadeFlag } : { exerciseId: id, ...cascadeFlag }
+      return id === undefined ? {} : { exerciseId: id }
     }
     case 'supplement': {
       const name = str(clean.name)
-      return name ? { name, ...cascadeFlag } : { ...cascadeFlag }
+      return name ? { name } : {}
     }
     default:
-      return { ...cascadeFlag }
+      return {}
   }
 }
 

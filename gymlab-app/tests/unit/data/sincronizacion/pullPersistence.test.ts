@@ -295,7 +295,7 @@ describe('idempotencia y derivados', () => {
     expect(outbox[0]).toMatchObject({ tableName: 'workouts', recordKey: uid, status: 'pending' })
   })
 
-  it('el borrado remoto de un workout en cascada elimina sus series/diario y recalcula PRs', async () => {
+  it('el borrado remoto de un workout oculta sus series/diario (apartados), recalcula PRs y no sube cascada', async () => {
     const db = await openAccount()
     const workoutUid = nextUid()
     const setUid = nextUid()
@@ -328,9 +328,11 @@ describe('idempotencia y derivados', () => {
     expect((await rowsOf(db, 'prs')).filter((pr) => pr.exerciseId === 5)).toEqual([])
     expect(await outboxRows(db)).toEqual([])
     const tombs = (await tombstoneRows(db)).map((s) => `${s.tableName}:${s.recordKey}`).sort()
-    expect(tombs).toEqual(
-      [`sessionJournals:${journalUid}`, `workoutSets:${setUid}`, `workouts:${workoutUid}`].sort(),
-    )
+    expect(tombs).toEqual([`workouts:${workoutUid}`])
+    const parked = ((await db.table('syncState').toArray()) as Array<Record<string, unknown>>)
+      .map((row) => row.parkedLocal as Record<string, unknown> | undefined)
+      .filter(Boolean)
+    expect(parked.map((item) => item!.recordKey).sort()).toEqual([journalUid, setUid].sort())
   })
 
   it('recalcula PRs solo para los ejercicios afectados y reaplicar no cambia la fila del PR', async () => {

@@ -256,28 +256,32 @@ localIt('bajada real contra Supabase local (U5)', () => {
     expect(await rowsOf(db, 'syncOutbox')).toEqual([])
   }, 90_000)
 
-  it('tres dispositivos convergen contra el SQL real (modelo aleatorio con cortes, skew y cierres)', async () => {
-    const user = await makeUser('conv')
-    const authRepo = authRepoFor(user)
-    const userId = user.session.user.id
-    const baseClockMs = Date.now()
-    const result = await runConvergenceModel({
-      seed: 1322,
-      accountId: userId,
-      operationsPerDevice: 22,
-      pageSize: 7,
-      baseClockMs,
-      maxRounds: 120,
-      server: {
-        async push(uid, rows) {
-          return authRepo.pushSyncRows(rows, uid)
+  it('30 semillas de tres dispositivos convergen contra el SQL real (páginas 1, 7 y 500)', async () => {
+    const pageSizes = [1, 7, 500] as const
+    const started = Date.now()
+    for (let index = 0; index < 30; index += 1) {
+      const user = await makeUser('conv' + index)
+      const authRepo = authRepoFor(user)
+      const userId = user.session.user.id
+      const pageSize = pageSizes[index % pageSizes.length]
+      const result = await runConvergenceModel({
+        seed: 1322 + index * 37,
+        accountId: userId,
+        operationsPerDevice: 10,
+        pageSize,
+        baseClockMs: Date.now(),
+        maxRounds: 120,
+        server: {
+          async push(uid, rows) {
+            return authRepo.pushSyncRows(rows, uid)
+          },
+          async pull(_uid, cursors, limit) {
+            return authRepo.pullSyncRows(cursors, limit, userId)
+          },
         },
-        async pull(_uid, cursors, limit) {
-          return authRepo.pullSyncRows(cursors, limit, userId)
-        },
-      },
-    })
-    expect(result.operations).toBe(66)
-    expect(result.syncCalls).toBeGreaterThan(0)
-  }, 180_000)
+      })
+      expect(result.operations, `seed=${1322 + index * 37}`).toBe(30)
+    }
+    expect(Date.now() - started).toBeLessThan(240_000)
+  }, 260_000)
 })

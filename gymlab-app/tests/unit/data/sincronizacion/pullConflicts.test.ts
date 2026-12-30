@@ -409,18 +409,27 @@ describe('conflictos con la outbox viva', () => {
     expect(await rowsOf(db, 'activeProgram')).toEqual([])
     const workouts = await rowsOf(db, 'workouts')
     expect(workouts).toHaveLength(1)
-    expect(workouts[0]).toMatchObject({ uid: workoutUid, routineId: null, routineDayId: null })
-    const outbox = await outboxRows(db)
-    expect(outbox.every((entry) => entry.status === 'superseded')).toBe(true)
+    expect(workouts[0]).toMatchObject({
+      uid: workoutUid,
+      routineId: null,
+      routineDayId: null,
+      routineLinkUid: routineUid,
+    })
     const tomb = await tombstoneRows(db)
-    expect(tomb.map((s) => `${s.tableName}:${s.recordKey}`).sort()).toEqual(
+    expect(tomb.map((s) => `${s.tableName}:${s.recordKey}`).sort()).toEqual([`routines:${routineUid}`])
+    const parked = ((await db.table('syncState').toArray()) as Array<Record<string, unknown>>)
+      .map((row) => row.parkedLocal as Record<string, unknown> | undefined)
+      .filter(Boolean)
+    expect(parked.map((item) => `${String(item!.tableName)}:${String(item!.recordKey)}`).sort()).toEqual(
       [
         `activeProgram:1`,
         `routineDays:${dayUid}`,
         `routineItems:${itemUid}`,
-        `routines:${routineUid}`,
       ].sort(),
     )
+    const outbox = await outboxRows(db)
+    expect(outbox.find((entry) => entry.tableName === 'routines')).toBeUndefined()
+    expect(outbox.filter((entry) => entry.tableName !== 'routines').every((entry) => entry.status === 'pending')).toBe(true)
   })
   it('editar un hijo de rutina después del borrado de la rutina revive la rutina, el día y el ejercicio (S9 D2/L8)', async () => {
     const db = await openAccount()

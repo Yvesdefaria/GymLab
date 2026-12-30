@@ -5,29 +5,6 @@ import type { SyncPullRow } from '@/domain/syncPull'
 
 type Row = Record<string, unknown>
 
-interface AcceptedVersion {
-  seq: number
-  table: string
-  key: string
-  uid?: string
-  data: Row
-  deleted: boolean
-  cascade: boolean
-  ts: string
-}
-
-interface LedgerRecord {
-  table: string
-  key: string
-  uid?: string
-  alive?: { data: Row; ts: string; seq: number }
-  explicitDelTs?: string
-  cascadeDelTs?: string
-  observedExplicitDelTs?: string
-  last?: { deleted: boolean; cascade: boolean; ts: string; seq: number }
-  relation?: { parentTable: string; parentKey: string }
-}
-
 interface ExpectedRow {
   table: string
   key: string
@@ -43,9 +20,6 @@ interface ServerLike {
 const EXERCISE_SLUGS: Record<string, string> = { '5': 'press-banca', '7': 'sentadilla' }
 
 const tsCompare = (a: string, b: string): number => Date.parse(a) - Date.parse(b)
-
-const maxTs = (a: string | undefined, b: string | undefined): string | undefined =>
-  !a ? b : !b ? a : (tsCompare(a, b) >= 0 ? a : b)
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
@@ -114,6 +88,8 @@ const normalizeExpectedRow = (
             ? 'seed'
             : 'uid'
   if (kind !== 'uid') delete out.uid
+  delete out.routineLinkUid
+  delete out.routineDayLinkUid
   if (table === 'profile') {
     delete out.uid
     delete out.userId
@@ -232,9 +208,26 @@ const normalizeExpectedRow = (
   return out
 }
 
+interface ServerVersion {
+  table: string
+  key: string
+  uid?: string
+  deleted: boolean
+  ts: string
+  data: Row
+}
+
+interface OracleRecord {
+  table: string
+  key: string
+  uid?: string
+  current: ServerVersion
+  lastAlive?: Row
+  relation?: { parentTable: string; parentKey: string }
+}
+
 export class ConvergenceLedger {
-  private readonly records = new Map<string, LedgerRecord>()
-  private seq = 0
+  private readonly records = new Map<string, OracleRecord>()
 
   private idOf(table: string, key: string): string {
     return `${table}\u0000${key}`
@@ -248,24 +241,7 @@ export class ConvergenceLedger {
         this.recordPush(snapshot, response)
         return response
       },
-      pull: async (userId, cursors, limit) => {
-        const rows = await server.pull(userId, cursors, limit)
-        for (const row of rows) {
-          if (!row.deleted) continue
-          const id = this.idOf(row.table_name, row.record_key)
-          const record = this.records.get(id)
-          if (!record) continue
-          const effective = row.deleted_at ?? row.client_updated_at ?? ''
-          if (row.data && (row.data as Row).deletedByParent === true) {
-            // La cascada no cuenta como borrado explícito del hijo.
-            continue
-          }
-          if (!record.observedExplicitDelTs || tsCompare(effective, record.observedExplicitDelTs) >= 0) {
-            record.observedExplicitDelTs = effective
-          }
-        }
-        return rows
-      },
+      pull: async (userId, cursors, limit) => server.pull(userId, cursors, limit),
     }
   }
 
@@ -275,72 +251,61 @@ export class ConvergenceLedger {
       if (result.status !== 'applied') continue
       const row = rows[result.index - 1]
       if (!row) continue
-      this.applyAccepted({
-        seq: ++this.seq,
-        table: row.table,
-        key: row.record_key ?? '',
-        uid: row.uid,
-        data: clone(row.data ?? {}),
-        deleted: row.deleted === true,
-        cascade: row.deleted === true && row.data?.deletedByParent === true,
-        ts: row.deleted ? (row.deleted_at ?? row.client_updated_at) : row.client_updated_at,
-      })
+      const table = row.table
+      const key = row.record_key ?? ''
+      if (!key) continue
+      const id = this.idOf(table, key)
+      const deleted = row.deleted === true
+      const data = clone(row.data ?? {})
+      const rawUpdatedAt = typeof data.updatedAt === 'string' ? data.updatedAt : undefined
+      const ts = deleted
+        ? (row.deleted_at ?? row.client_updated_at)
+        : (rawUpdatedAt ?? row.client_updated_at)
+      const version: ServerVersion = {
+        table,
+        key,
+        ...(typeof row.uid === 'string' ? { uid: row.uid } : {}),
+        deleted,
+        ts,
+        data,
+      }
+      let record = this.records.get(id)
+      if (!record) {
+        record = { table, key, current: version }
+        this.records.set(id, record)
+      }
+      if (typeof row.uid === 'string') record.uid = row.uid
+      if (!deleted) {
+        record.current = version
+        record.lastAlive = data
+        const rel = relationFromAlive(table, data)
+        if (rel) record.relation = rel
+      } else {
+        record.current = version
+      }
     }
-  }
-
-  private applyAccepted(version: AcceptedVersion): void {
-    const id = this.idOf(version.table, version.key)
-    let record = this.records.get(id)
-    if (!record) {
-      record = { table: version.table, key: version.key }
-      this.records.set(id, record)
-    }
-    if (version.uid) record.uid = version.uid
-    record.last = {
-      deleted: version.deleted,
-      cascade: version.cascade,
-      ts: version.ts,
-      seq: version.seq,
-    }
-    if (!version.deleted) {
-      // Un envío `applied` es la versión vigente del servidor (aunque su hora
-      // cruda venga recortada o el reloj haya retrocedido).
-      const rawUpdatedAt = version.data.updatedAt
-      const dataTs = typeof rawUpdatedAt === 'string' ? rawUpdatedAt : version.ts
-      record.alive = { data: version.data, ts: dataTs, seq: version.seq }
-      const rel = relationFromAlive(version.table, version.data)
-      if (rel) record.relation = rel
-    } else if (version.cascade) {
-      record.cascadeDelTs = version.ts
-    } else {
-      record.explicitDelTs = version.ts
-    }
-  }
-
-  private descendantsAliveMax(id: string, childrenOf: Map<string, string[]>): string | undefined {
-    let best: string | undefined
-    for (const childId of childrenOf.get(id) ?? []) {
-      const child = this.records.get(childId)
-      if (child?.alive) best = maxTs(best, child.alive.ts)
-      best = maxTs(best, this.descendantsAliveMax(childId, childrenOf))
-    }
-    return best
   }
 
   expectedProjection(): Record<string, unknown[]> {
+    interface Resolved {
+      table: string
+      key: string
+      alive: boolean
+      aliveTime?: string
+      data?: Row
+    }
     const childrenOf = new Map<string, string[]>()
     for (const [id, record] of this.records) {
-      if (record.relation) {
-        const parentId = this.idOf(record.relation.parentTable, record.relation.parentKey)
-        const list = childrenOf.get(parentId) ?? []
-        list.push(id)
-        childrenOf.set(parentId, list)
-      }
+      if (!record.relation) continue
+      const parentId = this.idOf(record.relation.parentTable, record.relation.parentKey)
+      const list = childrenOf.get(parentId)
+      if (list) list.push(id)
+      else childrenOf.set(parentId, [id])
     }
-    const expectedAlive = new Map<string, ExpectedRow>()
+    const resolvedMap = new Map<string, Resolved>()
     const visiting = new Set<string>()
-    const compute = (id: string): ExpectedRow | null => {
-      if (expectedAlive.has(id)) return expectedAlive.get(id)!
+    const compute = (id: string): Resolved | null => {
+      if (resolvedMap.has(id)) return resolvedMap.get(id)!
       if (visiting.has(id)) return null
       visiting.add(id)
       const record = this.records.get(id)
@@ -348,75 +313,78 @@ export class ConvergenceLedger {
         visiting.delete(id)
         return null
       }
-      const ownAlive = record.alive
-      const parentRel = record.relation
-      if (!parentRel) {
-        if (!ownAlive) {
-          visiting.delete(id)
-          return null
+      let bestChild: string | undefined
+      for (const childId of childrenOf.get(id) ?? []) {
+        const child = compute(childId)
+        if (!child || !child.alive || !child.aliveTime) continue
+        bestChild = bestChild
+          ? tsCompare(child.aliveTime, bestChild) >= 0
+            ? child.aliveTime
+            : bestChild
+          : child.aliveTime
+      }
+      const ownAlive = !record.current.deleted
+      const ownTs = record.current.ts
+      let result: Resolved
+      if (ownAlive) {
+        const aliveTime = bestChild && tsCompare(bestChild, ownTs) > 0 ? bestChild : ownTs
+        result = {
+          table: record.table,
+          key: record.key,
+          alive: true,
+          aliveTime,
+          data: clone(record.current.data),
         }
-        const last = record.last
-        if (last && last.deleted) {
-          const descMax = this.descendantsAliveMax(id, childrenOf)
-          const deleteTs = record.observedExplicitDelTs ?? last.ts
-          const correctionWins =
-            Boolean(descMax) &&
-            tsCompare(descMax as string, deleteTs) > 0
-          if (!correctionWins) {
-            visiting.delete(id)
-            return null
-          }
-          const ts = descMax as string
-          const data = clone(ownAlive.data)
-          data.updatedAt = ts
-          const row: ExpectedRow = { table: record.table, key: record.key, data, ts }
-          expectedAlive.set(id, row)
-          visiting.delete(id)
-          return row
+      } else if (bestChild && tsCompare(bestChild, ownTs) > 0) {
+        const data = clone(record.lastAlive ?? {})
+        data.updatedAt = bestChild
+        result = {
+          table: record.table,
+          key: record.key,
+          alive: true,
+          aliveTime: bestChild,
+          data,
         }
-        const ts = typeof ownAlive.data.updatedAt === 'string' ? ownAlive.data.updatedAt : ownAlive.ts
-        const data = clone(ownAlive.data)
-        const row: ExpectedRow = { table: record.table, key: record.key, data, ts }
-        expectedAlive.set(id, row)
-        visiting.delete(id)
-        return row
+      } else {
+        result = { table: record.table, key: record.key, alive: false }
       }
-      // Hijo: si su última versión aplicada es un borrado explícito, queda borrado.
-      if (!ownAlive) {
-        visiting.delete(id)
-        return null
-      }
-      if (record.last?.deleted && !record.last.cascade) {
-        visiting.delete(id)
-        return null
-      }
-      const parentId = this.idOf(parentRel.parentTable, parentRel.parentKey)
-      const parentRow = compute(parentId)
-      if (!parentRow) {
-        visiting.delete(id)
-        return null
-      }
-      // Un hijo sólo "cae" con el padre si hubo una cascada aplicada sobre él
-      // (tombstone de cascada aceptado); un borrado del padre nunca observado no
-      // toca al hijo en ningún teléfono.
-      const fell =
-        record.cascadeDelTs !== undefined &&
-        tsCompare(record.cascadeDelTs, ownAlive.ts) >= 0
-      const ts = fell
-        ? parentRow.ts
-        : (typeof ownAlive.data.updatedAt === 'string' ? ownAlive.data.updatedAt : ownAlive.ts)
-      const data = clone(ownAlive.data)
-      if (fell) data.updatedAt = ts
-      const row: ExpectedRow = { table: record.table, key: record.key, data, ts }
-      expectedAlive.set(id, row)
+      resolvedMap.set(id, result)
       visiting.delete(id)
-      return row
+      return result
     }
-
     for (const id of this.records.keys()) compute(id)
 
+    const parentOf = (id: string): string | undefined => {
+      const rel = this.records.get(id)?.relation
+      return rel ? this.idOf(rel.parentTable, rel.parentKey) : undefined
+    }
+    const isVisible = (id: string): boolean => {
+      let current: string | undefined = id
+      const seen = new Set<string>()
+      while (current) {
+        if (seen.has(current)) return false
+        seen.add(current)
+        const node = resolvedMap.get(current)
+        if (!node || !node.alive || !node.data) return false
+        const next = parentOf(current)
+        if (next && !this.records.has(next)) return false
+        current = next
+      }
+      return true
+    }
+    const visibleMap = new Map<string, ExpectedRow>()
+    for (const [id, node] of resolvedMap) {
+      if (!node.alive || !node.data) continue
+      if (!isVisible(id)) continue
+      visibleMap.set(id, {
+        table: node.table,
+        key: node.key,
+        data: node.data,
+        ts: node.aliveTime ?? '',
+      })
+    }
+
     const projection: Record<string, unknown[]> = {}
-    const tables = new Set([...this.records.values()].map((record) => record.table))
     const order = [
       'routines',
       'routineDays',
@@ -441,13 +409,9 @@ export class ConvergenceLedger {
       'meta',
     ]
     for (const table of order) {
-      if (!tables.has(table)) {
-        projection[table] = []
-        continue
-      }
-      const rows = [...expectedAlive.values()]
+      const rows = [...visibleMap.values()]
         .filter((row) => row.table === table)
-        .map((row) => normalizeExpectedRow(table, row.key, row.data, expectedAlive))
+        .map((row) => normalizeExpectedRow(table, row.key, row.data, visibleMap))
       projection[table] = rows
         .map((row) => stableStringify(row))
         .sort()

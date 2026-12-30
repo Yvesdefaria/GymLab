@@ -592,6 +592,10 @@ create view public.sync_usage_by_user as
 revoke all on table public.sync_usage_by_user from public, anon, authenticated;
 
 -- 8. Purga de tombstones con más de 90 días (job diario del owner; no ejecutable por roles cliente).
+--    S10: un borrado de padre se lleva juntos sus hijos ocultos (filas vivas cuyo padre
+--    está borrado) para que un teléfono nuevo no reciba hijos sin padre. Si algún hijo
+--    vivo es más nuevo que el borrado del padre (esperando renacimiento) se conservan
+--    ambos. Nunca toca hijos de un padre vivo.
 create function public.sync_purge_tombstones(p_days int default 90)
 returns bigint
 language plpgsql
@@ -599,16 +603,127 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_deleted bigint;
+  v_deleted bigint := 0;
+  v_cutoff timestamptz;
+  v_parent record;
+  v_has_newer boolean;
+  v_count bigint;
 begin
   if p_days is null or p_days < 1 then
     raise exception 'invalid_days' using errcode = '22023';
   end if;
+  v_cutoff := clock_timestamp() - make_interval(days => p_days);
 
+  for v_parent in
+    select r.user_id, r.table_name, r.record_key, r.deleted_at
+      from public.sync_records r
+     where r.deleted
+       and r.server_updated_at < v_cutoff
+       and r.table_name in ('routines', 'routineDays', 'workouts')
+     order by case r.table_name when 'routines' then 1 when 'routineDays' then 2 else 3 end
+  loop
+    -- Si el registro ya no existe (p. ej. cayó con un ancestro) se omite.
+    if not exists (
+      select 1 from public.sync_records r
+       where r.user_id = v_parent.user_id
+         and r.table_name = v_parent.table_name
+         and r.record_key = v_parent.record_key
+         and r.deleted
+    ) then
+      continue;
+    end if;
+
+    if v_parent.table_name = 'workouts' then
+      select exists (
+        select 1 from public.sync_records c
+         where c.user_id = v_parent.user_id
+           and c.table_name in ('workoutSets', 'sessionJournals')
+           and c.data ->> 'workoutUid' = v_parent.record_key
+           and not c.deleted
+           and c.client_updated_at > v_parent.deleted_at
+      ) into v_has_newer;
+      if v_has_newer then
+        continue;
+      end if;
+      delete from public.sync_records c
+       where c.user_id = v_parent.user_id
+         and c.table_name in ('workoutSets', 'sessionJournals')
+         and c.data ->> 'workoutUid' = v_parent.record_key
+         and not c.deleted;
+      get diagnostics v_count = row_count;
+      v_deleted := v_deleted + v_count;
+    elsif v_parent.table_name = 'routineDays' then
+      select exists (
+        select 1 from public.sync_records c
+         where c.user_id = v_parent.user_id
+           and c.table_name = 'routineItems'
+           and c.data ->> 'routineDayUid' = v_parent.record_key
+           and not c.deleted
+           and c.client_updated_at > v_parent.deleted_at
+      ) into v_has_newer;
+      if v_has_newer then
+        continue;
+      end if;
+      delete from public.sync_records c
+       where c.user_id = v_parent.user_id
+         and c.table_name = 'routineItems'
+         and c.data ->> 'routineDayUid' = v_parent.record_key
+         and not c.deleted;
+      get diagnostics v_count = row_count;
+      v_deleted := v_deleted + v_count;
+    else
+      -- routines: días vivos, ítems vivos de esos días y activeProgram vivo de la rutina.
+      select exists (
+        select 1 from public.sync_records c
+         where c.user_id = v_parent.user_id
+           and (
+             (c.table_name = 'routineDays' and c.data ->> 'routineUid' = v_parent.record_key)
+             or (c.table_name = 'routineItems' and c.data ->> 'routineDayUid' in (
+                  select d.record_key from public.sync_records d
+                   where d.user_id = v_parent.user_id
+                     and d.table_name = 'routineDays'
+                     and d.data ->> 'routineUid' = v_parent.record_key))
+             or (c.table_name = 'activeProgram' and c.data ->> 'routineUid' = v_parent.record_key)
+           )
+           and not c.deleted
+           and c.client_updated_at > v_parent.deleted_at
+      ) into v_has_newer;
+      if v_has_newer then
+        continue;
+      end if;
+      delete from public.sync_records c
+       where c.user_id = v_parent.user_id
+         and not c.deleted
+         and (
+           (c.table_name = 'routineDays' and c.data ->> 'routineUid' = v_parent.record_key)
+           or (c.table_name = 'routineItems' and c.data ->> 'routineDayUid' in (
+                select d.record_key from public.sync_records d
+                 where d.user_id = v_parent.user_id
+                   and d.table_name = 'routineDays'
+                   and d.data ->> 'routineUid' = v_parent.record_key))
+           or (c.table_name = 'activeProgram' and c.data ->> 'routineUid' = v_parent.record_key)
+         );
+      get diagnostics v_count = row_count;
+      v_deleted := v_deleted + v_count;
+    end if;
+
+    delete from public.sync_records r
+     where r.user_id = v_parent.user_id
+       and r.table_name = v_parent.table_name
+       and r.record_key = v_parent.record_key
+       and r.deleted
+       and r.server_updated_at < v_cutoff;
+    get diagnostics v_count = row_count;
+    v_deleted := v_deleted + v_count;
+  end loop;
+
+  -- Tombsones de otros tipos (sin hijos ocultos) siguen la purga normal de 90 días.
   delete from public.sync_records r
    where r.deleted
-     and r.server_updated_at < clock_timestamp() - make_interval(days => p_days);
-  get diagnostics v_deleted = row_count;
+     and r.table_name not in ('routines', 'routineDays', 'workouts')
+     and r.server_updated_at < v_cutoff;
+  get diagnostics v_count = row_count;
+  v_deleted := v_deleted + v_count;
 
   -- La memoria de envíos recortados se conserva al menos 90 días (misma purga diaria).
   delete from public.sync_clipped_sends c

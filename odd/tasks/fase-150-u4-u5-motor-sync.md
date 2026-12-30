@@ -68,7 +68,7 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T4 verificación independiente de T3 (18 min): FAIL por D1–D3
 - [x] T4b corregir D1–D4 de T4 (S9)
 - [x] T4c verificación repetida (18 min): FAIL, tres causas con la misma raíz
-- [ ] T4d borrado en cascada derivado, sin subirlo (S10)
+- [x] T4d borrado en cascada derivado, sin subirlo (S10)
 - [ ] T4e verificación independiente de T4d (45 min de límite)
 
 ## Log
@@ -89,3 +89,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   - **Para U7**: en un teléfono nuevo, las bases de logros (`meta`) no deben crearse antes de la primera descarga, o su hora más nueva pisaría las buenas de la nube y volvería a premiar historial viejo.
 - **L10** (2026-12-30): T4b hecho con S9 y L9. Regla padre→hijo en `domain/syncParentChild.ts` (tabla en el diseño §4.4); 40 semillas de tres teléfonos contra un árbitro propio, páginas 1, 7 y 500. Suite completa, 181 pgTAP, build y 10 e2e (logros y actualización) en verde.
 - **L11** (T4c, verificación de `88a44827`, 18 min): **FAIL**. (1) Una serie borrada por separado sin conexión reaparece al recuperar el entreno. (2) Recuperar un entreno vuelve a fechar todas sus series y pisa correcciones de otro teléfono. (3) En 8 de 55 simulaciones la cola no se vacía. Misma raíz: la cascada viaja como borrados propios y la recuperación reescribe a los hermanos. Cumplen logros entre teléfonos (L9), las cuatro regresiones de T4 y el comportamiento sin cuentas. Se cambia el mecanismo: S10.
+- **L12** (2026-12-30): T4d hecho. `resolveSyncCascade` (`domain/syncParentChild.ts`) es la única que decide qué se ve, qué se guarda aparte y qué padre vuelve; producción con 20 líneas netas menos. Corregido además el lector de horas, que sumaba dos veces segundos y minutos. Escenarios SC1–SC9 en el servidor falso y en SQL real; 150 semillas (falso) y 30 (SQL), con la cola vacía en 4 ciclos o menos. 4181 pruebas con el servidor local en marcha, 198 pgTAP. Los hijos ocultos cuentan en la cuota hasta la purga.

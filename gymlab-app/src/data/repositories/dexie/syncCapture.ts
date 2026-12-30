@@ -1,9 +1,8 @@
-// F150 U3: middleware de captura de escrituras hacia la outbox local (una entrada por
-// registro, tombstone al borrar, misma transacción con abort atómico). Se carga de forma
-// diferida solo en bases de cuenta con la UI de cuentas encendida.
-// F150 T4b (S9 D1/D2): marca los hijos borrados en cascada con el padre (bandera
-// `deletedByParent` y contenido local para poder devolverlos) y separa ese caso
-// del borrado explícito de un hijo.
+// F150 U3/T4d (S10): captura de escrituras hacia la outbox local (una entrada por
+// registro, tombstone al borrar, misma transacción con abort atómico). Los
+// borrados de hijos derivados del borrado de su padre en la misma transacción no
+// se suben: se reconoce el padre borrado en cualquier orden, se revierte el
+// borrado del hijo y se guarda aparte con su contenido y su hora.
 import type { DBCore, DBCoreMutateRequest, DBCoreTable, Middleware } from 'dexie'
 import type { GymLabDB } from './schema'
 import { recordIdentity } from '@/domain/recordIdentity'
@@ -12,9 +11,13 @@ import {
   buildDeleteOutboxRow,
   buildTombstoneRow,
   buildUpsertOutboxRow,
+  parkedLocalKey,
   shouldSyncRow,
   tombstoneIdentityData,
   type SyncOutboxRow,
+  type SyncParkedLocal,
+  type SyncStateRow,
+  type SyncTombstoneRow,
 } from '@/domain/sync'
 import { originKeyOf } from '@/domain/syncOrigin'
 import { syncCaptureEnabled } from '@/data/sync/gate'
@@ -22,6 +25,7 @@ import { isSyncSuppressed } from './syncMarks'
 
 const captureTables = new Set<string>(SYNC_CAPTURE_TABLES)
 const installed = new WeakSet<object>()
+const PARENT_CONTENT_TABLES = new Set(['workouts', 'routines', 'routineDays'])
 
 const normalize = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(normalize)
@@ -91,20 +95,32 @@ const writeUpsert = async (
   await clearOriginMarker(idb, tableName, row)
 }
 
+interface OriginalDeleteState {
+  outbox?: SyncOutboxRow
+  tombstone?: SyncTombstoneRow
+}
+
 const writeDelete = async (
   idb: IDBTransaction,
   tableName: string,
   row: Record<string, unknown>,
   deletedAt = new Date().toISOString(),
-): Promise<{ key: string; deletedAt: string } | null> => {
+): Promise<
+  | ({ key: string; deletedAt: string; original: OriginalDeleteState } & Record<string, unknown>)
+  | null
+> => {
   if (!shouldSyncRow(tableName, row)) return null
   const recordKey = recordIdentity(tableName, row)
   if (!recordKey) return null
   const outbox = idb.objectStore('syncOutbox')
-  const existing = (await rawRequest(
+  const originalOutbox = (await rawRequest(
     outbox.index('[tableName+recordKey]').get([tableName, recordKey]),
   )) as SyncOutboxRow | undefined
-  const entry = buildDeleteOutboxRow(existing, {
+  const tombstones = idb.objectStore('syncTombstones')
+  const originalTombstone = (await rawRequest(
+    tombstones.get([tableName, recordKey]),
+  )) as SyncTombstoneRow | undefined
+  const entry = buildDeleteOutboxRow(originalOutbox, {
     tableName,
     recordKey,
     uid: typeof row.uid === 'string' ? row.uid : undefined,
@@ -119,10 +135,18 @@ const writeDelete = async (
     data: tombstoneIdentityData(tableName, row),
   })
   if (typeof row.id === 'number') stone.localId = row.id
+  if (PARENT_CONTENT_TABLES.has(tableName)) stone.content = cloneRow(row)
   await rawRequest(outbox.put(entry))
-  await rawRequest(idb.objectStore('syncTombstones').put(stone))
+  await rawRequest(tombstones.put(stone))
   await clearOriginMarker(idb, tableName, row)
-  return { key: recordKey, deletedAt }
+  return {
+    key: recordKey,
+    deletedAt,
+    original: {
+      ...(originalOutbox ? { outbox: originalOutbox } : {}),
+      ...(originalTombstone ? { tombstone: originalTombstone } : {}),
+    },
+  }
 }
 
 interface TxDeleteEntry {
@@ -130,12 +154,21 @@ interface TxDeleteEntry {
   row: Record<string, unknown>
   key: string
   deletedAt: string
-  cascade?: boolean
-  parentTable?: string
-  parentRecordKey?: string
+  original: OriginalDeleteState
+  derived?: boolean
 }
 
 const txDeletes = new WeakMap<IDBTransaction, TxDeleteEntry[]>()
+const txTouchedIds = new WeakMap<IDBTransaction, Set<string>>()
+
+const touchedIdsOf = (idb: IDBTransaction): Set<string> => {
+  let set = txTouchedIds.get(idb)
+  if (!set) {
+    set = new Set()
+    txTouchedIds.set(idb, set)
+  }
+  return set
+}
 
 const entriesOf = (idb: IDBTransaction): TxDeleteEntry[] => {
   let list = txDeletes.get(idb)
@@ -146,164 +179,104 @@ const entriesOf = (idb: IDBTransaction): TxDeleteEntry[] => {
   return list
 }
 
-const markCascadeEntry = async (
+const parentEntryOf = (
+  entries: TxDeleteEntry[],
+  entry: TxDeleteEntry,
+): TxDeleteEntry | undefined => {
+  const row = entry.row
+  switch (entry.tableName) {
+    case 'workoutSets':
+    case 'sessionJournals':
+      return entries.find((e) => e.tableName === 'workouts' && e.row.id === row.workoutId)
+    case 'routineDays':
+      return entries.find((e) => e.tableName === 'routines' && e.row.id === row.routineId)
+    case 'routineItems':
+      return entries.find((e) => e.tableName === 'routineDays' && e.row.id === row.routineDayId)
+    case 'activeProgram':
+      return entries.find((e) => e.tableName === 'routines' && e.row.id === row.routineId)
+    default:
+      return undefined
+  }
+}
+
+const revertAndPark = async (
   idb: IDBTransaction,
   entry: TxDeleteEntry,
-  parentTable: string,
-  parentRecordKey: string,
-  deletedAt: string,
+  parent: TxDeleteEntry,
 ): Promise<void> => {
-  if (entry.cascade) return
-  entry.cascade = true
-  entry.parentTable = parentTable
-  entry.parentRecordKey = parentRecordKey
-  entry.deletedAt = deletedAt
-  const { tableName, key, row } = entry
-  const tombStore = idb.objectStore('syncTombstones')
-  const tomb = (await rawRequest(tombStore.get([tableName, key]))) as
-    | Record<string, unknown>
-    | undefined
-  if (tomb) {
-    const data = {
-      ...((tomb.data as Record<string, unknown> | undefined) ?? {}),
-      deletedByParent: true,
-    }
-    const next: Record<string, unknown> = {
-      ...tomb,
-      deletedAt,
-      data,
-      cascadeDeleted: true,
-      content: cloneRow(row),
-      parentTable,
-      parentRecordKey,
-    }
-    if (typeof row.id === 'number') next.localId = row.id
-    await rawRequest(tombStore.put(next))
-  }
+  if (entry.derived) return
+  entry.derived = true
   const outbox = idb.objectStore('syncOutbox')
-  const outboxEntry = (await rawRequest(
-    outbox.index('[tableName+recordKey]').get([tableName, key]),
+  const current = (await rawRequest(
+    outbox.index('[tableName+recordKey]').get([entry.tableName, entry.key]),
   )) as SyncOutboxRow | undefined
-  if (outboxEntry) {
-    await rawRequest(
-      outbox.put({
-        ...outboxEntry,
-        deletedAt,
-        clientUpdatedAt: deletedAt,
-      }),
-    )
+  if (entry.original.outbox) {
+    await rawRequest(outbox.put(entry.original.outbox))
+  } else if (current && typeof current.seq === 'number') {
+    await rawRequest(outbox.delete(current.seq))
   }
+  const tombstones = idb.objectStore('syncTombstones')
+  if (entry.original.tombstone) {
+    await rawRequest(tombstones.put(entry.original.tombstone))
+  } else {
+    await rawRequest(tombstones.delete([entry.tableName, entry.key]))
+  }
+  const parentKey = recordIdentity(parent.tableName, parent.row)
+  const parked: SyncParkedLocal = {
+    tableName: entry.tableName,
+    recordKey: entry.key,
+    ...(typeof entry.row.uid === 'string' ? { uid: entry.row.uid } : {}),
+    updatedAt:
+      typeof entry.row.updatedAt === 'string' ? entry.row.updatedAt : entry.deletedAt,
+    row: cloneRow(entry.row),
+    ...(parentKey ? { parentTable: parent.tableName, parentRecordKey: parentKey } : {}),
+  }
+  const state: SyncStateRow = {
+    key: parkedLocalKey(entry.tableName, entry.key),
+    parkedLocal: parked,
+  }
+  await rawRequest(idb.objectStore('syncState').put(state))
 }
 
-const directChildren = (
-  entries: TxDeleteEntry[],
-  parentTable: string,
-  parentRow: Record<string, unknown>,
-): Array<{ entry: TxDeleteEntry; parentRecordKey: string }> => {
-  const parentId = parentRow.id
-  if (parentTable === 'workouts') {
-    return entries
-      .filter(
-        (entry) =>
-          (entry.tableName === 'workoutSets' || entry.tableName === 'sessionJournals') &&
-          entry.row.workoutId === parentId,
-      )
-      .map((entry) => ({ entry, parentRecordKey: recordIdentity('workouts', parentRow) ?? '' }))
-  }
-  if (parentTable === 'routines') {
-    const parentKey = recordIdentity('routines', parentRow) ?? ''
-    const result: Array<{ entry: TxDeleteEntry; parentRecordKey: string }> = []
-    for (const entry of entries) {
-      if (entry.tableName === 'routineDays' && entry.row.routineId === parentId) {
-        result.push({ entry, parentRecordKey: parentKey })
-      } else if (entry.tableName === 'activeProgram' && entry.row.routineId === parentId) {
-        result.push({ entry, parentRecordKey: parentKey })
-      }
-    }
-    return result
-  }
-  if (parentTable === 'routineDays') {
-    const parentKey = recordIdentity('routineDays', parentRow) ?? ''
-    return entries
-      .filter((entry) => entry.tableName === 'routineItems' && entry.row.routineDayId === parentId)
-      .map((entry) => ({ entry, parentRecordKey: parentKey }))
-  }
-  return []
-}
-
-const markDescendants = async (
+const underTouchedLiveParent = (
   idb: IDBTransaction,
   entries: TxDeleteEntry[],
-  parentTable: string,
-  parentRow: Record<string, unknown>,
-  deletedAt: string,
-): Promise<void> => {
-  const children = directChildren(entries, parentTable, parentRow)
-  for (const { entry, parentRecordKey } of children) {
-    if (entry.cascade) continue
-    await markCascadeEntry(idb, entry, parentTable, parentRecordKey, deletedAt)
-    await markDescendants(idb, entries, entry.tableName, entry.row, deletedAt)
+  entry: TxDeleteEntry,
+): boolean => {
+  const touched = touchedIdsOf(idb)
+  const row = entry.row
+  if (entry.tableName === 'routineDays') {
+    return touched.has(`routines:${String(row.routineId)}`)
   }
-  // Un ítem bajo una rutina borrada cuelga de su día (aunque el día se haya marcado
-  // recién); se marca por la relación del día si el día está en la transacción.
-  if (parentTable === 'routines') {
-    const dayEntries = entries.filter(
-      (entry) => entry.tableName === 'routineDays' && entry.row.routineId === parentRow.id,
+  if (entry.tableName === 'workoutSets' || entry.tableName === 'sessionJournals') {
+    return touched.has(`workouts:${String(row.workoutId)}`)
+  }
+  if (entry.tableName === 'routineItems') {
+    if (touched.has(`routineDays:${String(row.routineDayId)}`)) return true
+    const day = entries.find(
+      (candidate) => candidate.tableName === 'routineDays' && candidate.row.id === row.routineDayId,
     )
-    const dayIds = new Set(dayEntries.map((entry) => entry.row.id))
-    for (const entry of entries) {
-      if (entry.tableName !== 'routineItems' || entry.cascade) continue
-      if (!dayIds.has(entry.row.routineDayId)) continue
-      const day = dayEntries.find((candidate) => candidate.row.id === entry.row.routineDayId)
-      if (!day) continue
-      const dayKey = recordIdentity('routineDays', day.row)
-      if (!dayKey) continue
-      await markCascadeEntry(idb, entry, 'routineDays', dayKey, deletedAt)
-    }
+    return Boolean(day && touched.has(`routines:${String(day.row.routineId)}`))
   }
+  if (entry.tableName === 'activeProgram') {
+    return touched.has(`routines:${String(row.routineId)}`)
+  }
+  return false
 }
 
-const findDeletedParent = (
-  entries: TxDeleteEntry[],
-  tableName: string,
-  row: Record<string, unknown>,
-): { parentTable: string; parentRecordKey: string; deletedAt: string } | null => {
-  if (tableName === 'workoutSets' || tableName === 'sessionJournals') {
-    const parent = entries.find(
-      (entry) => entry.tableName === 'workouts' && entry.row.id === row.workoutId,
-    )
-    if (!parent) return null
-    const key = recordIdentity('workouts', parent.row)
-    return key ? { parentTable: 'workouts', parentRecordKey: key, deletedAt: parent.deletedAt } : null
+const markDerivedDeletes = async (idb: IDBTransaction, entries: TxDeleteEntry[]): Promise<void> => {
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const entry of entries) {
+      if (entry.derived) continue
+      const parent = parentEntryOf(entries, entry)
+      if (!parent) continue
+      if (underTouchedLiveParent(idb, entries, entry)) continue
+      await revertAndPark(idb, entry, parent)
+      changed = true
+    }
   }
-  if (tableName === 'routineDays') {
-    const parent = entries.find(
-      (entry) => entry.tableName === 'routines' && entry.row.id === row.routineId,
-    )
-    if (!parent) return null
-    const key = recordIdentity('routines', parent.row)
-    return key ? { parentTable: 'routines', parentRecordKey: key, deletedAt: parent.deletedAt } : null
-  }
-  if (tableName === 'routineItems') {
-    const day = entries.find(
-      (entry) =>
-        entry.tableName === 'routineDays' && entry.row.id === row.routineDayId,
-    )
-    if (!day) return null
-    const dayKey = recordIdentity('routineDays', day.row)
-    return dayKey
-      ? { parentTable: 'routineDays', parentRecordKey: dayKey, deletedAt: day.deletedAt }
-      : null
-  }
-  if (tableName === 'activeProgram') {
-    const parent = entries.find(
-      (entry) => entry.tableName === 'routines' && entry.row.id === row.routineId,
-    )
-    if (!parent) return null
-    const key = recordIdentity('routines', parent.row)
-    return key ? { parentTable: 'routines', parentRecordKey: key, deletedAt: parent.deletedAt } : null
-  }
-  return null
 }
 
 export const installSyncCapture = (db: GymLabDB): void => {
@@ -377,6 +350,11 @@ export const installSyncCapture = (db: GymLabDB): void => {
                   if (!value || typeof value !== 'object') continue
                   const row = value as Record<string, unknown>
                   const old = req.type === 'put' ? oldRows[index] : undefined
+                  if (old) {
+                    const touched = touchedIdsOf(idb)
+                    if (typeof old.id === 'number') touched.add(`${tableName}:${old.id}`)
+                    if (typeof row.id === 'number') touched.add(`${tableName}:${row.id}`)
+                  }
                   if (old && sameContent(old, row)) continue
                   if (old) {
                     const oldKey = recordIdentity(tableName, old)
@@ -384,6 +362,12 @@ export const installSyncCapture = (db: GymLabDB): void => {
                     if (oldKey && oldKey !== newKey) await writeDelete(idb, tableName, old)
                   }
                   await writeUpsert(idb, tableName, row)
+                  const newKey = recordIdentity(tableName, row)
+                  if (newKey) {
+                    await rawRequest(
+                      idb.objectStore('syncState').delete(parkedLocalKey(tableName, newKey)),
+                    )
+                  }
                 }
               } else {
                 const entries = entriesOf(idb)
@@ -391,25 +375,15 @@ export const installSyncCapture = (db: GymLabDB): void => {
                   if (!old) continue
                   const written = await writeDelete(idb, tableName, old)
                   if (!written) continue
-                  const entry: TxDeleteEntry = {
+                  entries.push({
                     tableName,
                     row: old,
                     key: written.key,
                     deletedAt: written.deletedAt,
-                  }
-                  entries.push(entry)
-                  const deletedParent = findDeletedParent(entries, tableName, old)
-                  if (deletedParent) {
-                    await markCascadeEntry(
-                      idb,
-                      entry,
-                      deletedParent.parentTable,
-                      deletedParent.parentRecordKey,
-                      deletedParent.deletedAt,
-                    )
-                  }
-                  await markDescendants(idb, entries, tableName, old, entry.deletedAt)
+                    original: written.original,
+                  })
                 }
+                await markDerivedDeletes(idb, entries)
               }
             } catch (error) {
               try {

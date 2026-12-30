@@ -297,12 +297,34 @@ const foodSeedId = (foodKey: string): number => {
 const runOperation = async (device: Device, opIndex: number): Promise<void> => {
   setTime(device)
   const rng = device.rng
+  const FAMILY_TABLES = [
+    'routines',
+    'routineDays',
+    'routineItems',
+    'routineItems',
+    'routineDays',
+    'routineItems',
+    'workouts',
+    'workoutSets',
+    'workoutSets',
+    'sessionJournals',
+    'routines',
+    'workoutSets',
+  ] as const
   const table =
     opIndex < TABLES.length
       ? TABLES[(opIndex + device.tableOffset) % TABLES.length]
-      : pick(rng, TABLES)
+      : rng() < 0.65
+        ? pick(rng, FAMILY_TABLES)
+        : pick(rng, TABLES)
+  const familyParent = table === 'routines' || table === 'workouts' || table === 'routineDays'
   const actionRoll = rng()
-  const action = actionRoll < 0.4 ? 'create' : actionRoll < 0.75 ? 'update' : 'delete'
+  const action =
+    actionRoll < 0.32
+      ? 'create'
+      : actionRoll < (familyParent ? 0.58 : 0.7)
+        ? 'update'
+        : 'delete'
   const iso = deviceIso(device)
 
   switch (table) {
@@ -325,21 +347,6 @@ const runOperation = async (device: Device, opIndex: number): Promise<void> => {
           async () => {
             await deleteRows(device, 'routineItems', items)
             await deleteRows(device, 'routineDays', days)
-            const detached = (await rows(device, 'workouts'))
-              .filter((w) => dayIds.has(w.routineDayId))
-              .map((w) => ({ ...w, routineDayId: null }))
-            for (const w of detached) {
-              await device.db.table('workouts').put(w as never)
-            }
-            const linkedWorkouts = (await rows(device, 'workouts')).filter(
-              (w) => w.routineId === target.id || dayIds.has(w.routineDayId),
-            )
-            for (const w of linkedWorkouts) {
-              const next: Row = { ...w, routineId: null, routineDayId: null }
-              delete next.routineSlug
-              delete next.dayIndex
-              await device.db.table('workouts').put(next as never)
-            }
             const programs = (await rows(device, 'activeProgram')).filter(
               (p) => p.routineId === target.id,
             )
@@ -378,14 +385,6 @@ const runOperation = async (device: Device, opIndex: number): Promise<void> => {
         )
         await device.db.transaction('rw', ['routineDays', 'routineItems', 'workouts'], async () => {
           await deleteRows(device, 'routineItems', items)
-          const linked = (await rows(device, 'workouts')).filter(
-            (w) => w.routineDayId === target.id,
-          )
-          for (const w of linked) {
-            const next: Row = { ...w, routineDayId: null }
-            delete next.dayIndex
-            await device.db.table('workouts').put(next as never)
-          }
           await deleteRows(device, 'routineDays', [target])
         })
       } else if (action === 'update' && own.length > 0) {
@@ -1004,6 +1003,8 @@ const normalizeRow = (
   const key = recordIdentity(table, row)
   if (kind !== 'uid') delete out.uid
   if (table === 'supplements' && key?.startsWith('seed:')) delete out.uid
+  delete out.routineLinkUid
+  delete out.routineDayLinkUid
   if (table === 'profile') {
     delete out.uid
     delete out.userId
@@ -1208,7 +1209,22 @@ const parentIsGoneOnServer = (
   const gone = (table: string, uid: unknown): boolean => {
     if (typeof uid !== 'string' || uid === '') return false
     const parent = serverRows.get(`${table}\u0000${uid}`)
-    return !parent || parent.deleted === true
+    if (!parent) return true
+    if (parent.deleted === true) return true
+    const parentData = isRecord(parent.data) ? parent.data : {}
+    switch (parent.table_name) {
+      case 'workoutSets':
+      case 'sessionJournals':
+        return gone('workouts', parentData.workoutUid)
+      case 'routineDays':
+        return gone('routines', parentData.routineUid)
+      case 'routineItems':
+        return gone('routineDays', parentData.routineDayUid)
+      case 'activeProgram':
+        return gone('routines', parentData.routineUid)
+      default:
+        return false
+    }
   }
   switch (row.table_name) {
     case 'workoutSets':
@@ -1218,6 +1234,8 @@ const parentIsGoneOnServer = (
       return gone('routines', data.routineUid)
     case 'routineItems':
       return gone('routineDays', data.routineDayUid)
+    case 'activeProgram':
+      return gone('routines', data.routineUid)
     default:
       return false
   }
@@ -1325,14 +1343,16 @@ export const runConvergenceModel = async (
       if (allDone) break
     }
 
-    // Fase final: todos online, sin cortes ni cierres, hasta quedar en silencio.
+    // Fase final: todos online, sin cortes ni cierres. La cola de todos los
+    // teléfonos debe quedar vacía dentro de 4 ciclos y luego todo en silencio.
     for (const device of devices) {
       if (device.closed) await reopenDevice(device)
       device.online = true
       device.networkCuts = false
     }
+    let outboxEmptyAfterCycles: number | undefined
     let quiet = 0
-    for (let i = 0; i < 80 && quiet < 2; i += 1) {
+    for (let i = 0; i < 12 && quiet < 2; i += 1) {
       let allQuiet = true
       for (const device of devices) {
         const { pushResult, pullResult } = await syncDevice(device, server, accountId, pageSize)
@@ -1350,26 +1370,45 @@ export const runConvergenceModel = async (
           allQuiet = false
         }
       }
+      let allEmpty = true
+      for (const device of devices) {
+        if ((await liveOutboxCount(device)) > 0) allEmpty = false
+      }
+      if (allEmpty && outboxEmptyAfterCycles === undefined) outboxEmptyAfterCycles = i + 1
+      if (i === 3 && outboxEmptyAfterCycles === undefined) {
+        const pending = await Promise.all(
+          devices.map(async (d) => ({
+            id: d.id,
+            live: await liveOutboxCount(d),
+            outbox: ((await rows(d, 'syncOutbox')) as unknown as SyncOutboxRow[])
+              .filter((entry) => entry.status === 'pending' || entry.status === 'failed')
+              .map((entry) => ({ table: entry.tableName, key: entry.recordKey, status: entry.status, err: entry.lastError })),
+          })),
+        )
+        throw new Error(
+          `[convergence] seed=${seed} la cola no quedó vacía en 4 ciclos: ${JSON.stringify(pending)}`,
+        )
+      }
       if (allQuiet) quiet += 1
       else quiet = 0
-      if (i === 79 && quiet < 2) {
+      if (i === 11 && quiet < 2) {
         const pending = await Promise.all(
-          devices.map(async (d) => {
-            const retryDetails = ((await d.db.table('syncState').toArray()) as SyncStateRow[])
+          devices.map(async (d) => ({
+            id: d.id,
+            live: await liveOutboxCount(d),
+            retries: await retryCount(d),
+            detail: ((await rows(d, 'syncState')) as unknown as SyncStateRow[])
               .filter((row) => row.pullRetry)
               .map((row) => ({
                 table: row.pullRetry?.tableName,
                 key: row.pullRetry?.recordKey,
                 reason: row.pullRetry?.reason,
                 kind: row.pullRetry?.kind,
-              }))
-            return {
-              id: d.id,
-              live: await liveOutboxCount(d),
-              retries: await retryCount(d),
-              retryDetails,
-            }
-          }),
+              })),
+            pending: ((await rows(d, 'syncState')) as unknown as SyncStateRow[])
+              .filter((row) => row.pendingChild)
+              .map((row) => ({ table: row.pendingChild?.tableName, key: row.pendingChild?.recordKey })),
+          })),
         )
         throw new Error(
           `[convergence] seed=${seed} no quedó en silencio: ${JSON.stringify(pending)}`,

@@ -133,7 +133,7 @@ No están en `SYNCABLE_TABLES` porque no tienen `uid` estable (C3), pero **sí s
 | `uid` (uuid v7) PK por usuario | `uid` + PK `(user_id, table_name, record_key)` | C3/C4/extra: 9 de los 21 orígenes no se identifican por `uid` |
 | `deleted` tombstone | `deleted` + `deleted_at` | C7 compara la hora del borrado contra la de la edición |
 
-**Payload de un tombstone**: `{}` cuando la clave sale del `uid`; con los campos de identidad cuando no: `{ localDate }` (4 por día), `{ claimKey }`, `{ key }` (`meta`), `{ exerciseId }` (`exerciseNotes`), `{ name }` o `record_key` para suplementos sembrados. **T4b (S9)**: un tombstone hijo borrado en cascada con su padre agrega el campo opcional `deletedByParent: true` dentro de `data` (las filas viejas sin el campo siguen siendo válidas y se tratan como borrado explícito). El servidor no cambia: guarda el objeto `data` tal cual.
+**Payload de un tombstone**: `{}` cuando la clave sale del `uid`; con los campos de identidad cuando no: `{ localDate }` (4 por día), `{ claimKey }`, `{ key }` (`meta`), `{ exerciseId }` (`exerciseNotes`), `{ name }` o `record_key` para suplementos sembrados. **T4d (S10)**: ningún tombstone de cascada viaja; el payload es solo identidad y el servidor guarda `data` tal cual.
 
 ### 3.3 Índices y restricciones
 
@@ -198,10 +198,10 @@ limit least(greatest(coalesce(p_limit, 500), 1), 1000);
 
 ### 3.6 Retención, cuota y borrado de cuenta
 
-- **Tombstones**: se conservan **90 días** y se purgan con un job diario (`pg_cron`/cron de Cloudflare o el job diario de 148.4). Un dispositivo no puede escribir offline más de 30 días sin revalidar online (F149.2: `domain/sessionValidity.ts:4-5`, solo lectura al vencer), así que 90 días cubren con margen el caso real; un dispositivo offline > 90 días podría resucitar una fila y se acepta y documenta (heredado de D10).
+- **Tombstones**: se conservan **90 días** y se purgan con un job diario (`pg_cron`/cron de Cloudflare o el job diario de 148.4). Un dispositivo no puede escribir offline más de 30 días sin revalidar online (F149.2: `domain/sessionValidity.ts:4-5`, solo lectura al vencer), así que 90 días cubren con margen el caso real; un dispositivo offline > 90 días podría resucitar una fila y se acepta y documenta (heredado de D10). **Purga S10**: al purgar el tombstone de un padre (`routines`, `routineDays`, `workouts`) se llevan juntos sus hijos ocultos vivos (filas cuyo padre está borrado), para que ningún teléfono nuevo reciba hijos sin padre; si algún hijo vivo tiene hora **mayor** que el borrado del padre (esperando renacimiento) se conservan ambos, padre e hijo. Nunca se tocan los hijos de un padre vivo.
 - **Memoria de envíos recortados (`sync_clipped_sends`, D1)**: se purga en la misma pasada diaria con retención **>= 90 días** (`greatest(p_days, 90)`; un `p_days` menor no la purga). Mientras exista, el reintento del mismo `send_id` queda `stale` aunque haya pasado mucho tiempo desde el envío original; pasado el plazo de retención se acepta el mismo límite de 90 días que los tombstones.
 - **Borrado de cuenta (C14, 148.8)**: la Edge Function `delete-account` (service role solo en servidor) borra el usuario de Auth → `on delete cascade` borra `sync_records` **y** `sync_clipped_sends`. El cliente además limpia la base de la cuenta y la cola. Nada resucita porque las tombstones desaparecieron junto con el usuario y el otro dispositivo no tiene sesión válida de esa cuenta.
-- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: el servidor rechaza el lote entero con `quota_exceeded` (sin escrituras parciales) si el total almacenado del usuario (filas y bytes de `sync_records` **más** la memoria `sync_clipped_sends`, S7) supera 20 MB o 50.000 filas. El cliente **no toca la cola** (D4/U8): las filas siguen `pending` sin incrementar intentos, el ciclo se detiene y `syncState.lastError` guarda `quota_exceeded`; nunca borra nada local.
+- **Cuota por usuario (recomendada, decisión abierta n.º 6)**: el servidor rechaza el lote entero con `quota_exceeded` (sin escrituras parciales) si el total almacenado del usuario (filas y bytes de `sync_records` **más** la memoria `sync_clipped_sends`, S7) supera 20 MB o 50.000 filas. Los hijos ocultos (filas vivas cuyo padre está borrado) **siguen contando** en filas, bytes, cuota y vista de uso: el servidor conserva su última versión viva (S10), por eso la deducción local no sube tombstones ni borra esas filas del servidor. El cliente **no toca la cola** (D4/U8): las filas siguen `pending` sin incrementar intentos, el ciclo se detiene y `syncState.lastError` guarda `quota_exceeded`; nunca borra nada local.
 
 ### 3.7 RLS, permisos y `service_role`
 
@@ -257,9 +257,9 @@ Viven **dentro de la base de la cuenta** (`GymLabDB__<userId>`, `domain/accountD
 | Tabla | Clave / índices | Campos | Notas |
 |---|---|---|---|
 | `syncOutbox` | `++seq, &[tableName+recordKey], status, nextAttemptAt` | `tableName`, `recordKey`, `uid?`, `op: 'upsert' \| 'delete'`, `status: 'pending' \| 'sent' \| 'failed' \| 'superseded'`, `clientUpdatedAt`, `deletedAt?`, `attempts`, `nextAttemptAt?`, `lastError?`, `createdAt`, `lastAckedAt?`, `sendId?` | **Una entrada por registro** (`&[tableName+recordKey]`): editar dos veces seguidas coalesce; `clientUpdatedAt` es la hora efectiva a subir (la de la fila, o la época de restauración en C5). `sendId` identifica el envío lógico (D1): los reintentos lo conservan y cada edición/borrado nuevo estrena uno; en bases existentes falta y el motor lo crea y persiste antes del primer envío, sin subir la versión de Dexie. Es la misma outbox que pide 149.4: se implementa una vez |
-| `syncTombstones` | `&[tableName+recordKey], deletedAt` | `tableName`, `recordKey`, `uid?`, `deletedAt`, `pushedAt?`; T4b agrega campos locales opcionales sin subir versión: `cascadeDeleted?`, `content?` (fila completa para devolver un hijo caído), `localId?`, `parentTable?`, `parentRecordKey?`, `detachedWorkouts?` | Memoria local del borrado para que una edición remota más vieja no resucite; retención 90 días. La bandera de cascada viaja en `data.deletedByParent` |
+| `syncTombstones` | `&[tableName+recordKey], deletedAt` | `tableName`, `recordKey`, `uid?`, `deletedAt`, `pushedAt?`; campos locales opcionales sin subir versión (S10): `content?` (fila completa del padre borrado para deducir su renacimiento), `localId?`, `detachedWorkouts?` | Memoria local del borrado propio (el de un padre o el de un hijo borrado por separado) para que una edición remota más vieja no resucite; retención 90 días. Nunca guarda tombstones de cascada ni los sube |
 | `syncCursors` | `tableName` | `revision` | Cursor por tabla (C6) |
-| `syncState` | `key` | `deviceId`, `lastSyncAt`, `lastError`, `status`, `bootstrap` (por tabla/clave); T4b: filas `pendingChild:<tabla>:<clave>` con `pendingChild` (hijo vivo llegado con el padre borrado, sin bloquear el cursor) y filas `origin:<tabla>:<clave>` con `remoteUpdatedAt` (origen remoto para logros/avisos) | Estado del motor, no del usuario; sin tablas ni versión Dexie nuevas |
+| `syncState` | `key` | `deviceId`, `lastSyncAt`, `lastError`, `status`, `bootstrap` (por tabla/clave); T4d (S10): `parkedLocal:<tabla>:<clave>` con `parkedLocal` (hijo vivo apartado tras borrado derivado, con su contenido y hora intactos), `pendingChild:<tabla>:<clave>` con `pendingChild` (hijo vivo llegado por pull con el padre borrado o ausente, sin bloquear el cursor), `detached:<padre>` / `detachedWorkout:<clave>` (vínculos de entrenos desprendidos por regla 7, para re-vincular sin cambiar su hora), `origin:<tabla>:<clave>` con `remoteUpdatedAt` | Estado del motor, no del usuario; sin tablas ni versión Dexie nuevas |
 
 ```mermaid
 erDiagram
@@ -341,34 +341,25 @@ Un ciclo de pull: `sync_pull(cursors, 500)` → aplicar el lote → avanzar curs
 7. **Padre ausente o borrado**: si un hijo llega sin padre local porque el padre está **borrado** (tumba local), se guarda en `syncState.pendingChild` como hijo recordado sin bloquear el cursor y vuelve cuando el padre vuelve (regla padre→hijo de abajo). Si el padre está realmente ausente (p. ej. un lote cortado por un fallo de disco o un orden causal roto), **no se bloquea el resto**: esa fila queda en `pullRetry` bloqueado, **su cursor de tabla no avanza más allá de ella** y se reintenta en el siguiente ciclo. Un padre ausente de verdad queda visible en el log de sync.
 8. **Avance de cursores**: por cada tabla, `cursor[tabla] = max(revision)` de las filas **aplicadas** de esa tabla en el lote; si una fila falló, el cursor de esa tabla se queda en la última revisión aplicada anterior a la fallida.
 
-**Regla padre→hijo (T4b, S9 D1/D2, L8) — función pura `decideParentChild` (`domain/syncParentChild.ts`)**. Un hijo editado/creado **después** del borrado del padre cuenta como editar el padre: vuelven el padre y los hijos que cayeron con él, con la corrección. Un hijo borrado por separado sigue borrado. Un borrado posterior gana; empate: gana el borrado (C7). La regla aplica a entreno→series y diario, y a rutina→días→ejercicios, propagando correcciones a través de abuelos (nietos). Los tombstone de hijos caídos en cascada llevan `data.deletedByParent: true` para distinguirlos del borrado explícito; las filas viejas sin el campo son borrado explícito.
+**Regla de cascada derivada (T4d, S10, L8) — resolutor puro `resolveSyncCascade` (`domain/syncParentChild.ts`)**. La cascada se **deduce**, no se sube. Contrato: recibe registros con su versión propia (`{ tableName, recordKey, deleted, timestamp, parent? }`), donde `timestamp` es la hora propia de esa fila; devuelve `{ visible, parked, revivals }`. `visible` son las filas cuyo estado propio vive y cuya cadena completa de padres vive; `parked` son las filas vivas ocultas por un padre borrado o ausente; `revivals` tiene **a lo sumo un renacimiento por ancestro muerto**, con la hora exacta del descendiente vivo más nuevo (estricto: empate gana el borrado). El resolutor es independiente del orden de entrada e idempotente (aplicar sus renacimientos como filas vivas con esa hora no produce renacimientos nuevos ni cambia visibles/apartados); el pull/aplicación decide con él y no con decisiones paralelas.
 
-| Evento entrante | Padre local | Hijo local / estado | Comparación | Outbox local | Contenido del padre acá | Resultado |
-|---|---|---|---|---|---|---|
-| borrado de padre | ausente o ya borrado | — | — | — | — | `apply_delete_cascade`: guarda tumba del padre y de los hijos vivos; los hijos caídos recuerdan `content`/`parent*` |
-| borrado de padre | vivo | — | outbox `pending` local más nuevo que el tombstone (o empate) | `pending`/`failed` | sí | `keep_local`: se conserva el padre; no se borra en cascada |
-| borrado de padre | vivo | algún hijo vivo editado con hora **mayor** al tombstone | hijo > borrado del padre (estricto) | `pending`, `sent` o sin outbox: la edición local cuenta igual | sí | `keep_parent_and_revive`: padre y hijos quedan; se encola upsert del padre con la hora de la corrección |
-| borrado de padre | vivo | hijo editado con hora mayor | hijo > borrado | — | no (tumba sin contenido) | `remember_child_until_parent`: no se inventa un padre vacío; el hijo espera |
-| borrado de padre | vivo | sin hijo vivo más nuevo (hijo ausente/viejo/borrado; empate hijo = borrado gana borrado) | — | — | — | `apply_delete_cascade` |
-| padre vivo | vivo | — | outbox `pending` más nuevo | `pending` | — | `keep_local` |
-| padre vivo | vivo | — | outbox `sent` o más viejo | `sent`/`none` | — | `apply_remote`; además restaura los hijos con `cascadeDeleted` del padre (los explícitos no) |
-| padre vivo | borrado | — | tombstone anterior | — | — | `apply_remote`; despierta hijos en cascada y re-vincula entrenos separados (`detachedWorkouts`) |
-| hijo vivo | ausente | — | — | — | — | `block_missing_parent` (retry bloqueado) |
-| hijo vivo | vivo | — | — | — | — | `apply_remote` |
-| hijo vivo | borrado | local con outbox `pending` más nuevo | — | `pending` | — | `keep_local` |
-| hijo vivo | borrado | — | hijo > borrado del padre (estricto; empate gana borrado) | cualquier estado | sí | `revive_parent_and_children`: revive cadena de ancestros desde sus tumbas y restaura hermanos caídos |
-| hijo vivo | borrado | — | hijo > borrado del padre | cualquier estado | no | `remember_child_until_parent` (`pendingChild`), el padre vuelve por el teléfono que tiene contenido |
-| hijo vivo | borrado | — | hijo ≤ borrado del padre | — | — | `remember_child_until_parent` (cayó con el padre y vuelve si el padre vuelve) |
-| hijo borrado en cascada | vivo | — | — | — | — | `revive_child_with_parent` / `ignore_cascade_delete`: la cascada no manda sobre un padre vivo; el borrado posterior del padre trae su propio tombstone |
-| hijo borrado en cascada | borrado o ausente | — | — | — | — | `apply_delete_cascade`: guarda el contenido si estaba vivo; recuerda padre para el retorno |
-| hijo borrado explícito | vivo o borrado | local con outbox `pending` más nuevo | — | `pending` | — | `keep_local` |
-| hijo borrado explícito | vivo o borrado | resto | — | — | — | `apply_remote`: borrado explícito; no vuelve con el padre |
+| Regla S10 | Resolución |
+|---|---|
+| 1. Versión propia | Cada fila (padre o hijo) tiene su propia versión y gana la última por su propia hora. Nada cambia la hora de un hijo salvo que el usuario edite ese hijo. |
+| 2. Borrar padre | Sube **un solo** tombstone, el del padre. Los hijos desaparecen en cada teléfono pero en el servidor siguen vivos con su última versión. Borrar un hijo por separado sí sube su tombstone; la captura reconoce los borrados derivados del padre en la misma transacción en cualquier orden y no los encola. Un flujo que reemplaza hijos de un padre vivo (guardar rutina o sesión editada) sí sube sus borrados reales de hijos. |
+| 3. Hijo oculto | Se ve si él vive y su padre vive; con el padre borrado cada teléfono guarda aparte la última versión de cada hijo (`pendingChild` remoto o `parkedLocal` local) y sus borrados propios, y lo actualiza con lo que llega. |
+| 4. Renacimiento | Si algún hijo vivo tiene hora **mayor** que el borrado del padre, el padre vuelve. Lo sube cualquier teléfono que conserve el contenido del padre: **solo la fila del padre**, con la hora exacta de ese hijo; con abuelos se sube por la cadena (ejercicio → día → rutina). Si dos lo hacen a la vez la hora es la misma y el segundo no repite nada. Sin contenido del padre no se inventa un padre vacío: el hijo espera. |
+| 5. Vuelta del padre | Al volver el padre, los hijos reaparecen desde lo guardado o la nube con **su** contenido y **su** hora. Los borrados por separado siguen borrados. |
+| 6. Borrado posterior / empate | Un borrado del padre posterior a todo gana; empate: gana el borrado. |
+| 7. Entrenos de rutina borrada | Desvincular entrenos de una rutina/día borrado se deduce: no se sube ni cambia la hora del entreno, y el vínculo vuelve si vuelve la rutina (se conserva el vínculo original para no perderlo si el entreno se edita mientras tanto). |
+| 8. Purga | La purga del servidor a los 90 días se lleva juntos el borrado del padre y sus hijos ocultos vivos; un hijo vivo más nuevo que el borrado conserva ambos. |
+| 9. Cola acotada | Aplicar o deducir no puede encolar dos veces lo mismo: la cola se vacía en un número fijo de ciclos (una respuesta `stale` a un renacimiento con igual contenido u hora asienta la entrada sin reiniciar cursores ni repetir el ciclo). |
 
-**Convergencia y memoria**: el teléfono que conserva el contenido revive al padre y a los hijos caídos al mismo tiempo lógico (hora de la corrección o del padre vivo), encola upserts idempotentes con esa hora y no usa «ahora» al aplicar, así no hay bucles entre dos teléfonos ni una resurrección vencida por un borrado posterior. El teléfono que borró el padre localmente no guarda contenido del padre: guarda el hijo que llega (o el `content` de la cascada) y espera una reversión remota; nunca inventa un padre vacío. Un hijo llegado con el padre borrado se guarda en `pendingChild` y no bloquea el cursor; un padre realmente ausente (orden causal roto) sigue en `pullRetry` bloqueado. Los índices únicos locales (`uid`, `localDate`, `claimKey`) se resuelven preservando la identidad local o generando un `uid` libre. Los errores de tipo o identidad (`record_key` vs `localDate`/`uid`/`claimKey`) se validan antes de guardar y se apartan por fila sin abortar la página; al llegar una versión buena de la misma clave el reintento se recupera.
+**Convergencia y memoria (S10)**: el teléfono con contenido revive cada ancestro muerto encolando solo su fila con la hora exacta del hijo más nuevo; no re-estampa hermanos ni re-encola lo ya encolado. Un hijo llegado con el padre borrado va a `pendingChild` sin bloquear el cursor; un padre realmente ausente (orden causal roto) sigue en `pullRetry` bloqueado. Los índices únicos locales (`uid`, `localDate`, `claimKey`) se resuelven preservando la identidad local o generando un `uid` libre; los id locales de tablas personalizadas no se reutilizan mientras un tombstone los referencia. Los errores de tipo o identidad (`record_key` vs `localDate`/`uid`/`claimKey`) se validan antes de guardar y se apartan por fila sin abortar la página; al llegar una versión buena de la misma clave el reintento se recupera.
 
 **Origen remoto y efectos derivados (T4b, S9 D3, L9)**: aplicar remoto no evalúa ni celebra logros ni avisos por sí solo. La decisión es por origen de la fila, no por saltarse una evaluación: cada fila remota aplicada deja una marca `origin:<tabla>:<clave>` en `syncState` con su `updatedAt`; una edición local lo mueve y la captura además limpia la marca. **Logros**: se evalúan siempre con toda la cuenta (bases acumulativas y de PR incluidas) para que cambiar de teléfono no reinicie el progreso; si hay marcas remotas, se evalúa además solo con las filas remotas, con las mismas bases y activación, y se descarta todo `claimKey` que el remoto ya cumple solo (llega como `achievementClaim`). Los claims restantes se guardan; se celebran (`achievements` y `newGranted`) solo cuando la actividad contribuyente más reciente (entrenos, series, pasos, comidas, peso) es local, y si no se guardan en silencio. **Avisos**: la racha y la inactividad usan todos los entrenos de la cuenta y la racha compartida; entrenar ayer en otro teléfono cuenta como actividad y no dispara inactividad. Una descarga vacía no marca nada ni salta la evaluación siguiente; el progreso que solo cumple el remoto nunca se reclama ni se celebra acá, ni tras reiniciar. Sin cuentas o sin marcas no hay segunda evaluación y el comportamiento es el mismo de antes.
 
-**Decisiones de implementación de U5**: aplicar un tombstone de padre borra en cascada sus hijos locales y desprende los entrenos que apuntaban a la rutina borrada; si el padre vuelve, los entrenos desprendidos se re-vinculan por `uid` y los hijos caídos vuelven desde su tumba si no fueron borrados explícitamente. `profile` conserva `id`/`uid`/`userId`, `meta` conserva `key` y los singletons su id fijo. Si un `push` devuelve `stale`, el motor marca la tabla en `syncState.pullResetTables` y el siguiente pull reinicia su cursor/traversal a 0 para que el ganador del servidor (que puede tener una revisión ya vista) llegue al dispositivo. **Fetch dirigido (S9 avisos)**: `sync_pull(p_cursors, p_limit)` solo acepta el piso de revisión por tabla; no permite pedir una clave concreta ni una revisión ganadora menor que el cursor. Un fetch dirigido necesita cambiar el contrato (p. ej. un parámetro `p_keys` o un RPC `sync_pull_keys` que devuelva las filas vigentes de claves dadas); se deja fuera de esta unidad y se mantiene el reset de tabla completa. Los snapshots de ejercicios viajan con un mapa derivado `snapshotExerciseSlugs` que se descarta al aplicar.
+**Decisiones de implementación de U5/T4d (S10)**: aplicar un tombstone de padre solo borra su fila y oculta a sus hijos vivos (los aparta con su contenido y hora; no crea tombstones de hijos ni los encola); los entrenos que apuntaban a la rutina/día borrado se desvinculan localmente sin subir ni cambiar su hora, conservando el vínculo original, y se re-vinculan por `uid` al volver el padre. Si el padre vuelve, los hijos reaparecen desde `parkedLocal`/`pendingChild` con su propio contenido y hora; los borrados explícitos siguen borrados. `profile` conserva `id`/`uid`/`userId`, `meta` conserva `key` y los singletons su id fijo. Si un `push` devuelve `stale`, el motor marca la tabla en `syncState.pullResetTables` y el siguiente pull reinicia su cursor/traversal a 0 para que el ganador del servidor (que puede tener una revisión ya vista) llegue al dispositivo. **Fetch dirigido (S9 avisos)**: `sync_pull(p_cursors, p_limit)` solo acepta el piso de revisión por tabla; no permite pedir una clave concreta ni una revisión ganadora menor que el cursor. Un fetch dirigido necesita cambiar el contrato (p. ej. un parámetro `p_keys` o un RPC `sync_pull_keys` que devuelva las filas vigentes de claves dadas); se deja fuera de esta unidad y se mantiene el reset de tabla completa. Los snapshots de ejercicios viajan con un mapa derivado `snapshotExerciseSlugs` que se descarta al aplicar.
 
 **Reutilización del motor de identidad (148.6)**: `planIdentityMerge` (`identityMerge.ts:580`) trabaja con tablas completas y no entiende tombstones ni deltas, así que **no** se usa tal cual para el pull. Lo que se comparte es la **definición de identidad y las reglas puras** (clave por tabla, ganador por `updatedAt` y empate al destino, `isNewerPerDayRow` de `perDayTables.ts:14`, asignación de ids, remapeo de catálogo/alimentos, filtros de seeds), extraídas a `domain/recordIdentity.ts` en U2. `identityMerge` se queda con su semántica (adopción y «añadir»); el pull usa las mismas funciones puras con la variante de tombstones y «sin pendiente gana el remoto». El test de paridad compara ambas rutas con las mismas entradas cuando no hay tombstones.
 
@@ -596,7 +587,7 @@ Cada unidad es un commit propio; las de riesgo alto llevan `assess` con `escalat
 - **U5**: pull sobre base vacía = descarga completa; con pendiente local más reciente se conserva el local; con pendiente más viejo gana el remoto y la entrada queda `superseded`; empate edición/borrado → borra; empate ediciones → remoto; remoto más nuevo revive lo borrado localmente; per-day gana el día más reciente; singletons y `claimKey`; `meta` ignora claves no sincronizadas; FK/catálogo/alimentos/snapshots remapeados; padre ausente no bloquea el resto y no avanza el cursor; aplicar dos veces no cambia nada.
 - **U6**: disparadores se fusionan y respetan el mínimo de 5 min; manual siempre (salvo entreno activo); estado visible en es/en; nada aparece durante un entreno.
 - **U7**: base con 2.757 filas (el backup real citado en PLAN 148.5) se encola y sube en lotes; matar a mitad y reanudar no duplica; `clientUpdatedAt` conserva el `updatedAt` original; cuenta vacía vs con datos; re-login no re-sube.
-- **U8**: umbrales de la tabla §6.4; vista sin grants; purga borra solo tombstones > 90 días; cuota rechaza con `quota_exceeded` sin tocar la cola.
+- **U8**: umbrales de la tabla §6.4; vista sin grants; purga S10 se lleva juntos el tombstone viejo del padre y sus hijos ocultos vivos, conserva a ambos si un hijo vivo es más nuevo que el borrado y nunca toca hijos de un padre vivo; cuota rechaza con `quota_exceeded` sin tocar la cola y cuenta también a los hijos ocultos.
 - **U9**: dos bases con el servidor falso (o Supabase real) y escrituras offline de ambos lados (incluido borrado contra edición) convergen a la misma proyección; sin FKs huérfanas; sin resurrecciones.
 
 ## 9. Decisiones abiertas para el owner
@@ -1230,6 +1221,10 @@ create view public.sync_usage_by_user as
 revoke all on table public.sync_usage_by_user from public, anon, authenticated;
 
 -- 8. Purga de tombstones con más de 90 días (job diario del owner; no ejecutable por roles cliente).
+--    S10: un borrado de padre se lleva juntos sus hijos ocultos (filas vivas cuyo padre
+--    está borrado) para que un teléfono nuevo no reciba hijos sin padre. Si algún hijo
+--    vivo es más nuevo que el borrado del padre (esperando renacimiento) se conservan
+--    ambos. Nunca toca hijos de un padre vivo.
 create function public.sync_purge_tombstones(p_days int default 90)
 returns bigint
 language plpgsql
@@ -1237,16 +1232,127 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_deleted bigint;
+  v_deleted bigint := 0;
+  v_cutoff timestamptz;
+  v_parent record;
+  v_has_newer boolean;
+  v_count bigint;
 begin
   if p_days is null or p_days < 1 then
     raise exception 'invalid_days' using errcode = '22023';
   end if;
+  v_cutoff := clock_timestamp() - make_interval(days => p_days);
 
+  for v_parent in
+    select r.user_id, r.table_name, r.record_key, r.deleted_at
+      from public.sync_records r
+     where r.deleted
+       and r.server_updated_at < v_cutoff
+       and r.table_name in ('routines', 'routineDays', 'workouts')
+     order by case r.table_name when 'routines' then 1 when 'routineDays' then 2 else 3 end
+  loop
+    -- Si el registro ya no existe (p. ej. cayó con un ancestro) se omite.
+    if not exists (
+      select 1 from public.sync_records r
+       where r.user_id = v_parent.user_id
+         and r.table_name = v_parent.table_name
+         and r.record_key = v_parent.record_key
+         and r.deleted
+    ) then
+      continue;
+    end if;
+
+    if v_parent.table_name = 'workouts' then
+      select exists (
+        select 1 from public.sync_records c
+         where c.user_id = v_parent.user_id
+           and c.table_name in ('workoutSets', 'sessionJournals')
+           and c.data ->> 'workoutUid' = v_parent.record_key
+           and not c.deleted
+           and c.client_updated_at > v_parent.deleted_at
+      ) into v_has_newer;
+      if v_has_newer then
+        continue;
+      end if;
+      delete from public.sync_records c
+       where c.user_id = v_parent.user_id
+         and c.table_name in ('workoutSets', 'sessionJournals')
+         and c.data ->> 'workoutUid' = v_parent.record_key
+         and not c.deleted;
+      get diagnostics v_count = row_count;
+      v_deleted := v_deleted + v_count;
+    elsif v_parent.table_name = 'routineDays' then
+      select exists (
+        select 1 from public.sync_records c
+         where c.user_id = v_parent.user_id
+           and c.table_name = 'routineItems'
+           and c.data ->> 'routineDayUid' = v_parent.record_key
+           and not c.deleted
+           and c.client_updated_at > v_parent.deleted_at
+      ) into v_has_newer;
+      if v_has_newer then
+        continue;
+      end if;
+      delete from public.sync_records c
+       where c.user_id = v_parent.user_id
+         and c.table_name = 'routineItems'
+         and c.data ->> 'routineDayUid' = v_parent.record_key
+         and not c.deleted;
+      get diagnostics v_count = row_count;
+      v_deleted := v_deleted + v_count;
+    else
+      -- routines: días vivos, ítems vivos de esos días y activeProgram vivo de la rutina.
+      select exists (
+        select 1 from public.sync_records c
+         where c.user_id = v_parent.user_id
+           and (
+             (c.table_name = 'routineDays' and c.data ->> 'routineUid' = v_parent.record_key)
+             or (c.table_name = 'routineItems' and c.data ->> 'routineDayUid' in (
+                  select d.record_key from public.sync_records d
+                   where d.user_id = v_parent.user_id
+                     and d.table_name = 'routineDays'
+                     and d.data ->> 'routineUid' = v_parent.record_key))
+             or (c.table_name = 'activeProgram' and c.data ->> 'routineUid' = v_parent.record_key)
+           )
+           and not c.deleted
+           and c.client_updated_at > v_parent.deleted_at
+      ) into v_has_newer;
+      if v_has_newer then
+        continue;
+      end if;
+      delete from public.sync_records c
+       where c.user_id = v_parent.user_id
+         and not c.deleted
+         and (
+           (c.table_name = 'routineDays' and c.data ->> 'routineUid' = v_parent.record_key)
+           or (c.table_name = 'routineItems' and c.data ->> 'routineDayUid' in (
+                select d.record_key from public.sync_records d
+                 where d.user_id = v_parent.user_id
+                   and d.table_name = 'routineDays'
+                   and d.data ->> 'routineUid' = v_parent.record_key))
+           or (c.table_name = 'activeProgram' and c.data ->> 'routineUid' = v_parent.record_key)
+         );
+      get diagnostics v_count = row_count;
+      v_deleted := v_deleted + v_count;
+    end if;
+
+    delete from public.sync_records r
+     where r.user_id = v_parent.user_id
+       and r.table_name = v_parent.table_name
+       and r.record_key = v_parent.record_key
+       and r.deleted
+       and r.server_updated_at < v_cutoff;
+    get diagnostics v_count = row_count;
+    v_deleted := v_deleted + v_count;
+  end loop;
+
+  -- Tombsones de otros tipos (sin hijos ocultos) siguen la purga normal de 90 días.
   delete from public.sync_records r
    where r.deleted
-     and r.server_updated_at < clock_timestamp() - make_interval(days => p_days);
-  get diagnostics v_deleted = row_count;
+     and r.table_name not in ('routines', 'routineDays', 'workouts')
+     and r.server_updated_at < v_cutoff;
+  get diagnostics v_count = row_count;
+  v_deleted := v_deleted + v_count;
 
   -- La memoria de envíos recortados se conserva al menos 90 días (misma purga diaria).
   delete from public.sync_clipped_sends c
@@ -1256,7 +1362,6 @@ end;
 $$;
 
 revoke all on function public.sync_purge_tombstones(integer) from public, anon, authenticated;
-
 ```
 
 ## Apéndice B — Ejemplos del contrato
