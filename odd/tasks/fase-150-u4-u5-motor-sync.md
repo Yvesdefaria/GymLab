@@ -52,6 +52,13 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
   8. La purga del servidor a los 90 días se lleva juntos el borrado del padre y sus hijos ocultos, para que ningún teléfono nuevo reciba hijos sin padre.
   9. La cola se vacía en un número fijo de ciclos: aplicar o deducir no puede encolar dos veces lo mismo.
 
+- **S11** (T4e):
+  - Los números internos (`id`) solo identifican filas **vivas** de este teléfono y se reutilizan (`nextId = max + 1`). Una fila borrada u oculta se relaciona **solo** por `uid`/clave: al guardarla aparte se graban en ese momento las referencias ya resueltas de su padre, y nunca se vuelve a buscar por número.
+  - Una fila viva se resuelve solo contra filas vivas. Si existe viva, manda sobre cualquier copia guardada aparte con la misma clave; restaurar una copia de seguridad, recuperar o volver a crear limpia la copia guardada.
+  - Al volver una fila oculta cuyo número ya está ocupado, recibe uno libre y sus hijos la siguen.
+  - Simulador de tres teléfonos con las acciones **reales** de la app (`deleteWorkoutSession`, `routineRepo`, `workoutRepo`, `workoutSetRepo`…), no con escrituras directas.
+  - Vínculo de un entreno con el día de una rutina editada (`updateRoutine` recrea los días): el vínculo colgante o reutilizado no se sube apuntando a otro día; se sube sin día, igual en todos los teléfonos.
+
 ## Cambios desde el diseño que hay que respetar
 
 - La cola local se llama como en `fase-150-sync-diseno.md` L6: `op` (`upsert|delete`), `status` (`pending|sent|failed|superseded`), `createdAt`; tombstones con la identidad en `data`.
@@ -69,7 +76,9 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T4b corregir D1–D4 de T4 (S9)
 - [x] T4c verificación repetida (18 min): FAIL, tres causas con la misma raíz
 - [x] T4d borrado en cascada derivado, sin subirlo (S10)
-- [ ] T4e verificación independiente de T4d (45 min de límite)
+- [x] T4e verificación de T4d (25 min): FAIL solo por números internos reutilizados
+- [ ] T4f identidad de filas ocultas sin números internos y simulador con repositorios reales (S11)
+- [ ] T4g verificación independiente de T4f (45 min de límite)
 
 ## Log
 
@@ -90,3 +99,4 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **L10** (2026-12-30): T4b hecho con S9 y L9. Regla padre→hijo en `domain/syncParentChild.ts` (tabla en el diseño §4.4); 40 semillas de tres teléfonos contra un árbitro propio, páginas 1, 7 y 500. Suite completa, 181 pgTAP, build y 10 e2e (logros y actualización) en verde.
 - **L11** (T4c, verificación de `88a44827`, 18 min): **FAIL**. (1) Una serie borrada por separado sin conexión reaparece al recuperar el entreno. (2) Recuperar un entreno vuelve a fechar todas sus series y pisa correcciones de otro teléfono. (3) En 8 de 55 simulaciones la cola no se vacía. Misma raíz: la cascada viaja como borrados propios y la recuperación reescribe a los hermanos. Cumplen logros entre teléfonos (L9), las cuatro regresiones de T4 y el comportamiento sin cuentas. Se cambia el mecanismo: S10.
 - **L12** (2026-12-30): T4d hecho. `resolveSyncCascade` (`domain/syncParentChild.ts`) es la única que decide qué se ve, qué se guarda aparte y qué padre vuelve; producción con 20 líneas netas menos. Corregido además el lector de horas, que sumaba dos veces segundos y minutos. Escenarios SC1–SC9 en el servidor falso y en SQL real; 150 semillas (falso) y 30 (SQL), con la cola vacía en 4 ciclos o menos. 4181 pruebas con el servidor local en marcha, 198 pgTAP. Los hijos ocultos cuentan en la cuota hasta la purga.
+- **L13** (T4e, verificación de `9ed3bf0a`, 25 min): **FAIL** por un solo fallo grave: borrar el último entreno y registrar otro reutiliza su número interno, y `push.ts:241-257` sube las series nuevas con el `uid` del entreno borrado; en los demás teléfonos no aparecen. Cumplen S10 (escenarios, cola vacía en 4 ciclos en 70 de 70 semillas), purga del servidor, lector de horas (20.000 comparaciones contra Postgres, 0 diferencias) y captura. Sin comprobar: restaurar, reiniciar y cerrar sesión con filas guardadas aparte. Smoke del navegador 10/10. Corrección en S11.
