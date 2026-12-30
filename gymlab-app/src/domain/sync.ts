@@ -74,6 +74,15 @@ export interface SyncTombstoneRow {
   deletedAt: string
   data?: Record<string, unknown>
   pushedAt?: string
+  // F150 T4b (S9 D1/D2): distingue el hijo que cayó en cascada con el padre del
+  // que el usuario borró por separado; guarda su contenido y el padre para
+  // devolverlo cuando el padre vuelva. Campos locales opcionales (sin subir Dexie).
+  cascadeDeleted?: boolean
+  content?: Record<string, unknown>
+  localId?: number
+  parentTable?: string
+  parentRecordKey?: string
+  detachedWorkouts?: Array<{ recordKey: string; dayKey?: string }>
 }
 
 export interface SyncCursorRow {
@@ -117,6 +126,12 @@ export interface SyncStateRow {
   // F150 U5: tablas cuyo cursor hay que reiniciar porque un push salió stale
   // contra una fila que ya estaba por debajo del cursor local.
   pullResetTables?: string[]
+  // F150 T4b (S9 D3): origen remoto de una fila para logros/avisos; la clave
+  // `origin:<tabla>:<clave>` guarda el updatedAt que tenía la fila al aplicarse.
+  remoteUpdatedAt?: string
+  // F150 T4b (S9 D1/D2): hijo vivo llegado con el padre borrado; se guarda
+  // aparte (clave `pendingChild:<tabla>:<clave>`) hasta que el padre vuelva.
+  pendingChild?: SyncPullRetryState
 }
 
 export interface SyncOutboxUpsertInput {
@@ -775,13 +790,15 @@ export const buildSyncTombstoneData = (
   data?: Record<string, unknown>,
 ): Record<string, unknown> => {
   const clean = asRecord(sanitizeSyncValue(data ?? {}))
+  const cascadeFlag =
+    clean.deletedByParent === true ? { deletedByParent: true } : {}
   switch (identityKindOf(table)) {
     case 'local_date':
-      return { localDate: str(clean.localDate) ?? recordKey }
+      return { localDate: str(clean.localDate) ?? recordKey, ...cascadeFlag }
     case 'claim_key':
-      return { claimKey: str(clean.claimKey) ?? recordKey }
+      return { claimKey: str(clean.claimKey) ?? recordKey, ...cascadeFlag }
     case 'meta_key':
-      return { key: str(clean.key) ?? recordKey }
+      return { key: str(clean.key) ?? recordKey, ...cascadeFlag }
     case 'exercise_note': {
       const raw = clean.exerciseId
       const id =
@@ -792,14 +809,14 @@ export const buildSyncTombstoneData = (
             : /^ex:\d{1,9}$/.test(recordKey)
               ? Number(recordKey.slice(3))
               : undefined
-      return id === undefined ? {} : { exerciseId: id }
+      return id === undefined ? { ...cascadeFlag } : { exerciseId: id, ...cascadeFlag }
     }
     case 'supplement': {
       const name = str(clean.name)
-      return name ? { name } : {}
+      return name ? { name, ...cascadeFlag } : { ...cascadeFlag }
     }
     default:
-      return {}
+      return { ...cascadeFlag }
   }
 }
 

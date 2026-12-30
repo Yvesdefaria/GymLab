@@ -21,6 +21,7 @@ import {
 } from '@/domain/sync'
 import type { SyncPullRow } from '@/domain/syncPull'
 import { dbNameFor } from '@/domain/accountDb'
+import { ConvergenceLedger } from './convergenceLedger'
 import { identityKindOf, recordIdentity } from '@/domain/recordIdentity'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
 import { SYNCED_META_KEYS } from '@/domain/metaKeys'
@@ -98,7 +99,7 @@ const pkOf = (table: string, row: Row): unknown =>
       : (row.id ?? 1)
 
 interface Device {
-  id: 'A' | 'B'
+  id: 'A' | 'B' | 'C'
   db: GymLabDB
   indexedDB: IDBFactory
   dexieOptions: DexieOptions
@@ -111,6 +112,7 @@ interface Device {
   closed: boolean
   operations: number
   syncCalls: number
+  tableOffset: number
 }
 
 const acctSession = (accountId: string) => ({
@@ -177,8 +179,14 @@ const seedCatalog = async (db: GymLabDB): Promise<void> => {
   await db.table('syncTombstones').clear()
 }
 
+const DEVICE_SEEDS: Record<'A' | 'B' | 'C', { rng: number; net: number; skewMs: number }> = {
+  A: { rng: 0x51a7c0de, net: 0x0badf00d, skewMs: 7 * 60_000 },
+  B: { rng: 0x9e3779b9, net: 0xfeedface, skewMs: -5 * 60_000 },
+  C: { rng: 0x2545f491, net: 0x1badb002, skewMs: 2 * 60_000 },
+}
+
 const makeDevice = async (
-  id: 'A' | 'B',
+  id: 'A' | 'B' | 'C',
   seed: number,
   accountId: string,
   baseClockMs: number,
@@ -186,20 +194,22 @@ const makeDevice = async (
   const indexedDB = new IDBFactory()
   const dexieOptions = { indexedDB, IDBKeyRange } as unknown as DexieOptions
   const dbName = dbNameFor(accountId)
+  const constants = DEVICE_SEEDS[id]
   const device: Device = {
     id,
     db: undefined as unknown as GymLabDB,
     indexedDB,
     dexieOptions,
     dbName,
-    rng: mulberry32(seed ^ (id === 'A' ? 0x51a7c0de : 0x9e3779b9)),
-    netRng: mulberry32(seed ^ (id === 'A' ? 0x0badf00d : 0xfeedface)),
-    clockMs: baseClockMs + (id === 'A' ? 7 * 60_000 : -5 * 60_000),
+    rng: mulberry32(seed ^ constants.rng),
+    netRng: mulberry32(seed ^ constants.net),
+    clockMs: baseClockMs + constants.skewMs,
     online: true,
     networkCuts: true,
     closed: false,
     operations: 0,
     syncCalls: 0,
+    tableOffset: (seed + (id === 'A' ? 0 : id === 'B' ? 7 : 14)) % TABLES.length,
   }
   setTime(device)
   device.db = await openDeviceDb(device)
@@ -287,7 +297,10 @@ const foodSeedId = (foodKey: string): number => {
 const runOperation = async (device: Device, opIndex: number): Promise<void> => {
   setTime(device)
   const rng = device.rng
-  const table = opIndex < TABLES.length ? TABLES[opIndex] : pick(rng, TABLES)
+  const table =
+    opIndex < TABLES.length
+      ? TABLES[(opIndex + device.tableOffset) % TABLES.length]
+      : pick(rng, TABLES)
   const actionRoll = rng()
   const action = actionRoll < 0.4 ? 'create' : actionRoll < 0.75 ? 'update' : 'delete'
   const iso = deviceIso(device)
@@ -1262,7 +1275,9 @@ export const runConvergenceModel = async (
 ): Promise<ConvergenceResult> => {
   const seed = options.seed
   const accountId = options.accountId
-  const server = options.server
+  const baseServer = options.server
+  const ledger = new ConvergenceLedger()
+  const server = ledger.observe(baseServer)
   const targetOps = options.operationsPerDevice ?? 120
   const pageSize = options.pageSize ?? 25
   const maxRounds = options.maxRounds ?? 200
@@ -1272,12 +1287,15 @@ export const runConvergenceModel = async (
   try {
     const deviceA = await makeDevice('A', seed, accountId, baseClockMs)
     const deviceB = await makeDevice('B', seed, accountId, baseClockMs)
-    const devices = [deviceA, deviceB]
+    const deviceC = await makeDevice('C', seed, accountId, baseClockMs)
+    const devices = [deviceA, deviceB, deviceC]
 
     let rounds = 0
     while (rounds < maxRounds) {
       rounds += 1
+      let allDone = true
       for (const device of devices) {
+        if (device.operations < targetOps) allDone = false
         if (device.closed) await reopenDevice(device)
         setTime(device)
         const burst = 1 + Math.floor(device.rng() * 3)
@@ -1304,12 +1322,10 @@ export const runConvergenceModel = async (
           }
         }
       }
-      if (deviceA.operations >= targetOps && deviceB.operations >= targetOps) {
-        break
-      }
+      if (allDone) break
     }
 
-    // Fase final: ambos online, sin cortes ni cierres, hasta quedar en silencio.
+    // Fase final: todos online, sin cortes ni cierres, hasta quedar en silencio.
     for (const device of devices) {
       if (device.closed) await reopenDevice(device)
       device.online = true
@@ -1338,11 +1354,22 @@ export const runConvergenceModel = async (
       else quiet = 0
       if (i === 79 && quiet < 2) {
         const pending = await Promise.all(
-          devices.map(async (d) => ({
-            id: d.id,
-            live: await liveOutboxCount(d),
-            retries: await retryCount(d),
-          })),
+          devices.map(async (d) => {
+            const retryDetails = ((await d.db.table('syncState').toArray()) as SyncStateRow[])
+              .filter((row) => row.pullRetry)
+              .map((row) => ({
+                table: row.pullRetry?.tableName,
+                key: row.pullRetry?.recordKey,
+                reason: row.pullRetry?.reason,
+                kind: row.pullRetry?.kind,
+              }))
+            return {
+              id: d.id,
+              live: await liveOutboxCount(d),
+              retries: await retryCount(d),
+              retryDetails,
+            }
+          }),
         )
         throw new Error(
           `[convergence] seed=${seed} no quedó en silencio: ${JSON.stringify(pending)}`,
@@ -1350,25 +1377,30 @@ export const runConvergenceModel = async (
       }
     }
 
-    const projectionA = await buildProjection(deviceA)
-    const projectionB = await buildProjection(deviceB)
-    const mismatch = pickFirstMismatch(projectionA, projectionB)
+    const projections = new Map<string, Record<string, unknown[]>>()
+    for (const device of devices) projections.set(device.id, await buildProjection(device))
+    const mismatch =
+      pickFirstMismatch(projections.get('A')!, projections.get('B')!) ??
+      pickFirstMismatch(projections.get('A')!, projections.get('C')!)
     if (mismatch) {
       throw new Error(`[convergence] seed=${seed} proyecciones distintas: ${mismatch}`)
     }
-    await assertNoOrphans(deviceA, seed)
-    await assertNoOrphans(deviceB, seed)
-    await assertMatchesServer(deviceA, server, accountId, seed)
-    await assertMatchesServer(deviceB, server, accountId, seed)
+    for (const device of devices) {
+      ledger.assertMatches(seed, device.id, projections.get(device.id)!)
+    }
+    for (const device of devices) await assertNoOrphans(device, seed)
+    for (const device of devices) {
+      await assertMatchesServer(device, server, accountId, seed)
+    }
 
     for (const device of devices) {
       if (!device.closed && device.db.isOpen()) device.db.close()
     }
     return {
       seed,
-      operations: deviceA.operations + deviceB.operations,
+      operations: devices.reduce((sum, device) => sum + device.operations, 0),
       rounds,
-      syncCalls: deviceA.syncCalls + deviceB.syncCalls,
+      syncCalls: devices.reduce((sum, device) => sum + device.syncCalls, 0),
     }
   } finally {
     vi.useRealTimers()

@@ -62,12 +62,26 @@ export const installSyncHooks = (db: GymLabDB): void => {
     mods: Record<string, unknown>,
     tx: unknown,
     applies = true,
+    previous?: Record<string, unknown>,
   ): Partial<Record<string, unknown>> | undefined => {
     // Migraciones, restauración y aplicación remota nunca re-estampan (la fila trae su
     // `updatedAt` o conserva el que ya tenía; Dexie pasa solo el diff).
     if (!applies || isSyncSuppressed(tx)) return undefined
     const keys = Object.keys(mods)
-    if (keys.length === 0 || keys.every((key) => key === 'uid')) return undefined
+    if (keys.length === 0 || keys.every((key) => key === 'uid' || key === 'updatedAt')) {
+      return undefined
+    }
+    if (
+      previous &&
+      keys.every(
+        (key) =>
+          key === 'uid' ||
+          key === 'updatedAt' ||
+          JSON.stringify(mods[key]) === JSON.stringify(previous[key]),
+      )
+    ) {
+      return undefined
+    }
     return { ...mods, updatedAt: new Date().toISOString() }
   }
 
@@ -77,8 +91,13 @@ export const installSyncHooks = (db: GymLabDB): void => {
       obj.uid ??= newUid()
       stampOnCreate(obj as Record<string, unknown>, tx)
     })
-    table.hook('updating', (mods, _primKey, _obj, tx) =>
-      stampOnUpdate(mods as Record<string, unknown>, tx),
+    table.hook('updating', (mods, _primKey, obj, tx) =>
+      stampOnUpdate(
+        mods as Record<string, unknown>,
+        tx,
+        true,
+        obj as Record<string, unknown>,
+      ),
     )
   }
 
@@ -88,8 +107,13 @@ export const installSyncHooks = (db: GymLabDB): void => {
   activeProgram.hook('creating', (_primKey, obj, tx) => {
     stampOnCreate(obj as Record<string, unknown>, tx)
   })
-  activeProgram.hook('updating', (mods, _primKey, _obj, tx) =>
-    stampOnUpdate(mods as Record<string, unknown>, tx),
+  activeProgram.hook('updating', (mods, _primKey, obj, tx) =>
+    stampOnUpdate(
+      mods as Record<string, unknown>,
+      tx,
+      true,
+      obj as Record<string, unknown>,
+    ),
   )
 
   // C3: notas por ejercicio (clave natural ex:<exerciseId>) con marca de edición.
@@ -97,8 +121,13 @@ export const installSyncHooks = (db: GymLabDB): void => {
   exerciseNotes.hook('creating', (_primKey, obj, tx) => {
     stampOnCreate(obj as Record<string, unknown>, tx)
   })
-  exerciseNotes.hook('updating', (mods, _primKey, _obj, tx) =>
-    stampOnUpdate(mods as Record<string, unknown>, tx),
+  exerciseNotes.hook('updating', (mods, _primKey, obj, tx) =>
+    stampOnUpdate(
+      mods as Record<string, unknown>,
+      tx,
+      true,
+      obj as Record<string, unknown>,
+    ),
   )
 
   const meta = db.table('meta')

@@ -256,16 +256,16 @@ localIt('bajada real contra Supabase local (U5)', () => {
     expect(await rowsOf(db, 'syncOutbox')).toEqual([])
   }, 90_000)
 
-  it('dos dispositivos convergen contra el SQL real (modelo aleatorio con cortes, skew y cierres)', async () => {
+  it('tres dispositivos convergen contra el SQL real (modelo aleatorio con cortes, skew y cierres)', async () => {
     const user = await makeUser('conv')
     const authRepo = authRepoFor(user)
     const userId = user.session.user.id
     const baseClockMs = Date.now()
     const result = await runConvergenceModel({
-      seed: 20261229,
+      seed: 1322,
       accountId: userId,
-      operationsPerDevice: 40,
-      pageSize: 100,
+      operationsPerDevice: 22,
+      pageSize: 7,
       baseClockMs,
       maxRounds: 120,
       server: {
@@ -277,7 +277,7 @@ localIt('bajada real contra Supabase local (U5)', () => {
         },
       },
     })
-    expect(result.operations).toBe(80)
+    expect(result.operations).toBe(66)
     expect(result.syncCalls).toBeGreaterThan(0)
   }, 180_000)
 })

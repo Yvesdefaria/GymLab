@@ -1,7 +1,6 @@
 // Lógica pura de las notificaciones basadas en datos: racha por expirar e inactividad.
 // El recordatorio diario de entrenamiento no vive acá: se agenda por hora directamente
 // en el SO (syncTrainingReminder en hooks/useNotifications.ts).
-import { getRemoteApplyEpoch } from '@/contracts/syncActivity'
 import type { AppSettings } from './settings'
 
 // Claves de copy de las notificaciones basadas en datos. Son literales válidos del
@@ -54,22 +53,14 @@ export const isStreakExpiring = (daysSince: number | null, currentStreak: number
 export const isInactive = (daysSince: number | null): boolean =>
   daysSince !== null && daysSince >= 3
 
-// F150 U5: un cambio de datos aplicado desde remoto no agenda avisos como si fuera
-// actividad nueva de este teléfono; el siguiente cambio local sí.
-let lastRemoteEpoch = getRemoteApplyEpoch()
-
 // Evalúa los recordatorios basados en datos (racha e inactividad) y devuelve los pendientes.
+// Usa todos los entrenos de la cuenta, también los traídos de otro teléfono.
 export const checkTriggers = (
   settings: AppSettings,
   lastWorkoutDate: Date | null,
   currentStreak: number,
   lastCheckedDate: string | null,
 ): PendingNotification[] => {
-  const remoteEpoch = getRemoteApplyEpoch()
-  if (remoteEpoch !== lastRemoteEpoch) {
-    lastRemoteEpoch = remoteEpoch
-    return []
-  }
   if (!settings.notificationsEnabled) return []
 
   const now = new Date()

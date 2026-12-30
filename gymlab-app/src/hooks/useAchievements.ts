@@ -94,6 +94,9 @@ export const useClaimsWriter = () => {
         meals,
         stats,
         collectibles,
+        bodyWeights,
+        exerciseCategories,
+        exerciseMuscles,
       })
         .then((outcome) => {
           if (cancelled) return

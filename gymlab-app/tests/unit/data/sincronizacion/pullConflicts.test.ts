@@ -346,7 +346,7 @@ describe('conflictos con la outbox viva', () => {
     expect(await tombstoneRows(db)).toEqual([])
   })
 
-  it('borrado remoto de una rutina con hijos locales más nuevos: cascada sin huérfanas y outbox superseded', async () => {
+  it('borrado remoto de una rutina más nuevo que sus hijos: cascada sin huérfanas y outbox superseded', async () => {
     const db = await openAccount()
     const routineUid = nextUid()
     const dayUid = nextUid()
@@ -356,10 +356,10 @@ describe('conflictos con la outbox viva', () => {
       { id: 10001, uid: routineUid, slug: 'mia', title: 'Mía', objective: 'fuerza', level: 'principiante', description: '', daysCount: 1, isCustom: true, updatedAt: T0 },
     ])
     await seedLocal(db, 'routineDays', [
-      { id: 10002, uid: dayUid, routineId: 10001, dayIndex: 0, name: 'Día', updatedAt: T3 },
+      { id: 10002, uid: dayUid, routineId: 10001, dayIndex: 0, name: 'Día', updatedAt: T1 },
     ])
     await seedLocal(db, 'routineItems', [
-      { id: 10003, uid: itemUid, routineDayId: 10002, exerciseId: 5, targetSets: 3, targetReps: 8, restSec: 60, order: 0, updatedAt: T3 },
+      { id: 10003, uid: itemUid, routineDayId: 10002, exerciseId: 5, targetSets: 3, targetReps: 8, restSec: 60, order: 0, updatedAt: T1 },
     ])
     await seedLocal(db, 'workouts', [
       { id: 7, uid: workoutUid, startedAt: T0, finishedAt: null, routineId: 10001, routineDayId: 10002, localDate: '2026-12-01', notes: 'hecho', updatedAt: T0 },
@@ -374,20 +374,20 @@ describe('conflictos con la outbox viva', () => {
         recordKey: dayUid,
         uid: dayUid,
         op: 'upsert',
-        clientUpdatedAt: T3,
+        clientUpdatedAt: T1,
         status: 'pending',
         attempts: 0,
-        createdAt: T3,
+        createdAt: T1,
       },
       {
         tableName: 'routineItems',
         recordKey: itemUid,
         uid: itemUid,
         op: 'upsert',
-        clientUpdatedAt: T3,
+        clientUpdatedAt: T1,
         status: 'pending',
         attempts: 0,
-        createdAt: T3,
+        createdAt: T1,
       },
     ] as never[])
     const srv = server()
@@ -421,5 +421,40 @@ describe('conflictos con la outbox viva', () => {
         `routines:${routineUid}`,
       ].sort(),
     )
+  })
+  it('editar un hijo de rutina después del borrado de la rutina revive la rutina, el día y el ejercicio (S9 D2/L8)', async () => {
+    const db = await openAccount()
+    const routineUid = nextUid()
+    const dayUid = nextUid()
+    const itemUid = nextUid()
+    await seedLocal(db, 'routines', [
+      { id: 10001, uid: routineUid, slug: 'mia2', title: 'Mía', objective: 'fuerza', level: 'principiante', description: '', daysCount: 1, isCustom: true, updatedAt: T0 },
+    ])
+    await seedLocal(db, 'routineDays', [
+      { id: 10002, uid: dayUid, routineId: 10001, dayIndex: 0, name: 'Día', updatedAt: T3 },
+    ])
+    await seedLocal(db, 'routineItems', [
+      { id: 10003, uid: itemUid, routineDayId: 10002, exerciseId: 5, targetSets: 4, targetReps: 10, restSec: 60, order: 0, updatedAt: T3 },
+    ])
+    await db.table('syncOutbox').bulkPut([
+      { tableName: 'routineItems', recordKey: itemUid, uid: itemUid, op: 'upsert', clientUpdatedAt: T3, status: 'pending', attempts: 0, createdAt: T3 },
+    ] as never[])
+    const srv = server()
+    pushRemote(srv, [
+      makeWire('routines', routineUid, {}, {
+        uid: routineUid,
+        deleted: true,
+        deleted_at: T2,
+        client_updated_at: T2,
+        data: {},
+      }),
+    ])
+    const result = await pullTo(srv, { db }).pull()
+    expect(result.status).toBe('done')
+    expect(await rowsOf(db, 'routines')).toHaveLength(1)
+    expect(await rowsOf(db, 'routineDays')).toHaveLength(1)
+    expect((await rowsOf(db, 'routineItems'))[0]).toMatchObject({ uid: itemUid, targetSets: 4 })
+    const outbox = await outboxRows(db)
+    expect(outbox.find((entry) => entry.tableName === 'routines')).toMatchObject({ op: 'upsert', status: 'pending' })
   })
 })

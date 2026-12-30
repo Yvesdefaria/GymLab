@@ -145,6 +145,8 @@ export const useNotificationScheduling = () => {
   const checkAndNotify = useCallback(async () => {
     if (!enabled) return
 
+    // L9: los avisos usan TODOS los entrenos de la cuenta y la racha compartida;
+    // haber entrenado ayer en otro teléfono cuenta como actividad.
     const lastWorkoutStr = workouts.length > 0 ? localDateOf(workouts[0]) : null
     const lastWorkoutDate = lastWorkoutStr ? new Date(lastWorkoutStr + 'T12:00:00') : null
     const lastChecked = await metaRepo.getJson<string | null>(LAST_CHECKED_KEY, null)

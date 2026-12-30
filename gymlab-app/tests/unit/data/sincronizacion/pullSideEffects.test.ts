@@ -1,9 +1,6 @@
 // Propósito: Efectos secundarios de aplicar remoto (S8): no re-encola en la outbox, no evalúa/celebra logros localmente (solo aplica achievementClaims remotos), no llama a notificaciones y avanza la época de supresión de efectos derivados.
 // Cubre: F150 U5 (S5, S8, diseño §4.2, §4.4) · Ejecutar: npx vitest run tests/unit/data/sincronizacion/pullSideEffects.test.ts
 import 'fake-indexeddb/auto'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setAccountsUiEnabledForTests } from '@/contracts/featureFlags'
 import { getRemoteApplyEpoch } from '@/data/repositories/dexie/syncMarks'
@@ -24,10 +21,6 @@ import {
   makeWire,
 } from '../../../helpers/sincronizacion/pullFixtures'
 import { closeOpened } from '../../../helpers/sincronizacion/syncDb'
-
-const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../src')
-const readSource = (relative: string): string =>
-  readFileSync(path.join(SRC, relative), 'utf8')
 
 beforeEach(() => {
   setAccountsUiEnabledForTests(true)
@@ -72,15 +65,25 @@ describe('efectos derivados de aplicar remoto', () => {
     expect((await rowsOf(db, 'prs')).some((pr) => pr.exerciseId === 5)).toBe(true)
   })
 
-  it('el motor de bajada no toca evaluación de logros ni notificaciones y los hooks respetan la época remota', () => {
-    const pull = readSource('data/sync/pull.ts')
-    expect(pull).toContain('markRemoteApplyTransaction')
-    expect(pull).not.toContain('evaluateAchievementClaims')
-    expect(pull).not.toContain('claimIfAbsent')
-    expect(pull).not.toContain('localNotifications')
-    expect(pull).not.toContain('scheduleRestAlert')
-    expect(readSource('data/achievements/claimsWriter.ts')).toContain('getRemoteApplyEpoch')
-    expect(readSource('domain/notifications.ts')).toContain('getRemoteApplyEpoch')
+  it('aplicar remoto marca el origen de las filas de actividad y no crea claims locales', async () => {
+    const db = await openAccount()
+    const srv = server()
+    const workoutUid = nextUid()
+    const setUid = nextUid()
+    pushRemote(srv, [
+      workoutWire(workoutUid, { uid: workoutUid }),
+      setWire(setUid, workoutUid, 5, { uid: setUid }),
+    ])
+    const result = await pullTo(srv, { db }).pull()
+    expect(result.status).toBe('done')
+    const state = await rowsOf(db, 'syncState')
+    const origins = state
+      .map((row) => String(row.key ?? ''))
+      .filter((key) => key.startsWith('origin:'))
+    expect(origins).toContain(`origin:workouts:${encodeURIComponent(workoutUid)}`)
+    expect(origins).toContain(`origin:workoutSets:${encodeURIComponent(setUid)}`)
+    expect(await rowsOf(db, 'achievementClaims')).toEqual([])
+    expect(await outboxRows(db)).toEqual([])
   })
 
   it('una fila remota con tombstone se aplica sin crear outbox nuevo', async () => {

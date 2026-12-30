@@ -55,7 +55,8 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - [x] T2b corregir D1–D4 y el recorte de 32 KiB (S6), y repetir solo eso
 - [x] T3 (S2, S3, S5) descarga y aplicación
 - [x] T4 verificación independiente de T3 (18 min): FAIL por D1–D3
-- [ ] T4b corregir D1–D4 de T4 (S9) y repetir la verificación
+- [x] T4b corregir D1–D4 de T4 (S9)
+- [ ] T4c repetir la verificación independiente (45 min de límite)
 
 ## Log
 
@@ -69,3 +70,8 @@ Rama `feat/f150-u4-subida` (sobre `feat/f148-7-gracia`). Todo detrás de `ACCOUN
 - **L6** (2026-12-29): T3 hecho y S7 cerrado. `pull.ts` (páginas por cursor, una transacción por página), `runtime.ts` (guardas y candado compartidos con la subida), `domain/syncPull.ts` (reglas puras), `cycle.ts`. Un disparador en el servidor ordena las escrituras de un mismo usuario para que ninguna revisión tardía quede sin leer. Sin subir la versión de la base local. 4123 tests, 181 pgTAP; convergencia de dos teléfonos: 540 operaciones con el servidor falso y 80 con el SQL real. Decisión a revisar en T4: borrar un padre desde otro teléfono borra también sus hijos y suelta los entrenos de su rutina.
 - **L7** (T4, verificación independiente de `420e14e8`, 18 min): **FAIL**. Modelo propio con 3 teléfonos, SQL real y árbitro independiente: 50 semillas y ~7.700 operaciones, solo fallan casos de D1. Cumplen: páginas todo o nada, sin reenvíos, entreno activo respetado, filas hostiles sin caídas, aislamiento con el interruptor apagado y S7. Rendimiento: 10.000 filas en 2,2 s (Node). Pruebas de regresión listas en el informe del verificador; detalle en S9.
 - **L8** (dueño, 2026-12-29): entreno borrado en un teléfono y serie corregida después en otro → «Recuperar el entreno con tu corrección (recomendada)».
+- **L9** (2026-12-30): la llamada del trabajador de T4b se cortó tras ~3 h de turno; no quedó ningún proceso trabado y sus cambios estaban completos (253 pruebas de sync en 14 s). Al revisarlos, dos criterios de D3 estaban mal y S9 se precisa así:
+  - **Logros**: se evalúan con **todo** el historial de la cuenta, venga del teléfono que venga (con solo lo local, «100 entrenos» empezaría de cero al cambiar de móvil). Lo que ya se cumple solo con datos remotos no se reclama ni se celebra acá: llega como `achievementClaims`. Lo que se cumple gracias a algo de este teléfono se reclama; se celebra si lo último hecho fue acá, y si no, se guarda sin celebrar.
+  - **Avisos** de racha e inactividad: usan todos los entrenos de la cuenta. Haber entrenado ayer con otro teléfono cuenta: avisar de inactividad sería falso.
+  - **Para U7**: en un teléfono nuevo, las bases de logros (`meta`) no deben crearse antes de la primera descarga, o su hora más nueva pisaría las buenas de la nube y volvería a premiar historial viejo.
+- **L10** (2026-12-30): T4b hecho con S9 y L9. Regla padre→hijo en `domain/syncParentChild.ts` (tabla en el diseño §4.4); 40 semillas de tres teléfonos contra un árbitro propio, páginas 1, 7 y 500. Suite completa, 181 pgTAP, build y 10 e2e (logros y actualización) en verde.

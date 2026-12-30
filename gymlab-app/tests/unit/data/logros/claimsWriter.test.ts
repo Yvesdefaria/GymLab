@@ -17,7 +17,6 @@ import {
   UNLOCKED_ACHIEVEMENTS_KEY,
 } from '@/domain/achievementKeys'
 import type { Workout } from '@/domain/types'
-import { bumpRemoteApplyEpoch } from '@/contracts/syncActivity'
 
 const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats => ({
   workoutCount: 0,
@@ -96,12 +95,17 @@ describe('claimsWriter (servicio sin UI)', () => {
     ).toBe(true)
   })
 
-  it('un cambio aplicado desde remoto no evalúa ni celebra; el siguiente cambio local sí', async () => {
+  it('un cambio aplicado desde remoto no evalúa ni celebra (por origen); el siguiente cambio local sí', async () => {
     await metaRepo.setJson(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, '2026-11-01')
-    bumpRemoteApplyEpoch()
+    const remoteUid = '0193b0c4-7a11-7c3e-9a10-0000000000aa'
+    const remote = { ...workout(1, '2026-12-01'), uid: remoteUid, updatedAt: '2026-12-01T10:00:00.000Z' }
+    await db.table('syncState').put({
+      key: `origin:workouts:${encodeURIComponent(remoteUid)}`,
+      remoteUpdatedAt: '2026-12-01T10:00:00.000Z',
+    } as never)
     const skipped = await evaluateAchievementClaims({
       activationLocalDate: '2026-11-01',
-      workouts: [workout(1, '2026-12-01')],
+      workouts: [remote],
       completedSets: [],
       stepDays: [],
       meals: [],
@@ -113,7 +117,7 @@ describe('claimsWriter (servicio sin UI)', () => {
 
     const local = await evaluateAchievementClaims({
       activationLocalDate: '2026-11-01',
-      workouts: [workout(1, '2026-12-01')],
+      workouts: [workout(2, '2026-12-02')],
       completedSets: [],
       stepDays: [],
       meals: [],

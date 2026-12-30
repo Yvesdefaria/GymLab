@@ -4,6 +4,7 @@
 // preserva el orden: bases -> candidatos -> claimIfAbsent -> anuncios.
 import { achievementClaimRepo } from '@/data/repositories/facades/achievements'
 import { metaRepo } from '@/data/repositories/facades/meta'
+import { db } from '@/data/repositories/dexie/db'
 import {
   ensureAchievementClaimsBootstrapped,
   type BootstrapResult,
@@ -33,11 +34,13 @@ import {
   ACHIEVEMENT_PR_BASE_KEY,
 } from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
-import { getRemoteApplyEpoch } from '@/contracts/syncActivity'
 import type {
   AchievementClaimRow,
+  BodyWeightEntry,
   DailyStepsEntry,
+  ExerciseCategory,
   MealEntry,
+  MuscleGroup,
   Workout,
   WorkoutSet,
 } from '@/domain/types'
@@ -46,10 +49,6 @@ import type {
 // mutaciones Dexie; evaluamos tras un debounce para no escribir claims con una
 // lista parcial de candidatos.
 export const EVALUATION_DEBOUNCE_MS = 600
-
-// F150 U5: un cambio de datos aplicado desde remoto no evalúa ni celebra en este
-// teléfono; los logros llegan como achievementClaims. El siguiente cambio local sí.
-let lastRemoteEpoch = getRemoteApplyEpoch()
 
 // Digests del key de cambio: capturan ediciones que conservan longitudes y
 // totales pero cambian la DISTRIBUCIÓN que miden las medidas de ciclo.
@@ -82,6 +81,11 @@ export interface ClaimEvaluationSnapshot {
   meals: MealEntry[]
   stats: AchievementStats
   collectibles: Collectible[]
+  // F150 T4b (D3, L9): datos completos para recalcular stats solo con las filas
+  // remotas cuando hay marcas de origen.
+  bodyWeights?: BodyWeightEntry[]
+  exerciseCategories?: ReadonlyMap<number, ExerciseCategory>
+  exerciseMuscles?: ReadonlyMap<number, MuscleGroup>
 }
 
 export interface ClaimEvaluationOutcome {
@@ -99,23 +103,11 @@ const EMPTY_OUTCOME: ClaimEvaluationOutcome = {
 export const evaluateAchievementClaims = async (
   snapshot: ClaimEvaluationSnapshot,
 ): Promise<ClaimEvaluationOutcome> => {
-  const remoteEpoch = getRemoteApplyEpoch()
-  if (remoteEpoch !== lastRemoteEpoch) {
-    lastRemoteEpoch = remoteEpoch
-    return EMPTY_OUTCOME
-  }
-  const {
-    activationLocalDate,
-    workouts,
-    completedSets,
-    stepDays,
-    meals,
-    stats,
-    collectibles,
-  } = snapshot
   // R3-stale-now: `stats` congela `now`; la evaluación del logro primer-ano
   // necesita el reloj fresco, igual que antes.
   const now = new Date()
+  const { activationLocalDate, workouts, completedSets, stepDays, meals, stats, collectibles } =
+    snapshot
   const freshStats = {
     ...stats,
     daysSinceFirstWorkout: daysSinceFirstWorkout(workouts, now),
@@ -173,9 +165,38 @@ export const evaluateAchievementClaims = async (
   })
   if (candidates.length === 0) return EMPTY_OUTCOME
 
+  // D3/L9: si hay marcas de origen remoto, se evalúa además con SOLO esas
+  // filas (mismos bases y activación) y se descarta lo que el remoto ya cumple
+  // solo. Lo demás se reclama; se celebra solo si la última actividad es local.
+  // El filtro vive en un módulo cargado de forma diferida.
+  let claimCandidates = candidates
+  let celebrate = true
+  try {
+    if ((await db.syncState.where('key').startsWith('origin:').count()) > 0) {
+      const filter = await import('./originFilter')
+      const result = await filter.excludeRemoteSatisfied({
+        snapshot,
+        now,
+        cumulativeBase,
+        policyActivation,
+        prBase,
+        activationLocalDate,
+        todayLocalDate,
+        candidates,
+      })
+      claimCandidates = result.candidates
+      celebrate = result.celebrate
+    }
+  } catch {
+    claimCandidates = candidates
+    celebrate = true
+  }
+  if (claimCandidates.length === 0) return EMPTY_OUTCOME
+
   // Idempotente: un segundo pase no inserta nada ni anuncia nada.
-  const { inserted } = await achievementClaimRepo.claimIfAbsent(candidates)
+  const { inserted } = await achievementClaimRepo.claimIfAbsent(claimCandidates)
   if (inserted.length === 0) return EMPTY_OUTCOME
+  if (!celebrate) return { inserted, achievements: [], newGranted: [] }
 
   // Chapas nuevas: contadores frescos de la tabla completa (el `counts` del
   // render puede ser previo a la adopción legacy) menos lo recién insertado.
