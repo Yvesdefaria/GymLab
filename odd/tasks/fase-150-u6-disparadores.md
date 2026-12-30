@@ -1,0 +1,28 @@
+# F150 U6 — Cuándo sincroniza y estado en «Más»
+Rama `feat/f150-u6-disparadores` (sobre `feat/f150-u4-subida`). Contra Supabase local o simulado; el proyecto real no se toca. Todo detrás de `ACCOUNTS_UI_ENABLED = false`.
+Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §4.5–§4.7 y fila U6 de §8. Boceto elegido: `Desktop/design/gymlab-sincronizacion/01-linea-en-mas.html`.
+
+## Specs
+- **S1** Disparadores (§4.6): al volver la conexión, al volver a primer plano (si pasaron ≥ 5 min), 5 s después de escribir (una ráfaga = un ciclo), cada 10 min con la app visible, y a mano. Mínimo 5 min entre ciclos automáticos; lo que llegue antes se junta en el siguiente, no se pierde. A mano corre siempre. Reintentos del motor (`nextAttemptAt`) también despiertan un ciclo.
+- **S2** Un entreno activo aplaza todo y el ciclo corre al terminar (§4.5). A mano durante un entreno: «Se sincronizará al terminar tu entreno». El estado nunca aparece durante un entreno.
+- **S3** Solo con sesión válida y con la base de esa cuenta abierta. Cambiar de cuenta, cerrar sesión, restaurar o reiniciar cancela lo programado y no arranca nada más; volver a entrar retoma.
+- **S4** Nada se ejecuta, importa ni escucha con el interruptor apagado o sin sesión. Sin sondeo agresivo ni websockets. Dos pestañas no hacen dos ciclos a la vez.
+- **S5** Línea en «Más», dentro del bloque de cuenta, según el boceto 01:
+  - Todo subido: «Sincronizado hace 4 min» y «Sincronizar ahora».
+  - En curso: «Sincronizando…» con barra.
+  - Sin conexión: «Sin conexión» y «3 cambios guardados en este teléfono. Se subirán cuando vuelva la conexión.»
+  - Error: «No se pudo sincronizar», «Reintentar» y «3 cambios guardados en este teléfono. Última vez: hoy, 09:12.»
+  - Cambios `failed`: «2 cambios no se pudieron subir», «Siguen en este teléfono. Vuelve a intentarlo o guarda una copia.», «Exportar mis datos» y «Reintentar». «Reintentar» devuelve esos cambios a la cola; «Exportar mis datos» usa la copia que ya existe.
+  - Primera vez, sin ningún ciclo todavía: estado propio, sin afirmar que está sincronizado.
+  - Sin cambios pendientes no se dice «0 cambios». Singular y plural correctos. `es` y `en`, tokens del proyecto, áreas de 44 px, el cambio de estado se anuncia a lectores de pantalla sin repetirse cada minuto.
+- **S6** Sesión caducada: sigue mandando el aviso de «Reconectar» que ya existe; no se duplica.
+- **S7** Cuota llena (`quota_exceeded`): se muestra como error con los cambios guardados, sin prometer que se arreglará solo.
+
+## Tasks
+- [ ] T1 programador de ciclos (S1–S4) · worker
+- [ ] T2 línea de estado (S5–S7) · worker, misma tanda
+- [ ] T3 comprobación en navegador con servidor simulado y smoke · padre
+
+## Log
+- **L1** (dueño, 2026-12-30): «Subir y seguir con U6 (recomendada)».
+- **L2** (dueño, 2026-12-30): bocetos 01 «Una línea en Más» y 02 «Pantalla Cuenta» → «Una línea dentro de Más (recomendada)».
