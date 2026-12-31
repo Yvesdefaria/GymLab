@@ -69,17 +69,37 @@ export const defaultRestoreDeps: RestoreDeps = {
   add: addBackup,
 }
 
+// F150 U7: la copia previa al vínculo incluye las claves de navegador del usuario en
+// la tabla `__browserStorage`. Al restaurar se devuelven a localStorage (solo las de
+// la política de claves movidas; nunca sesión).
+const restoreBrowserStorage = async (backup: BackupFile): Promise<void> => {
+  const rows = backup.tables['__browserStorage']
+  if (!Array.isArray(rows) || rows.length === 0) return
+  try {
+    const { restoreBrowserStorageFromRows } = await import('@/data/legacyLink/browserStorageMove')
+    restoreBrowserStorageFromRows(rows)
+  } catch {
+    // Restaurar los datos no depende de las claves de navegador.
+  }
+}
+
 export const restoreBackup = async (
   mode: RestoreMode,
   backup: BackupFile,
   deps: RestoreDeps = defaultRestoreDeps,
 ): Promise<RestoreResult> => {
-  if (mode === 'add') return deps.add(backup)
+  if (mode === 'add') {
+    const added = await deps.add(backup)
+    if (added.status === 'added' || added.status === 'nothing-new') await restoreBrowserStorage(backup)
+    return added
+  }
   // C5: antes de reemplazar, una copia de lo que se va a perder.
   try {
     await deps.saveCopy(await deps.exportCurrent())
   } catch {
     return { status: 'safety-copy-failed' }
   }
-  return { status: 'overwritten', count: await deps.overwrite(backup) }
+  const result = await deps.overwrite(backup)
+  await restoreBrowserStorage(backup)
+  return { status: 'overwritten', count: result }
 }

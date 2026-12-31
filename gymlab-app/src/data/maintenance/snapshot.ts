@@ -33,6 +33,8 @@ export interface SnapshotMeta {
   createdAt: string
   tableCounts: Record<string, number>
   fingerprint: SnapshotFingerprint
+  // F150 U7: 'link' identifica la copia previa al vínculo (no es una copia previa a restaurar).
+  kind?: 'link' | string
 }
 
 export interface MigrationSnapshot extends SnapshotMeta {
@@ -49,6 +51,7 @@ interface LegacySnapshot {
   tables?: Record<string, unknown[]>
   tableCounts?: Record<string, number>
   fingerprint?: SnapshotFingerprint
+  kind?: string
 }
 
 interface SnapshotTablePayload {
@@ -203,6 +206,7 @@ const toBackupFile = (meta: SnapshotMeta, tables: Record<string, unknown[]>): Ba
 export const saveRestoreCopy = async (
   file: BackupFile,
   backupDbName: string = currentBackupDbName(),
+  kind?: 'link',
 ): Promise<void> => {
   const backup = openBackupDb(backupDbName)
   try {
@@ -218,6 +222,7 @@ export const saveRestoreCopy = async (
         createdAt: new Date().toISOString(),
         tableCounts,
         fingerprint,
+        ...(kind ? { kind } : {}),
       })
       for (const [table, rows] of Object.entries(tables)) {
         await restoreCopyTablesOf(backup).put({
@@ -239,6 +244,50 @@ export const latestRestoreCopyMeta = async (
   const backup = openBackupDb(backupDbName)
   try {
     return (await restoreCopiesOf(backup).orderBy(':id').last()) ?? null
+  } finally {
+    backup.close()
+  }
+}
+
+// Copia previa al vínculo (F150 U7): se guarda en la misma ranura que la copia previa
+// a restaurar, distinguida por `kind: 'link'`.
+export const latestLinkCopyMeta = async (
+  backupDbName: string = currentBackupDbName(),
+): Promise<SnapshotMeta | null> => {
+  if (!(await Dexie.exists(backupDbName))) return null
+  const backup = openBackupDb(backupDbName)
+  try {
+    const all = await restoreCopiesOf(backup).orderBy(':id').toArray()
+    return all.reverse().find((entry) => entry.kind === 'link') ?? null
+  } finally {
+    backup.close()
+  }
+}
+
+// Copia previa a restaurar (la de «Sobrescribir»), sin confundirla con la del vínculo.
+export const latestRestoreOnlyCopyMeta = async (
+  backupDbName: string = currentBackupDbName(),
+): Promise<SnapshotMeta | null> => {
+  if (!(await Dexie.exists(backupDbName))) return null
+  const backup = openBackupDb(backupDbName)
+  try {
+    const all = await restoreCopiesOf(backup).orderBy(':id').toArray()
+    return all.reverse().find((entry) => entry.kind !== 'link') ?? null
+  } finally {
+    backup.close()
+  }
+}
+
+export const deleteRestoreCopy = async (
+  backupDbName: string = currentBackupDbName(),
+): Promise<void> => {
+  if (!(await Dexie.exists(backupDbName))) return
+  const backup = openBackupDb(backupDbName)
+  try {
+    await backup.transaction('rw', [restoreCopiesOf(backup), restoreCopyTablesOf(backup)], async () => {
+      await restoreCopyTablesOf(backup).clear()
+      await restoreCopiesOf(backup).clear()
+    })
   } finally {
     backup.close()
   }

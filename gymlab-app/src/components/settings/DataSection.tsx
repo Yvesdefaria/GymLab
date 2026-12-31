@@ -9,6 +9,8 @@ import { useDataMaintenance, type RestoreMode, type BackupFile } from '@/hooks/u
 import { useSeedingStatus } from '@/app/seeding'
 import { SectionLabel, settingsGroupClass, settingsRowClass } from './SettingsUI'
 import { PreMigrationSnapshotRow } from './PreMigrationSnapshotRow'
+import { LinkSafetyCopyRow } from './LinkSafetyCopyRow'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { track } from '@/lib/telemetry'
 
 const disclosureRowClass = `${settingsRowClass} w-full text-left`
@@ -25,9 +27,12 @@ export const DataSection = () => {
     importParsedWorkouts,
     prepareCsvImport,
     latestRestoreCopyMeta,
+    latestLinkCopyMeta,
     latestSnapshotMeta,
     loadRestoreCopyBackupFile,
+    loadLinkCopyBackupFile,
     loadSnapshotBackupFile,
+    deleteLinkCopy,
   } = useDataMaintenance()
   const [showBackup, setShowBackup] = useState(false)
   const [backupMessage, setBackupMessage] = useState<string | null>(null)
@@ -205,6 +210,14 @@ export const DataSection = () => {
             titleKey="ajustes.restoreCopy"
             descKey="ajustes.restoreCopyDesc"
           />
+          {accountsUiEnabled() && (
+            <LinkSafetyCopyRow
+              load={latestLinkCopyMeta}
+              loadFile={loadLinkCopyBackupFile}
+              download={downloadBackup}
+              onDelete={deleteLinkCopy}
+            />
+          )}
         </div>
       )}
 

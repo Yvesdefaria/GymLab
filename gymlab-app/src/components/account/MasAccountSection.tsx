@@ -8,10 +8,13 @@ import { LogIn } from 'lucide-react'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { useAuth } from '@/hooks/authContext'
 import { SyncStatusLine } from './SyncStatusLine'
+import { LegacyLinkSheet } from './LegacyLinkSheet'
+import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 
 export const MasAccountSection = () => {
   const { t } = useTranslation()
   const { session, signOut } = useAuth()
+  const hasActiveWorkout = useActiveWorkoutStore((state) => state.startedAt !== null)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -70,6 +73,7 @@ export const MasAccountSection = () => {
           {t('legacy.account.signOutError')}
         </p>
       )}
+      {!hasActiveWorkout && <LegacyLinkSheet />}
       {confirming && (
         <ConfirmSheet
           title={t('legacy.account.confirmTitle')}

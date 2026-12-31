@@ -8,7 +8,7 @@ import { core } from './core'
 import { help } from './help'
 import { tour } from './tour'
 
-export const en: EsSchema = {
+export const en: Omit<EsSchema, 'vinculo'> = {
   ...workout,
   ...stats,
   ...routines,

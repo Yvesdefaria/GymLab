@@ -10,7 +10,10 @@ import type { AppLanguage } from '@/contracts/language'
 import type { SyncStatusView } from '@/domain/syncStatus'
 import { useExportMyData } from '@/hooks/useExportMyData'
 import { useSyncStatus } from '@/hooks/useSyncStatus'
-import { formatDate } from '@/lib/intl'
+import { useLegacyLinkOptional } from '@/hooks/legacyLinkContext'
+import { useLinkCopyReady } from '@/i18n/useLinkCopyReady'
+import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
+import { formatDate, formatNumber } from '@/lib/intl'
 
 const linkButton =
   'inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-1 text-[13px] font-medium text-accent-soft'
@@ -37,6 +40,79 @@ export const SyncStatusLine = () => {
   const lang = i18n.language as AppLanguage
   const { view, syncNow, retryFailed } = useSyncStatus()
   const { exportMyData } = useExportMyData()
+  const link = useLegacyLinkOptional()
+  const linkReady = useLinkCopyReady()
+  const activeWorkout = useActiveWorkoutStore((state) => state.startedAt !== null)
+
+  // S10/S11 (F150 U7): primera subida con progreso real y primera descarga mandan
+  // sobre el estado normal. Nunca durante un entreno activo.
+  const linkView = link?.view ?? null
+  const progress = linkView?.progress ?? null
+  const uploading = !activeWorkout && progress !== null && progress.total > 0 && progress.active
+  const downloading = !activeWorkout && linkView?.downloading === true
+
+  if (uploading && progress && linkReady) {
+    const pct = Math.min(100, Math.max(0, Math.round((progress.uploaded / progress.total) * 100)))
+    return (
+      <section
+        data-testid="sync-status-line"
+        aria-label={t('cuenta.sync.aria')}
+        className="mt-3 border-t border-border/40 pt-1"
+      >
+        <div className="flex min-h-[52px] items-center justify-between gap-3">
+          <p className="flex min-w-0 items-start text-[13px] leading-snug text-fg">
+            <span
+              aria-hidden="true"
+              className="mr-2 mt-1 inline-block size-2 shrink-0 rounded-full bg-gold"
+            />
+            <span className="min-w-0">
+              <span role="status" aria-live="polite" className="block">
+                {t('vinculo.progress.uploading')}
+              </span>
+              <span data-testid="link-upload-count" className="block text-[12px] text-muted">
+                {t('vinculo.progress.count', {
+                  uploaded: formatNumber(progress.uploaded, lang),
+                  total: formatNumber(progress.total, lang),
+                })}
+              </span>
+            </span>
+          </p>
+        </div>
+        <div
+          role="progressbar"
+          aria-label={t('vinculo.progress.uploadingAria')}
+          aria-valuemin={0}
+          aria-valuemax={progress.total}
+          aria-valuenow={progress.uploaded}
+          className="mb-3 h-[4px] overflow-hidden rounded bg-border"
+        >
+          <div className="h-full bg-gold" style={{ width: `${pct}%` }} />
+        </div>
+      </section>
+    )
+  }
+
+  if (downloading && linkReady) {
+    return (
+      <section
+        data-testid="sync-status-line"
+        aria-label={t('cuenta.sync.aria')}
+        className="mt-3 border-t border-border/40 pt-1"
+      >
+        <div className="flex min-h-[52px] items-center gap-3">
+          <p className="flex min-w-0 items-center text-[13px] leading-snug text-fg">
+            <span
+              aria-hidden="true"
+              className="mr-2 inline-block size-2 shrink-0 rounded-full bg-gold"
+            />
+            <span role="status" aria-live="polite">
+              {t('vinculo.progress.downloading')}
+            </span>
+          </p>
+        </div>
+      </section>
+    )
+  }
 
   if (!view) return null
 

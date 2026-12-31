@@ -25,3 +25,8 @@ export const useLegacyLink = (): LegacyLinkContextValue => {
   if (!value) throw new Error('useLegacyLink requiere <LegacyLinkProvider>')
   return value
 }
+
+// Versión opcional para piezas que también viven sin cuentas (p. ej. la línea de
+// estado de Más en pruebas o con el interruptor apagado): null si no hay provider.
+export const useLegacyLinkOptional = (): LegacyLinkContextValue | null =>
+  useContext(LegacyLinkContext)

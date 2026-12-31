@@ -87,6 +87,30 @@ export const archiveBrowserStorageToAccount = async (
   return keys
 }
 
+// Devuelve a localStorage las claves de usuario de una copia descargada (F150 U7):
+// solo las de la política de claves movidas; nunca credenciales ni claves ajenas.
+export const restoreBrowserStorageFromRows = (
+  rows: unknown,
+  storage: SafeStorage | undefined = localStorageOrNull(),
+): string[] => {
+  if (!storage || !Array.isArray(rows)) return []
+  const restored: string[] = []
+  for (const item of rows) {
+    if (!item || typeof item !== 'object') continue
+    const record = item as { key?: unknown; value?: unknown }
+    if (typeof record.key !== 'string' || typeof record.value !== 'string') continue
+    const key = record.key
+    if (!MOVE_KEY_SET.has(key) || isAuthSessionStorageKey(key)) continue
+    try {
+      storage.setItem(key, record.value)
+      restored.push(key)
+    } catch {
+      // Storage lleno o bloqueado: se conserva el archivo descargado.
+    }
+  }
+  return restored
+}
+
 export const readArchivedBrowserStorage = async (
   db: doubleDb,
 ): Promise<Record<string, string>> => {

@@ -24,8 +24,8 @@ declare module 'i18next' {
 }
 
 // Carga lazy de cada locale: solo se importa el idioma que se aplica.
-const localeLoaders: Record<AppLanguage, () => Promise<EsSchema>> = {
-  es: () => import('./locales/es').then((m) => m.es as unknown as EsSchema),
+const localeLoaders: Record<AppLanguage, () => Promise<object>> = {
+  es: () => import('./locales/es').then((m) => m.es),
   en: () => import('./locales/en').then((m) => m.en),
 }
 
@@ -42,14 +42,14 @@ i18n.use(initReactI18next).init({
 
 // Bundles completos ya registrados (el boot parcial no cuenta como completo).
 const loadedLocales = new Set<AppLanguage>()
-const pendingLocales = new Map<AppLanguage, Promise<EsSchema>>()
+const pendingLocales = new Map<AppLanguage, Promise<object>>()
 
 const loadLocale = async (lang: AppLanguage): Promise<void> => {
   if (loadedLocales.has(lang)) return
   const pending = pendingLocales.get(lang) ?? localeLoaders[lang]()
   pendingLocales.set(lang, pending)
   const bundle = await pending
-  i18n.addResourceBundle(lang, 'translation', bundle, true, true)
+  i18n.addResourceBundle(lang, 'translation', bundle as Record<string, unknown>, true, true)
   loadedLocales.add(lang)
   pendingLocales.delete(lang)
 }

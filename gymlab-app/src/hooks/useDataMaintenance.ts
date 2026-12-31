@@ -8,7 +8,9 @@ import { importParsedWorkouts } from '@/data/importWorkouts'
 import { prepareCsvImport } from '@/data/importCsv'
 import { runUserDataWrite } from '@/data/readOnlyGuard'
 import {
-  latestRestoreCopyMeta,
+  deleteRestoreCopy,
+  latestLinkCopyMeta,
+  latestRestoreOnlyCopyMeta,
   latestSnapshotMeta,
   loadRestoreCopyBackupFile,
   loadSnapshotBackupFile,
@@ -30,8 +32,11 @@ export const useDataMaintenance = () => ({
       () => importParsedWorkouts(parsed),
     ),
   prepareCsvImport,
-  latestRestoreCopyMeta,
+  latestRestoreCopyMeta: latestRestoreOnlyCopyMeta,
+  latestLinkCopyMeta,
   latestSnapshotMeta,
-  loadRestoreCopyBackupFile,
+  loadRestoreCopyBackupFile: loadRestoreCopyBackupFile,
+  loadLinkCopyBackupFile: loadRestoreCopyBackupFile,
   loadSnapshotBackupFile,
+  deleteLinkCopy: deleteRestoreCopy,
 })

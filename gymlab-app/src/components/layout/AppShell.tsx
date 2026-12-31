@@ -28,6 +28,12 @@ const LegacyWindowHost = lazy(() =>
   import('@/components/legacy/LegacyWindowHost').then((m) => ({ default: m.LegacyWindowHost })),
 )
 
+// F150 U7: puerta que lleva a «Más» con la hoja del vínculo tras iniciar sesión.
+// Diferida: con el interruptor apagado no se descarga nada de cuentas.
+const LegacyLinkGate = lazy(() =>
+  import('@/components/account/LegacyLinkGate').then((m) => ({ default: m.LegacyLinkGate })),
+)
+
 const Onboarding = lazy(() =>
   import('@/components/onboarding/Onboarding').then((m) => ({ default: m.Onboarding }))
 )
@@ -125,9 +131,14 @@ export const AppShell = () => {
           <TourHost />
           <SectionTipHost />
           {accountsUiEnabled() && (
-            <Suspense fallback={null}>
-              <LegacyWindowHost />
-            </Suspense>
+            <>
+              <Suspense fallback={null}>
+                <LegacyWindowHost />
+              </Suspense>
+              <Suspense fallback={null}>
+                <LegacyLinkGate />
+              </Suspense>
+            </>
           )}
         </>
       )}

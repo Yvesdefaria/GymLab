@@ -79,7 +79,7 @@ export const saveVerifiedSafetyCopy = async (input: {
     input.schemaVersion ?? 1,
   )
   const backupDbName = backupDbNameFor(input.accountId)
-  await saveRestoreCopy(file, backupDbName)
+  await saveRestoreCopy(file, backupDbName, 'link')
 
   const meta = await latestRestoreCopyMeta(backupDbName)
   if (!meta) throw new Error('safety-copy-missing')

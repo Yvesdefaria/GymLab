@@ -63,7 +63,21 @@ const applyLinkedSession = async (
 
   if (session === null) {
     if (current !== null) {
-      await archiveBrowserStorageForAccountDb(current, dbNameFor, storage)
+      // F150 U7: si el vínculo no llegó a mover las claves (fallo o «Ahora no» antes
+      // de vaciar la base anónima), siguen siendo del teléfono: archivar en la cuenta
+      // las borraría del storage global sin que la base anónima las tenga.
+      let linkedForStorage = true
+      try {
+        const journal = await readLegacyLinkJournal(current)
+        if (journal && journal.phase !== 'emptied' && journal.phase !== 'uploading' && journal.phase !== 'done') {
+          linkedForStorage = false
+        }
+      } catch {
+        linkedForStorage = true
+      }
+      if (linkedForStorage) {
+        await archiveBrowserStorageForAccountDb(current, dbNameFor, storage)
+      }
     }
     return applySession(null, deps)
   }

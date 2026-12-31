@@ -25,6 +25,7 @@ import {
   type LegacyLinkView,
 } from '@/data/legacyLink/view'
 import { readAnonCounts } from '@/data/legacyLink/anonDb'
+import { ensureEnLinkCopy } from '@/i18n/linkCopy'
 import { useAuth } from './authContext'
 import { LegacyLinkContext, type LegacyLinkContextValue } from './legacyLinkContext'
 import type { LegacyLinkDecision } from '@/domain/legacyLink'
@@ -64,7 +65,9 @@ const EMPTY_VIEW: LegacyLinkView = {
 
 const defaultReload = (): void => {
   try {
-    if (typeof window !== 'undefined' && window.location) window.location.replace('/')
+    // Tras decidir se abre la cuenta en «Más»: la hoja de guardado y la línea de
+    // estado (Subiendo tus datos) viven ahí.
+    if (typeof window !== 'undefined' && window.location) window.location.replace('/mas')
   } catch {
     // Entorno sin navegación (pruebas).
   }
@@ -132,6 +135,12 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
       setView(EMPTY_VIEW)
     }
   }, [userId])
+
+  // Copy EN del vínculo en chunk diferido (no engorda el locale EN presupuestado).
+  useEffect(() => {
+    if (!enabled) return
+    void ensureEnLinkCopy().catch(() => {})
+  }, [enabled])
 
   // Suscripción a cambios del diario (otra pestaña, applySession, acciones).
   useEffect(() => {
