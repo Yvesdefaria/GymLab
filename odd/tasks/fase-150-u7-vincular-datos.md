@@ -16,13 +16,21 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 - **S11** Teléfono nuevo con cuenta con datos: descarga todo; mientras, la línea dice «Descargando tus datos». Las bases y activaciones de logros (`meta`) no se crean antes de terminar esa primera descarga (U4–U5 L9), y no se celebra historial.
 - **S12** Sin conexión al decidir: no empieza; se dice que hace falta conexión y todo sigue como antes.
 
+- **S13** Contadores de logros (`achievementCumulativeBase`, `achievementPrBase`, `achievementPolicyActivation`, `achievementClaimsActivatedAt`):
+  - Son datos de la cuenta y viajan con ella (hoy son del teléfono: al cambiar de móvil o vincular se pierde el avance, 49 de 50 vuelve a 0, y los premios siguientes chocan con los ya ganados).
+  - Cuenta vacía: pasan tal cual. Teléfono nuevo: llegan con la primera descarga.
+  - Unir dos historiales: el avance sigue desde **el mayor de los dos**, sin sumar ni premiar de golpe: base nueva = total unido − max(avance del teléfono, avance de la cuenta), por logro y por ejercicio en `achievementPrBase`; las fechas de activación, la más reciente. Los premios ya ganados en ambos se conservan.
+  - Vincular o descargar no celebra nada del pasado: lo que corresponda se guarda sin aviso. Lo que se gane después se celebra como siempre.
+
 ## Tasks
 - [x] T1 motor: sonda, copia, unión, marcado, primera subida y reanudación (S1, S4–S12) · worker
-- [ ] T2 hoja, progreso y copia en Ajustes (S2–S6, S10–S12) · worker
-- [ ] T3 navegador real con Supabase local · worker
+- [x] T2 hoja, progreso y copia en Ajustes (S2–S6, S10–S12) · worker
+- [ ] T3a contadores de logros y cierre durante la unión (S8, S13) · worker
+- [ ] T3b navegador real con Supabase local, dos veces en verde · worker
 - [ ] T4 verificación independiente (45 min de límite)
 - [ ] T5 Android: vincular, cerrar a la fuerza y primera subida · padre
 
 ## Log
 - **L1** (dueño, 2026-12-31): bocetos 01 «Pantalla completa» y 02 «Hoja sobre Más» → «Hoja sobre Más». «Ahora no» → «Sigue como antes, sin entrar (recomendada)». Copia local → «Sí, hasta que la persona la borre (recomendada)». GitHub → «Sí, y las siguientes también (recomendada)»: «Subo cada rama al cerrarla sin volver a preguntar; main solo con tu permiso».
 - **L2** (2026-12-31): el PC se apagó antes de empezar T1; nada perdido. T1 hecho: máquina de estados con diario en IndexedDB (`GymLabLinkJournal`, tabla en el diseño §5.1), `src/data/legacyLink/`, `src/domain/legacyLink.ts`, `useLegacyLink()`. Cortada antes de cada paso, no pierde ni duplica. 4246 pruebas y 2 contra Supabase local. Pendiente de probar: «Usar solo los de la cuenta» y el proveedor de React; la copia guarda también las claves del navegador, pero restaurarla no las devuelve.
+- **L3** (2026-12-31): T2 hecho. T3 en curso: el navegador destapó y se corrigieron, con prueba: borrador perdido con «Ahora no» tras un error, motor lanzado varias veces a la vez, subida pedida antes de estar listo el programador, total de subida mal contado, unión mientras se sembraba el catálogo y copia que no devolvía las claves del navegador. **Abierto**: cerrar la app durante la unión no termina al volver; celebraciones de logros viejos sobre «Subiendo tus datos». Al mirar lo segundo: los contadores de logros son del teléfono (`metaKeys.ts:109-112`) → S13. 4256 pruebas.
