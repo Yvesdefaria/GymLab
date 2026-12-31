@@ -8,6 +8,8 @@ import { readLegacyLinkJournal } from './journal'
 import { readBootstrapProgress, countBootstrapOutbox } from './firstUpload'
 import { readInitialPullHold } from '@/data/sync/initialPullHold'
 import { readLegacyLinked } from '@/data/bootGateLinked'
+import { SEED_VERSION } from '@/data/schemaInfo'
+import { META_KEYS } from '@/domain/metaKeys'
 import type { GymLabDB } from '@/data/repositories/dexie/schema'
 
 export type LegacyLinkViewStatus =
@@ -69,6 +71,9 @@ export interface LegacyLinkLiveState {
   initialPullActive: boolean
   bootstrapLive: number
   bootstrapFailed: number
+  // El seed de la base de la cuenta terminó: el motor no une/verifica antes (el seed
+  // escribe catálogo y filas por defecto y descuadraría los recuentos).
+  seedingReady: boolean
 }
 
 export const readLegacyLinkLiveState = async (
@@ -79,7 +84,15 @@ export const readLegacyLinkLiveState = async (
   const hold = await readInitialPullHold(db)
   const total = progress?.total ?? 0
   const uploaded = progress?.uploaded ?? 0
+  let seedingReady = true
+  try {
+    const seed = (await db.table('meta').get(META_KEYS.seedVersion)) as { value?: unknown } | undefined
+    seedingReady = seed?.value === SEED_VERSION
+  } catch {
+    seedingReady = false
+  }
   return {
+    seedingReady,
     progress: progress
       ? {
           total,
@@ -127,7 +140,7 @@ const statusOf = (journal: LegacyLinkJournal | null, live: LegacyLinkLiveState):
 
 export const buildLegacyLinkView = async (
   accountId: string | null,
-  live: LegacyLinkLiveState = { progress: null, initialPullActive: false, bootstrapLive: 0, bootstrapFailed: 0 },
+  live: LegacyLinkLiveState = { progress: null, initialPullActive: false, bootstrapLive: 0, bootstrapFailed: 0, seedingReady: true },
   phoneOverride?: RawUserCounts,
 ): Promise<LegacyLinkView> => {
   const journal = accountId ? await readLegacyLinkJournal(accountId) : null

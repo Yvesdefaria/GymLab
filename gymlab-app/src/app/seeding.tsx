@@ -119,3 +119,7 @@ export const useSeedingStatus = (): SeedingContextValue => {
   if (!value) throw new Error('useSeedingStatus requiere <SeedingProvider>')
   return value
 }
+
+// Versión opcional para piezas montadas fuera del árbol de Providers en pruebas.
+export const useSeedingStatusOptional = (): SeedingContextValue | null =>
+  useContext(SeedingContext)

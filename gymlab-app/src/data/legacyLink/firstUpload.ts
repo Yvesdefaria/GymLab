@@ -283,16 +283,21 @@ export const enqueueAllSyncableRows = async (
         })
       }
       if (entries.length > 0) {
+        let added = 0
         await db.transaction('rw', db.table('syncOutbox'), async (tx) => {
           for (const entry of entries) {
-            await putUpsert(tx as unknown as { table: (name: string) => unknown }, {
+            const outcome = await putUpsert(tx as unknown as { table: (name: string) => unknown }, {
               ...entry,
               createdAt: options.nowIso,
             })
+            // Solo cuenta lo que entra como bootstrap: una fila ya enviada por un
+            // ciclo normal (entrada `sent` sin flag) no infla el total, y un reintento
+            // del encolado no re-cuenta lo ya encolado.
+            if (outcome !== 'skipped') added += 1
           }
         })
-        total += entries.length
-        if (options.onTotal) await options.onTotal(total)
+        total += added
+        if (added > 0 && options.onTotal) await options.onTotal(total)
       }
       await yieldFn()
     }
@@ -312,6 +317,7 @@ export const enqueueMergePlanChanges = async (
   let total = 0
   for (let i = 0; i < changes.length; i += chunkSize) {
     const chunk = changes.slice(i, i + chunkSize)
+    let added = 0
     await db.transaction(
       'rw',
       [db.table('syncOutbox'), db.table('syncTombstones')],
@@ -319,6 +325,7 @@ export const enqueueMergePlanChanges = async (
         for (const change of chunk) {
           const helper = tx as unknown as { table: (name: string) => unknown }
           const tableName = change.tableName as TableName
+          let outcome: 'new' | 'updated' | 'skipped'
           if (change.deleted) {
             const data =
               change.data ??
@@ -329,7 +336,7 @@ export const enqueueMergePlanChanges = async (
                     key: change.recordKey,
                   })
                 : {})
-            await putDelete(helper, {
+            outcome = await putDelete(helper, {
               tableName: change.tableName,
               recordKey: change.recordKey,
               ...(change.uid ? { uid: change.uid } : {}),
@@ -337,7 +344,7 @@ export const enqueueMergePlanChanges = async (
               ...(Object.keys(data).length > 0 ? { data } : {}),
             })
           } else {
-            await putUpsert(helper, {
+            outcome = await putUpsert(helper, {
               tableName: change.tableName,
               recordKey: change.recordKey,
               ...(change.uid ? { uid: change.uid } : {}),
@@ -345,11 +352,12 @@ export const enqueueMergePlanChanges = async (
               createdAt: options.nowIso,
             })
           }
-          total += 1
+          if (outcome !== 'skipped') added += 1
         }
       },
     )
-    if (options.onTotal) await options.onTotal(total)
+    total += added
+    if (added > 0 && options.onTotal) await options.onTotal(total)
     await yieldFn()
   }
   return { total }

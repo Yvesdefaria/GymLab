@@ -35,6 +35,7 @@ const EMPTY_LIVE: LegacyLinkLiveState = {
   initialPullActive: false,
   bootstrapLive: 0,
   bootstrapFailed: 0,
+  seedingReady: false,
 }
 
 const EMPTY_VIEW: LegacyLinkView = {
@@ -182,6 +183,28 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
     void refresh()
   }, [enabled, userId, live, refresh, tick])
 
+  // Un solo paso del motor a la vez: mientras el encolado de la primera subida corre,
+  // cada lote escribe el progreso en `syncState` y la liveQuery re-dispara este efecto;
+  // sin este candado se lanzaban encolados concurrentes (el total se pisaba y la subida
+  // parecía colgarse). Al terminar se refresca la vista y se re-evalúa una vez.
+  const engineRunningRef = useRef(false)
+  const resumeRequestedRef = useRef<string>('')
+  const runEngine = useCallback(
+    async (mode: 'settle' | 'step'): Promise<void> => {
+      if (engineRunningRef.current) return
+      engineRunningRef.current = true
+      try {
+        if (mode === 'settle') await runLegacyLinkUntilSettled(engineDeps())
+        else await runLegacyLinkStep(engineDeps())
+        await refresh()
+      } finally {
+        engineRunningRef.current = false
+        setTick((value) => value + 1)
+      }
+    },
+    [engineDeps, refresh],
+  )
+
   // Avanza el motor cuando corresponde (sonda automática y resumen tras recarga).
   const runKeyRef = useRef<string>('')
   useEffect(() => {
@@ -190,6 +213,9 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
     const decision = view.journal.decision
     const activeAccount = bootAccountId()
     const onAccountDb = activeAccount === userId
+    // En la base de la cuenta el seed escribe catálogo/filas por defecto: si el motor
+    // corre a la vez, la verificación de recuentos de la unión ve filas de más y falla.
+    if (onAccountDb && !live.seedingReady) return
     const key = [
       phase,
       decision ?? '',
@@ -206,11 +232,7 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
     const shouldProbe =
       phase === 'undecided' || (phase === 'probing' && view.journal.probe?.status !== 'ok')
     if (shouldProbe && !onAccountDb) {
-      void (async () => {
-        await runLegacyLinkUntilSettled(engineDeps())
-        await refresh()
-        setTick((value) => value + 1)
-      })()
+      if (!engineRunningRef.current) void runEngine('settle')
       return
     }
     if (
@@ -224,24 +246,24 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
         phase === 'uploading')
     ) {
       if (phase === 'uploading' && view.progress && view.progress.uploaded >= view.progress.total && view.progress.total > 0) {
-        void (async () => {
-          await runLegacyLinkStep(engineDeps())
-          await refresh()
-        })()
+        if (!engineRunningRef.current) void runEngine('step')
         return
       }
       if (phase === 'uploading' && view.journal.upload?.enqueuedAt !== undefined && view.progress && !view.progress.done) {
-        // Reanudación tras cerrar o perder la conexión: pide un ciclo ya.
-        engineDeps().triggerUpload?.(userId)
+        // Reanudación tras cerrar o reabrir: pide un ciclo una sola vez por encolado.
+        // Repetirlo en cada cambio reactivo de progreso/outbox saltaba el backoff y
+        // agotaba los intentos durante un 503; reintentos y conexión los agenda el
+        // programador. Si el encolado se rehace (nuevo enqueuedAt) se vuelve a pedir.
+        const resumeKey = `${userId}|${view.journal.upload.enqueuedAt}`
+        if (resumeRequestedRef.current !== resumeKey) {
+          resumeRequestedRef.current = resumeKey
+          engineDeps().triggerUpload?.(userId)
+        }
         return
       }
-      void (async () => {
-        await runLegacyLinkUntilSettled(engineDeps())
-        await refresh()
-        setTick((value) => value + 1)
-      })()
+      if (!engineRunningRef.current) void runEngine('settle')
     }
-  }, [enabled, userId, view, live, engineDeps, refresh])
+  }, [enabled, userId, view, live, engineDeps, refresh, runEngine])
 
   const switchToAccount = useCallback(() => {
     if (!userId) return

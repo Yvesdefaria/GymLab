@@ -16,6 +16,10 @@ export interface SyncControllerSnapshot {
 }
 
 let active: SyncController | null = null
+// Pedido manual hecho antes de que el programador registre su controlador (p. ej. el
+// proveedor del vínculo reanudando la primera subida en el arranque): se entrega una
+// sola vez al registrarse; si no, el pedido se perdía y la subida esperaba 5 min.
+let pendingSyncNow = false
 let snapshot: SyncControllerSnapshot = {
   available: false,
   running: false,
@@ -41,6 +45,10 @@ export const setSyncController = (controller: SyncController | null): void => {
   active = controller
   rebuild()
   emit()
+  if (controller && pendingSyncNow) {
+    pendingSyncNow = false
+    controller.syncNow()
+  }
 }
 
 export const updateSyncController = (
@@ -80,7 +88,11 @@ export const getSyncControllerSnapshot = (): SyncControllerSnapshot => snapshot
 // «Sincronizar ahora»/«Reintentar» y la primera subida de U7 (tras encolar el
 // bootstrap) llaman acá. U6 no encola datos existentes por su cuenta.
 export const requestSyncNow = (): void => {
-  active?.syncNow()
+  if (active) {
+    active.syncNow()
+    return
+  }
+  pendingSyncNow = true
 }
 
 export const requestRetryFailed = (): void => {
