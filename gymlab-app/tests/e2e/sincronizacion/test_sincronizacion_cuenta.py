@@ -112,12 +112,16 @@ def read_stack_env():
 
 
 def port_free(port):
+    # Se prueba si hay alguien escuchando (conectar) en vez de hacer bind: en Windows
+    # las conexiones en TIME_WAIT del servidor recién detenido hacen fallar el bind
+    # sin que el puerto esté ocupado.
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(0.25)
     try:
-        s.bind((BASE_HOST, port))
-        return True
-    except OSError:
+        s.connect((BASE_HOST, port))
         return False
+    except OSError:
+        return True
     finally:
         s.close()
 

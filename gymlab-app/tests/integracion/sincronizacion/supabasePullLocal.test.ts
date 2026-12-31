@@ -16,6 +16,7 @@ import { createSupabaseAuthRepository } from '@/data/repositories/authRepo'
 import { closeOpened, openDbWithHooks } from '../../helpers/sincronizacion/syncDb'
 import { rowsOf } from '../../helpers/sincronizacion/pullFixtures'
 import { runConvergenceModel } from '../../helpers/sincronizacion/convergenceModel'
+import { readServerClock } from '../../helpers/sincronizacion/localStack'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(HERE, '../../../..')
@@ -271,6 +272,9 @@ localIt('bajada real contra Supabase local (U5)', () => {
         pageSize,
         baseClockMs: Date.now(),
         maxRounds: 120,
+        // Reloj real del Postgres local frente al del host: si Docker retrocede el
+        // reloj, el modelo lo reporta como entorno (y no como divergencia).
+        serverClock: readServerClock,
         server: {
           async push(uid, rows) {
             return authRepo.pushSyncRows(rows, uid)
@@ -280,6 +284,8 @@ localIt('bajada real contra Supabase local (U5)', () => {
           },
         },
       })
+      // Si esta aserción falla con el reloj del servidor retrocedido, el error del
+      // modelo lo reporta como entorno e incluye este fallo original.
       expect(result.operations, `seed=${1322 + index * 37}`).toBe(30)
     }
     expect(Date.now() - started).toBeLessThan(240_000)

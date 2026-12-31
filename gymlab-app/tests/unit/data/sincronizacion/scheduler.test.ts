@@ -479,6 +479,53 @@ describe('S1 · disparadores', () => {
     h.stop()
   })
 
+  it('un manual que llega mientras el ciclo que choca con el lease sigue en curso no se pierde: corre al vencer el lease (cierre a mitad de subida)', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 60_000).toISOString(),
+    })
+    let releaseSession: () => void = () => undefined
+    const sessionGate = new Promise<void>((resolve) => {
+      releaseSession = resolve
+    })
+    let gated = false
+    const h = await makeHarness({
+      accountDb: db,
+      overrides: {
+        getSession: async () => {
+          if (!gated) {
+            gated = true
+            await sessionGate
+          }
+          return { ...SESSION_A, userId: ACCOUNT_A }
+        },
+      },
+    })
+    h.scheduler.start()
+    // El ciclo de arranque queda en curso (guardia de sesión retenida) y chocará con
+    // el lease de la app muerta; el pedido manual de reanudar la subida llega ahora.
+    for (let i = 0; i < 400 && !gated; i += 1) {
+      for (let j = 0; j < 4; j += 1) await Promise.resolve()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+    expect(gated).toBe(true)
+    expect(getSyncControllerSnapshot().running).toBe(true)
+    h.scheduler.syncNow()
+    releaseSession()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    expect(getSyncControllerSnapshot()).toMatchObject({ available: true, running: false })
+    await advance(59_000)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(2_000)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows.some((row) => row.table === 'workouts')).toBe(true)
+    h.stop()
+  })
+
   it('un reloj que retrocede no traba el mínimo: el ciclo corre a los 5 min, no en una hora', async () => {
     const h = await makeHarness({ lastSyncOffsetMs: 60 * MIN })
     await h.boot()

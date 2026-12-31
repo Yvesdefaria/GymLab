@@ -39,6 +39,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     start_dev_server,
     status_text,
     stop_dev_server,
+    sync_snapshot,
     wait_http,
     wait_link_finished,
     wait_page,
@@ -132,7 +133,17 @@ def crash_local_phase(pw, browser, rep, label, targets, rate=14):
         page = dev["page"]
         page.goto(BASE + "/", wait_until="domcontentloaded", timeout=60000)
         wait_page(page, f"GymLabDB__{acct}", timeout_ms=90000)
-        wait_link_finished(page, acct, timeout_s=75)
+        try:
+            wait_link_finished(page, acct, timeout_s=75)
+        except AssertionError as exc:
+            j = journal_get(page, acct)
+            snap = sync_snapshot(page, f"GymLabDB__{acct}")
+            raise AssertionError(
+                f"{exc} | journal={json.dumps(j, ensure_ascii=False)[:1800]} "
+                f"state={json.dumps(snap.get('state'), ensure_ascii=False)[:900]} "
+                f"outbox={len(snap.get('outbox') or [])} pageerrors={dev['state']['errors'][:4]} "
+                f"url={page.url} status={status_text(page)!r}"
+            ) from exc
         check_final(rep, f"cierre en {label}", page, acct)
         dev["ctx"].close()
     finally:
@@ -164,7 +175,24 @@ def crash_mid_upload(pw, browser, rep):
         page = dev["page"]
         page.goto(BASE + "/", wait_until="domcontentloaded", timeout=60000)
         wait_page(page, db_name, timeout_ms=90000)
-        wait_link_finished(page, acct, timeout_s=95)
+        try:
+            wait_link_finished(page, acct, timeout_s=95)
+        except AssertionError as exc:
+            j = journal_get(page, acct)
+            snap = sync_snapshot(page, db_name)
+            rows = read_store(page, db_name, "syncState")
+            lock = next((r for r in rows if r.get("key") == "lock"), None)
+            progress = next((r for r in rows if r.get("key") == "bootstrapProgress"), None)
+            state = next((r for r in rows if r.get("key") == "state"), None)
+            raise AssertionError(
+                f"{exc} | journal={json.dumps(j, ensure_ascii=False)[:1400]} "
+                f"lock={json.dumps(lock, ensure_ascii=False)} "
+                f"state={json.dumps(state, ensure_ascii=False)[:600]} "
+                f"progress={json.dumps(progress, ensure_ascii=False)[:400]} "
+                f"outbox={len(snap.get('outbox') or [])} pending={len([r for r in (snap.get('outbox') or []) if r.get('status') in ('pending', 'failed')])} "
+                f"pageerrors={dev['state']['errors'][:4]} url={page.url} status={status_text(page)!r} "
+                f"rpcs={len(dev['state']['rpcs'])}"
+            ) from exc
         check_final(rep, "cierre a mitad de subida", page, acct)
         dev["ctx"].close()
     finally:

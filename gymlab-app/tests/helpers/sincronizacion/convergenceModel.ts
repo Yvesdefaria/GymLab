@@ -45,6 +45,25 @@ export interface ConvergenceServer {
   pull(userId: string, cursors: Record<string, number>, limit: number): Promise<SyncPullRow[]>
 }
 
+export interface ServerClockSample {
+  serverNowMs: number
+  hostNowMs: number
+}
+
+export interface ServerClockBackwards {
+  round: number
+  previousServerNowMs: number
+  serverNowMs: number
+  backMs: number
+}
+
+export interface ConvergenceClockReport {
+  samples: ServerClockSample[]
+  // Retrocesos del reloj del servidor vistos en las muestras (`muestra`) o en
+  // `server_updated_at` de filas bajadas con revisión creciente (`revision`).
+  backwards: Array<{ source: 'sample' | 'revision'; backMs: number; detail: string }>
+}
+
 export interface ConvergenceOptions {
   seed: number
   accountId: string
@@ -56,6 +75,9 @@ export interface ConvergenceOptions {
   // T4f (S11): acciones reales de la app (repositorios + casos de uso) con la base
   // de cada teléfono redirigida por el mock de pruebas de `db`.
   repositories?: boolean
+  // Reloj real del servidor frente al del host (p. ej. `select clock_timestamp()`
+  // del stack local): el modelo lo muestrea para detectar un reloj que retrocede.
+  serverClock?: () => ServerClockSample | null | Promise<ServerClockSample | null>
 }
 
 export interface ConvergenceResult {
@@ -63,6 +85,7 @@ export interface ConvergenceResult {
   operations: number
   rounds: number
   syncCalls: number
+  clock: ConvergenceClockReport
 }
 
 const TABLES = [
@@ -1972,6 +1995,43 @@ export const runConvergenceModel = async (
   const baseServer = options.server
   const ledger = new ConvergenceLedger()
   const server = ledger.observe(baseServer)
+  const clockSamples: ServerClockSample[] = []
+  const clockBackwards: ServerClockBackwards[] = []
+  const sampleServerClock = async (round: number): Promise<void> => {
+    if (!options.serverClock) return
+    let sample: ServerClockSample | null = null
+    try {
+      sample = await options.serverClock()
+    } catch {
+      sample = null
+    }
+    if (!sample || !Number.isFinite(sample.serverNowMs)) return
+    const previous = clockSamples[clockSamples.length - 1]
+    if (previous && sample.serverNowMs < previous.serverNowMs) {
+      clockBackwards.push({
+        round,
+        previousServerNowMs: previous.serverNowMs,
+        serverNowMs: sample.serverNowMs,
+        backMs: previous.serverNowMs - sample.serverNowMs,
+      })
+    }
+    clockSamples.push({ serverNowMs: sample.serverNowMs, hostNowMs: sample.hostNowMs })
+  }
+  const clockReport = (): ConvergenceClockReport => ({
+    samples: [...clockSamples],
+    backwards: [
+      ...clockBackwards.map((entry) => ({
+        source: 'sample' as const,
+        backMs: entry.backMs,
+        detail: `muestra ronda ${entry.round}: ${new Date(entry.previousServerNowMs).toISOString()} -> ${new Date(entry.serverNowMs).toISOString()}`,
+      })),
+      ...ledger.clockRegressions().map((entry) => ({
+        source: 'revision' as const,
+        backMs: entry.backMs,
+        detail: `revision ${entry.previousRevision}->${entry.revision}: ${entry.previousServerUpdatedAt} -> ${entry.serverUpdatedAt}`,
+      })),
+    ],
+  })
   const targetOps = options.operationsPerDevice ?? 120
   const pageSize = options.pageSize ?? 25
   const maxRounds = options.maxRounds ?? 200
@@ -1983,6 +2043,7 @@ export const runConvergenceModel = async (
     const deviceB = await makeDevice('B', seed, accountId, baseClockMs, options.repositories)
     const deviceC = await makeDevice('C', seed, accountId, baseClockMs, options.repositories)
     const devices = [deviceA, deviceB, deviceC]
+    await sampleServerClock(0)
 
     let rounds = 0
     while (rounds < maxRounds) {
@@ -2017,11 +2078,13 @@ export const runConvergenceModel = async (
           }
         }
       }
+      if (rounds % 2 === 0) await sampleServerClock(rounds)
       if (allDone) break
     }
 
     // Fase final: todos online, sin cortes ni cierres. La cola de todos los
     // teléfonos debe quedar vacía dentro de 4 ciclos y luego todo en silencio.
+    await sampleServerClock(-2)
     for (const device of devices) {
       if (device.closed) await reopenDevice(device)
       device.online = true
@@ -2093,6 +2156,7 @@ export const runConvergenceModel = async (
       }
     }
 
+    await sampleServerClock(-1)
     const projections = new Map<string, Record<string, unknown[]>>()
     for (const device of devices) projections.set(device.id, await buildProjection(device))
     const mismatch =
@@ -2117,7 +2181,20 @@ export const runConvergenceModel = async (
       operations: devices.reduce((sum, device) => sum + device.operations, 0),
       rounds,
       syncCalls: devices.reduce((sum, device) => sum + device.syncCalls, 0),
+      clock: clockReport(),
     }
+  } catch (error) {
+    // Si el reloj del servidor retrocedió durante la corrida, el fallo se reporta
+    // como del entorno (con el fallo original incluido: nunca tapa una divergencia
+    // real). Con el reloj sano, el error sale tal cual.
+    const anomalies = clockReport().backwards
+    if (anomalies.length === 0) throw error
+    const message = error instanceof Error ? error.message : String(error)
+    const evidence = anomalies.map((entry) => `${entry.detail} (retrocedió ${entry.backMs} ms)`).join('; ')
+    throw new Error(
+      `[convergence] seed=${seed} reloj del servidor retrocedido (entorno, no divergencia del modelo): ${evidence} | fallo original: ${message}`,
+      { cause: error },
+    )
   } finally {
     vi.useRealTimers()
     setAccountsUiEnabledForTests(false)

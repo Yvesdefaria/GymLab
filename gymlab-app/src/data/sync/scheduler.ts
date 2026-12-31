@@ -272,6 +272,23 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     }
   }
 
+  // Un ciclo que no llega a correr (lock de otra pestaña o lease vencido de una app
+  // muerta, o guardia diferida) no puede descartar los pedidos que llegaron mientras
+  // estaba en curso: se fusionan con el estado previo para que el disparo al vencer
+  // el lease los ejecute en vez de quedarse sin nada pendiente y apagar el único
+  // temporizador (p. ej. reanudar la primera subida justo tras reabrir la app).
+  const carryOver = (base: SyncScheduleState): SyncScheduleState => {
+    const minOf = (a: number | null, b: number | null): number | null =>
+      a === null ? b : b === null ? a : Math.min(a, b)
+    const queued = schedule
+    return {
+      ...base,
+      pendingAtMs: minOf(base.pendingAtMs, queued.pendingAtMs),
+      debounceAtMs: minOf(base.debounceAtMs, queued.debounceAtMs),
+      manualPending: base.manualPending || queued.manualPending,
+    }
+  }
+
   const runCycle = async (kind: 'auto' | 'manual'): Promise<void> => {
     if (running || !started || !accountId) return
     const gen = generation
@@ -306,7 +323,7 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     // estado previo y se despierta al vencer el lease. El estado visible queda sin
     // «Sincronizando…» colgado (running=false) y con los cambios pendientes a la vista.
     if (result && result.push.status === 'in_progress') {
-      schedule = previous
+      schedule = carryOver(previous)
       retryAtRef = await readRetryAt()
       if (gen !== generation || !started) return
       running = false
@@ -318,13 +335,13 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       result && result.push.status === 'deferred' ? result.push.reason : undefined
     if (deferredReason) {
       // Un ciclo aplazado por una guardia no consumió la cola ni movió el throttle.
-      schedule = previous
+      schedule = carryOver(previous)
       retryAtRef = await readRetryAt()
       if (gen !== generation || !started) return
       running = false
       // Se restaura lo pendiente sin consumirlo; `running: true` al evaluar evita
       // volver a correr en el acto (nada de bucles contra la misma guardia).
-      const restored = scheduleCycleDeferred(previous, {
+      const restored = scheduleCycleDeferred(schedule, {
         ...env(),
         nowMs: nowMs(),
         running: true,

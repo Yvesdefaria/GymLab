@@ -406,7 +406,7 @@ def seed(device, workouts=0, weight_rows=None, meals=0, photos=0, wearable_days=
     }
     last = None
     for _ in range(4):
-        page.goto(BASE + "/", wait_until="domcontentloaded")
+        page.goto(BASE + "/", wait_until="domcontentloaded", timeout=90000)
         page.wait_for_timeout(700)
         try:
             page.evaluate(JS_SEED, payload)
@@ -416,7 +416,7 @@ def seed(device, workouts=0, weight_rows=None, meals=0, photos=0, wearable_days=
             page.wait_for_timeout(500)
     else:
         raise last if last else RuntimeError("seed falló")
-    page.goto(BASE + "/", wait_until="domcontentloaded")
+    page.goto(BASE + "/", wait_until="domcontentloaded", timeout=90000)
     wait_page(page, "GymLabDB", timeout_ms=90000)
     page.wait_for_timeout(400)
     # Un usuario real ya tiene sus logros evaluados: se deja que la app evalúe y se
@@ -442,7 +442,7 @@ def seed_settings_only(device, language="es"):
     """Teléfono nuevo sin datos: solo la preferencia de idioma (clave de dispositivo que
     se traslada a la cuenta nueva al arrancar, sin contar como dato del usuario)."""
     page = device["page"]
-    page.goto(BASE + "/", wait_until="domcontentloaded")
+    page.goto(BASE + "/", wait_until="domcontentloaded", timeout=90000)
     page.wait_for_timeout(500)
     page.evaluate(
         """async ({ language }) => {
@@ -454,7 +454,7 @@ def seed_settings_only(device, language="es"):
         }""",
         {"language": language},
     )
-    page.goto(BASE + "/", wait_until="domcontentloaded")
+    page.goto(BASE + "/", wait_until="domcontentloaded", timeout=90000)
     page.wait_for_timeout(400)
 
 

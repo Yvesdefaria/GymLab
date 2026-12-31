@@ -17,6 +17,20 @@ interface ServerLike {
   pull(userId: string, cursors: Record<string, number>, limit: number): Promise<SyncPullRow[]>
 }
 
+// Evidencia de que el reloj del servidor retrocedió: una revisión mayor (más nueva)
+// quedó guardada con un `server_updated_at` anterior a una revisión menor. Con el
+// reloj sano (y el lock por usuario del SQL) no puede pasar; cuando pasa, el recorte
+// de reloj de `sync_push` rechaza escrituras legítimas por «más viejas» y la
+// divergencia que sigue es del entorno, no del modelo.
+export interface ServerClockRegression {
+  userId: string
+  previousRevision: number
+  previousServerUpdatedAt: string
+  revision: number
+  serverUpdatedAt: string
+  backMs: number
+}
+
 const EXERCISE_SLUGS: Record<string, string> = { '5': 'press-banca', '7': 'sentadilla' }
 
 const tsCompare = (a: string, b: string): number => Date.parse(a) - Date.parse(b)
@@ -228,6 +242,46 @@ interface OracleRecord {
 
 export class ConvergenceLedger {
   private readonly records = new Map<string, OracleRecord>()
+  private readonly serverClockHighWater = new Map<
+    string,
+    { revision: number; serverUpdatedAt: string; serverUpdatedAtMs: number }
+  >()
+  private readonly clockRegressionsFound: ServerClockRegression[] = []
+
+  clockRegressions(): ServerClockRegression[] {
+    return [...this.clockRegressionsFound]
+  }
+
+  private recordPullRows(userId: string, rows: SyncPullRow[]): void {
+    if (!Array.isArray(rows)) return
+    const user = userId.toLowerCase()
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue
+      const high = this.serverClockHighWater.get(user)
+      const revision = Number(row.revision)
+      if (!Number.isFinite(revision) || revision <= 0) continue
+      const serverUpdatedAt = typeof row.server_updated_at === 'string' ? row.server_updated_at : null
+      if (!serverUpdatedAt) continue
+      const serverUpdatedAtMs = Date.parse(serverUpdatedAt)
+      if (!Number.isFinite(serverUpdatedAtMs)) continue
+      if (!high) {
+        this.serverClockHighWater.set(user, { revision, serverUpdatedAt, serverUpdatedAtMs })
+        continue
+      }
+      if (revision <= high.revision) continue
+      if (serverUpdatedAtMs < high.serverUpdatedAtMs) {
+        this.clockRegressionsFound.push({
+          userId: user,
+          previousRevision: high.revision,
+          previousServerUpdatedAt: high.serverUpdatedAt,
+          revision,
+          serverUpdatedAt,
+          backMs: high.serverUpdatedAtMs - serverUpdatedAtMs,
+        })
+      }
+      this.serverClockHighWater.set(user, { revision, serverUpdatedAt, serverUpdatedAtMs })
+    }
+  }
 
   private idOf(table: string, key: string): string {
     return `${table}\u0000${key}`
@@ -241,7 +295,11 @@ export class ConvergenceLedger {
         this.recordPush(snapshot, response)
         return response
       },
-      pull: async (userId, cursors, limit) => server.pull(userId, cursors, limit),
+      pull: async (userId, cursors, limit) => {
+        const rows = await server.pull(userId, cursors, limit)
+        this.recordPullRows(userId, rows)
+        return rows
+      },
     }
   }
 
