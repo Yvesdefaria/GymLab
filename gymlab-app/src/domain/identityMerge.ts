@@ -19,7 +19,16 @@
 //   del destino, los días viejos de la fuente no entran; si gana la de la fuente, sus días
 //   reemplazan a los del destino (`deletes` + inserciones).
 import { CUSTOM_ID_BASE } from './catalogRefs'
-import { PERIODIZATION_ACTIVE_UID_META_KEY, SYNCED_META_KEYS } from './metaKeys'
+import { META_KEYS, PERIODIZATION_ACTIVE_UID_META_KEY, SYNCED_META_KEYS } from './metaKeys'
+import {
+  ACHIEVEMENT_COUNTER_META_KEYS,
+  counterMeasuresFromHistory,
+  mergeAchievementCounters,
+  parseCounterValue,
+  unionAchievementHistory,
+  type AchievementCounterValues,
+  type PartialAchievementHistory,
+} from './achievementCounterMerge'
 import { identityKindOf, recordIdentity } from './recordIdentity'
 import { compareHeartRateQuality, sanitizeWorkoutHeartRateRow } from './heartRateQuality'
 import {
@@ -54,6 +63,7 @@ export interface MergePlan {
 
 // Orden de proceso (padres antes que hijos), listas y políticas: domain/tableRegistry.
 const SYNCED_META = new Set<string>(SYNCED_META_KEYS)
+const ACHIEVEMENT_COUNTER_KEYS = new Set<string>(ACHIEVEMENT_COUNTER_META_KEYS)
 // Rutinas propias, sus días e ítems usan ids desde CUSTOM_ID_BASE (routineRepo).
 const CUSTOM_ID_TABLES = new Set(['routines', 'routineDays', 'routineItems'])
 
@@ -571,6 +581,113 @@ const finalPeriodizationRows = (ctx: Ctx): Row[] => {
   ]
 }
 
+const normalizeJson = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(normalizeJson)
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      out[key] = normalizeJson((value as Record<string, unknown>)[key])
+    }
+    return out
+  }
+  return value
+}
+
+const sameCounterJson = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(normalizeJson(a)) === JSON.stringify(normalizeJson(b))
+
+const historyOfMeta = (rows: TableRows): PartialAchievementHistory => ({
+  workouts: rowsOf(rows, 'workouts'),
+  workoutSets: rowsOf(rows, 'workoutSets'),
+  dailySteps: rowsOf(rows, 'dailySteps'),
+  mealEntries: rowsOf(rows, 'mealEntries'),
+  bodyWeight: rowsOf(rows, 'bodyWeight'),
+  progressPhotos: rowsOf(rows, 'progressPhotos'),
+})
+
+const counterValuesOf = (rowsByKey: Map<string, Row>): AchievementCounterValues => ({
+  claimsActivatedAt: rowsByKey.get(META_KEYS.achievementClaimsActivatedAt)?.value,
+  cumulativeBase: rowsByKey.get(META_KEYS.achievementCumulativeBase)?.value,
+  policyActivation: rowsByKey.get(META_KEYS.achievementPolicyActivation)?.value,
+  prBase: rowsByKey.get(META_KEYS.achievementPrBase)?.value,
+})
+
+// S13: los cuatro contadores de logros se unen con la fórmula del total unido y el
+// mayor avance; si la cuenta está vacía, las filas del teléfono pasan tal cual.
+const mergeAchievementCounterMeta = (ctx: Ctx, targetByKey: Map<string, Row>): void => {
+  const sourceCounter = new Map<string, Row>()
+  for (const row of newestBy(
+    rowsOf(ctx.source, 'meta').filter((candidate) => {
+      const key = recordIdentity('meta', candidate)
+      return key !== undefined && ACHIEVEMENT_COUNTER_KEYS.has(key)
+    }),
+    (row) => recordIdentity('meta', row),
+  )) {
+    const key = recordIdentity('meta', row)
+    if (key) sourceCounter.set(key, row)
+  }
+  const targetCounter = new Map<string, Row>()
+  for (const key of ACHIEVEMENT_COUNTER_KEYS) {
+    const row = targetByKey.get(key)
+    if (row) targetCounter.set(key, row)
+  }
+  if (sourceCounter.size === 0 && targetCounter.size === 0) return
+
+  const phoneHistory = historyOfMeta(ctx.source)
+  const accountHistory = historyOfMeta(ctx.target)
+  const unionHistory = unionAchievementHistory(phoneHistory, accountHistory)
+  const now = new Date()
+  const merged = mergeAchievementCounters({
+    phone: counterValuesOf(sourceCounter),
+    account: counterValuesOf(targetCounter),
+    phoneMeasures: counterMeasuresFromHistory(phoneHistory, now),
+    accountMeasures: counterMeasuresFromHistory(accountHistory, now),
+    unionMeasures: counterMeasuresFromHistory(unionHistory, now),
+  })
+  const propByKey: Record<string, keyof typeof merged> = {
+    [META_KEYS.achievementClaimsActivatedAt]: 'claimsActivatedAt',
+    [META_KEYS.achievementCumulativeBase]: 'cumulativeBase',
+    [META_KEYS.achievementPolicyActivation]: 'policyActivation',
+    [META_KEYS.achievementPrBase]: 'prBase',
+  }
+  for (const key of ACHIEVEMENT_COUNTER_META_KEYS) {
+    const prop = propByKey[key]
+    if (!prop) continue
+    const value = merged[prop]
+    if (value === undefined) continue
+    const sourceRow = sourceCounter.get(key)
+    const targetRow = targetCounter.get(key)
+    if (!targetRow) {
+      if (!sourceRow) continue
+      if (sameCounterJson(parseCounterValue(sourceRow.value), value)) {
+        write(ctx, 'meta', sourceRow)
+      } else {
+        write(ctx, 'meta', { ...sourceRow, value: JSON.stringify(value) })
+      }
+      count(ctx, 'meta', 'inserted')
+      continue
+    }
+    if (sameCounterJson(parseCounterValue(targetRow.value), value)) {
+      if (sourceRow) count(ctx, 'meta', 'kept')
+      continue
+    }
+    const targetStamp = str(targetRow.updatedAt)
+    const sourceStamp = str(sourceRow?.updatedAt)
+    const updatedAt =
+      targetStamp && sourceStamp
+        ? sourceStamp > targetStamp
+          ? sourceStamp
+          : targetStamp
+        : (sourceStamp ?? targetStamp)
+    write(ctx, 'meta', {
+      ...targetRow,
+      value: JSON.stringify(value),
+      ...(updatedAt ? { updatedAt } : {}),
+    })
+    count(ctx, 'meta', 'replaced')
+  }
+}
+
 // Meta: solo claves sincronizadas (C3). Las claves comunes conservan la del destino si
 // existe; el puntero del plan activo (C8) se fusiona por C7 (`updatedAt` más reciente,
 // empate: destino) pero solo si apunta a un plan vivo tras el merge. Si el ganador está
@@ -649,6 +766,7 @@ const mergeMeta = (ctx: Ctx) => {
   for (const src of rowsOf(ctx.source, 'meta')) {
     const key = recordIdentity('meta', src)
     if (!key || !SYNCED_META.has(key) || key === pointerKey) continue
+    if (ACHIEVEMENT_COUNTER_KEYS.has(key)) continue
     const dst = targetByKey.get(key)
     if (!dst) {
       write(ctx, 'meta', src)
@@ -658,6 +776,8 @@ const mergeMeta = (ctx: Ctx) => {
     }
     count(ctx, 'meta', 'kept')
   }
+
+  mergeAchievementCounterMeta(ctx, targetByKey)
 }
 
 // Fotos (sin uid, no sincronizan): misma fecha y misma creación = misma foto.

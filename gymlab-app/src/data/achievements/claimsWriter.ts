@@ -102,6 +102,56 @@ const EMPTY_OUTCOME: ClaimEvaluationOutcome = {
   newGranted: [],
 }
 
+const readAchievementSilenceBefore = async (): Promise<number | null> => {
+  try {
+    const row = (await db.table('syncState').get('achievementSilence')) as
+      | { achievementSilentBefore?: unknown }
+      | undefined
+    if (typeof row?.achievementSilentBefore !== 'string') return null
+    const ms = Date.parse(row.achievementSilentBefore)
+    return Number.isFinite(ms) ? ms : null
+  } catch {
+    return null
+  }
+}
+
+const parseActivityTime = (value: unknown): number | null => {
+  if (typeof value !== 'string' || value === '') return null
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? Date.parse(`${value}T00:00:00.000Z`)
+    : Date.parse(value)
+  return Number.isFinite(ms) ? ms : null
+}
+
+// Hora de la actividad contribuyente más reciente (misma fuente que el filtro de
+// origen): si es anterior al cierre de la primera descarga/vínculo, el pasado se
+// guarda sin celebrar.
+const latestContributingActivityMs = (snapshot: ClaimEvaluationSnapshot): number | null => {
+  let latest: number | null = null
+  const consider = (...values: unknown[]): void => {
+    for (const value of values) {
+      const ms = parseActivityTime(value)
+      if (ms !== null && (latest === null || ms > latest)) latest = ms
+    }
+  }
+  for (const workout of snapshot.workouts) {
+    consider(workout.startedAt, workout.finishedAt, workout.localDate)
+  }
+  for (const set of snapshot.completedSets) {
+    consider(set.createdAt, set.updatedAt)
+  }
+  for (const day of snapshot.stepDays) {
+    consider(day.localDate, day.syncedAt, day.updatedAt)
+  }
+  for (const meal of snapshot.meals) {
+    consider(meal.localDate, meal.createdAt, meal.updatedAt)
+  }
+  for (const weight of snapshot.bodyWeights ?? []) {
+    consider(weight.localDate, weight.createdAt, weight.updatedAt)
+  }
+  return latest
+}
+
 export const evaluateAchievementClaims = async (
   snapshot: ClaimEvaluationSnapshot,
 ): Promise<ClaimEvaluationOutcome> => {
@@ -194,6 +244,13 @@ export const evaluateAchievementClaims = async (
   } catch {
     claimCandidates = candidates
     celebrate = true
+  }
+  if (celebrate) {
+    const silentBefore = await readAchievementSilenceBefore()
+    if (silentBefore !== null) {
+      const latest = latestContributingActivityMs(snapshot)
+      if (latest !== null && latest <= silentBefore) celebrate = false
+    }
   }
   if (claimCandidates.length === 0) return EMPTY_OUTCOME
 

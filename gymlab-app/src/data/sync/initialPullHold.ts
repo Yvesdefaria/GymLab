@@ -105,6 +105,12 @@ export const releaseInitialPullHold = async (
         reason,
       },
     })
+    // S13: lo que se evalúe con actividad anterior a este cierre se guarda sin
+    // celebrar; lo que se gane después celebra como siempre.
+    await stateTable(db).put({
+      key: 'achievementSilence',
+      achievementSilentBefore: nowIso,
+    })
   } catch {
     // Best-effort: el tope de tiempo también la suelta.
   }

@@ -1,0 +1,36 @@
+// Propósito: Fixture compartida de AchievementStats completos para las pruebas de logros.
+// Cubre: F150 U7 T3a (S13)
+import type { AchievementStats } from '@/domain/achievementProgress'
+
+export const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats => ({
+  workoutCount: 0,
+  completedSetCount: 0,
+  prCount: 0,
+  longestStreak: 0,
+  maxWeeklyVolume: 0,
+  longestConsistentWeekRun: 0,
+  cardioSetCount: 0,
+  uniqueExerciseCount: 0,
+  maxPrDeltaKg: 0,
+  daysSinceFirstWorkout: 0,
+  daysSinceFirstWorkoutTotal: 0,
+  guideCount: 0,
+  completedGuidesCount: 0,
+  completedChallengeCount: 0,
+  stepsTotal: 0,
+  stepsMaxDay: 0,
+  steps10kRun: 0,
+  steps7dWindow: 0,
+  stepsMonth: 0,
+  mealsRegisteredCount: 0,
+  consecutiveMealDays: 0,
+  maxDailyProteinG: 0,
+  mealDaysDistinct: 0,
+  bodyWeightCount: 0,
+  progressPhotoCount: 0,
+  longestDailyWorkoutRun: 0,
+  longestSessionMin: 0,
+  cardioTotalSeconds: 0,
+  stepsDistanceKm: 0,
+  ...overrides,
+})

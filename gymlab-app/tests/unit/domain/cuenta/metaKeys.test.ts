@@ -119,6 +119,8 @@ const EXPECTED_SYNCED = [
   'profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal', 'strideLengthCm',
   'onboardingAnswers', 'onboardingDone', 'exerciseFavorites', 'routineFavorites',
   'periodization.activeUid',
+  'achievementClaimsActivatedAt', 'achievementCumulativeBase',
+  'achievementPolicyActivation', 'achievementPrBase',
 ].sort()
 
 const EXPECTED_CARRIED = [
@@ -176,7 +178,7 @@ describe('claves de meta', () => {
   })
 
   it('los datos del usuario en meta sí viajan', () => {
-    for (const k of ['profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal', 'onboardingAnswers', 'periodization.activeUid']) {
+    for (const k of ['profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal', 'onboardingAnswers', 'periodization.activeUid', 'achievementCumulativeBase', 'achievementPrBase', 'achievementPolicyActivation', 'achievementClaimsActivatedAt']) {
       expect(isSyncedMetaKey(k), k).toBe(true)
     }
   })

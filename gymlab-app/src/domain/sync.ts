@@ -166,6 +166,9 @@ export interface SyncStateRow {
     settledAt?: string
     reason?: string
   }
+  // F150 U7 T3a (S13): fin de la primera descarga/vínculo; la evaluación guarda
+  // en silencio lo que corresponda a actividad anterior a esta hora.
+  achievementSilentBefore?: string
   // F150 U7: valores de localStorage movidos a la base de la cuenta al vincular.
   clientStorageValue?: string
   // F150 U7: identidades que escribió la unión y hay que subir en la primera subida.

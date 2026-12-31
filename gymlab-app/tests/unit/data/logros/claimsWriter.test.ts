@@ -14,9 +14,10 @@ import type { AchievementStats } from '@/domain/achievementProgress'
 import {
   ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY,
   ACHIEVEMENT_COUNTS_KEY,
+  ACHIEVEMENT_CUMULATIVE_BASE_KEY,
   UNLOCKED_ACHIEVEMENTS_KEY,
 } from '@/domain/achievementKeys'
-import type { Workout } from '@/domain/types'
+import type { Workout, WorkoutSet } from '@/domain/types'
 
 const emptyStats = (overrides: Partial<AchievementStats> = {}): AchievementStats => ({
   workoutCount: 0,
@@ -125,6 +126,122 @@ describe('claimsWriter (servicio sin UI)', () => {
       collectibles: [],
     })
     expect(local.inserted.length).toBeGreaterThan(0)
+  })
+
+  it('S13: tras vincular o primera descarga, lo del pasado se guarda sin celebrar y lo nuevo celebra una vez', async () => {
+    await metaRepo.setJson(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, '2026-11-01')
+    await metaRepo.setJson(ACHIEVEMENT_CUMULATIVE_BASE_KEY, {
+      'sesiones-50': 0,
+      'sesiones-500': 0,
+      'primer-ano': 0,
+      'millon-total': 0,
+      'pasos-50km': 0,
+      'cardio-60min': 0,
+      'cuerpo-30-pesos': 0,
+      'cuerpo-10-fotos': 0,
+      'nutricion-30-dias': 0,
+    })
+    const marker = '2026-12-10T00:00:00.000Z'
+    await db.table('syncState').put({ key: 'achievementSilence', achievementSilentBefore: marker } as never)
+    const oldWorkout = workout(1, '2026-12-01')
+    const silent = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts: [oldWorkout],
+      completedSets: [],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 1 }),
+      collectibles: [],
+    })
+    expect(silent.inserted.map((claim) => claim.claimKey)).toContain('inaugural:once')
+    expect(silent.achievements).toEqual([])
+    expect(silent.newGranted).toEqual([])
+
+    const newWorkout = { ...workout(2, '2026-12-11'), startedAt: '2026-12-11T10:00:00.000Z' }
+    const newSet = {
+      id: 1,
+      uid: '0193b0c4-7a11-7c3e-9a10-0000000000bb',
+      workoutId: 2,
+      exerciseId: 5,
+      setNumber: 1,
+      weightKg: 50,
+      reps: 5,
+      completed: true,
+      createdAt: '2026-12-11T10:05:00.000Z',
+      updatedAt: '2026-12-11T10:05:00.000Z',
+    } as WorkoutSet
+    const celebrated = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts: [oldWorkout, newWorkout],
+      completedSets: [newSet],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 2, completedSetCount: 1 }),
+      collectibles: [],
+    })
+    expect(celebrated.inserted.map((claim) => claim.claimKey)).toContain('primer-paso:once')
+    expect(celebrated.achievements.map((achievement) => achievement.id)).toContain('primer-paso')
+
+    const again = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts: [oldWorkout, newWorkout],
+      completedSets: [newSet],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 2, completedSetCount: 1 }),
+      collectibles: [],
+    })
+    expect(again.inserted).toEqual([])
+    expect(again.achievements).toEqual([])
+  })
+
+  it('S13: total:N no se repite ni se salta al cambiar de teléfono: el entreno 150 entrega y celebra una vez el tercero', async () => {
+    await metaRepo.setJson(ACHIEVEMENT_CLAIMS_ACTIVATED_AT_KEY, '2026-11-01')
+    await metaRepo.setJson(ACHIEVEMENT_CUMULATIVE_BASE_KEY, {
+      'sesiones-50': 0,
+      'sesiones-500': 0,
+      'primer-ano': 0,
+      'millon-total': 0,
+      'pasos-50km': 0,
+      'cardio-60min': 0,
+      'cuerpo-30-pesos': 0,
+      'cuerpo-10-fotos': 0,
+      'nutricion-30-dias': 0,
+    })
+    await achievementClaimRepo.claimIfAbsent([
+      { achievementId: 'inaugural', claimKey: 'inaugural:once', cycleKey: 'once', earnedLocalDate: '2026-11-01', criteriaVersion: '1' },
+      { achievementId: 'sesiones-50', claimKey: 'sesiones-50:total:1', cycleKey: 'total:1', earnedLocalDate: '2026-11-01', criteriaVersion: '1' },
+      { achievementId: 'sesiones-50', claimKey: 'sesiones-50:total:2', cycleKey: 'total:2', earnedLocalDate: '2026-11-01', criteriaVersion: '1' },
+    ])
+    const workouts = Array.from({ length: 150 }, (_, index) => workout(index + 1, '2026-12-30'))
+    const outcome = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts,
+      completedSets: [],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 150 }),
+      collectibles: [],
+    })
+    const totalClaims = (await achievementClaimRepo.getAll()).filter(
+      (claim) => claim.achievementId === 'sesiones-50' && claim.claimKey.startsWith('sesiones-50:total:'),
+    )
+    expect(totalClaims.map((claim) => claim.cycleKey).sort()).toEqual(['total:1', 'total:2', 'total:3'])
+    expect(outcome.achievements.filter((a) => a.id === 'sesiones-50')).toHaveLength(1)
+    const third = outcome.inserted.filter((claim) => claim.claimKey === 'sesiones-50:total:3')
+    expect(third).toHaveLength(1)
+
+    const second = await evaluateAchievementClaims({
+      activationLocalDate: '2026-11-01',
+      workouts,
+      completedSets: [],
+      stepDays: [],
+      meals: [],
+      stats: emptyStats({ workoutCount: 150 }),
+      collectibles: [],
+    })
+    expect(second.inserted).toEqual([])
+    expect(second.achievements).toEqual([])
   })
 
   it('bootstrap legacy escribe activación y claims sin UI', async () => {

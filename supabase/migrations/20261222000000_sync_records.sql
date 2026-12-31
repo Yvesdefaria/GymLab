@@ -55,7 +55,12 @@ insert into public.sync_meta_keys (key) values
   ('exerciseFavorites'),
   ('routineFavorites'),
   -- C8: puntero al plan de periodización activo (U2, Dexie v25).
-  ('periodization.activeUid');
+  ('periodization.activeUid'),
+  -- F150 U7 T3a (S13): contadores de logros de la cuenta.
+  ('achievementClaimsActivatedAt'),
+  ('achievementCumulativeBase'),
+  ('achievementPolicyActivation'),
+  ('achievementPrBase');
 
 revoke all on table public.sync_tables from public, anon, authenticated;
 revoke all on table public.sync_meta_keys from public, anon, authenticated;

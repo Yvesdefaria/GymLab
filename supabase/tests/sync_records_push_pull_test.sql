@@ -406,9 +406,10 @@ select set_eq(
   'select key from public.sync_meta_keys',
   array[
     'profileName', 'heightCm', 'bodySex', 'birthDate', 'stepsGoal',
-    'strideLengthCm', 'onboardingAnswers', 'onboardingDone', 'exerciseFavorites', 'routineFavorites', 'periodization.activeUid'
+    'strideLengthCm', 'onboardingAnswers', 'onboardingDone', 'exerciseFavorites', 'routineFavorites', 'periodization.activeUid',
+    'achievementClaimsActivatedAt', 'achievementCumulativeBase', 'achievementPolicyActivation', 'achievementPrBase'
   ]::text[],
-  'allowlist: sync_meta_keys contiene las 11 claves de SYNCED_META_KEYS'
+  'allowlist: sync_meta_keys contiene las 15 claves de SYNCED_META_KEYS'
 );
 
 -- ============================================================================

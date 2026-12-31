@@ -203,6 +203,33 @@ export const runSyncPushContract = (label: string, makeBackend: () => Promise<Co
       expect((await backend.record('workouts', bracedUid))?.data.notes).toBe('uuid')
     })
 
+    contractIt('S13: las cuatro claves de contadores de logros son meta permitida y viajan con su valor JSON', async () => {
+      const rows: SyncPushRow[] = [
+        ['achievementCumulativeBase', { 'sesiones-50': 0 }],
+        ['achievementPrBase', { '5': 80 }],
+        ['achievementPolicyActivation', { 'racha-7-dias': '2026-02-01' }],
+        ['achievementClaimsActivatedAt', '2026-01-10'],
+      ].map(([key, value]) => ({
+        table: 'meta',
+        record_key: key as string,
+        data: { key: key as string, value: JSON.stringify(value) },
+        deleted: false,
+        client_updated_at: pastIso(60_000),
+        device: 'contract-device',
+        send_id: randomUUID(),
+      }))
+      const outcome = await backend.push(rows)
+      expect(outcome.ok && outcome.results.map((row) => row.status)).toEqual([
+        'applied',
+        'applied',
+        'applied',
+        'applied',
+      ])
+      expect((await backend.record('meta', 'achievementCumulativeBase'))?.data.value).toBe(
+        JSON.stringify({ 'sesiones-50': 0 }),
+      )
+    })
+
     contractIt('send_id debe ser texto: número, booleano, objeto y arreglo se rechazan', async () => {
       const uid = randomUUID()
       const base = makeRow(uid, 'send-id')

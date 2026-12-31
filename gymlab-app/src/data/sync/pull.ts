@@ -7,6 +7,10 @@ import type { Transaction } from 'dexie'
 import { FOOD_SEED } from '@/domain/nutrition'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
 import { isSyncedMetaKey } from '@/domain/metaKeys'
+import {
+  isAchievementCounterMapKey,
+  mergeAchievementCounterObject,
+} from '@/domain/achievementCounterMerge'
 import { identityKindOf, recordIdentity } from '@/domain/recordIdentity'
 import {
   SYNC_PUSH_ORDER,
@@ -1803,8 +1807,49 @@ const processRow = async (
     deleted: row.deleted,
     timestamp: row.deleted ? (row.deletedAt ?? row.clientUpdatedAt) : row.clientUpdatedAt,
   }
-  if (decideSyncPullConflict(liveLocal, remoteState) === 'keep_local') {
+  const conflict = decideSyncPullConflict(liveLocal, remoteState)
+  const counterMapKey =
+    tableName === 'meta' && !row.deleted && isAchievementCounterMapKey(recordKey)
+      ? recordKey
+      : null
+  if (conflict === 'keep_local') {
+    // S13: en las claves-mapa de logros el conflicto se une por id: se conserva el
+    // valor local en los ids comunes y se agregan los ids que otro teléfono añadió.
+    if (counterMapKey) {
+      const localRow = await findLocalByRecordKey(tx, 'meta', recordKey)
+      if (localRow) {
+        const merged = mergeAchievementCounterObject(
+          counterMapKey,
+          localRow.value,
+          row.data.value,
+          'local',
+        )
+        if (merged !== undefined) {
+          const mergedString = JSON.stringify(merged)
+          const canonicalLocal = JSON.stringify(
+            mergeAchievementCounterObject(counterMapKey, localRow.value, localRow.value, 'local'),
+          )
+          if (mergedString !== canonicalLocal) {
+            await tbl(tx, 'meta').put({ ...localRow, value: mergedString })
+          }
+        }
+      }
+    }
     return { kind: 'kept' }
+  }
+
+  let mergedCounterValue: string | undefined
+  if (counterMapKey) {
+    const localRow = await findLocalByRecordKey(tx, 'meta', recordKey)
+    if (localRow) {
+      const merged = mergeAchievementCounterObject(
+        counterMapKey,
+        localRow.value,
+        row.data.value,
+        'remote',
+      )
+      if (merged !== undefined) mergedCounterValue = JSON.stringify(merged)
+    }
   }
 
   if (row.deleted) {
@@ -1891,7 +1936,9 @@ const processRow = async (
   }
 
   if (tableName === 'meta') {
-    await tbl(tx, 'meta').put({ ...data, key: recordKey })
+    const metaData =
+      mergedCounterValue !== undefined ? { ...data, value: mergedCounterValue } : data
+    await tbl(tx, 'meta').put({ ...metaData, key: recordKey })
     await tbl(tx, 'syncTombstones').delete([tableName, recordKey])
     await supersedeOutbox(h, tableName, recordKey)
     return { kind: 'applied' }

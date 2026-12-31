@@ -199,15 +199,6 @@ export const META_LINK_POLICY: Record<MetaKey, MetaLinkPolicy> = Object.fromEntr
     const policy = META_KEY_POLICY[key]
     if (policy.scope === 'synced') return [key, 'moved']
     if (policy.carried || COPIED_DEVICE_META_KEYS.includes(key)) return [key, 'copied']
-    if (
-      key === META_KEYS.achievementClaimsActivatedAt ||
-      key === META_KEYS.achievementCumulativeBase ||
-      key === META_KEYS.achievementPolicyActivation ||
-      key === META_KEYS.achievementPrBase
-    ) {
-      // Las bases de logros se crean en la base de la cuenta tras la primera descarga.
-      return [key, 'derived']
-    }
     return [key, 'stays']
   }),
 ) as Record<MetaKey, MetaLinkPolicy>

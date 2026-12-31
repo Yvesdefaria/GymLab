@@ -45,6 +45,7 @@ export const META_KEYS = {
   unlockedAchievements: 'unlockedAchievements',
   achievementCounts: 'achievementCounts',
   collectibles: 'collectibles',
+  // F150 U7 (S13): contadores de logros de la cuenta (bases, activación y premios).
   achievementClaimsActivatedAt: 'achievementClaimsActivatedAt',
   achievementCumulativeBase: 'achievementCumulativeBase',
   achievementPolicyActivation: 'achievementPolicyActivation',
@@ -82,6 +83,10 @@ export const META_KEY_POLICY = {
   exerciseFavorites: { scope: 'synced', carried: false, userDataSignal: false },
   routineFavorites: { scope: 'synced', carried: false, userDataSignal: false },
   'periodization.activeUid': { scope: 'synced', carried: false, userDataSignal: false },
+  achievementClaimsActivatedAt: { scope: 'synced', carried: false, userDataSignal: false },
+  achievementCumulativeBase: { scope: 'synced', carried: false, userDataSignal: false },
+  achievementPolicyActivation: { scope: 'synced', carried: false, userDataSignal: false },
+  achievementPrBase: { scope: 'synced', carried: false, userDataSignal: false },
   settings: { scope: 'device', carried: true, userDataSignal: false },
   theme: { scope: 'device', carried: true, userDataSignal: false },
   palette: { scope: 'device', carried: true, userDataSignal: false },
@@ -106,10 +111,6 @@ export const META_KEY_POLICY = {
   unlockedAchievements: { scope: 'device', carried: false, userDataSignal: false },
   achievementCounts: { scope: 'device', carried: false, userDataSignal: false },
   collectibles: { scope: 'device', carried: false, userDataSignal: false },
-  achievementClaimsActivatedAt: { scope: 'device', carried: false, userDataSignal: false },
-  achievementCumulativeBase: { scope: 'device', carried: false, userDataSignal: false },
-  achievementPolicyActivation: { scope: 'device', carried: false, userDataSignal: false },
-  achievementPrBase: { scope: 'device', carried: false, userDataSignal: false },
 } as const satisfies Record<MetaKey, MetaKeyPolicy>
 
 const META_KEY_NAMES = Object.keys(META_KEY_POLICY) as MetaKey[]

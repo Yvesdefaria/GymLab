@@ -25,7 +25,8 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 ## Tasks
 - [x] T1 motor: sonda, copia, unión, marcado, primera subida y reanudación (S1, S4–S12) · worker
 - [x] T2 hoja, progreso y copia en Ajustes (S2–S6, S10–S12) · worker
-- [ ] T3a contadores de logros y cierre durante la unión (S8, S13) · worker
+- [x] T3a contadores de logros (S13) · worker
+- [ ] T3c cierre de la app durante la unión (S8) y semilla 1433 · worker
 - [ ] T3b navegador real con Supabase local, dos veces en verde · worker
 - [ ] T4 verificación independiente (45 min de límite)
 - [ ] T5 Android: vincular, cerrar a la fuerza y primera subida · padre
@@ -34,3 +35,4 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 - **L1** (dueño, 2026-12-31): bocetos 01 «Pantalla completa» y 02 «Hoja sobre Más» → «Hoja sobre Más». «Ahora no» → «Sigue como antes, sin entrar (recomendada)». Copia local → «Sí, hasta que la persona la borre (recomendada)». GitHub → «Sí, y las siguientes también (recomendada)»: «Subo cada rama al cerrarla sin volver a preguntar; main solo con tu permiso».
 - **L2** (2026-12-31): el PC se apagó antes de empezar T1; nada perdido. T1 hecho: máquina de estados con diario en IndexedDB (`GymLabLinkJournal`, tabla en el diseño §5.1), `src/data/legacyLink/`, `src/domain/legacyLink.ts`, `useLegacyLink()`. Cortada antes de cada paso, no pierde ni duplica. 4246 pruebas y 2 contra Supabase local. Pendiente de probar: «Usar solo los de la cuenta» y el proveedor de React; la copia guarda también las claves del navegador, pero restaurarla no las devuelve.
 - **L3** (2026-12-31): T2 hecho. T3 en curso: el navegador destapó y se corrigieron, con prueba: borrador perdido con «Ahora no» tras un error, motor lanzado varias veces a la vez, subida pedida antes de estar listo el programador, total de subida mal contado, unión mientras se sembraba el catálogo y copia que no devolvía las claves del navegador. **Abierto**: cerrar la app durante la unión no termina al volver; celebraciones de logros viejos sobre «Subiendo tus datos». Al mirar lo segundo: los contadores de logros son del teléfono (`metaKeys.ts:109-112`) → S13. 4256 pruebas.
+- **L4** (2026-12-31): se fue la luz antes de empezar T3a; nada perdido. T3a hecho: las cuatro claves de contadores viajan con la cuenta (15 claves permitidas en el servidor), unión según S13 en `domain/achievementCounterMerge.ts`, conflictos normales por logro y no por objeto entero, e historial guardado sin celebrar (`achievementSilentBefore`). 4276 pruebas, 198 pgTAP. Por aclarar: la semilla 1433 de convergencia contra SQL real falló una vez y pasó al repetir.
