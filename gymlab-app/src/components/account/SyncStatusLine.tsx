@@ -164,7 +164,7 @@ export const SyncStatusLine = () => {
           {t('cuenta.sync.failed', { count: view.failedCount })}
         </span>
       )
-      message = <p className={messageClass}>{t('cuenta.sync.failedBody')}</p>
+      message = <p className={messageClass}>{t('cuenta.sync.failedBody', { count: view.failedCount })}</p>
       actions = (
         <>
           <button type="button" className={ghostButton} onClick={() => void exportMyData()}>
@@ -212,7 +212,8 @@ export const SyncStatusLine = () => {
             aria-hidden="true"
             className={`mr-2 inline-block size-2 shrink-0 rounded-full ${dotFor(view)}`}
           />
-          {headline}
+          {/* Un solo hijo: el flex no debe comerse los espacios del titular. */}
+          <span className="min-w-0">{headline}</span>
         </p>
         {headerAction}
       </div>

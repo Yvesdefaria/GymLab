@@ -362,7 +362,7 @@ Todo lo de cuentas está detrás de un interruptor apagado; el merge a `main` no
 2. **148.6 adopción (Task 5)**: no existe el flujo «guardar los datos de este teléfono en tu cuenta» ni nadie escribe `gymlab.legacyLinked` (`src/data/bootGateLinked.ts`); sin eso la regla L9b de la cuenta legacy vinculada no se cumple.
 3. **Privacidad y Data safety**: la política, los textos de la app y Data safety dicen que los datos de entrenamiento no salen del dispositivo (`docs/legal/privacidad.html:91,148`, `src/i18n/locales/es/features.ts:513,522,567`, `docs/play/PLAY-STORE-DATA-SAFETY.md`); con cuentas sí salen (Supabase EU). Falta C13 (titular) y C14 (`delete-account` + página web).
 4. ~~**148.7 gracia de 7 días y «Reintentar»**~~ — **hecho 2026-12-29** (`odd/tasks/fase-148-7-ventana-legacy-ui.md` L6); falta probarlo contra el Supabase real.
-5. **Sincronización U6–U9**: subida (U4) y bajada (U5) **hechas y verificadas 2026-12-30** contra Supabase local (`odd/tasks/fase-150-u4-u5-motor-sync.md`). Todavía nada las pone en marcha: faltan cuándo sincronizar (U6), primera subida (U7), cuotas y limpieza (U8), prueba final (U9) y aplicar el SQL al proyecto real.
+5. **Sincronización U7–U9**: subida (U4) y bajada (U5) **hechas y verificadas 2026-12-30** contra Supabase local (`odd/tasks/fase-150-u4-u5-motor-sync.md`); cuándo sincroniza y estado en «Más» (U6) **hecho 2026-12-31** y probado con dos navegadores (`odd/tasks/fase-150-u6-disparadores.md`), sin probar en Android. Faltan primera subida (U7), cuotas y limpieza (U8), prueba final (U9) y aplicar el SQL al proyecto real.
 6. **Acciones del owner**: SMTP (Brevo) y plantillas con `{{ .Token }}`, redirect `com.gymlab.app://auth-callback`, OAuth de Google, `npx supabase@3.8.0 login/link/db push`, variables `VITE_SUPABASE_*` en el build de producción, aprobar los textos pendientes.
 **REQUISITO DEL DUEÑO antes del merge a `main` (2026-12-29)**: «antes de hacer el merge a main de las cuentas, tambien debemos tener los otros puntos como posthog y sentry perfectamente configurados para obtener datos sobre el uso y asi poder mejorarlo antes de que sea un problema». **No se hace el merge hasta cumplir todo:**
 - [x] La app envía a PostHog y a Sentry con consentimiento, y nada sin él. Comprobado 2026-12-29 en el build de producción web, interceptando la red: `screen_view`, `$$heatmap` y un error de prueba salen; sin consentir, 0 envíos.
@@ -587,7 +587,7 @@ La versión vigente, con opciones, evidencia y decisión, está en `odd/tasks/fa
 
 ---
 
-## Fase 150 — Sincronización multi-dispositivo — EN CURSO (2026-12-22): diseño `docs/specs/2026-12-22-sync-supabase-design.md`; U1 servidor (113 pgTAP, sin aplicar al proyecto real), U2 base v25 y U3 cola local v26 hechos; U4 subida y U5 bajada hechas y verificadas (2026-12-30); faltan U6–U9 (`odd/tasks/fase-150-sync-diseno.md`)
+## Fase 150 — Sincronización multi-dispositivo — EN CURSO (2026-12-22): diseño `docs/specs/2026-12-22-sync-supabase-design.md`; U1 servidor (113 pgTAP, sin aplicar al proyecto real), U2 base v25 y U3 cola local v26 hechos; U4 subida, U5 bajada y U6 disparadores hechos (2026-12-31); faltan U7–U9 (`odd/tasks/fase-150-sync-diseno.md`)
 
 **Objetivo**: dos dispositivos con la misma cuenta convergen sin pérdida y sin pedirle al usuario que resuelva conflictos que no existen.
 

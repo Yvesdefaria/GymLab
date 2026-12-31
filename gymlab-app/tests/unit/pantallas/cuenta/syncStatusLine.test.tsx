@@ -116,6 +116,8 @@ describe('S5 · todo subido', () => {
     expect(lineText(line)).toContain('Sincronizado hace 4 min')
     const status = within(line).getByRole('status')
     expect(status.textContent).toBe('Sincronizado')
+    // El espacio entre «Sincronizado» y «hace» se pierde si son hijos directos del flex.
+    expect(status.parentElement?.className).not.toContain('flex')
     const syncNow = within(line).getByRole('button', { name: 'Sincronizar ahora' })
     expect(syncNow.className).toContain('min-h-[44px]')
     fireEvent.click(syncNow)
@@ -269,6 +271,7 @@ describe('S5 · en curso, sin conexión, error y fallidos', () => {
       snapshotOf({ status: 'idle' }, [outboxRow({ status: 'failed', lastError: 'invalid_data' })]),
     )
     expect(lineText(single)).toContain('1 cambio no se pudo subir')
+    expect(lineText(single)).toContain('Sigue en este teléfono.')
   })
 
   it('filas failed en inglés', async () => {

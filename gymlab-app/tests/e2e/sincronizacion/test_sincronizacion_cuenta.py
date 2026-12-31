@@ -1146,7 +1146,7 @@ def main():
             page_a.clock.fast_forward(5 * 60_000 + 5_000)
             st = wait_status(page_a, "no se pudo subir", timeout_s=20)
             norm_st = normalize(page_a.inner_text('[data-testid="sync-status-line"]'))
-            rep.scenario("S5 fallidos: titular singular + cuerpo + acciones", "1 cambio no se pudo subir" in norm_st and "Siguen en este teléfono. Vuelve a intentarlo o guarda una copia." in norm_st and EXPORT_ES in norm_st and RETRY_ES in norm_st, norm_st)
+            rep.scenario("S5 fallidos: titular singular + cuerpo + acciones", "1 cambio no se pudo subir" in norm_st and "Sigue en este teléfono. Vuelve a intentarlo o guarda una copia." in norm_st and EXPORT_ES in norm_st and RETRY_ES in norm_st, norm_st)
             page_a.screenshot(path=str(SHOTS / "06-fallidos-es.png"))
             # Exportar mis datos desde la línea
             try:
@@ -1329,7 +1329,7 @@ def main():
             page_a.clock.fast_forward(5 * 60_000 + 5_000)
             st = wait_status(page_a, "couldn’t be uploaded", timeout_s=20)
             norm_st = normalize(st)
-            rep.scenario("S5 en: fallidos singular + cuerpo + acciones", "1 change couldn’t be uploaded" in norm_st and "They’re still on this phone. Try again or save a copy." in norm_st and EXPORT_EN in norm_st and RETRY_EN in norm_st, norm_st)
+            rep.scenario("S5 en: fallidos singular + cuerpo + acciones", "1 change couldn’t be uploaded" in norm_st and "It’s still on this phone. Try again or save a copy." in norm_st and EXPORT_EN in norm_st and RETRY_EN in norm_st, norm_st)
             page_a.screenshot(path=str(SHOTS / "06b-fallidos-en.png"))
             # limpiar nota
             page_a.goto(f"{BASE}/entrenamiento/{workouts_back[0].get('id') if workouts_back else workout.get('id')}", wait_until="domcontentloaded")
