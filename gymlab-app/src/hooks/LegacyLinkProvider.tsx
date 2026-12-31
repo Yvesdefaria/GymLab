@@ -1,0 +1,329 @@
+// F150 U7: proveedor del vínculo de datos del teléfono. Corre el motor en segundo
+// plano cuando hay una sesión con datos anónimos pendientes y expone el estado
+// tipado y las acciones a la UI (sin UI propia en T1).
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
+import { bootAccountId, writeActiveAccountId } from '@/data/activeAccount'
+import { readActiveAccountId } from '@/data/activeAccount'
+import { activeSyncDb } from '@/data/sync/statusSource'
+import { requestSyncNow } from '@/data/sync/statusBus'
+import {
+  chooseLegacyLink,
+  cancelLegacyLink,
+  ensureLegacyLinkJournal,
+  retryLegacyLink,
+  runLegacyLinkStep,
+  runLegacyLinkUntilSettled,
+  type LegacyLinkEngineDeps,
+} from '@/data/legacyLink/engine'
+import { readLegacyLinkJournal, subscribeLegacyLinkJournal } from '@/data/legacyLink/journal'
+import {
+  buildLegacyLinkView,
+  readLegacyLinkLiveState,
+  type LegacyLinkLiveState,
+  type LegacyLinkView,
+} from '@/data/legacyLink/view'
+import { readAnonCounts } from '@/data/legacyLink/anonDb'
+import { useAuth } from './authContext'
+import { LegacyLinkContext, type LegacyLinkContextValue } from './legacyLinkContext'
+import type { LegacyLinkDecision } from '@/domain/legacyLink'
+
+const EMPTY_LIVE: LegacyLinkLiveState = {
+  progress: null,
+  initialPullActive: false,
+  bootstrapLive: 0,
+  bootstrapFailed: 0,
+}
+
+const EMPTY_VIEW: LegacyLinkView = {
+  status: 'idle',
+  phase: null,
+  accountId: null,
+  journal: null,
+  server: null,
+  serverCounts: null,
+  phone: {
+    workouts: 0,
+    customRoutines: 0,
+    bodyWeightDays: 0,
+    mealEntries: 0,
+    photos: 0,
+    totalUserRows: 0,
+    hasData: false,
+  },
+  safetyCopy: null,
+  progress: null,
+  downloading: false,
+  initialPullActive: false,
+  error: null,
+  legacyLinked: false,
+  canDecide: false,
+  decisions: [],
+}
+
+const defaultReload = (): void => {
+  try {
+    if (typeof window !== 'undefined' && window.location) window.location.replace('/')
+  } catch {
+    // Entorno sin navegación (pruebas).
+  }
+}
+
+const defaultOnline = (): boolean => {
+  try {
+    return typeof navigator === 'undefined' || navigator.onLine !== false
+  } catch {
+    return true
+  }
+}
+
+export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
+  const auth = useAuth()
+  const userId = auth.session?.userId.toLowerCase() ?? null
+  const enabled = accountsUiEnabled()
+  const [view, setView] = useState<LegacyLinkView>(EMPTY_VIEW)
+  const [busy, setBusy] = useState(false)
+  const [tick, setTick] = useState(0)
+  const sessionRef = useRef(auth.session)
+  sessionRef.current = auth.session
+  const signOutRef = useRef(auth.signOut)
+  signOutRef.current = auth.signOut
+
+  const live = useLiveQuery(async () => {
+    if (!enabled) return EMPTY_LIVE
+    try {
+      return await readLegacyLinkLiveState(activeSyncDb())
+    } catch {
+      return EMPTY_LIVE
+    }
+  }, [enabled, userId, tick]) ?? EMPTY_LIVE
+
+  const engineDeps = useCallback(
+    (overrides: Partial<LegacyLinkEngineDeps> = {}): LegacyLinkEngineDeps => ({
+      accountId: userId ?? '',
+      db: activeSyncDb(),
+      storage: undefined,
+      isOnline: defaultOnline,
+      getSession: async () => {
+        if (sessionRef.current) return sessionRef.current
+        const { authRepo } = await import('@/data/repositories/authRepo')
+        return authRepo.getSession()
+      },
+      triggerUpload: () => requestSyncNow(),
+      signOut: async () => {
+        await signOutRef.current()
+      },
+      ...overrides,
+    }),
+    [userId],
+  )
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (!userId) {
+      setView(EMPTY_VIEW)
+      return
+    }
+    try {
+      const liveState = await readLegacyLinkLiveState(activeSyncDb())
+      const next = await buildLegacyLinkView(userId, liveState)
+      setView(next)
+    } catch {
+      setView(EMPTY_VIEW)
+    }
+  }, [userId])
+
+  // Suscripción a cambios del diario (otra pestaña, applySession, acciones).
+  useEffect(() => {
+    if (!enabled) return
+    return subscribeLegacyLinkJournal(() => {
+      setTick((value) => value + 1)
+    })
+  }, [enabled])
+
+  // Sesión nueva con datos anónimos: crea/retoma el diario y refresca la vista.
+  useEffect(() => {
+    if (!enabled || !auth.booted || !userId) {
+      setView(EMPTY_VIEW)
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      try {
+        const journal = await readLegacyLinkJournal(userId)
+        if (!journal && readActiveAccountId() === null) {
+          const counts = await readAnonCounts()
+          if (counts.hasData) {
+            await ensureLegacyLinkJournal(userId, new Date())
+          }
+        }
+      } catch {
+        // Sin diario legible: la vista queda en idle.
+      }
+      if (cancelled) return
+      await refresh()
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, auth.booted, userId, refresh, tick])
+
+  useEffect(() => {
+    if (!enabled || !userId) return
+    void refresh()
+  }, [enabled, userId, live, refresh, tick])
+
+  // Avanza el motor cuando corresponde (sonda automática y resumen tras recarga).
+  const runKeyRef = useRef<string>('')
+  useEffect(() => {
+    if (!enabled || !userId || !view.journal) return
+    const phase = view.journal.phase
+    const decision = view.journal.decision
+    const activeAccount = bootAccountId()
+    const onAccountDb = activeAccount === userId
+    const key = [
+      phase,
+      decision ?? '',
+      view.journal.probe?.status ?? '',
+      view.progress?.uploaded ?? '',
+      view.progress?.total ?? '',
+      live.bootstrapLive,
+      live.bootstrapFailed,
+      onAccountDb ? 'account' : 'anon',
+    ].join('|')
+    if (runKeyRef.current === key && phase !== 'uploading') return
+    runKeyRef.current = key
+
+    const shouldProbe =
+      phase === 'undecided' || (phase === 'probing' && view.journal.probe?.status !== 'ok')
+    if (shouldProbe && !onAccountDb) {
+      void (async () => {
+        await runLegacyLinkUntilSettled(engineDeps())
+        await refresh()
+        setTick((value) => value + 1)
+      })()
+      return
+    }
+    if (
+      onAccountDb &&
+      (phase === 'copying' ||
+        phase === 'downloading' ||
+        phase === 'merging' ||
+        phase === 'verifying' ||
+        phase === 'linked' ||
+        phase === 'emptied' ||
+        phase === 'uploading')
+    ) {
+      if (phase === 'uploading' && view.progress && view.progress.uploaded >= view.progress.total && view.progress.total > 0) {
+        void (async () => {
+          await runLegacyLinkStep(engineDeps())
+          await refresh()
+        })()
+        return
+      }
+      if (phase === 'uploading' && view.journal.upload?.enqueuedAt !== undefined && view.progress && !view.progress.done) {
+        // Reanudación tras cerrar o perder la conexión: pide un ciclo ya.
+        engineDeps().triggerUpload?.(userId)
+        return
+      }
+      void (async () => {
+        await runLegacyLinkUntilSettled(engineDeps())
+        await refresh()
+        setTick((value) => value + 1)
+      })()
+    }
+  }, [enabled, userId, view, live, engineDeps, refresh])
+
+  const switchToAccount = useCallback(() => {
+    if (!userId) return
+    try {
+      writeActiveAccountId(userId)
+    } catch {
+      // Id inválido: no se cambia la base activa.
+      return
+    }
+    defaultReload()
+  }, [userId])
+
+  const probeNow = useCallback(async (): Promise<void> => {
+    if (!userId) return
+    setBusy(true)
+    try {
+      const journal = await readLegacyLinkJournal(userId)
+      if (!journal) {
+        const counts = await readAnonCounts()
+        if (counts.hasData) await ensureLegacyLinkJournal(userId, new Date())
+      } else if (journal.phase === 'failed' && !journal.decision) {
+        await retryLegacyLink(engineDeps())
+      }
+      await runLegacyLinkUntilSettled(engineDeps())
+      await refresh()
+      setTick((value) => value + 1)
+    } finally {
+      setBusy(false)
+    }
+  }, [userId, engineDeps, refresh])
+
+  const choose = useCallback(
+    async (decision: LegacyLinkDecision): Promise<{ ok: boolean; errorCode?: string }> => {
+      if (!userId) return { ok: false, errorCode: 'server' }
+      setBusy(true)
+      try {
+        const result = await chooseLegacyLink(engineDeps(), decision)
+        if (result.ok) {
+          switchToAccount()
+        } else {
+          await refresh()
+        }
+        return result.ok
+          ? { ok: true }
+          : { ok: false, ...(result.errorCode ? { errorCode: result.errorCode } : {}) }
+      } finally {
+        setBusy(false)
+      }
+    },
+    [userId, engineDeps, refresh, switchToAccount],
+  )
+
+  const cancel = useCallback(async (): Promise<void> => {
+    if (!userId) return
+    setBusy(true)
+    try {
+      await cancelLegacyLink(engineDeps())
+      await refresh()
+    } finally {
+      setBusy(false)
+    }
+  }, [userId, engineDeps, refresh])
+
+  const retry = useCallback(async (): Promise<void> => {
+    if (!userId) return
+    setBusy(true)
+    try {
+      await retryLegacyLink(engineDeps())
+      if (bootAccountId() === userId) {
+        await runLegacyLinkUntilSettled(engineDeps())
+      } else {
+        const journal = await readLegacyLinkJournal(userId)
+        if (journal && journal.phase === 'probing') {
+          await runLegacyLinkUntilSettled(engineDeps())
+        }
+      }
+      await refresh()
+      setTick((value) => value + 1)
+    } finally {
+      setBusy(false)
+    }
+  }, [userId, engineDeps, refresh])
+
+  const value = useMemo<LegacyLinkContextValue>(
+    () => ({
+      view,
+      busy,
+      actions: { refresh, probeNow, choose, cancel, retry },
+    }),
+    [view, busy, refresh, probeNow, choose, cancel, retry],
+  )
+
+  return <LegacyLinkContext.Provider value={value}>{children}</LegacyLinkContext.Provider>
+}

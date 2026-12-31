@@ -20,6 +20,7 @@ import {
   type SyncPushRow,
 } from '@/domain/sync'
 import type { SyncPullRow } from '@/domain/syncPull'
+import type { SyncProbeRow } from '@/domain/legacyLink'
 import { getLaunchUrl, isNative, onUrlOpen } from '@/platform'
 import { SecureStorageError, secureSessionStorage } from '@/platform/secureStorage'
 import {
@@ -410,6 +411,8 @@ export interface SupabaseAuthRepository extends RevalidatingAuthRepository {
     limit: number,
     expectedUserId?: string,
   ) => Promise<SyncPullRow[]>
+  // F150 U7: sonda de la cuenta por RLS select sobre sync_records (sin SQL nuevo).
+  probeSyncRows: (expectedUserId?: string) => Promise<SyncProbeRow[]>
 }
 
 export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): SupabaseAuthRepository => {
@@ -853,6 +856,60 @@ export const createSupabaseAuthRepository = (deps: AuthRepoDeps = {}): SupabaseA
           throw new SyncPushTransportError('server', 'invalid_response')
         }
         return data as SyncPullRow[]
+      } catch (error) {
+        throw mapSyncError(error)
+      }
+    },
+
+    async probeSyncRows(expectedUserId?: string): Promise<SyncProbeRow[]> {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new SyncPushTransportError('offline', 'offline')
+      }
+      let client: SupabaseClient
+      try {
+        client = await loadClient()
+      } catch (error) {
+        const mapped = mapSyncError(error)
+        if (mapped.code === 'not_configured') {
+          throw new SyncPushTransportError('server', 'not_configured')
+        }
+        throw mapped
+      }
+      let session: SupabaseSession | null = null
+      try {
+        const result = await client.auth.getSession()
+        if (result.error) throw mapSyncError(result.error)
+        session = result.data.session
+      } catch (error) {
+        throw mapSyncError(error)
+      }
+      if (!session?.access_token || !session.user?.id) {
+        throw new SyncPushTransportError('unauthorized', 'unauthorized')
+      }
+      if (expectedUserId && session.user.id.toLowerCase() !== expectedUserId.toLowerCase()) {
+        throw new SyncPushTransportError('unauthorized', 'session_mismatch')
+      }
+      const PAGE = 1000
+      const rows: SyncProbeRow[] = []
+      try {
+        for (let from = 0; from < 200_000; from += PAGE) {
+          const { data, error, status } = await client
+            .from('sync_records')
+            .select('table_name,deleted')
+            .order('table_name', { ascending: true })
+            .order('record_key', { ascending: true })
+            .range(from, from + PAGE - 1)
+          if (error) throw mapSyncError(error, typeof status === 'number' ? status : undefined)
+          if (!Array.isArray(data)) {
+            throw new SyncPushTransportError('server', 'invalid_response')
+          }
+          for (const raw of data as Array<{ table_name?: unknown; deleted?: unknown }>) {
+            if (typeof raw.table_name !== 'string' || raw.table_name === '') continue
+            rows.push({ tableName: raw.table_name, deleted: raw.deleted === true })
+          }
+          if (data.length < PAGE) break
+        }
+        return rows
       } catch (error) {
         throw mapSyncError(error)
       }

@@ -3,6 +3,7 @@
 import { CUSTOM_ID_BASE } from './catalogRefs'
 import { isSyncedMetaKey } from './metaKeys'
 import { identityKindOf, supplementSeedKey } from './recordIdentity'
+import type { LegacyLinkUploadPlan } from './legacyLink'
 
 export const SYNC_STATE_TABLES = [
   'syncOutbox',
@@ -68,6 +69,10 @@ export interface SyncOutboxRow {
   // F150 T4d (S10): entrada deducida por renacimiento de padre; un stale con la
   // misma hora asienta la entrada sin reiniciar el cursor de la tabla.
   revival?: boolean
+  // F150 U7: fila encolada por la primera subida (progreso total/subida).
+  bootstrap?: boolean
+  // F150 U7: esta entrada ya contó como subida en bootstrapProgress.
+  bootstrapCounted?: boolean
 }
 
 export interface SyncTombstoneRow {
@@ -145,6 +150,26 @@ export interface SyncStateRow {
   parkedLocal?: SyncParkedLocal
   detachedWorkouts?: Array<{ recordKey: string; dayKey?: string }>
   detachedWorkout?: { routineKey?: string; dayKey?: string }
+  // F150 U7: progreso de la primera subida (total de filas encoladas / aceptadas).
+  bootstrapProgress?: {
+    total: number
+    uploaded: number
+    enqueuedAt?: string
+    doneAt?: string
+    source?: 'save' | 'merge'
+  }
+  // F150 U7 (S11): la evaluación de logros y la creación de bases espera a que
+  // termine la primera descarga completa de una base de cuenta que aún no sincronizó.
+  initialPullHold?: {
+    pending: boolean
+    startedAt: string
+    settledAt?: string
+    reason?: string
+  }
+  // F150 U7: valores de localStorage movidos a la base de la cuenta al vincular.
+  clientStorageValue?: string
+  // F150 U7: identidades que escribió la unión y hay que subir en la primera subida.
+  legacyLinkUploadPlan?: LegacyLinkUploadPlan
 }
 
 export const parkedLocalKey = (tableName: string, recordKey: string): string =>
@@ -212,6 +237,8 @@ export const buildUpsertOutboxRow = (
   op: 'upsert',
   clientUpdatedAt: input.clientUpdatedAt,
   ...(existing?.lastAckedAt ? { lastAckedAt: existing.lastAckedAt } : {}),
+  ...(existing?.bootstrap ? { bootstrap: true } : {}),
+  ...(existing?.bootstrapCounted ? { bootstrapCounted: true } : {}),
   version: (existing?.version ?? 0) + 1,
   sendId: newSyncSendId(),
   status: 'pending',
@@ -231,6 +258,8 @@ export const buildDeleteOutboxRow = (
   clientUpdatedAt: input.clientUpdatedAt ?? input.deletedAt,
   deletedAt: input.deletedAt,
   ...(existing?.lastAckedAt ? { lastAckedAt: existing.lastAckedAt } : {}),
+  ...(existing?.bootstrap ? { bootstrap: true } : {}),
+  ...(existing?.bootstrapCounted ? { bootstrapCounted: true } : {}),
   version: (existing?.version ?? 0) + 1,
   sendId: newSyncSendId(),
   status: 'pending',

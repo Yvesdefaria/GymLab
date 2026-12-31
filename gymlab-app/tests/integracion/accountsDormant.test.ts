@@ -111,6 +111,19 @@ const LAZY_AUTH_MODULES = [
   'hooks/useSyncScheduler.ts',
   'components/account/SyncHost.tsx',
   'components/account/SyncStatusLine.tsx',
+  // F150 U7: vínculo de datos del teléfono, diferido tras el interruptor.
+  'data/accountSessionLink.ts',
+  'data/legacyLink/engine.ts',
+  'data/legacyLink/journal.ts',
+  'data/legacyLink/probe.ts',
+  'data/legacyLink/safetyCopy.ts',
+  'data/legacyLink/browserStorageMove.ts',
+  'data/legacyLink/firstUpload.ts',
+  'data/legacyLink/view.ts',
+  'data/legacyLink/anonDb.ts',
+  'data/legacyLink/accountBoot.ts',
+  'hooks/LegacyLinkProvider.tsx',
+  'hooks/legacyLinkContext.ts',
 ] as const
 
 // F148.7: estos módulos quedaron detrás del interruptor apagado; el contrato ya no

@@ -51,6 +51,11 @@ import {
 } from './activity'
 import { startSyncCycle, type SyncEngineBaseDeps } from './runtime'
 import { normalizeSyncTransportError } from './transportError'
+import {
+  readInitialPullHold,
+  releaseInitialPullHold,
+  startInitialPullHold,
+} from './initialPullHold'
 
 export interface PullEngineDeps extends SyncEngineBaseDeps {
   transport?: SyncPullTransport
@@ -2408,6 +2413,11 @@ const consumePullResets = async (db: GymLabDB): Promise<Record<string, number>> 
     return traversal
   })
 
+const isBootstrappedState = (state: SyncStateRow | undefined): boolean => {
+  const b = state?.bootstrap
+  return Boolean(b) && b !== false && b !== null && b !== 0 && b !== 'false' && b !== 'pending'
+}
+
 const runPull = async (deps: PullEngineDeps): Promise<SyncPullCycleResult> => {
   const start = await startSyncCycle(deps)
   if (!start.ok) {
@@ -2423,6 +2433,20 @@ const runPull = async (deps: PullEngineDeps): Promise<SyncPullCycleResult> => {
   }
   const ctx = start.ctx
   const { db } = ctx
+  // F150 U7 (S11): una base de cuenta que nunca sincronizó retiene la creación de
+  // bases/activaciones de logros mientras dura su primera descarga. La espera se
+  // suelta al terminar (aunque venga vacía) o ante cualquier error, y tiene tope.
+  try {
+    if ((await readInitialPullHold(db)) === null) {
+      const state = (await db.table('syncState').get('state')) as SyncStateRow | undefined
+      const cursors = await db.table('syncCursors').count()
+      if (!state?.lastSyncAt && cursors === 0 && !isBootstrappedState(state)) {
+        await startInitialPullHold(db, new Date(ctx.tick()).toISOString())
+      }
+    }
+  } catch {
+    // Estado ilegible: los logros siguen sin espera.
+  }
   const transport = deps.transport ?? DEFAULT_TRANSPORT
   const pageSize = Math.min(Math.max(Math.floor(deps.pageSize ?? DEFAULT_PAGE_SIZE), 1), 1000)
   const maxPages = Math.max(1, Math.floor(deps.maxPages ?? DEFAULT_MAX_PAGES))
@@ -2524,6 +2548,21 @@ const runPull = async (deps: PullEngineDeps): Promise<SyncPullCycleResult> => {
     }
   } finally {
     await ctx.release()
+  }
+
+  try {
+    const hold = await readInitialPullHold(db)
+    if (hold?.pending) {
+      const reason =
+        outcome.status === 'done'
+          ? 'downloaded'
+          : outcome.status === 'offline' || outcome.status === 'retry' || outcome.status === 'needs_reauth'
+            ? 'pull_error'
+            : 'deferred'
+      await releaseInitialPullHold(db, reason, new Date(ctx.tick()).toISOString())
+    }
+  } catch {
+    // El tope de tiempo de la espera también la suelta.
   }
 
   if (outcome.status === 'done') {

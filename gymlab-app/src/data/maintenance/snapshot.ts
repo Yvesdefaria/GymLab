@@ -129,8 +129,8 @@ const moveLegacyPayload = async (
   }
 }
 
-const openBackupDb = () => {
-  const backup = new Dexie(currentBackupDbName())
+const openBackupDb = (dbName: string = currentBackupDbName()) => {
+  const backup = new Dexie(dbName)
   // La clave única por salto evita copias duplicadas entre pestañas y permite comprobar
   // si ya existe con `count()`, sin deserializar las copias guardadas.
   backup.version(1).stores({ snapshots: '++id, createdAt, &[fromVersion+toVersion]' })
@@ -200,8 +200,11 @@ const toBackupFile = (meta: SnapshotMeta, tables: Record<string, unknown[]>): Ba
 })
 
 // Guarda (reemplaza) la copia previa a restaurar. Si falla, lanza: no se sobrescribe nada.
-export const saveRestoreCopy = async (file: BackupFile): Promise<void> => {
-  const backup = openBackupDb()
+export const saveRestoreCopy = async (
+  file: BackupFile,
+  backupDbName: string = currentBackupDbName(),
+): Promise<void> => {
+  const backup = openBackupDb(backupDbName)
   try {
     const version = file.schemaVersion ?? 0
     const tables = file.tables ?? {}
@@ -229,9 +232,11 @@ export const saveRestoreCopy = async (file: BackupFile): Promise<void> => {
   }
 }
 
-export const latestRestoreCopyMeta = async (): Promise<SnapshotMeta | null> => {
-  if (!(await Dexie.exists(currentBackupDbName()))) return null
-  const backup = openBackupDb()
+export const latestRestoreCopyMeta = async (
+  backupDbName: string = currentBackupDbName(),
+): Promise<SnapshotMeta | null> => {
+  if (!(await Dexie.exists(backupDbName))) return null
+  const backup = openBackupDb(backupDbName)
   try {
     return (await restoreCopiesOf(backup).orderBy(':id').last()) ?? null
   } finally {
@@ -251,8 +256,11 @@ export const latestRestoreCopy = async (): Promise<MigrationSnapshot | null> => 
   }
 }
 
-export const loadRestoreCopyBackupFile = async (meta: SnapshotMeta): Promise<BackupFile> => {
-  const backup = openBackupDb()
+export const loadRestoreCopyBackupFile = async (
+  meta: SnapshotMeta,
+  backupDbName: string = currentBackupDbName(),
+): Promise<BackupFile> => {
+  const backup = openBackupDb(backupDbName)
   try {
     return toBackupFile(meta, await readRestoreCopyTables(backup, meta.id))
   } finally {

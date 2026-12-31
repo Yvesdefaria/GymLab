@@ -35,7 +35,8 @@ import {
   type SyncWireReference,
 } from '@/domain/sync'
 import type { SyncEngineBaseDeps } from './runtime'
-import { countLiveOutbox, markPullResetTables, startSyncCycle } from './runtime'
+import { countLiveOutbox, markPullResetTables, startSyncCycle, stateTable } from './runtime'
+import { incrementBootstrapAckInTx } from '@/data/legacyLink/firstUpload'
 import { normalizeSyncTransportError } from './transportError'
 
 export interface PushEngineDeps extends SyncEngineBaseDeps {
@@ -671,7 +672,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
       const processedAt = new Date(tick()).toISOString()
       const acceptedKeys = new Set<string>()
       const staleTables = new Set<string>()
-      await db.transaction('rw', [outboxTable(db), tombstoneTable(db)], async () => {
+      await db.transaction('rw', [outboxTable(db), tombstoneTable(db), stateTable(db)], async () => {
         for (let i = 0; i < items.length; i += 1) {
           const item = items[i]
           const result = byIndex.get(i + 1)
@@ -681,6 +682,9 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
           if (status === 'applied' || status === 'stale') {
             confirmedKeys.add(item.key)
             acceptedKeys.add(item.key)
+            if (current?.bootstrap && current.bootstrapCounted !== true) {
+              await incrementBootstrapAckInTx(stateTable(db) as never, processedAt)
+            }
             if (status === 'stale') {
               // S10 regla 9: un renacimiento deducido que el servidor ya tiene
               // (mismo contenido u hora, o ganado por otro teléfono en la misma
@@ -704,8 +708,18 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
               if (current && isLiveOutboxStatus(current.status)) {
                 const sentMs = Date.parse(item.wire.client_updated_at)
                 const prevMs = current.lastAckedAt ? Date.parse(current.lastAckedAt) : Number.NaN
+                const nextCurrent: SyncOutboxRow = {
+                  ...current,
+                  ...(current.bootstrap ? { bootstrapCounted: true } : {}),
+                }
                 if (Number.isFinite(sentMs) && (!Number.isFinite(prevMs) || sentMs > prevMs)) {
-                  await outboxTable(db).put({ ...current, lastAckedAt: item.wire.client_updated_at })
+                  nextCurrent.lastAckedAt = item.wire.client_updated_at
+                }
+                if (
+                  nextCurrent.lastAckedAt !== current.lastAckedAt ||
+                  nextCurrent.bootstrapCounted !== current.bootstrapCounted
+                ) {
+                  await outboxTable(db).put(nextCurrent)
                 }
               }
               continue
@@ -715,6 +729,7 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
               status: 'sent',
               attempts: 0,
               lastAckedAt: item.wire.client_updated_at,
+              ...(current.bootstrap ? { bootstrapCounted: true } : {}),
             }
             delete next.revival
             delete next.nextAttemptAt

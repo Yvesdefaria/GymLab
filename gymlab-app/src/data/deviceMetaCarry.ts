@@ -10,6 +10,8 @@ import Dexie from 'dexie'
 import { ANON_DB_NAME } from '@/domain/accountDb'
 import { CARRIED_DEVICE_META_KEYS } from '@/domain/metaKeys'
 import { STORAGE_KEYS } from '@/contracts/storage'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
+import type { SafeStorage } from './browserStorage'
 
 type MetaRow = { key: string; value: string }
 type MarkerStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -45,6 +47,14 @@ export const carryDeviceMeta = async (
   marker: MarkerStorage | undefined = defaultMarker(),
 ): Promise<number> => {
   if (accountId === null) return 0
+  if (accountsUiEnabled()) {
+    try {
+      const { prepareAccountBoot } = await import('./legacyLink/accountBoot')
+      await prepareAccountBoot(target, marker as unknown as SafeStorage)
+    } catch {
+      // Sin claves archivadas o base aún sin abrir: se reintenta en el próximo arranque.
+    }
+  }
   const markerKey = `${CARRIED_MARKER_PREFIX}${accountId}`
   try {
     if (marker?.getItem(markerKey)) return 0

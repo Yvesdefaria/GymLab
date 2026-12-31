@@ -6,17 +6,47 @@
 import type { WorkoutSet } from '@/domain/types'
 import type { TableName } from '@/domain/tableRegistry'
 import { MERGED_TABLES, planIdentityMerge, type MergeCounts, type TableRows } from '@/domain/identityMerge'
+import { recordIdentity } from '@/domain/recordIdentity'
+import { effectiveClientUpdatedAt } from '@/domain/legacyLink'
+import { tombstoneIdentityData } from '@/domain/sync'
 import { rebuildPrsAndVolumes } from './migrations/rebuildPrsAndVolumes'
 import type { MaintenancePort, MaintenanceTableName, RawRow } from '@/data/maintenance/port'
 import { syncCaptureEnabled } from '@/data/sync/gate'
 
+export interface MergeSyncChange {
+  tableName: TableName
+  recordKey: string
+  uid?: string
+  clientUpdatedAt?: string
+  deleted?: boolean
+  data?: Record<string, unknown>
+}
+
 export type MergeOutcome =
-  | { status: 'merged'; counts: Record<string, MergeCounts>; detached: number }
+  | {
+      status: 'merged'
+      counts: Record<string, MergeCounts>
+      detached: number
+      syncChanges?: MergeSyncChange[]
+    }
   | { status: 'blocked'; blockers: string[] }
 
 export interface ApplyMergeOptions {
   // Solo para tests: permite inyectar una falla después de escribir una tabla.
   afterTableWritten?: (table: string) => void
+  // F150 U7: el vínculo encola él mismo con la hora original de cada fila.
+  skipSyncEnqueue?: boolean
+  // F150 U7 (cuenta vacía en servidor): planifica como si estas tablas del
+  // destino no tuvieran filas (p. ej. el perfil por defecto recién sembrado).
+  treatTargetEmpty?: readonly string[]
+  // Devuelve las identidades escritas/borradas para encolarlas en la primera subida.
+  collectSyncChanges?: boolean
+  // F150 U7: una fila sin `updatedAt` válido recibe la época de caída (createdAt,
+  // día, época) en vez de «ahora», para no ganar por reloj al subir.
+  normalizeMissingUpdatedAt?: boolean
+  // F150 U7: guarda el plan de subida en syncState dentro de la misma transacción
+  // (si la app se cierra después, el paso de subida no pierde qué escrituras hubo).
+  persistSyncPlanKey?: string
 }
 
 const existingTables = (port: MaintenancePort, names: readonly string[]): TableName[] =>
@@ -39,10 +69,14 @@ export const applyIdentityMerge = async (
 ): Promise<MergeOutcome> => {
   const tables = existingTables(target, MERGED_TABLES)
   const syncEnabled = syncCaptureEnabled(target.dbName)
-  const syncRestore = syncEnabled ? await import('@/data/sync/restoreDiff') : undefined
+  const syncRestore =
+    syncEnabled && !options.skipSyncEnqueue
+      ? await import('@/data/sync/restoreDiff')
+      : undefined
   const transactionTables: MaintenanceTableName[] = [...tables, 'prs']
-  if (syncEnabled) transactionTables.push('syncOutbox', 'syncTombstones', 'syncState')
+  if (syncEnabled || options.persistSyncPlanKey) transactionTables.push('syncOutbox', 'syncTombstones', 'syncState')
   let outcome: MergeOutcome | undefined
+  let acceptableOutcome: MergeOutcome | undefined
   await target.write(
     transactionTables,
     async (tx) => {
@@ -50,8 +84,9 @@ export const applyIdentityMerge = async (
       const restoreEpoch = new Date().toISOString()
       const current: TableRows = {}
       const before: Record<string, number> = {}
+      const emptyTargets = new Set(options.treatTargetEmpty ?? [])
       for (const name of tables) {
-        current[name] = await tx.table(name).toArray()
+        current[name] = emptyTargets.has(name) ? [] : await tx.table(name).toArray()
         before[name] = current[name].length
       }
       const plan = planIdentityMerge(source, current)
@@ -59,14 +94,56 @@ export const applyIdentityMerge = async (
         outcome = { status: 'blocked', blockers: plan.blockers }
         return
       }
+      const syncChanges = new Map<string, MergeSyncChange>()
       // Primero los borrados (días e ítems de una rutina reemplazada), después las escrituras.
       for (const [name, keys] of Object.entries(plan.deletes)) {
         if (!tables.includes(name as TableName)) throw new Error(`La base destino no tiene la tabla ${name}`)
+        if (options.collectSyncChanges) {
+          for (const key of keys) {
+            const row = await tx.table(name as TableName).get(key)
+            if (!row) continue
+            const recordKey = recordIdentity(name, row)
+            if (!recordKey) continue
+            syncChanges.set(`${name}\u0000${recordKey}`, {
+              tableName: name as TableName,
+              recordKey,
+              ...(typeof row.uid === 'string' && row.uid !== '' ? { uid: row.uid } : {}),
+              clientUpdatedAt: effectiveClientUpdatedAt(row),
+              deleted: true,
+              data: tombstoneIdentityData(name, row),
+            })
+          }
+        }
         await tx.table(name as TableName).bulkDelete(keys)
       }
       for (const [name, rows] of Object.entries(plan.writes)) {
         if (!tables.includes(name as TableName)) throw new Error(`La base destino no tiene la tabla ${name}`)
-        await tx.table(name as TableName).bulkPut(rows as RawRow[])
+        const writeRows = options.normalizeMissingUpdatedAt
+          ? rows.map((row) => {
+              const updated = row.updatedAt
+              if (
+                typeof updated === 'string' &&
+                updated.trim() !== '' &&
+                Number.isFinite(Date.parse(updated))
+              ) {
+                return row
+              }
+              return { ...row, updatedAt: effectiveClientUpdatedAt(row) }
+            })
+          : rows
+        await tx.table(name as TableName).bulkPut(writeRows as RawRow[])
+        if (options.collectSyncChanges) {
+          for (const row of writeRows) {
+            const recordKey = recordIdentity(name, row)
+            if (!recordKey) continue
+            syncChanges.set(`${name}\u0000${recordKey}`, {
+              tableName: name as TableName,
+              recordKey,
+              ...(typeof row.uid === 'string' && row.uid !== '' ? { uid: row.uid } : {}),
+              clientUpdatedAt: effectiveClientUpdatedAt(row),
+            })
+          }
+        }
         options.afterTableWritten?.(name)
       }
       // Conteos: cada tabla debe tener exactamente las previas + insertadas − borradas.
@@ -88,7 +165,31 @@ export const applyIdentityMerge = async (
           replaceAll: false,
         })
       }
-      outcome = { status: 'merged', counts: plan.counts, detached: plan.detached }
+      const expectedCounts: Record<string, number> = {}
+      for (const name of tables) expectedCounts[name] = await tx.table(name).count()
+      acceptableOutcome = {
+        status: 'merged',
+        counts: plan.counts,
+        detached: plan.detached,
+        ...(options.collectSyncChanges ? { syncChanges: [...syncChanges.values()] } : {}),
+      }
+      if (options.persistSyncPlanKey) {
+        let written = 0
+        let deleted = 0
+        for (const counts of Object.values(plan.counts)) written += counts.inserted + counts.replaced
+        for (const keys of Object.values(plan.deletes)) deleted += keys.length
+        await tx.table('syncState').put({
+          key: options.persistSyncPlanKey,
+          legacyLinkUploadPlan: {
+            changes: [...syncChanges.values()],
+            expectedCounts,
+            written,
+            deleted,
+            ...(plan.detached > 0 ? { detached: plan.detached } : {}),
+          },
+        } as RawRow)
+      }
+      outcome = acceptableOutcome
     },
     // Mismos registros de otra base: conservan su `updatedAt` (C5/C7).
     { restore: true },

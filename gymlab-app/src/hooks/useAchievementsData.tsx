@@ -13,7 +13,7 @@ import { metaRepo } from '@/data/repositories/facades/meta'
 import { mealRepo } from '@/data/repositories/facades/nutrition'
 import { activeProgramRepo } from '@/data/repositories/facades/routines'
 import { prRepo, workoutRepo, workoutSetRepo } from '@/data/repositories/facades/workouts'
-import { bootstrapAchievementClaims } from '@/data/achievements/claimsWriter'
+import { isAchievementWritesHeld } from '@/data/achievements/hold'
 import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 import { stepsService } from '@/data/steps/stepsService'
 import {
@@ -132,6 +132,8 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // la lista completa se lee únicamente en las rutas que renderizan fotos.
   const photoCountRaw = useLiveQuery(() => progressPhotoRepo.count(), [])
 
+  // F150 U7 (S11): si la primera descarga está en curso, el bootstrap espera a que termine.
+  const initialPullHold = useLiveQuery(() => isAchievementWritesHeld(), [], false) ?? false
   const readModel = useMemo(
     () => readModelFromClaims(claims, collectiblesRaw ?? []),
     [claims, collectiblesRaw]
@@ -184,11 +186,13 @@ export const AchievementsDataProvider = ({ children }: { children: ReactNode }) 
   // F158/T5: adopción legacy una sola vez al quedar listos los datos. Es
   // idempotente (activación + claims), así que un remontaje no duplica.
   useEffect(() => {
-    if (!ready || isUserDataReadOnly()) return
-    void bootstrapAchievementClaims().catch(() => {
-      // Best-effort: el próximo arranque reintenta con la misma frontera.
-    })
-  }, [ready])
+    if (!ready || initialPullHold || isUserDataReadOnly()) return
+    void import('@/data/achievements/claimsWriter')
+      .then(({ bootstrapAchievementClaims }) => bootstrapAchievementClaims())
+      .catch(() => {
+        // Best-effort: el próximo arranque reintenta con la misma frontera.
+      })
+  }, [ready, initialPullHold])
 
   // Bag y progreso derivados una sola vez para todos los consumidores; el reloj
   // solo aporta «días desde la primera sesión» (primer-ano).

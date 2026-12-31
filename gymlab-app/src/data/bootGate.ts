@@ -18,6 +18,7 @@ export interface BootGateDeps {
   hasActiveWorkout: () => boolean
   resolveAppVersion: () => Promise<string>
   now: () => Date
+  isLinkPending?: () => Promise<boolean> | boolean
 }
 
 export interface BootGateResolution {
@@ -25,6 +26,7 @@ export interface BootGateResolution {
   cohort: StoredCohort['cohort'] | null
   anonymousHasUserData: boolean
   legacyLinked: boolean
+  linkPending?: boolean
 }
 
 export interface BootGateResolver {
@@ -77,6 +79,10 @@ export const defaultBootGateDeps: BootGateDeps = {
   hasActiveWorkout: () => hasPersistedActiveWorkout(),
   resolveAppVersion,
   now: () => new Date(),
+  isLinkPending: async () => {
+    const { isLegacyLinkPendingAtBoot } = await import('./accountSessionLink')
+    return isLegacyLinkPendingAtBoot()
+  },
 }
 
 export const createBootGateResolver = (
@@ -101,11 +107,18 @@ export const createBootGateResolver = (
     resolve: async (hasLocalSession, authAvailable = true) => {
       const cohort = await cohortOnce()
       if (hasLocalSession) {
+        let linkPending = false
+        try {
+          linkPending = deps.isLinkPending ? await deps.isLinkPending() : false
+        } catch {
+          linkPending = false
+        }
         return {
-          outcome: 'app-account',
+          outcome: linkPending ? 'app-link' : 'app-account',
           cohort,
           anonymousHasUserData: false,
           legacyLinked: false,
+          ...(linkPending ? { linkPending: true } : {}),
         }
       }
       const snapshot = await deps.readSnapshot()

@@ -17,7 +17,7 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 - **S12** Sin conexión al decidir: no empieza; se dice que hace falta conexión y todo sigue como antes.
 
 ## Tasks
-- [ ] T1 motor: sonda, copia, unión, marcado, primera subida y reanudación (S1, S4–S12) · worker
+- [x] T1 motor: sonda, copia, unión, marcado, primera subida y reanudación (S1, S4–S12) · worker
 - [ ] T2 hoja, progreso y copia en Ajustes (S2–S6, S10–S12) · worker
 - [ ] T3 navegador real con Supabase local · worker
 - [ ] T4 verificación independiente (45 min de límite)
@@ -25,3 +25,4 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 
 ## Log
 - **L1** (dueño, 2026-12-31): bocetos 01 «Pantalla completa» y 02 «Hoja sobre Más» → «Hoja sobre Más». «Ahora no» → «Sigue como antes, sin entrar (recomendada)». Copia local → «Sí, hasta que la persona la borre (recomendada)». GitHub → «Sí, y las siguientes también (recomendada)»: «Subo cada rama al cerrarla sin volver a preguntar; main solo con tu permiso».
+- **L2** (2026-12-31): el PC se apagó antes de empezar T1; nada perdido. T1 hecho: máquina de estados con diario en IndexedDB (`GymLabLinkJournal`, tabla en el diseño §5.1), `src/data/legacyLink/`, `src/domain/legacyLink.ts`, `useLegacyLink()`. Cortada antes de cada paso, no pierde ni duplica. 4246 pruebas y 2 contra Supabase local. Pendiente de probar: «Usar solo los de la cuenta» y el proveedor de React; la copia guarda también las claves del navegador, pero restaurarla no las devuelve.

@@ -7,7 +7,7 @@
 // - Resto (new, legacy ya vinculada, o desconocida sin datos) → muro de login (L9b).
 import type { AccountCohort } from './accountCohort'
 
-export type BootGateOutcome = 'app-account' | 'app-anonymous' | 'login-wall'
+export type BootGateOutcome = 'app-account' | 'app-link' | 'app-anonymous' | 'login-wall'
 
 export interface BootGateInput {
   // Sesión persistida presente en el dispositivo (sin necesidad de red).
@@ -21,6 +21,9 @@ export interface BootGateInput {
   // false cuando el proveedor de auth no está configurado/cargado; fail open (A4).
   // Por defecto true para no cambiar llamadas existentes.
   authAvailable?: boolean
+  // F150 U7: sesión con datos anónimos y vínculo sin decidir; la app sigue en la
+  // base anónima hasta que la persona elija.
+  linkPending?: boolean
 }
 
 export const decideBootGate = ({
@@ -29,8 +32,9 @@ export const decideBootGate = ({
   anonymousHasUserData,
   legacyLinked,
   authAvailable = true,
+  linkPending = false,
 }: BootGateInput): BootGateOutcome => {
-  if (hasLocalSession) return 'app-account'
+  if (hasLocalSession) return linkPending ? 'app-link' : 'app-account'
   if (!authAvailable) return 'app-anonymous'
   if (anonymousHasUserData) return 'app-anonymous'
   if (cohort === 'legacy' && !legacyLinked) return 'app-anonymous'

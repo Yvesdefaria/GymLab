@@ -10,7 +10,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { applySession } from '@/data/accountSession'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
+import { applySessionWithLink } from '@/data/accountSessionLink'
+import { LegacyLinkProvider } from './LegacyLinkProvider'
 import { authRepo } from '@/data/repositories/authRepo'
 import {
   clearSessionValidated,
@@ -42,7 +44,7 @@ export interface AuthProviderProps {
 export const AuthProvider = ({
   children,
   repo = authRepo,
-  apply = applySession,
+  apply = applySessionWithLink,
 }: AuthProviderProps) => {
   const [session, setSession] = useState<AuthSession | null>(null)
   // F149.1: la puerta espera a que termine la primera lectura de la sesión persistida.
@@ -62,7 +64,10 @@ export const AuthProvider = ({
       if (lastApplied.current === key) return
       lastApplied.current = key
       try {
-        apply(next)
+        const result = apply(next)
+        if (result && typeof (result as Promise<unknown>).catch === 'function') {
+          void (result as Promise<unknown>).catch(() => undefined)
+        }
       } catch {
         // Id inválido en una sesión corrupta: applySession lanza antes de recargar y la
         // base activa no cambia.
@@ -172,5 +177,13 @@ export const AuthProvider = ({
       revalidateSession,
     ],
   )
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {accountsUiEnabled() ? (
+        <LegacyLinkProvider>{children}</LegacyLinkProvider>
+      ) : (
+        children
+      )}
+    </AuthContext.Provider>
+  )
 }

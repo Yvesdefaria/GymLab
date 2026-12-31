@@ -34,6 +34,8 @@ import {
   ACHIEVEMENT_PR_BASE_KEY,
 } from '@/domain/achievementKeys'
 import { toLocalDateStr } from '@/domain/dates'
+import { isAchievementWritesHeld } from './hold'
+
 import type {
   AchievementClaimRow,
   BodyWeightEntry,
@@ -103,6 +105,8 @@ const EMPTY_OUTCOME: ClaimEvaluationOutcome = {
 export const evaluateAchievementClaims = async (
   snapshot: ClaimEvaluationSnapshot,
 ): Promise<ClaimEvaluationOutcome> => {
+  // F150 U7 (S11): no crear bases ni reclamar nada antes de la primera descarga.
+  if (await isAchievementWritesHeld()) return EMPTY_OUTCOME
   // R3-stale-now: `stats` congela `now`; la evaluación del logro primer-ano
   // necesita el reloj fresco, igual que antes.
   const now = new Date()
@@ -223,11 +227,15 @@ export const evaluateAchievementClaims = async (
 
 // Adopción legacy una sola vez al quedar listos los datos. Es idempotente
 // (activación + claims), así que un remontaje no duplica.
-export const bootstrapAchievementClaims = (
+export const bootstrapAchievementClaims = async (
   todayLocalDate: string = toLocalDateStr(),
-): Promise<BootstrapResult> =>
-  ensureAchievementClaimsBootstrapped({
+): Promise<BootstrapResult> => {
+  if (await isAchievementWritesHeld()) {
+    return { activationLocalDate: '', inserted: 0, reusedActivation: false }
+  }
+  return ensureAchievementClaimsBootstrapped({
     claimRepo: achievementClaimRepo,
     meta: metaRepo,
     todayLocalDate,
   })
+}
