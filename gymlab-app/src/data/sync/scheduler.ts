@@ -89,7 +89,9 @@ const userSignatures = (rows: SyncOutboxRow[]): Map<string, string> => {
   const map = new Map<string, string>()
   for (const row of rows) {
     if (row.status !== 'pending' && row.status !== 'failed') continue
-    if (row.revival === true) continue
+    // Un renacimiento deducido nace en el pull (no por una escritura del usuario)
+    // pero es trabajo pendiente real: dispara el debounce para que la cola se
+    // vacíe en el siguiente ciclo acotado y no espere al periódico de 10 min.
     const key = `${row.tableName}\u0000${row.recordKey}`
     map.set(key, [row.version ?? 0, row.clientUpdatedAt, row.op, row.deletedAt ?? ''].join('|'))
   }
@@ -215,12 +217,58 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     applyDecision(scheduleCycleFinished(schedule, env()))
   }
 
+  const hasFreshPending = async (): Promise<boolean> => {
+    try {
+      const rows = (await db.table('syncOutbox').toArray()) as SyncOutboxRow[]
+      const nowIso = new Date(nowMs()).toISOString()
+      return rows.some(
+        (row) =>
+          row.status === 'pending' &&
+          (row.nextAttemptAt === undefined || row.nextAttemptAt <= nowIso),
+      )
+    } catch {
+      return false
+    }
+  }
+
+  // El lease de un ciclo que murió con la app/pestaña (60 s) bloquea el lock
+  // compartido: se despierta el único temporizador al vencer para reintentar solo.
+  const readLockWakeAt = async (): Promise<number> => {
+    try {
+      const lock = (await db.table('syncState').get('lock')) as SyncStateRow | undefined
+      const expiry = lock?.lockExpiresAt ? Date.parse(lock.lockExpiresAt) : Number.NaN
+      if (Number.isFinite(expiry)) return Math.max(nowMs(), expiry) + 100
+    } catch {
+      // sin lectura del lock: reintento corto
+    }
+    return nowMs() + 1_000
+  }
+
   const readRetryAt = async (): Promise<number | null> => {
     try {
       const rows = (await db.table('syncOutbox').toArray()) as SyncOutboxRow[]
       return earliestRetryAtMs(rows)
     } catch {
       return retryAtRef
+    }
+  }
+
+  // Manual corre siempre: un backoff pendiente (p. ej. tras un 503) no puede
+  // impedir que «Sincronizar ahora»/«Reintentar» intente la subida en el momento.
+  const makePendingDue = async (): Promise<void> => {
+    try {
+      const table = db.table('syncOutbox')
+      await db.transaction('rw', table, async () => {
+        const rows = (await table.toArray()) as SyncOutboxRow[]
+        for (const row of rows) {
+          if (row.status !== 'pending' || row.nextAttemptAt === undefined) continue
+          const next: SyncOutboxRow = { ...row }
+          delete next.nextAttemptAt
+          await table.put(next)
+        }
+      })
+    } catch {
+      // Si no se puede escribir la cola, el ciclo normal decidirá con lo que haya.
     }
   }
 
@@ -234,6 +282,8 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     clearTimer()
     updateBridge()
     schedule = scheduleCycleStarted(schedule, startedAtMs)
+    if (kind === 'manual') await makePendingDue()
+    if (gen !== generation || !started) return
     let result: SyncCycleResult | null = null
     try {
       result = await runSyncCycle({
@@ -251,6 +301,19 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       result = null
     }
     if (gen !== generation || !started) return
+    // Lock tomado por otra pestaña o por un lease vencido de una app muerta: no
+    // se consume lo pendiente (ni el pedido manual ni el mínimo): se restaura el
+    // estado previo y se despierta al vencer el lease. El estado visible queda sin
+    // «Sincronizando…» colgado (running=false) y con los cambios pendientes a la vista.
+    if (result && result.push.status === 'in_progress') {
+      schedule = previous
+      retryAtRef = await readRetryAt()
+      if (gen !== generation || !started) return
+      running = false
+      updateBridge()
+      arm(await readLockWakeAt())
+      return
+    }
     const deferredReason =
       result && result.push.status === 'deferred' ? result.push.reason : undefined
     if (deferredReason) {
@@ -413,8 +476,16 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       seeded = true
       const trigger = queuedTrigger
       queuedTrigger = null
-      if (trigger) handleTrigger(trigger)
-      else handleTrigger('foreground')
+      if (trigger) {
+        handleTrigger(trigger)
+      } else if (await hasFreshPending()) {
+        if (!started || gen !== generation) return
+        // Cambios escritos antes de recargar/volver a entrar: se programan ya y el
+        // mínimo de 5 min los corre en el borde (no se espera el periódico de 10 min).
+        handleTrigger('reconnect')
+      } else {
+        handleTrigger('foreground')
+      }
     })()
   }
 

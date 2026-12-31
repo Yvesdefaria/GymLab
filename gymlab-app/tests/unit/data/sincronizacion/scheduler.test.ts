@@ -6,9 +6,10 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAccountsUiEnabledForTests } from '@/contracts/featureFlags'
 import { dbNameFor } from '@/domain/accountDb'
-import { SyncPushTransportError, type SyncOutboxRow, type SyncPushRow } from '@/domain/sync'
+import { SyncPushTransportError, type SyncOutboxRow, type SyncPushRow, type SyncStateRow } from '@/domain/sync'
 import { createSyncScheduler, type SyncSchedulerDeps } from '@/data/sync/scheduler'
 import { getSyncControllerSnapshot, setSyncController } from '@/data/sync/statusBus'
+import { computeSyncStatus } from '@/domain/syncStatus'
 import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { beginRestoreActivity, endRestoreActivity } from '@/data/repositories/dexie/syncMarks'
 import {
@@ -200,6 +201,46 @@ describe('S1 · disparadores', () => {
     h.stop()
   })
 
+  it('al arrancar con cambios pendientes los programa al borde del mínimo (no espera el periódico de 10 min)', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    const h = await makeHarness({ accountDb: db, lastSyncOffsetMs: -2 * MIN })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(0)
+    await advance(3 * MIN - 100)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(200)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows.some((r) => r.table === 'workouts')).toBe(true)
+    h.stop()
+  })
+
+  it('un renacimiento deducido (revival) en la outbox dispara el debounce y sale en el siguiente ciclo acotado', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    const outbox = db.table('syncOutbox')
+    const [created] = (await outbox.toArray()) as SyncOutboxRow[]
+    // La fila ya se había enviado (fuera de la firma de escritura del usuario) y el
+    // pull crea el renacimiento deducido como trabajo pendiente interno.
+    await outbox.put({ ...created!, status: 'sent' })
+    const h = await makeHarness({ accountDb: db, lastSyncOffsetMs: -10 * MIN })
+    await h.boot()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+
+    await outbox.put({ ...created!, status: 'pending', revival: true })
+    await h.syncOutbox()
+    // El debounce de 5 s se promueve, pero el mínimo de 5 min lo corre en el borde;
+    // sin la firma del revival esperaría al periódico de 10 min.
+    await advance(5 * MIN - 100)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(200)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows).toHaveLength(1)
+    expect(h.push.calls[0].rows[0]?.table).toBe('workouts')
+    h.stop()
+  })
+
   it('un disparo durante un ciclo en curso no arranca otro a la vez y se ejecuta después', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
@@ -340,6 +381,104 @@ describe('S1 · disparadores', () => {
     h.stop()
   })
 
+  it('con el lease de una app muerta, el arranque corre solo al vencer el lease y muestra estado pendiente (ni sincronizado ni sincronizando)', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 60_000).toISOString(),
+    })
+    const h = await makeHarness({ accountDb: db, lastSyncOffsetMs: -10 * MIN })
+    await h.boot()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    expect(getSyncControllerSnapshot()).toMatchObject({ available: true, running: false })
+    const state = (await db.table('syncState').get('state')) as SyncStateRow | undefined
+    const outbox = (await db.table('syncOutbox').toArray()) as SyncOutboxRow[]
+    const view = computeSyncStatus(
+      { ...(state ? { state } : {}), outbox },
+      {
+        nowMs: Date.now(),
+        online: true,
+        running: getSyncControllerSnapshot().running,
+        manualDeferred: false,
+        activeWorkout: false,
+        sessionExpired: false,
+        accountsEnabled: true,
+      },
+    )
+    expect(view?.kind).toBe('pending')
+    expect(view?.pendingCount).toBe(1)
+    await advance(59_000)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(2_000)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows.some((row) => row.table === 'workouts')).toBe(true)
+    h.stop()
+  })
+
+  it('un disparo (escritura) durante el lease de una app muerta corre solo al vencer el lease', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 60_000).toISOString(),
+    })
+    const h = await makeHarness({ accountDb: db, lastSyncOffsetMs: -10 * MIN })
+    await h.boot()
+    await flush()
+    await advance(20_000)
+    await addWorkout(db, 1)
+    await h.syncOutbox()
+    await advance(39_000)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(2_000)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows).toHaveLength(1)
+    h.stop()
+  })
+
+  it('«Sincronizar ahora» durante el lease no se pierde ni deja «Sincronizando…», y corre solo al vencer', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 60_000).toISOString(),
+    })
+    const h = await makeHarness({ accountDb: db, lastSyncOffsetMs: 0 })
+    await h.boot()
+    await flush()
+    expect(getSyncControllerSnapshot()).toMatchObject({ available: true, running: false })
+    await advance(10_000)
+    h.scheduler.syncNow()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    const bridge = getSyncControllerSnapshot()
+    expect(bridge).toMatchObject({ available: true, running: false })
+    const state = (await db.table('syncState').get('state')) as SyncStateRow | undefined
+    const outbox = (await db.table('syncOutbox').toArray()) as SyncOutboxRow[]
+    const view = computeSyncStatus(
+      { ...(state ? { state } : {}), outbox },
+      {
+        nowMs: Date.now(),
+        online: true,
+        running: bridge.running,
+        manualDeferred: false,
+        activeWorkout: false,
+        sessionExpired: false,
+        accountsEnabled: true,
+      },
+    )
+    expect(view?.kind).toBe('pending')
+    expect(view?.pendingCount).toBe(1)
+    await advance(51_000)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows.some((row) => row.table === 'workouts')).toBe(true)
+    h.stop()
+  })
+
   it('un reloj que retrocede no traba el mínimo: el ciclo corre a los 5 min, no en una hora', async () => {
     const h = await makeHarness({ lastSyncOffsetMs: 60 * MIN })
     await h.boot()
@@ -399,6 +538,34 @@ describe('S1 · disparadores', () => {
     await advance(5 * MIN)
     expect(h.push.calls.length).toBeGreaterThanOrEqual(2)
     expect(maxTimers).toBeLessThanOrEqual(1)
+    h.stop()
+  })
+
+  it('manual durante el backoff de un 503 intenta la subida en el momento y mantiene el error visible', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    let calls = 0
+    const h = await makeHarness({
+      accountDb: db,
+      lastSyncOffsetMs: -10 * MIN,
+      overrides: {
+        pushTransport: {
+          async push() {
+            calls += 1
+            throw new SyncPushTransportError('server', 'http_503')
+          },
+        },
+      },
+    })
+    await h.boot()
+    await flush()
+    expect(calls).toBe(1)
+    h.scheduler.syncNow()
+    await flush()
+    expect(calls).toBe(2)
+    const state = (await db.table('syncState').get('state')) as { status?: string; lastError?: string } | undefined
+    expect(state?.status).toBe('retry')
+    expect(state?.lastError).toBe('http_503')
     h.stop()
   })
 
