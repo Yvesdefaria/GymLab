@@ -24,6 +24,21 @@ export const shouldAutoStartTour = ({
   tourDone: boolean
 }): boolean => onboardingDone && tourPending && !tourDone
 
+// F150 U7 (S11, L6): el tour también espera a que termine la primera descarga de
+// una cuenta nueva en este teléfono; con la espera aún cargando (`undefined`) no arranca.
+export const shouldAutoStartTourAfterFirstPull = ({
+  onboardingDone,
+  tourPending,
+  tourDone,
+  initialPullHeld,
+}: {
+  onboardingDone: boolean
+  tourPending: boolean
+  tourDone: boolean
+  initialPullHeld: boolean | undefined
+}): boolean =>
+  initialPullHeld === false && shouldAutoStartTour({ onboardingDone, tourPending, tourDone })
+
 // Ruta → sección de tips (por prefijo; `/` exacto es Inicio).
 export const sectionForPath = (pathname: string): SectionId | null => {
   if (pathname === '/') return 'inicio'

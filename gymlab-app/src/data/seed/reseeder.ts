@@ -98,11 +98,13 @@ export const ensureSeeded = async () => {
         await db.routineItems.bulkAdd(preserved.items)
       }
 
-      // Metadatos previos se conservan; seedVersion pasa a la versión actual.
+      // Metadatos previos se conservan (seedVersion se actualiza al final, cuando el
+      // perfil por defecto ya existe: el motor de vínculo espera esa marca para no
+      // pisar el perfil del teléfono con el por defecto a mitad de la unión).
       await db.meta.bulkPut(metaRows)
-      await db.meta.put({ key: META_KEYS.seedVersion, value: SEED_VERSION })
     }
   )
 
   await profileRepo.ensure()
+  await db.meta.put({ key: META_KEYS.seedVersion, value: SEED_VERSION })
 }

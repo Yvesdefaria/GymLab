@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { accountsUiEnabled } from '@/contracts/featureFlags'
-import { bootAccountId, writeActiveAccountId } from '@/data/activeAccount'
+import { ACTIVE_ACCOUNT_STORAGE_KEY, bootAccountId, writeActiveAccountId } from '@/data/activeAccount'
 import { readActiveAccountId } from '@/data/activeAccount'
 import { activeSyncDb } from '@/data/sync/statusSource'
 import { requestSyncNow } from '@/data/sync/statusBus'
@@ -20,6 +20,7 @@ import {
 import { readLegacyLinkJournal, subscribeLegacyLinkJournal } from '@/data/legacyLink/journal'
 import {
   buildLegacyLinkView,
+  EMPTY_LEGACY_LINK_VIEW,
   readLegacyLinkLiveState,
   type LegacyLinkLiveState,
   type LegacyLinkView,
@@ -28,7 +29,13 @@ import { readAnonCounts } from '@/data/legacyLink/anonDb'
 import { ensureEnLinkCopy } from '@/i18n/linkCopy'
 import { useAuth } from './authContext'
 import { LegacyLinkContext, type LegacyLinkContextValue } from './legacyLinkContext'
-import type { LegacyLinkDecision } from '@/domain/legacyLink'
+import { LinkCoverContext } from './linkCoverContext'
+import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
+import {
+  shouldCoverLegacyLinkApp,
+  shouldReturnToAnonAfterLinkFailure,
+  type LegacyLinkDecision,
+} from '@/domain/legacyLink'
 
 const EMPTY_LIVE: LegacyLinkLiveState = {
   progress: null,
@@ -38,31 +45,7 @@ const EMPTY_LIVE: LegacyLinkLiveState = {
   seedingReady: false,
 }
 
-const EMPTY_VIEW: LegacyLinkView = {
-  status: 'idle',
-  phase: null,
-  accountId: null,
-  journal: null,
-  server: null,
-  serverCounts: null,
-  phone: {
-    workouts: 0,
-    customRoutines: 0,
-    bodyWeightDays: 0,
-    mealEntries: 0,
-    photos: 0,
-    totalUserRows: 0,
-    hasData: false,
-  },
-  safetyCopy: null,
-  progress: null,
-  downloading: false,
-  initialPullActive: false,
-  error: null,
-  legacyLinked: false,
-  canDecide: false,
-  decisions: [],
-}
+const EMPTY_VIEW: LegacyLinkView = EMPTY_LEGACY_LINK_VIEW
 
 const defaultReload = (): void => {
   try {
@@ -89,6 +72,8 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
   const [view, setView] = useState<LegacyLinkView>(EMPTY_VIEW)
   const [busy, setBusy] = useState(false)
   const [tick, setTick] = useState(0)
+  const [hydratedAccount, setHydratedAccount] = useState<string | null>(null)
+  const returningToAnonRef = useRef(false)
   const sessionRef = useRef(auth.session)
   sessionRef.current = auth.session
   const signOutRef = useRef(auth.signOut)
@@ -155,6 +140,7 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!enabled || !auth.booted || !userId) {
       setView(EMPTY_VIEW)
+      setHydratedAccount(null)
       return
     }
     let cancelled = false
@@ -172,6 +158,7 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
       }
       if (cancelled) return
       await refresh()
+      if (!cancelled) setHydratedAccount(userId)
     })()
     return () => {
       cancelled = true
@@ -182,6 +169,42 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
     if (!enabled || !userId) return
     void refresh()
   }, [enabled, userId, live, refresh, tick])
+
+  // F150 U7 (L6): un fallo con decisión anterior a `linked` vuelve a la base anónima:
+  // la persona ve sus datos de siempre y nada de la base de la cuenta.
+  const onAccountDb = enabled && userId !== null && bootAccountId() === userId
+  const coverJournal = shouldCoverLegacyLinkApp(view.journal)
+  const activeWorkout = useActiveWorkoutStore((state) => state.startedAt !== null)
+  const coversApp = onAccountDb && !activeWorkout && (hydratedAccount !== userId || coverJournal)
+
+  useEffect(() => {
+    if (!onAccountDb || !shouldReturnToAnonAfterLinkFailure(view.journal)) return
+    if (returningToAnonRef.current) return
+    returningToAnonRef.current = true
+    try {
+      writeActiveAccountId(null)
+    } catch {
+      // Sin storage: la recarga siguiente vuelve a abrir la anónima si el id no quedó.
+    }
+    defaultReload()
+  }, [onAccountDb, view.journal])
+
+  // Otra pestaña cambió la cuenta activa: esta pestaña debe abrir la misma base.
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== ACTIVE_ACCOUNT_STORAGE_KEY) return
+      const next = event.newValue ? event.newValue.toLowerCase() : null
+      if (next === bootAccountId()) return
+      try {
+        window.location.reload()
+      } catch {
+        // Entorno de pruebas sin navegación.
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [enabled])
 
   // Un solo paso del motor a la vez: mientras el encolado de la primera subida corre,
   // cada lote escribe el progreso en `syncState` y la liveQuery re-dispara este efecto;
@@ -338,6 +361,10 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
         const journal = await readLegacyLinkJournal(userId)
         if (journal && journal.phase === 'probing') {
           await runLegacyLinkUntilSettled(engineDeps())
+        } else if (journal?.decision) {
+          // Fallo previo a `linked`: se vuelve a la base de la cuenta para continuar.
+          switchToAccount()
+          return
         }
       }
       await refresh()
@@ -345,16 +372,24 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setBusy(false)
     }
-  }, [userId, engineDeps, refresh])
+  }, [userId, engineDeps, refresh, switchToAccount])
 
+  const hydrated = userId !== null && hydratedAccount === userId
   const value = useMemo<LegacyLinkContextValue>(
     () => ({
       view,
       busy,
+      coversApp,
+      hydrated,
       actions: { refresh, probeNow, choose, cancel, retry },
     }),
-    [view, busy, refresh, probeNow, choose, cancel, retry],
+    [view, busy, coversApp, hydrated, refresh, probeNow, choose, cancel, retry],
   )
+  const coverValue = useMemo(() => ({ coversApp, hydrated }), [coversApp, hydrated])
 
-  return <LegacyLinkContext.Provider value={value}>{children}</LegacyLinkContext.Provider>
+  return (
+    <LinkCoverContext.Provider value={coverValue}>
+      <LegacyLinkContext.Provider value={value}>{children}</LegacyLinkContext.Provider>
+    </LinkCoverContext.Provider>
+  )
 }

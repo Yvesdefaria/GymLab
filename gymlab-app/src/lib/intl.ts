@@ -34,6 +34,11 @@ export const formatDurationMinutes = (minutes: number): string => {
 export const formatStepNumber = (n: number, lang: AppLanguage): string =>
   new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'es-AR').format(n)
 
+// Recuentos con separador de millares también en cuatro cifras (F150 L6):
+// «1.028» en es y «1,028» en en (es-ES no agrupa 1028 por su minimumGroupingDigits).
+export const formatGroupedNumber = (n: number, lang: AppLanguage): string =>
+  new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'es-AR').format(n)
+
 // Iniciales de mes para el eje del gráfico anual (E F M A M J J A S O N D).
 export const monthLetters = (lang: AppLanguage): string[] => {
   const base = new Intl.DateTimeFormat(localeFor(lang), { month: 'narrow' })

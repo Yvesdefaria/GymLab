@@ -13,6 +13,7 @@ import { readLegacyLinkJournal } from './legacyLink/journal'
 import { ensureLegacyLinkJournal } from './legacyLink/engine'
 import { archiveBrowserStorageForAccountDb } from './legacyLink/browserStorageMove'
 import { readLegacyLinked } from './bootGateLinked'
+import { shouldReturnToAnonAfterLinkFailure } from '@/domain/legacyLink'
 import type { SafeStorage } from './browserStorage'
 
 export type LinkedApplyOutcome = 'switched' | 'unchanged' | 'pending'
@@ -99,6 +100,9 @@ const applyLinkedSession = async (
       return applySession(session, deps)
     }
     if (journal.decision && journal.phase !== 'cancelled') {
+      // F150 U7 L6: un fallo anterior a `linked` deja la app en la base anónima
+      // (la persona ve sus datos); el reintento explícito vuelve a abrir la cuenta.
+      if (shouldReturnToAnonAfterLinkFailure(journal)) return 'pending'
       // Decisión tomada: la app pasa a la base de la cuenta y el motor reanuda.
       return applySession(session, deps)
     }

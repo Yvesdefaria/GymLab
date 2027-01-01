@@ -8,6 +8,19 @@ import type { Equipment, Level, Objective, Sex } from './types'
 export const ONBOARDING_DONE_META_KEY = META_KEYS.onboardingDone
 export const ONBOARDING_ANSWERS_META_KEY = META_KEYS.onboardingAnswers
 
+// F150 U7 (S11, L6): el wizard espera a que termine la primera descarga de una
+// cuenta (la espera de logros S11) y aparece solo si la cuenta no lo tenía hecho.
+// Mientras el estado carga (`undefined`) o la espera sigue activa no se muestra.
+export const shouldShowOnboarding = ({
+  done,
+  workoutCount,
+  initialPullHeld,
+}: {
+  done: boolean | undefined
+  workoutCount: number
+  initialPullHeld: boolean | undefined
+}): boolean => done === false && workoutCount === 0 && initialPullHeld === false
+
 // Cómo se pide el equipamiento en el onboarding: 4 atajos que siembran equipmentStore,
 // más los chips de EquipmentFilter para afinar. Una sola verdad: el store.
 export const MATERIAL_BUCKETS = ['Gimnasio', 'Mancuernas en casa', 'Solo peso corporal', 'Lo que sea'] as const

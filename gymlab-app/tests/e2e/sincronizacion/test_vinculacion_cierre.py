@@ -22,6 +22,8 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     BASE_PORT,
     Reporter,
     after_link_reload,
+    assert_behind_sheet,
+    assert_no_onboarding,
     blank_page,
     dump,
     journal_get,
@@ -73,6 +75,8 @@ def check_final(rep, label, page, account_id, expected_workouts=6):
         and page.evaluate("() => localStorage.getItem('gymlab-goals')") is None
         and any(r.get("key") == "clientStorage:gymlab-goals" for r in read_store(page, db_name, "syncState"))
     )
+    if ok:
+        assert_no_onboarding(page, f"{label} tras terminar")
     rep.scenario(f"{label}: datos exactos sin duplicar, anónima vacía, marca y claves en la cuenta", ok, f"counts={d['counts']} anon={sum(anon['counts'].values())} journal={(journal or {}).get('phase')}")
     return db_name
 
@@ -93,6 +97,7 @@ def crash_probing(pw, browser, rep):
         page = dev["page"]
         page.goto(BASE + "/", wait_until="domcontentloaded", timeout=60000)
         wait_sheet(page, "¿Guardar los datos de este teléfono en tu cuenta?")
+        assert_behind_sheet(page, "own", "reabrir en la sonda")
         mid = dump(page, "GymLabDB")
         rep.scenario("cierre en la sonda: al reabrir sigue todo intacto y vuelve a preguntar", before["tables"] == mid["tables"] and before["local"] == mid["local"], "")
         page.get_by_role("button", name="Guardar en mi cuenta").click()
@@ -133,6 +138,7 @@ def crash_local_phase(pw, browser, rep, label, targets, rate=14):
         page = dev["page"]
         page.goto(BASE + "/", wait_until="domcontentloaded", timeout=60000)
         wait_page(page, f"GymLabDB__{acct}", timeout_ms=90000)
+        assert_no_onboarding(page, f"reabrir en {label}")
         try:
             wait_link_finished(page, acct, timeout_s=75)
         except AssertionError as exc:
@@ -175,6 +181,7 @@ def crash_mid_upload(pw, browser, rep):
         page = dev["page"]
         page.goto(BASE + "/", wait_until="domcontentloaded", timeout=60000)
         wait_page(page, db_name, timeout_ms=90000)
+        assert_no_onboarding(page, "reabrir a mitad de subida")
         try:
             wait_link_finished(page, acct, timeout_s=95)
         except AssertionError as exc:

@@ -5,6 +5,7 @@ import {
   markSectionsSeen,
   sectionForPath,
   shouldAutoStartTour,
+  shouldAutoStartTourAfterFirstPull,
   TOUR_COVERED_SECTIONS,
 } from '@/domain/tour'
 import { DEFAULT_SETTINGS } from '@/domain/settings'
@@ -21,6 +22,12 @@ describe('shouldAutoStartTour', () => {
   })
   it('no re-arranca si ya se vio', () => {
     expect(shouldAutoStartTour({ onboardingDone: true, tourPending: true, tourDone: true })).toBe(false)
+  })
+  it('espera al final de la primera descarga (S11) y arranca después si corresponde', () => {
+    const base = { onboardingDone: true, tourPending: true, tourDone: false }
+    expect(shouldAutoStartTourAfterFirstPull({ ...base, initialPullHeld: true })).toBe(false)
+    expect(shouldAutoStartTourAfterFirstPull({ ...base, initialPullHeld: undefined })).toBe(false)
+    expect(shouldAutoStartTourAfterFirstPull({ ...base, initialPullHeld: false })).toBe(true)
   })
 })
 

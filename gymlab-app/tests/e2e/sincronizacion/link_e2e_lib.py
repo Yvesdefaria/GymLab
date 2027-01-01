@@ -367,6 +367,38 @@ def sheet_text(page):
     except Exception:
         return ""
 
+ONBOARDING_DIALOG = '[role="dialog"][aria-label="Configuración inicial"], [role="dialog"][aria-label="Initial setup"]'
+
+
+def assert_no_onboarding(page, label=""):
+    """F150 L6: la bienvenida de usuario nuevo nunca puede verse detrás de la hoja
+    ni durante la primera descarga."""
+    count = page.locator(ONBOARDING_DIALOG).count()
+    body = page.inner_text("body")
+    bad_step = "Paso 1 de 7" in body or "Step 1 of 7" in body
+    assert count == 0 and not bad_step, f"onboarding visible ({label}): dialogs={count} paso={bad_step}"
+
+
+def behind_sheet_kind(page):
+    """Qué se ve detrás de la hoja: la pantalla neutra del vínculo o los datos propios."""
+    if page.locator('[data-testid="legacy-link-cover"]').count() > 0:
+        return "neutral"
+    if page.get_by_text("Yves", exact=True).count() > 0:
+        return "own"
+    return "other"
+
+
+def assert_behind_sheet(page, expected, label=""):
+    """F150 L6: sin onboarding detrás de la hoja; datos propios o pantalla neutra."""
+    assert_no_onboarding(page, label)
+    kind = behind_sheet_kind(page)
+    if expected == "neutral":
+        assert kind == "neutral", f"detrás de la hoja se esperaba pantalla neutra ({label}), hay {kind!r}"
+    elif expected == "own":
+        assert kind == "own", f"detrás de la hoja se esperaban los datos propios ({label}), hay {kind!r}"
+    else:
+        assert kind in ("neutral", "own"), f"detrás de la hoja hay {kind!r} ({label})"
+
 
 def wait_sheet(page, needles, timeout_s=35):
     if isinstance(needles, str):

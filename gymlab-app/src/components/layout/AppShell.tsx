@@ -6,6 +6,7 @@ import { useLocation, Outlet } from 'react-router-dom'
 import { useSeedingStatus } from '@/app/seeding'
 import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { useSettings } from '@/hooks/useSettings'
+import { useLinkCover } from '@/hooks/linkCoverContext'
 import { useNotificationScheduling } from '@/hooks/useNotifications'
 import { useHealthSyncHost } from '@/hooks/useHealthSyncHost'
 import { useWidgetSyncHost } from '@/hooks/useWidgetSyncHost'
@@ -32,6 +33,11 @@ const LegacyWindowHost = lazy(() =>
 // Diferida: con el interruptor apagado no se descarga nada de cuentas.
 const LegacyLinkGate = lazy(() =>
   import('@/components/account/LegacyLinkGate').then((m) => ({ default: m.LegacyLinkGate })),
+)
+
+// F150 U7 L6: pantalla neutra sobre la base de la cuenta antes de `linked`.
+const LegacyLinkCover = lazy(() =>
+  import('@/components/account/LegacyLinkCover').then((m) => ({ default: m.LegacyLinkCover })),
 )
 
 const Onboarding = lazy(() =>
@@ -61,6 +67,8 @@ export const AppShell = () => {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { settings, loaded } = useSettings()
+  const linkCover = useLinkCover()
+  const coveringLink = linkCover.coversApp
   // Deep link del widget: vive en el shell (no en DataHosts) porque solo necesita el router.
   useWidgetDeepLinks()
   // Único listener del back físico de Android: los overlays se registran en la pila (F134/T1).
@@ -83,6 +91,19 @@ export const AppShell = () => {
     const calc = pathname.match(/^\/calculadoras\/([a-z0-9-]+)\/?$/)
     if (calc) track('calculator_opened', { slug: calc[1] })
   }, [pathname])
+
+  if (coveringLink) {
+    return (
+      <div className={`relative mx-auto flex min-h-dvh w-full ${SHELL_MAX_W} flex-col bg-bg overflow-x-clip app-shell-frame`}>
+        <div className="app-grain" aria-hidden="true" />
+        <Suspense
+          fallback={<div data-testid="legacy-link-cover" aria-hidden="true" className="min-h-dvh flex-1 bg-bg" />}
+        >
+          <LegacyLinkCover />
+        </Suspense>
+      </div>
+    )
+  }
 
   return (
     <div className={`relative mx-auto flex min-h-dvh w-full ${SHELL_MAX_W} flex-col bg-bg overflow-x-clip app-shell-frame`}>

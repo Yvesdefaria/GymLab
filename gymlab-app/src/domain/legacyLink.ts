@@ -123,6 +123,32 @@ export const isLinkActivePhase = (phase: LegacyLinkPhase): boolean =>
 export const isLinkTerminalPhase = (phase: LegacyLinkPhase): boolean =>
   phase === 'done' || phase === 'cancelled'
 
+// F150 U7 L6: fases con decisión tomada en las que la base de la cuenta todavía no
+// es la base final de la persona (el vínculo no llegó a `linked`). La app se cubre
+// con una pantalla neutra y un fallo acá devuelve la base activa a la anónima.
+export const LINK_PRE_LINKED_PHASES: readonly LegacyLinkPhase[] = [
+  'copying',
+  'downloading',
+  'merging',
+  'verifying',
+]
+
+export const isPreLinkedLinkPhase = (phase: LegacyLinkPhase | null | undefined): boolean =>
+  phase !== null && phase !== undefined && LINK_PRE_LINKED_PHASES.includes(phase)
+
+export const shouldCoverLegacyLinkApp = (journal: LegacyLinkJournal | null | undefined): boolean => {
+  if (!journal || !journal.decision) return false
+  if (journal.phase === 'failed') return isPreLinkedLinkPhase(journal.failedFrom)
+  return isPreLinkedLinkPhase(journal.phase)
+}
+
+export const shouldReturnToAnonAfterLinkFailure = (
+  journal: LegacyLinkJournal | null | undefined,
+): boolean =>
+  journal?.phase === 'failed' &&
+  journal.decision !== undefined &&
+  isPreLinkedLinkPhase(journal.failedFrom)
+
 // Diario: una fila de tabla/k clave con su decisión. El test de cobertura falla si
 // aparece una tabla, clave de meta o clave de storage sin decisión.
 export type TableLinkPolicy = 'moved' | 'copied' | 'stays' | 'derived'

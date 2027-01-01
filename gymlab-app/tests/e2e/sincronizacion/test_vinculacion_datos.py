@@ -27,6 +27,9 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     SHOTS,
     Reporter,
     add_weight_via_repo,
+    assert_behind_sheet,
+    assert_no_onboarding,
+    behind_sheet_kind,
     compare_tables,
     download_link_copy,
     dump,
@@ -131,6 +134,7 @@ def scenario_empty_account(rep, pw, browser):
     dev["state"]["push"] = "hold"
     login(page, email, True, True)
     wait_sheet(page, "¿Guardar los datos de este teléfono en tu cuenta?")
+    assert_behind_sheet(page, "own", "hoja cuenta vacía es")
     txt = sheet_text(page)
     rep.scenario("S2 cuenta vacía: recuentos reales y fotos, es", "150 entrenos" in txt and "3 rutinas propias" in txt and "88 días de peso" in txt and "315 comidas" in txt and "Las fotos se quedan en este teléfono." in txt and "Guardar en mi cuenta" in txt and "Ahora no" in txt, txt)
     page.wait_for_timeout(250)
@@ -142,6 +146,7 @@ def scenario_empty_account(rep, pw, browser):
     # Inglés
     switch_language(page, "GymLabDB", "en")
     wait_sheet(page, "Save this phone’s data to your account?")
+    assert_behind_sheet(page, "own", "hoja cuenta vacía en")
     txt_en = sheet_text(page)
     rep.scenario("S2 cuenta vacía en inglés", "150 workouts" in txt_en and "3 custom routines" in txt_en and "88 weight days" in txt_en and "315 meals" in txt_en and "Photos stay on this phone." in txt_en and "Save to my account" in txt_en and "Not now" in txt_en, txt_en)
     page.wait_for_timeout(250)
@@ -151,6 +156,7 @@ def scenario_empty_account(rep, pw, browser):
     # Guardar en mi cuenta
     page.get_by_role("button", name="Guardar en mi cuenta").click()
     acct, db_name = after_link_reload(page)
+    assert_no_onboarding(page, "subiendo tus datos")
     st = wait_status(page, "Subiendo tus datos", timeout_s=45)
     rep.scenario("S10 primera subida muestra «Subiendo tus datos»", "Subiendo tus datos" in st, st)
     wait_until(lambda: dev["state"]["held"]["push"], timeout_s=45, label="push retenido")
@@ -209,7 +215,7 @@ def scenario_empty_account(rep, pw, browser):
     acct_f = wait_account(fpage, timeout_s=60)
     db_f = f"GymLabDB__{acct_f}"
     wait_page(fpage, db_f, timeout_ms=120000)
-    dismiss_onboarding(fpage, db_f)
+    assert_no_onboarding(fpage, "teléfono nuevo primera descarga es")
     open_mas_via_tab(fpage)
     dl = wait_status(fpage, "Descargando tus datos", timeout_s=20)
     rep.scenario("S11 teléfono nuevo muestra «Descargando tus datos»", "Descargando tus datos" in dl, dl)
@@ -227,7 +233,7 @@ def scenario_empty_account(rep, pw, browser):
     login(fen, email, False, False)
     acct_fe = wait_account(fen, timeout_s=60)
     wait_page(fen, f"GymLabDB__{acct_fe}", timeout_ms=120000)
-    dismiss_onboarding(fen, f"GymLabDB__{acct_fe}")
+    assert_no_onboarding(fen, "teléfono nuevo primera descarga en")
     open_mas_via_tab(fen)
     wait_status(fen, "Downloading your data", timeout_s=20)
     fen.wait_for_timeout(300)
@@ -241,6 +247,7 @@ def scenario_empty_account(rep, pw, browser):
             break
     wait_until(lambda: len(read_store(fpage, db_f, "workouts")) == 150 and len(read_store(fpage, db_f, "workoutSets")) == 450, timeout_s=60, label="descarga completa en teléfono nuevo")
     wait_status(fpage, "Sincronizado", timeout_s=30)
+    assert_no_onboarding(fpage, "teléfono nuevo tras descarga")
     fpage.wait_for_timeout(2500)
     modal = fpage.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]')
     rep.scenario("S11 teléfono nuevo descarga todo y no celebra historial", len(read_store(fpage, db_f, "workoutSets")) == 450 and modal.count() == 0, f"modal={modal.count()}")
@@ -296,6 +303,7 @@ def scenario_merge(rep, pw, browser):
     )
     login(bp, email, True, True)
     wait_sheet(bp, "¿Guardar los datos de este teléfono en tu cuenta?")
+    assert_behind_sheet(bp, "own", "teléfono B hoja vacía")
     txt_b = sheet_text(bp)
     rep.scenario("S2 lo que es 0 no se nombra (sin fotos) y plurales correctos", "4 entrenos" in txt_b and "1 rutina propia" in txt_b and "1 día de peso" in txt_b and "3 comidas" in txt_b and "foto" not in txt_b, txt_b)
     bp.get_by_role("button", name="Guardar en mi cuenta").click()
@@ -322,12 +330,14 @@ def scenario_merge(rep, pw, browser):
     )
     login(ap, email, False, True)
     wait_sheet(ap, "Tu cuenta ya tiene datos")
+    assert_behind_sheet(ap, "own", "teléfono A hoja con datos")
     txt_a = sheet_text(ap)
     rep.scenario("S3 cuenta con datos: recuentos y dos opciones con textos exactos", "4 entrenos en la cuenta, 6 en este teléfono." in txt_a and "Unir los dos" in txt_a and "Tendrás los entrenos de la cuenta y los de este teléfono. Lo repetido no se duplica." in txt_a and "Usar solo los de la cuenta" in txt_a and "Los de este teléfono se guardan en una copia que puedes recuperar en Ajustes." in txt_a and "Continuar" in txt_a and "Ahora no" in txt_a and ap.locator('input[type="radio"][value="merge"]').is_checked(), txt_a)
     ap.wait_for_timeout(250)
     ap.screenshot(path=str(SHOTS / "03-hoja-con-datos-es.png"))
     switch_language(ap, "GymLabDB", "en")
     wait_sheet(ap, "Your account already has data")
+    assert_behind_sheet(ap, "own", "teléfono A hoja con datos en")
     txt_a_en = sheet_text(ap)
     rep.scenario("S3 cuenta con datos en inglés", "4 workouts in your account, 6 on this phone." in txt_a_en and "Merge the two" in txt_a_en and "Use only your account’s data" in txt_a_en and "Continue" in txt_a_en and "Not now" in txt_a_en, txt_a_en)
     ap.wait_for_timeout(250)
@@ -368,6 +378,7 @@ def scenario_now_errors(rep, pw, browser):
     # 503 al sondear
     login(page, email, True, True)
     wait_sheet(page, "El servidor no respondió")
+    assert_behind_sheet(page, "own", "error sonda 503")
     err_txt = sheet_text(page)
     rep.scenario("S12 error del servidor al sondear: explica y ofrece Reintentar y Ahora no", "El servidor no respondió" in err_txt and "No se pudo comprobar tu cuenta. Tus datos siguen en este teléfono, igual que antes." in err_txt and "Reintentar" in err_txt and "Ahora no" in err_txt, err_txt)
     page.wait_for_timeout(250)
@@ -383,6 +394,7 @@ def scenario_now_errors(rep, pw, browser):
     dev["ctx"].set_offline(True)
     page.get_by_role("button", name="Guardar en mi cuenta").click()
     wait_sheet(page, "Hace falta conexión")
+    assert_behind_sheet(page, "own", "sin conexión al decidir")
     off_txt = sheet_text(page)
     rep.scenario("S12 sin conexión al decidir: dice que hace falta conexión y no empieza", "Hace falta conexión" in off_txt and "Se necesita conexión para continuar. Todo sigue como antes." in off_txt and "Reintentar" in off_txt and "Ahora no" in off_txt, off_txt)
     page.wait_for_timeout(250)
@@ -398,6 +410,8 @@ def scenario_now_errors(rep, pw, browser):
     page.get_by_role("button", name="Ahora no").click()
     wait_until(lambda: page.locator('[role="dialog"]').count() == 0, timeout_s=20, label="hoja cerrada tras Ahora no")
     page.wait_for_timeout(800)
+    assert_no_onboarding(page, "tras Ahora no")
+    assert behind_sheet_kind(page) == "own", f"tras Ahora no se esperaban datos propios, hay {behind_sheet_kind(page)!r}"
     after_now = dump(page, "GymLabDB")
     local_diff = [k for k in set(before["local"]) | set(after_now["local"]) if before["local"].get(k) != after_now["local"].get(k)]
     rep.scenario("S4 «Ahora no» deja todas las tablas y claves de navegador idénticas", compare_tables(before, after_now) == [] and local_diff == [] and before["counts"] == after_now["counts"], f"diff={compare_tables(before, after_now)} local_diff={local_diff}")
@@ -408,6 +422,7 @@ def scenario_now_errors(rep, pw, browser):
     # Otro día: volver a iniciar sesión con la misma cuenta vuelve a preguntar
     login(page, email, False, True)
     wait_sheet(page, "¿Guardar los datos de este teléfono en tu cuenta?")
+    assert_behind_sheet(page, "own", "otro día tras Ahora no")
     rep.scenario("S4 tras «Ahora no» se puede intentar otro día y vuelve a preguntar", "¿Guardar los datos" in sheet_title(page), sheet_title(page))
     # 503 al subir: se retiene el primer envío y se responde 503 con el reloj congelado
     # (así el backoff y el mínimo de 5 min corren en el temporizador falso del navegador).
@@ -415,6 +430,7 @@ def scenario_now_errors(rep, pw, browser):
     page.get_by_role("button", name="Guardar en mi cuenta").click()
     acct, db_name = after_link_reload(page)
     wait_status(page, "Subiendo tus datos", timeout_s=45)
+    assert_no_onboarding(page, "subiendo tras 503")
     wait_until(lambda: dev["state"]["held"]["push"] and (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"), timeout_s=45, label="primer envío retenido")
     page.clock.install()
     route = dev["state"]["held"]["push"].pop(0)
@@ -520,6 +536,7 @@ def scenario_active_workout(rep, pw, browser):
         break
     wait_until(lambda: page.evaluate("() => { try { const p = JSON.parse(localStorage.getItem('gymLab-activeWorkout') || 'null'); return !p?.state?.startedAt; } catch (e) { return true; } }"), timeout_s=20, label="entreno finalizado")
     wait_sheet(page, ("¿Guardar los datos de este teléfono en tu cuenta?", "Tu cuenta ya tiene datos"), timeout_s=35)
+    assert_behind_sheet(page, "own", "hoja tras entreno")
     rep.scenario("S1 al terminar el entreno aparece la hoja en Más", "/mas" in page.url and page.locator('[role="dialog"] h2').count() == 1, f"url={page.url} title={sheet_title(page)!r}")
     dev["ctx"].close()
 

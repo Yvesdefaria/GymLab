@@ -29,6 +29,7 @@ import { isNative, onAppStateChange } from '@/platform'
 import { runSyncCycle, type SyncCycleResult } from './cycle'
 import { watchOutboxLive } from './outboxWatch'
 import { requeueFailedSyncRows } from './retryFailed'
+import { releaseInitialPullHold } from './initialPullHold'
 import {
   clearSyncController,
   setSyncController,
@@ -394,10 +395,20 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     else reEvaluate()
   }
 
+  // F150 U7 L6: una primera descarga que no puede empezar (sin conexión o sesión
+  // inválida) no puede dejar la espera de logros/onboarding colgada hasta el tope.
+  const releaseHoldIfBlocked = (reason: string): void => {
+    if (isOnline() && sessionValidRef) return
+    void releaseInitialPullHold(db, reason, now().toISOString()).catch(() => undefined)
+  }
+
   const attachListeners = (): void => {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       const onOnline = (): void => handleTrigger('reconnect')
-      const onOffline = (): void => reEvaluate()
+      const onOffline = (): void => {
+        releaseHoldIfBlocked('offline')
+        reEvaluate()
+      }
       window.addEventListener('online', onOnline)
       window.addEventListener('offline', onOffline)
       teardown.push(() => {
@@ -480,6 +491,7 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     schedule = initialSyncSchedule(null)
     attachListeners()
     setSyncController(bridge)
+    releaseHoldIfBlocked('offline')
     void (async () => {
       let lastCycleAtMs: number | null = null
       try {
@@ -519,7 +531,10 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     sessionValidRef = valid
     if (!started || !seeded) return
     if (valid) handleTrigger('session_resumed')
-    else reEvaluate()
+    else {
+      releaseHoldIfBlocked('session_invalid')
+      reEvaluate()
+    }
   }
 
   return {

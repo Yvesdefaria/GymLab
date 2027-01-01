@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { useTourMeta, useTourMetaActions } from '@/hooks/useTourMeta'
+import { useInitialPullHoldActive } from '@/hooks/useInitialPullHoldActive'
 import { useSettings } from '@/hooks/useSettings'
 import {
   sectionForPath,
-  shouldAutoStartTour,
+  shouldAutoStartTourAfterFirstPull,
   type SectionId,
 } from '@/domain/tour'
 import { SECTION_TIPS } from '@/i18n/tour'
@@ -18,6 +19,7 @@ export const SectionTipHost = () => {
   const { settings, loaded } = useSettings()
   // Meta del tour en una sola suscripción (F120/T2), compartida con TourHost.
   const { onboardingDone, tourPending, tourDone, tipsSeen } = useTourMeta()
+  const initialPullHeld = useInitialPullHoldActive()
   const { getSectionsSeen, markSections } = useTourMetaActions()
   const tourOpen = useTourStore((s) => s.source !== null)
   const [activeTip, setActiveTip] = useState<SectionId | null>(null)
@@ -33,13 +35,13 @@ export const SectionTipHost = () => {
   // (mostrado = visto: no reaparece si te vas sin tocar «Entendido»). Nunca con el
   // wizard abierto (onboardingDone) ni con el tour en curso.
   useEffect(() => {
-    if (!loaded || !onboardingDone || !settings.showSectionTips || !section) {
+    if (!loaded || !onboardingDone || initialPullHeld !== false || !settings.showSectionTips || !section) {
       setActiveTip(null)
       return
     }
     // Auto-arranque pendiente: TourHost va a abrir el tour en este ciclo, así que el tip
     // no debe mostrar ni marcar la sección (tourPending se persiste antes de onboardingDone).
-    if (shouldAutoStartTour({ onboardingDone, tourPending, tourDone })) {
+    if (shouldAutoStartTourAfterFirstPull({ onboardingDone, tourPending, tourDone, initialPullHeld })) {
       setActiveTip(null)
       return
     }
@@ -65,7 +67,7 @@ export const SectionTipHost = () => {
     return () => {
       alive = false
     }
-  }, [pathname, loaded, onboardingDone, settings.showSectionTips, section, tourOpen, tourPending, tourDone, tipsSeen])
+  }, [pathname, loaded, onboardingDone, initialPullHeld, settings.showSectionTips, section, tourOpen, tourPending, tourDone, tipsSeen])
 
   if (!activeTip) return null
 

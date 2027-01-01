@@ -11,6 +11,8 @@ import { useLegacyLinkOptional } from '@/hooks/legacyLinkContext'
 import { useExportMyData } from '@/hooks/useExportMyData'
 import { useLinkCopyReady } from '@/i18n/useLinkCopyReady'
 import type { LegacyLinkView } from '@/data/legacyLink/view'
+import type { AppLanguage } from '@/contracts/language'
+import { formatGroupedNumber } from '@/lib/intl'
 
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
@@ -43,7 +45,8 @@ const modeOf = (view: LegacyLinkView, submitting: boolean, decisionError: string
 }
 
 export const LegacyLinkSheet = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language as AppLanguage
   const link = useLegacyLinkOptional()
   const { exportMyData } = useExportMyData()
   const ready = useLinkCopyReady()
@@ -112,16 +115,20 @@ export const LegacyLinkSheet = () => {
 
   if (!link || !view || !ready || mode === null) return null
 
+  const countParams = (value: number) => ({
+    count: value,
+    formatted: formatGroupedNumber(value, lang),
+  })
   const parts: string[] = []
-  if (view.phone.workouts > 0) parts.push(t('vinculo.sheet.countWorkouts', { count: view.phone.workouts }))
+  if (view.phone.workouts > 0) parts.push(t('vinculo.sheet.countWorkouts', countParams(view.phone.workouts)))
   if (view.phone.customRoutines > 0) {
-    parts.push(t('vinculo.sheet.countRoutines', { count: view.phone.customRoutines }))
+    parts.push(t('vinculo.sheet.countRoutines', countParams(view.phone.customRoutines)))
   }
   if (view.phone.bodyWeightDays > 0) {
-    parts.push(t('vinculo.sheet.countWeight', { count: view.phone.bodyWeightDays }))
+    parts.push(t('vinculo.sheet.countWeight', countParams(view.phone.bodyWeightDays)))
   }
   if (view.phone.mealEntries > 0) {
-    parts.push(t('vinculo.sheet.countMeals', { count: view.phone.mealEntries }))
+    parts.push(t('vinculo.sheet.countMeals', countParams(view.phone.mealEntries)))
   }
   const joined =
     parts.length === 0
@@ -192,10 +199,11 @@ export const LegacyLinkSheet = () => {
     )
   } else if (mode === 'hasData') {
     title = t('vinculo.sheet.hasDataTitle')
-    const accountText = t('vinculo.sheet.accountWorkouts', {
-      count: view.serverCounts?.workouts ?? 0,
-    })
-    const phoneText = t('vinculo.sheet.phoneWorkouts', { count: view.phone.workouts })
+    const accountText = t(
+      'vinculo.sheet.accountWorkouts',
+      countParams(view.serverCounts?.workouts ?? 0),
+    )
+    const phoneText = t('vinculo.sheet.phoneWorkouts', countParams(view.phone.workouts))
     body = t('vinculo.sheet.hasDataBody', { account: accountText, phone: phoneText })
     const radioClass =
       'mt-0.5 size-5 shrink-0 appearance-none rounded-full border-[1.5px] border-muted checked:border-[6px] checked:border-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold'

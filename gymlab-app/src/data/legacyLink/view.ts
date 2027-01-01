@@ -66,6 +66,32 @@ export interface LegacyLinkView {
   decisions: Array<'save' | 'merge' | 'accountOnly'>
 }
 
+export const EMPTY_LEGACY_LINK_VIEW: LegacyLinkView = {
+  status: 'idle',
+  phase: null,
+  accountId: null,
+  journal: null,
+  server: null,
+  serverCounts: null,
+  phone: {
+    workouts: 0,
+    customRoutines: 0,
+    bodyWeightDays: 0,
+    mealEntries: 0,
+    photos: 0,
+    totalUserRows: 0,
+    hasData: false,
+  },
+  safetyCopy: null,
+  progress: null,
+  downloading: false,
+  initialPullActive: false,
+  error: null,
+  legacyLinked: false,
+  canDecide: false,
+  decisions: [],
+}
+
 export interface LegacyLinkLiveState {
   progress: LegacyLinkProgressView | null
   initialPullActive: boolean

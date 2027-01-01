@@ -13,7 +13,7 @@ import { useSyncStatus } from '@/hooks/useSyncStatus'
 import { useLegacyLinkOptional } from '@/hooks/legacyLinkContext'
 import { useLinkCopyReady } from '@/i18n/useLinkCopyReady'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
-import { formatDate, formatNumber } from '@/lib/intl'
+import { formatDate, formatGroupedNumber } from '@/lib/intl'
 
 const linkButton =
   'inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-1 text-[13px] font-medium text-accent-soft'
@@ -71,8 +71,8 @@ export const SyncStatusLine = () => {
               </span>
               <span data-testid="link-upload-count" className="block text-[12px] text-muted">
                 {t('vinculo.progress.count', {
-                  uploaded: formatNumber(progress.uploaded, lang),
-                  total: formatNumber(progress.total, lang),
+                  uploaded: formatGroupedNumber(progress.uploaded, lang),
+                  total: formatGroupedNumber(progress.total, lang),
                 })}
               </span>
             </span>
