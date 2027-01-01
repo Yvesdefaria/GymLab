@@ -33,7 +33,9 @@ Punto de entrada para retomar. Sustituye a `handoff-2026-12-22-cuentas.md`. El d
 
 ## Frentes abiertos
 ### 1. Cuentas y sincronización (en curso)
-- [ ] **U7**: con `72b87f36` pasan 4336 pruebas y los cinco cierres a mitad; `test_vinculacion_datos.py` falla porque la fila del **perfil** no queda idéntica al vincular. Encontrar la causa; no relajar la comparación.
+- [ ] **U7**: pasada completa de `72b87f36` (32 min): pasan las 4336 pruebas, los cinco cierres a mitad, la copia de seguridad (28 de 28) y 14 de 14 de logros, copias y actualización. Quedan dos fallos:
+  - `test_vinculacion_datos.py`: la fila del **perfil** no queda idéntica al vincular. Sospecha sin confirmar: el `userId` propio del teléfono, que se rellena al abrir la cuenta. No relajar la comparación sin confirmarlo.
+  - `test_sincronizacion_cuenta.py`: a mitad del recorrido no aparece «Sincronizar ahora» en 8 s. Sin diagnosticar; registro en `AppData/Local/Temp/gl-logs-u7b`.
 - [ ] Repetir la verificación independiente de lo corregido (S14), 45 minutos como máximo.
 - [ ] Android: sincronizar, vincular y cerrar a la fuerza. Nada de U4–U7 se ha probado allí.
 - [ ] U8: límites por cuenta, limpieza a los 90 días y avisos al dueño.
