@@ -1,4 +1,5 @@
 # Handoff 2026-12-22 — Cuentas, login, puerta y sincronización (EN PAUSA)
+> Reemplazado por `handoff-2027-01-01-cuentas.md` (estado al 2027-01-01).
 
 Trabajo pausado por el dueño: «documenta por donde nos hemos quedado y vamos a pausar de momento y seguir con otra tarea». Este documento dice dónde quedó todo y cómo retomarlo. **Todo lo de cuentas está detrás de `ACCOUNTS_UI_ENABLED = false`** (`gymlab-app/src/contracts/featureFlags.ts`): la app publicada no cambia aunque se haga merge.
 
