@@ -22,13 +22,22 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
   - Unir dos historiales: el avance sigue desde **el mayor de los dos**, sin sumar ni premiar de golpe: base nueva = total unido − max(avance del teléfono, avance de la cuenta), por logro y por ejercicio en `achievementPrBase`; las fechas de activación, la más reciente. Los premios ya ganados en ambos se conservan.
   - Vincular o descargar no celebra nada del pasado: lo que corresponda se guarda sin aviso. Lo que se gane después se celebra como siempre.
 
+- **S14** (T4, D1) **Un solo punto sin retorno**:
+  - Unir, comprobar recuentos y relaciones, y dejar escrito el plan de subida ocurren en **una sola transacción** de la base de la cuenta. Si algo no cuadra, se deshace entera: la base de la cuenta queda como estaba y se puede reintentar, elegir otra opción o «Ahora no».
+  - Desde que esa transacción termina, vincular está decidido: ya no se ofrece «Ahora no»; lo que falta (marca, guardar claves, vaciar) se completa solo, también al volver a abrir, con reintentos, y la persona ya ve los datos de la cuenta.
+  - Antes de ese punto, un intento nuevo empieza de cero: nunca se reutiliza un plan, un recuento ni una copia de un intento anterior.
+  - Antes de vaciar la base sin cuenta se comprueba de nuevo que cada registro suyo está en la cuenta; si aparece alguno que no está (otra pestaña, pasos en segundo plano), se une antes de vaciar.
+  - El programador de sincronización no toca la base de la cuenta mientras se está vinculando.
+
 ## Tasks
 - [x] T1 motor: sonda, copia, unión, marcado, primera subida y reanudación (S1, S4–S12) · worker
 - [x] T2 hoja, progreso y copia en Ajustes (S2–S6, S10–S12) · worker
 - [x] T3a contadores de logros (S13) · worker
 - [x] T3c cierre de la app durante la unión (S8) y semilla 1433 · worker
 - [x] T3b navegador real con Supabase local, dos veces en verde · worker
-- [ ] T4 verificación independiente (45 min de límite)
+- [x] T4 verificación independiente (18 min): FAIL por D1
+- [ ] T4b punto sin retorno único (S14)
+- [ ] T4c repetir la verificación de T4b (45 min de límite)
 - [ ] T5 Android: vincular, cerrar a la fuerza y primera subida · padre
 
 ## Log
@@ -40,3 +49,4 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 - **L6** (2026-12-31, revisión de capturas): (1) detrás de «Guardando», «Descargando» y de los fallos se ve la bienvenida de usuario nuevo o la cuenta vacía: parece que se perdió todo, y contradice «igual que antes» (S1, S6). Regla: hasta que la unión esté comprobada, lo que se ve detrás son los datos de siempre o un fondo neutro, nunca una cuenta vacía ni la bienvenida; en un teléfono nuevo con cuenta con datos, la bienvenida espera a la primera descarga y solo sale si la cuenta no la tenía hecha. (2) «0 de 1028» → «0 de 1.028».
 - **L7** (2026-12-31): L6 corregido: hasta que la unión está comprobada, detrás de la hoja hay un fondo neutro (`LegacyLinkCover`) sin nada de la app montado; si falla, se vuelve a los datos de siempre. En un teléfono nuevo, la bienvenida y el tour esperan a la primera descarga. Miles agrupados («1.028»).
 - **L8** (2027-01-01): pasada completa en `40a4ac14`: 4 fallos. Corregidos: (1) la primera subida no se reanudaba tras cerrar la app porque el programador se quedaba sin despertador; ahora siempre hay uno mientras haya trabajo; (2) con la hora del teléfono adelantada se comparaban dos horas distintas por registro; ahora cada registro descargado tiene **una sola hora, la del servidor** (diseño §3.4 y §4.4), probado con relojes desfasados hasta un día; (3) hoja en inglés sin título al reabrir; (4) una prueba que comparaba texto del código. Además, abrir la app reescribía ajustes iguales y generaba subidas: ya no. 4360 pruebas; dos navegadores 3 veces seguidas; cierre a mitad de subida 3 de 3.
+- **L9** (T4, verificación de `8a7ea0e1`, 18 min): **FAIL** por D1: el plan de un intento fallido se reutilizaba en el siguiente, la unión se saltaba y se vaciaba el teléfono; un entreno hecho entre medias solo quedaba en la copia. Variante: una descarga entre unir y comprobar dejaba a la persona atascada en `verify_failed`. El resto cumple: 80 semillas con cortes y fallos sin pérdidas, aislamiento entre cuentas, «Ahora no» deja todo idéntico, primera subida exacta, 400 uniones de contadores. Aviso A1: dos escrituras solapadas de un mismo ajuste podían dejar la primera. Corrección en S14.
