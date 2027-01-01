@@ -234,7 +234,7 @@ describe('F150 U7 · «Usar solo los de la cuenta» (accountOnly)', () => {
     }
     expect(journal?.phase, JSON.stringify(journal)).toBe('done')
     expect(seenPhases).toEqual(
-      expect.arrayContaining(['copying', 'downloading', 'verifying', 'linked', 'emptied', 'uploading']),
+      expect.arrayContaining(['copying', 'downloading', 'linked', 'emptied', 'uploading']),
     )
     expect(seenPhases).not.toContain('merging')
 

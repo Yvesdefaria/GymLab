@@ -18,7 +18,7 @@ const journal = (over: Partial<LegacyLinkJournal> = {}): LegacyLinkJournal => ({
 
 describe('F150 U7 L6 · cobertura de la app durante el vínculo', () => {
   it('cubre las fases con decisión tomada anteriores a linked', () => {
-    for (const phase of ['copying', 'downloading', 'merging', 'verifying'] as LegacyLinkPhase[]) {
+    for (const phase of ['copying', 'downloading', 'merging'] as LegacyLinkPhase[]) {
       expect(shouldCoverLegacyLinkApp(journal({ phase }))).toBe(true)
     }
   })
@@ -32,7 +32,7 @@ describe('F150 U7 L6 · cobertura de la app durante el vínculo', () => {
   })
 
   it('cubre y devuelve a la anónima un fallo posterior a la decisión y previo a linked', () => {
-    for (const failedFrom of ['copying', 'downloading', 'merging', 'verifying'] as LegacyLinkPhase[]) {
+    for (const failedFrom of ['copying', 'downloading', 'merging'] as LegacyLinkPhase[]) {
       const failed = journal({ phase: 'failed', failedFrom, errorCode: failedFrom === 'copying' ? 'copy_failed' : 'merge_failed' })
       expect(shouldCoverLegacyLinkApp(failed)).toBe(true)
       expect(shouldReturnToAnonAfterLinkFailure(failed)).toBe(true)

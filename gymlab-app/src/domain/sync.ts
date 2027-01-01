@@ -539,6 +539,7 @@ export type SyncPushDeferredReason =
   | 'read_only'
   | 'reset_in_progress'
   | 'restore_in_progress'
+  | 'legacy_link'
   | 'session_missing'
   | 'session_mismatch'
   | 'session_unavailable'

@@ -144,10 +144,11 @@ const statusOf = (journal: LegacyLinkJournal | null, live: LegacyLinkLiveState):
       return 'probing'
     case 'copying':
     case 'merging':
-    case 'verifying':
+      return 'working'
     case 'linked':
     case 'emptied':
-      return 'working'
+      // Punto sin retorno: la hoja se cierra y la app ya muestra los datos de la cuenta.
+      return 'linked'
     case 'downloading':
       return 'downloading'
     case 'uploading':

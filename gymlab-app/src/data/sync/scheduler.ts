@@ -360,7 +360,8 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       if (
         deferredReason === 'restore_in_progress' ||
         deferredReason === 'reset_in_progress' ||
-        deferredReason === 'lock_lost'
+        deferredReason === 'lock_lost' ||
+        deferredReason === 'legacy_link'
       ) {
         // Aplazamiento transitorio: se reintenta en unos segundos.
         arm(nowMs() + SYNC_DEFERRED_RETRY_MS)

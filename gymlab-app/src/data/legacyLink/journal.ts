@@ -191,10 +191,23 @@ export const hasPendingLegacyLink = async (): Promise<boolean> => {
       journal.phase === 'copying' ||
       journal.phase === 'downloading' ||
       journal.phase === 'merging' ||
-      journal.phase === 'verifying' ||
       journal.phase === 'linked' ||
       journal.phase === 'emptied' ||
       journal.phase === 'uploading',
+  )
+}
+
+// F150 U7 T4b (S9): si localStorage no pudo guardar la marca (cuota), el diario en
+// IndexedDB es la autoridad: una cuenta que pasó el punto sin retorno ya vinculó.
+export const hasCompletedLegacyLinkJournal = async (): Promise<boolean> => {
+  const journals = await listLegacyLinkJournals()
+  return journals.some(
+    (journal) =>
+      journal.decision !== undefined &&
+      (journal.phase === 'linked' ||
+        journal.phase === 'emptied' ||
+        journal.phase === 'uploading' ||
+        journal.phase === 'done'),
   )
 }
 

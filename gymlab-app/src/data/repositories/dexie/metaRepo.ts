@@ -31,12 +31,17 @@ const sameJsonText = (stored: string, next: string): boolean => {
   }
 }
 
+// F150 U7 T4b (A1, L9): leer y escribir en la MISMA transacción rw para que dos
+// escrituras solapadas del mismo ajuste se serialicen y gane la última llamada
+// (sin cuentas también: la guarda no depende del interruptor de cuentas).
 export const metaRepo: MetaRepository = {
   get: (key) => db.meta.get(key),
   set: async (key, value) => {
-    const existing = await db.meta.get(key)
-    if (existing && Object.is(existing.value, value)) return
-    await db.meta.put({ key, value })
+    await db.transaction('rw', db.meta, async () => {
+      const existing = await db.meta.get(key)
+      if (existing && Object.is(existing.value, value)) return
+      await db.meta.put({ key, value })
+    })
     return
   },
   getJson: async <T>(key: MetaKey, fallback: T): Promise<T> => {
@@ -51,11 +56,13 @@ export const metaRepo: MetaRepository = {
   },
   setJson: async <T>(key: MetaKey, value: T) => {
     const next = JSON.stringify(value)
-    const existing = await db.meta.get(key)
-    if (existing && typeof existing.value === 'string' && sameJsonText(existing.value, next)) {
-      return
-    }
-    await db.meta.put({ key, value: next })
+    await db.transaction('rw', db.meta, async () => {
+      const existing = await db.meta.get(key)
+      if (existing && typeof existing.value === 'string' && sameJsonText(existing.value, next)) {
+        return
+      }
+      await db.meta.put({ key, value: next })
+    })
     return
   },
 }

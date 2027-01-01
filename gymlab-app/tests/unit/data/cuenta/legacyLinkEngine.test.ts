@@ -385,7 +385,7 @@ describe('F150 U7 · cuenta vacía: guardar todo y primera subida', () => {
     }
     expect(journal?.phase, JSON.stringify(journal)).toBe('done')
     expect(seenPhases).toEqual(
-      expect.arrayContaining(['undecided', 'probing', 'copying', 'merging', 'verifying', 'linked', 'emptied', 'uploading', 'done']),
+      expect.arrayContaining(['undecided', 'probing', 'copying', 'merging', 'linked', 'emptied', 'uploading', 'done']),
     )
 
     closeOpened()
@@ -922,13 +922,16 @@ describe('F150 U7 · primera subida reanudable', () => {
     await runLegacyLinkUntilSettled(deps)
     await chooseLegacyLink(deps, 'save')
     const failed = await runLegacyLinkUntilSettled(deps)
-    expect(failed?.phase).toBe('failed')
-    expect(failed?.failedFrom).toBe('uploading')
+    // S14: después del punto sin retorno no hay estado `failed`; el encolado se
+    // reintenta solo (espera creciente) y sigue en `uploading`.
+    expect(failed?.phase).toBe('uploading')
+    expect(failed?.errorCode).toBe('server')
+    expect(failed?.retryAt).toBeTruthy()
     const partial = (await account.table('syncOutbox').toArray()) as Array<Record<string, unknown>>
     expect(partial.length).toBeGreaterThan(0)
     expect((await readBootstrapProgress(account))?.enqueuedAt).toBeUndefined()
-    // Reintento: completa solo lo que falta, sin duplicados.
-    await writeLegacyLinkJournal({ ...failed!, phase: 'uploading', errorCode: undefined, failedFrom: undefined })
+    // Reintento (al vencer la espera): completa solo lo que falta, sin duplicados.
+    await writeLegacyLinkJournal({ ...failed!, phase: 'uploading', errorCode: undefined, failedFrom: undefined, retryAt: undefined, retryCount: undefined })
     const resumed = await runLegacyLinkUntilSettled(
       makeDeps(userId, account, store, { probeTransport: fakeProbe([]), chunkSize: 1 }),
     )

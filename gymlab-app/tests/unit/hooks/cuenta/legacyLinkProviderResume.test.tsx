@@ -78,6 +78,7 @@ const journalUploading = {
   accountId: USER,
   phase: 'uploading' as const,
   decision: 'save' as const,
+  attemptId: 'a1',
   createdAt: NOW,
   updatedAt: NOW,
   probe: { status: 'ok' as const, hasData: false, totalCount: 0, liveCount: 0, tableCounts: {}, probedAt: NOW },

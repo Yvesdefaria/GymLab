@@ -10,13 +10,16 @@ const SYNC_STATE_TABLES = ['syncOutbox', 'syncTombstones', 'syncCursors', 'syncS
 import { SYNCABLE_TABLES } from './syncableTables'
 import { MERGED_TABLES } from './identityMerge'
 
+// F150 U7 T4b (S14): un solo punto sin retorno. La comprobación (recuentos,
+// identidades y relaciones) y el plan de subida van en la misma transacción que la
+// unión, así que `verifying` desaparece. Antes de `linked` nada se liberó y un
+// intento nuevo empieza de cero; desde `linked` ya está decidido y se completa solo.
 export const LEGACY_LINK_PHASES = [
   'undecided',
   'probing',
   'copying',
   'downloading',
   'merging',
-  'verifying',
   'linked',
   'emptied',
   'uploading',
@@ -24,6 +27,9 @@ export const LEGACY_LINK_PHASES = [
   'cancelled',
   'failed',
 ] as const
+
+// Fases de la versión anterior (T1–T4): solo se aceptan si nada se liberó todavía.
+export const LEGACY_LINK_OLD_PHASES = ['verifying'] as const
 
 export type LegacyLinkPhase = (typeof LEGACY_LINK_PHASES)[number]
 
@@ -59,6 +65,9 @@ export interface LegacyLinkJournal {
   accountId: string
   phase: LegacyLinkPhase
   decision?: LegacyLinkDecision
+  // S14: cada intento (decisión o reintento antes del punto sin retorno) lleva su
+  // propio id; un plan de subida o una copia de otro intento nunca se reutilizan.
+  attemptId?: string
   createdAt: string
   updatedAt: string
   probe?: LegacyLinkProbeResult
@@ -93,6 +102,10 @@ export interface LegacyLinkJournal {
   failedFrom?: LegacyLinkPhase
   errorCode?: LegacyLinkErrorCode
   attempts?: number
+  // Errores después del punto sin retorno: no hay estado `failed` que espere a la
+  // persona; el motor reintenta solo con espera creciente.
+  retryAt?: string
+  retryCount?: number
 }
 
 export const isAcceptedDecision = (decision: unknown): decision is LegacyLinkDecision =>
@@ -103,7 +116,6 @@ export const LINK_ACTIVE_DECISION_PHASES: readonly LegacyLinkPhase[] = [
   'copying',
   'downloading',
   'merging',
-  'verifying',
   'linked',
   'emptied',
   'uploading',
@@ -115,10 +127,34 @@ export const isLinkActivePhase = (phase: LegacyLinkPhase): boolean =>
   phase === 'copying' ||
   phase === 'downloading' ||
   phase === 'merging' ||
-  phase === 'verifying' ||
   phase === 'linked' ||
   phase === 'emptied' ||
   phase === 'uploading'
+
+// S14: punto sin retorno. Desde `linked` (transacción de unión + comprobación + plan
+// confirmada, o descarga completa en `accountOnly`) ya no hay «Ahora no», ni estado
+// `failed`, ni vuelta atrás.
+export const POST_POINT_OF_NO_RETURN_PHASES: readonly LegacyLinkPhase[] = [
+  'linked',
+  'emptied',
+  'uploading',
+  'done',
+]
+
+export const isPostPointOfNoReturnPhase = (phase: LegacyLinkPhase): boolean =>
+  POST_POINT_OF_NO_RETURN_PHASES.includes(phase)
+
+// S14: antes del punto sin retorno con decisión tomada (el programador de sync no
+// puede tocar la base de la cuenta mientras tanto).
+export const isBeforePointOfNoReturn = (journal: LegacyLinkJournal | null | undefined): boolean => {
+  if (!journal || !journal.decision) return false
+  if (journal.phase === 'failed') return isPreLinkedLinkPhase(journal.failedFrom)
+  return (
+    journal.phase === 'copying' ||
+    journal.phase === 'downloading' ||
+    journal.phase === 'merging'
+  )
+}
 
 export const isLinkTerminalPhase = (phase: LegacyLinkPhase): boolean =>
   phase === 'done' || phase === 'cancelled'
@@ -130,7 +166,6 @@ export const LINK_PRE_LINKED_PHASES: readonly LegacyLinkPhase[] = [
   'copying',
   'downloading',
   'merging',
-  'verifying',
 ]
 
 export const isPreLinkedLinkPhase = (phase: LegacyLinkPhase | null | undefined): boolean =>
@@ -241,6 +276,8 @@ export interface LegacyLinkUploadChange {
 }
 
 export interface LegacyLinkUploadPlan {
+  // S14: el plan pertenece al intento que lo escribió; otro id no se usa nunca.
+  attemptId?: string
   changes: LegacyLinkUploadChange[]
   expectedCounts: Record<string, number>
   written: number
@@ -297,6 +334,13 @@ export const effectiveClientUpdatedAt = (row: ClockRow): string => {
     return `${row.earnedLocalDate}T00:00:00.000Z`
   }
   return ISO_FALLBACK
+}
+
+// S14: espera creciente (1 s, 2 s, 4 s… hasta 30 s) para completar lo que queda tras
+// el punto sin retorno; se reintenta solo al arrancar y con este temporizador.
+export const nextLegacyLinkRetryDelayMs = (retryCount: number | undefined): number => {
+  const n = Math.max(0, Math.min(10, Math.floor(retryCount ?? 0)))
+  return Math.min(30_000, 1_000 * 2 ** n)
 }
 
 export const compareLinkClock = (a: string, b: string): number => {
@@ -390,17 +434,83 @@ export const checkTableDecisionsForTest = (): boolean =>
     Object.prototype.hasOwnProperty.call(TABLE_LINK_POLICY, table),
   )
 
+const OLD_PRE_PON_FAILED_PHASES = ['copying', 'downloading', 'merging', 'verifying']
+
+// S14: normaliza el diario. Los diarios de la versión anterior solo se aceptan si
+// nada se liberó todavía (antes del punto sin retorno): se tratan como un intento
+// nuevo sin plan, recuentos ni copia. Uno que ya pasó `linked` se rechaza.
 export const validateJournalStructure = (value: unknown): LegacyLinkJournal | null => {
   if (!value || typeof value !== 'object') return null
-  const rec = value as Partial<LegacyLinkJournal>
+  const rec = value as Partial<LegacyLinkJournal> & { phase?: string; verify?: unknown }
   if (typeof rec.accountId !== 'string' || rec.accountId === '') return null
-  if (!(LEGACY_LINK_PHASES as readonly string[]).includes(String(rec.phase))) return null
+  const rawPhase = String(rec.phase)
+  const isOldPhase = (LEGACY_LINK_OLD_PHASES as readonly string[]).includes(rawPhase)
+  if (!isOldPhase && !(LEGACY_LINK_PHASES as readonly string[]).includes(rawPhase)) return null
   if (typeof rec.createdAt !== 'string' || typeof rec.updatedAt !== 'string') return null
   if (rec.decision !== undefined && !isAcceptedDecision(rec.decision)) return null
+  const hasAttempt = typeof rec.attemptId === 'string' && rec.attemptId !== ''
+
+  if (!hasAttempt) {
+    // `verifying`/`linked`/`emptied`/`uploading`/`done` de la versión anterior: algo
+    // pudo liberarse (marca, vaciado, unión) → no se acepta.
+    if (
+      isOldPhase ||
+      rawPhase === 'linked' ||
+      rawPhase === 'emptied' ||
+      rawPhase === 'uploading' ||
+      rawPhase === 'done'
+    ) {
+      if (isOldPhase) {
+        return {
+          accountId: rec.accountId,
+          phase: 'copying',
+          ...(rec.decision ? { decision: rec.decision } : {}),
+          createdAt: rec.createdAt,
+          updatedAt: rec.updatedAt,
+          ...(rec.probe ? { probe: rec.probe } : {}),
+        }
+      }
+      return null
+    }
+    if (rawPhase === 'failed') {
+      const from = rec.failedFrom
+      if (from !== undefined && !OLD_PRE_PON_FAILED_PHASES.includes(from) && from !== 'probing') {
+        // Fallo posterior al punto sin retorno de la versión anterior.
+        if (from === 'linked' || from === 'emptied' || from === 'uploading') return null
+      }
+      if (rec.decision && from !== undefined && OLD_PRE_PON_FAILED_PHASES.includes(from)) {
+        return {
+          accountId: rec.accountId,
+          phase: 'failed',
+          decision: rec.decision,
+          createdAt: rec.createdAt,
+          updatedAt: rec.updatedAt,
+          ...(rec.probe ? { probe: rec.probe } : {}),
+          failedFrom: (from as string) === 'verifying' ? 'merging' : (from as LegacyLinkPhase),
+          ...(rec.errorCode ? { errorCode: rec.errorCode } : {}),
+          ...(rec.attempts !== undefined ? { attempts: rec.attempts } : {}),
+        }
+      }
+    }
+    // Sin decisión o antes de decidir: trivial, se acepta tal cual (sin datos de intento).
+    return {
+      accountId: rec.accountId,
+      phase: rawPhase as LegacyLinkPhase,
+      ...(rec.decision ? { decision: rec.decision } : {}),
+      createdAt: rec.createdAt,
+      updatedAt: rec.updatedAt,
+      ...(rec.probe ? { probe: rec.probe } : {}),
+      ...(rec.failedFrom ? { failedFrom: rec.failedFrom } : {}),
+      ...(rec.errorCode ? { errorCode: rec.errorCode } : {}),
+      ...(rec.attempts !== undefined ? { attempts: rec.attempts } : {}),
+    }
+  }
+
   return {
     accountId: rec.accountId,
-    phase: rec.phase as LegacyLinkPhase,
+    phase: rawPhase as LegacyLinkPhase,
     ...(rec.decision ? { decision: rec.decision } : {}),
+    attemptId: rec.attemptId,
     createdAt: rec.createdAt,
     updatedAt: rec.updatedAt,
     ...(rec.probe ? { probe: rec.probe } : {}),
@@ -414,5 +524,7 @@ export const validateJournalStructure = (value: unknown): LegacyLinkJournal | nu
     ...(rec.failedFrom ? { failedFrom: rec.failedFrom } : {}),
     ...(rec.errorCode ? { errorCode: rec.errorCode } : {}),
     ...(rec.attempts !== undefined ? { attempts: rec.attempts } : {}),
+    ...(rec.retryAt ? { retryAt: rec.retryAt } : {}),
+    ...(rec.retryCount !== undefined ? { retryCount: rec.retryCount } : {}),
   }
 }

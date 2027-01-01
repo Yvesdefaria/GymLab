@@ -32,6 +32,7 @@ import { LegacyLinkContext, type LegacyLinkContextValue } from './legacyLinkCont
 import { LinkCoverContext } from './linkCoverContext'
 import { useActiveWorkoutStore } from '@/store/activeWorkoutStore'
 import {
+  isPostPointOfNoReturnPhase,
   shouldCoverLegacyLinkApp,
   shouldReturnToAnonAfterLinkFailure,
   type LegacyLinkDecision,
@@ -243,6 +244,8 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
       phase,
       decision ?? '',
       view.journal.probe?.status ?? '',
+      view.journal.retryAt ?? '',
+      view.journal.retryCount ?? '',
       view.progress?.uploaded ?? '',
       view.progress?.total ?? '',
       live.bootstrapLive,
@@ -263,7 +266,6 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
       (phase === 'copying' ||
         phase === 'downloading' ||
         phase === 'merging' ||
-        phase === 'verifying' ||
         phase === 'linked' ||
         phase === 'emptied' ||
         phase === 'uploading')
@@ -287,6 +289,19 @@ export const LegacyLinkProvider = ({ children }: { children: ReactNode }) => {
       if (!engineRunningRef.current) void runEngine('settle')
     }
   }, [enabled, userId, view, live, engineDeps, refresh, runEngine])
+
+  // F150 U7 T4b (S14): después del punto sin retorno lo que falta se completa solo,
+  // también al volver a abrir, con un temporizador de espera creciente.
+  useEffect(() => {
+    if (!enabled || !userId) return
+    const journal = view.journal
+    if (!journal || !journal.retryAt || !isPostPointOfNoReturnPhase(journal.phase)) return
+    const at = Date.parse(journal.retryAt)
+    if (!Number.isFinite(at)) return
+    const delay = Math.max(0, Math.min(at - Date.now(), 30_000))
+    const id = setTimeout(() => setTick((value) => value + 1), delay)
+    return () => clearTimeout(id)
+  }, [enabled, userId, view.journal])
 
   const switchToAccount = useCallback(() => {
     if (!userId) return

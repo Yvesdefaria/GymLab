@@ -14,7 +14,7 @@ export interface BootGateDeps {
   ensureDbOpen: () => Promise<void>
   decideCohort: (now: Date, appVersion: string) => Promise<StoredCohort>
   readSnapshot: () => Promise<UserDataSnapshot>
-  readLegacyLinked: () => boolean
+  readLegacyLinked: () => boolean | Promise<boolean>
   hasActiveWorkout: () => boolean
   resolveAppVersion: () => Promise<string>
   now: () => Date
@@ -75,7 +75,17 @@ export const defaultBootGateDeps: BootGateDeps = {
   },
   decideCohort: (now, appVersion) => accountCohortRepo.decideOnce(now, appVersion),
   readSnapshot: () => accountCohortRepo.snapshot(),
-  readLegacyLinked: () => readLegacyLinked(),
+  readLegacyLinked: async () => {
+    if (readLegacyLinked()) return true
+    // F150 U7 T4b (S9): si localStorage no tiene la marca (cuota), manda el diario
+    // en IndexedDB: una cuenta que pasó el punto sin retorno ya vinculó.
+    try {
+      const { hasCompletedLegacyLinkJournal } = await import('./legacyLink/journal')
+      return await hasCompletedLegacyLinkJournal()
+    } catch {
+      return false
+    }
+  },
   hasActiveWorkout: () => hasPersistedActiveWorkout(),
   resolveAppVersion,
   now: () => new Date(),
@@ -123,7 +133,7 @@ export const createBootGateResolver = (
       }
       const snapshot = await deps.readSnapshot()
       const data = hasUserData(snapshot)
-      const legacyLinked = deps.readLegacyLinked()
+      const legacyLinked = await deps.readLegacyLinked()
       const anonymousHasUserData = data || deps.hasActiveWorkout()
       const outcome = decideBootGate({
         hasLocalSession: false,

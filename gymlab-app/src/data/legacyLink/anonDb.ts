@@ -299,6 +299,155 @@ export const readAnonCounts = async (name: string = ANON_DB_NAME): Promise<RawUs
   }
 }
 
+export interface RawAnonEntry {
+  key: IDBValidKey
+  row: Record<string, unknown>
+}
+
+export interface RawAnonWithKeys {
+  stores: string[]
+  entries: Record<string, RawAnonEntry[]>
+}
+
+const keyText = (key: IDBValidKey): string => {
+  if (Array.isArray(key)) return JSON.stringify(key.map((part) => keyText(part as IDBValidKey)))
+  return `${typeof key}:${String(key)}`
+}
+
+const stableRowText = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableRowText).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    const rec = value as Record<string, unknown>
+    return `{${Object.keys(rec)
+      .sort()
+      .filter((key) => rec[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${stableRowText(rec[key])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value ?? null)
+}
+
+// Lectura cruda con claves primarias: el vaciado comprueba en la MISMA transacción
+// rw que lo que borra es exactamente lo que ya se unió/copió.
+export const readAnonDatabaseWithKeys = async (
+  name: string = ANON_DB_NAME,
+): Promise<RawAnonWithKeys | null> => {
+  if (!(await anonDbExists(name))) return null
+  let database: IDBDatabase | null = null
+  try {
+    database = await openExisting(name)
+    if (!database) return null
+    const stores = Array.from(database.objectStoreNames)
+    const entries: Record<string, RawAnonEntry[]> = {}
+    if (stores.length === 0) return { stores, entries }
+    await new Promise<void>((resolve, reject) => {
+      let tx: IDBTransaction
+      try {
+        tx = database!.transaction(stores, 'readonly')
+      } catch (error) {
+        reject(error)
+        return
+      }
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error ?? new Error('anon-read-error'))
+      tx.onabort = () => reject(tx.error ?? new Error('anon-read-abort'))
+      for (const store of stores) {
+        entries[store] = []
+        try {
+          const keysReq = tx.objectStore(store).getAllKeys()
+          const rowsReq = tx.objectStore(store).getAll()
+          rowsReq.onsuccess = () => {
+            const keys = (keysReq.result ?? []) as IDBValidKey[]
+            const rows = (rowsReq.result ?? []) as Record<string, unknown>[]
+            entries[store] = rows.map((row, index) => ({ key: keys[index], row }))
+          }
+        } catch (error) {
+          reject(error)
+          return
+        }
+      }
+    })
+    return { stores, entries }
+  } catch (error) {
+    throw new LegacyLinkStorageError({
+      code: 'read-failed',
+      operation: `anon-read:${name}`,
+      cause: error,
+    })
+  } finally {
+    closeQuietly(database)
+  }
+}
+
+// Vacía solo las filas confirmadas (idénticas a lo ya unido/copiado), en una sola
+// transacción rw sobre la base anónima. Cualquier fila nueva o cambiada entre la
+// unión y el vaciado se conserva (se vuelve a unir en la ronda siguiente).
+export const clearAnonConfirmedRows = async (
+  name: string,
+  confirmed: Record<string, RawAnonEntry[]>,
+): Promise<{ remaining: number }> => {
+  if (!(await anonDbExists(name))) return { remaining: 0 }
+  const wanted = new Map<string, Map<string, string>>()
+  for (const [store, list] of Object.entries(confirmed)) {
+    const byKey = new Map<string, string>()
+    for (const entry of list) byKey.set(keyText(entry.key), stableRowText(entry.row))
+    wanted.set(store, byKey)
+  }
+  let database: IDBDatabase | null = null
+  try {
+    database = await openExisting(name)
+    if (!database) return { remaining: 0 }
+    const stores = Array.from(database.objectStoreNames)
+    if (stores.length === 0) return { remaining: 0 }
+    let remaining = 0
+    await new Promise<void>((resolve, reject) => {
+      let tx: IDBTransaction
+      try {
+        tx = database!.transaction(stores, 'readwrite')
+      } catch (error) {
+        reject(error)
+        return
+      }
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error ?? new Error('anon-clear-error'))
+      tx.onabort = () => reject(tx.error ?? new Error('anon-clear-abort'))
+      for (const store of stores) {
+        const expected = wanted.get(store)
+        try {
+          const objectStore = tx.objectStore(store)
+          const keysReq = objectStore.getAllKeys()
+          const rowsReq = objectStore.getAll()
+          rowsReq.onsuccess = () => {
+            const keys = (keysReq.result ?? []) as IDBValidKey[]
+            const rows = (rowsReq.result ?? []) as Record<string, unknown>[]
+            for (let i = 0; i < rows.length; i += 1) {
+              const key = keys[i]
+              const want = expected?.get(keyText(key))
+              if (want !== undefined && want === stableRowText(rows[i])) {
+                objectStore.delete(key)
+              } else {
+                remaining += 1
+              }
+            }
+          }
+        } catch (error) {
+          reject(error)
+          return
+        }
+      }
+    })
+    return { remaining }
+  } catch (error) {
+    throw new LegacyLinkStorageError({
+      code: 'clear-failed',
+      operation: `anon-clear:${name}`,
+      cause: error,
+    })
+  } finally {
+    closeQuietly(database)
+  }
+}
+
 export const clearAnonDatabase = async (name: string = ANON_DB_NAME): Promise<void> => {
   if (!(await anonDbExists(name))) return
   let database: IDBDatabase | null = null

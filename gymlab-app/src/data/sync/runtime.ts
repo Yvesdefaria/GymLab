@@ -16,6 +16,8 @@ import { isUserDataReadOnly } from '@/data/readOnlyGuard'
 import { readResetInProgress } from '@/data/maintenance/resetStorage'
 import { isRestoreInProgress } from '@/data/repositories/dexie/syncMarks'
 import { currentSessionValidity } from '@/data/sessionRevalidation'
+import { readLegacyLinkJournal } from '@/data/legacyLink/journal'
+import { isBeforePointOfNoReturn } from '@/domain/legacyLink'
 
 export interface SyncEngineBaseDeps {
   db: GymLabDB
@@ -34,6 +36,10 @@ export interface SyncEngineBaseDeps {
   accountsEnabled?: () => boolean
   lockLeaseMs?: number
   ownerId?: string
+  // F150 U7 T4b (S14): la descarga propia del motor de vínculo puede correr en la
+  // base de la cuenta aunque el diario esté antes del punto sin retorno; el
+  // programador normal no.
+  legacyLinkOwnDownload?: boolean
 }
 
 export const ACCOUNT_DB_PREFIX = 'GymLabDB__'
@@ -285,6 +291,18 @@ export const startSyncCycle = async (
   const sessionGuard = await checkSessionGuard(deps, accountId, new Date(initialRaw))
   if (sessionGuard) {
     return { ok: false, status: 'deferred', reason: sessionGuard, remaining: 0 }
+  }
+  if (!deps.legacyLinkOwnDownload) {
+    // F150 U7 T4b (S14): el programador no toca la base de la cuenta mientras el
+    // diario del vínculo está antes del punto sin retorno.
+    try {
+      const journal = await readLegacyLinkJournal(accountId)
+      if (isBeforePointOfNoReturn(journal)) {
+        return { ok: false, status: 'deferred', reason: 'legacy_link', remaining: 0 }
+      }
+    } catch {
+      // Sin diario legible: el ciclo normal decide con sus guardias.
+    }
   }
 
   const ownerId = deps.ownerId ?? newOwnerId()

@@ -91,6 +91,7 @@ describe('F150 U7 · pedido de subida una sola vez tras encolar', () => {
       accountId: USER,
       phase: 'uploading',
       decision: 'save',
+      attemptId: 'a1',
       createdAt: NOW,
       updatedAt: NOW,
       probe: { status: 'ok', hasData: false, totalCount: 0, liveCount: 0, tableCounts: {}, probedAt: NOW },
