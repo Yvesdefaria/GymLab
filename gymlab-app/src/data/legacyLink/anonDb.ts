@@ -2,14 +2,19 @@
 // la base, nunca migra y nunca abre una conexión Dexie con hooks de sync. Sirve
 // para exportar la copia de seguridad completa, leer recuentos sin tocar semillas
 // y vaciar la base al final del vínculo.
+// El tiempo límite solo cubre abrir o una conexión bloqueada: una lectura o
+// escritura de datos espera mientras avanza (un teléfono lento con años de datos
+// no puede rendirse a los 3 s). Los fallos reales salen como error tipado con su
+// causa, nunca como «base vacía».
 import { ANON_DB_NAME } from '@/domain/accountDb'
 import { USER_META_KEYS, USER_DATA_TABLES } from '@/domain/accountCohort'
 import { SUPPLEMENT_SEED } from '@/domain/supplements'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
 import { META_KEYS } from '@/domain/metaKeys'
 import { withTimeout } from '@/lib/withTimeout'
+import { LegacyLinkStorageError } from './errors'
 
-const TIMEOUT_MS = 3000
+const OPEN_TIMEOUT_MS = 3000
 
 export interface RawDatabase {
   name: string
@@ -35,7 +40,7 @@ export const anonDbExists = async (name: string = ANON_DB_NAME): Promise<boolean
   if (!idb) return false
   if (typeof idb.databases === 'function') {
     try {
-      const infos = await withTimeout(idb.databases(), TIMEOUT_MS, 'anon-list-timeout')
+      const infos = await withTimeout(idb.databases(), OPEN_TIMEOUT_MS, 'anon-list-timeout')
       return infos.some((info) => info.name === name)
     } catch {
       // Sin enumeración se intenta abrir.
@@ -44,6 +49,8 @@ export const anonDbExists = async (name: string = ANON_DB_NAME): Promise<boolean
   return true
 }
 
+// Abrir es lo único que puede agotar el tiempo o quedar bloqueado; la causa se
+// conserva en el error tipado.
 const openExisting = (name: string): Promise<IDBDatabase | null> =>
   new Promise((resolve, reject) => {
     const idb = factory()
@@ -53,17 +60,18 @@ const openExisting = (name: string): Promise<IDBDatabase | null> =>
     }
     let settled = false
     let upgradeAttempted = false
+    const operation = `anon-open:${name}`
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
-      reject(new Error('anon-open-timeout'))
-    }, TIMEOUT_MS)
+      reject(new LegacyLinkStorageError({ code: 'open-timeout', operation }))
+    }, OPEN_TIMEOUT_MS)
     let request: IDBOpenDBRequest
     try {
       request = idb.open(name)
     } catch (error) {
       clearTimeout(timer)
-      reject(error)
+      reject(new LegacyLinkStorageError({ code: 'open-failed', operation, cause: error }))
       return
     }
     request.onupgradeneeded = () => {
@@ -88,13 +96,63 @@ const openExisting = (name: string): Promise<IDBDatabase | null> =>
       settled = true
       clearTimeout(timer)
       if (upgradeAttempted) resolve(null)
-      else reject(request.error ?? new Error('anon-open-error'))
+      else {
+        reject(
+          new LegacyLinkStorageError({
+            code: 'open-failed',
+            operation,
+            cause: request.error ?? undefined,
+          }),
+        )
+      }
     }
     request.onblocked = () => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      reject(new Error('anon-open-blocked'))
+      reject(new LegacyLinkStorageError({ code: 'open-blocked', operation }))
+    }
+  })
+
+const closeQuietly = (database: IDBDatabase | null): void => {
+  try {
+    database?.close()
+  } catch {
+    // Ya cerrada.
+  }
+}
+
+// Transacción de solo lectura que espera hasta completar: sin corte de tiempo.
+const readAllStores = (
+  database: IDBDatabase,
+  stores: string[],
+): Promise<Record<string, Record<string, unknown>[]>> =>
+  new Promise((resolve, reject) => {
+    const tables: Record<string, Record<string, unknown>[]> = {}
+    if (stores.length === 0) {
+      resolve(tables)
+      return
+    }
+    let tx: IDBTransaction
+    try {
+      tx = database.transaction(stores, 'readonly')
+    } catch (error) {
+      reject(error)
+      return
+    }
+    tx.oncomplete = () => resolve(tables)
+    tx.onerror = () => reject(tx.error ?? new Error('anon-read-error'))
+    tx.onabort = () => reject(tx.error ?? new Error('anon-read-abort'))
+    for (const store of stores) {
+      try {
+        const request = tx.objectStore(store).getAll()
+        request.onsuccess = () => {
+          tables[store] = request.result as Record<string, unknown>[]
+        }
+      } catch (error) {
+        reject(error)
+        return
+      }
     }
   })
 
@@ -107,32 +165,18 @@ export const readAnonDatabase = async (
     database = await openExisting(name)
     if (!database) return null
     const stores = Array.from(database.objectStoreNames)
-    const tables: Record<string, Record<string, unknown>[]> = {}
-    await withTimeout(
-      new Promise<void>((resolve, reject) => {
-        const tx = database!.transaction(stores.length > 0 ? stores : ['__none__'], 'readonly')
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error ?? new Error('anon-read-error'))
-        tx.onabort = () => reject(tx.error ?? new Error('anon-read-abort'))
-        for (const store of stores) {
-          const request = tx.objectStore(store).getAll()
-          request.onsuccess = () => {
-            tables[store] = request.result as Record<string, unknown>[]
-          }
-        }
-      }),
-      TIMEOUT_MS,
-      'anon-read-timeout',
-    )
-    return { name, stores, tables }
-  } catch {
-    return null
-  } finally {
     try {
-      database?.close()
-    } catch {
-      // Ya cerrada.
+      const tables = await readAllStores(database, stores)
+      return { name, stores, tables }
+    } catch (error) {
+      throw new LegacyLinkStorageError({
+        code: 'read-failed',
+        operation: `anon-read:${name}`,
+        cause: error,
+      })
     }
+  } finally {
+    closeQuietly(database)
   }
 }
 
@@ -204,49 +248,54 @@ export const readAnonCounts = async (name: string = ANON_DB_NAME): Promise<RawUs
       stores.has(store),
     )
     const readStores = ['routines', 'meta', 'profile'].filter((store) => stores.has(store))
+    const names = [...new Set([...countStores, ...readStores])]
+    if (names.length === 0) return emptyCounts()
     const counts: Record<string, number> = {}
     const rawRows: Record<string, Record<string, unknown>[]> = {}
-    await withTimeout(
-      new Promise<void>((resolve, reject) => {
-        const names = [...new Set([...countStores, ...readStores])]
-        if (names.length === 0) {
-          resolve()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let tx: IDBTransaction
+        try {
+          tx = database!.transaction(names, 'readonly')
+        } catch (error) {
+          reject(error)
           return
         }
-        const tx = database!.transaction(names, 'readonly')
         tx.oncomplete = () => resolve()
         tx.onerror = () => reject(tx.error ?? new Error('anon-counts-error'))
         tx.onabort = () => reject(tx.error ?? new Error('anon-counts-abort'))
-        for (const store of countStores) {
-          const request = tx.objectStore(store).count()
-          request.onsuccess = () => {
-            counts[store] = request.result
+        try {
+          for (const store of countStores) {
+            const request = tx.objectStore(store).count()
+            request.onsuccess = () => {
+              counts[store] = request.result
+            }
           }
-        }
-        for (const store of readStores) {
-          const request = tx.objectStore(store).getAll()
-          request.onsuccess = () => {
-            rawRows[store] = request.result as Record<string, unknown>[]
+          for (const store of readStores) {
+            const request = tx.objectStore(store).getAll()
+            request.onsuccess = () => {
+              rawRows[store] = request.result as Record<string, unknown>[]
+            }
           }
+        } catch (error) {
+          reject(error)
         }
-      }),
-      TIMEOUT_MS,
-      'anon-counts-timeout',
-    )
+      })
+    } catch (error) {
+      throw new LegacyLinkStorageError({
+        code: 'read-failed',
+        operation: `anon-counts:${name}`,
+        cause: error,
+      })
+    }
     return countsFrom(
       (table) => counts[table] ?? 0,
       rawRows.routines ?? [],
       rawRows.profile?.[0],
       rawRows.meta ?? [],
     )
-  } catch {
-    return emptyCounts()
   } finally {
-    try {
-      database?.close()
-    } catch {
-      // Ya cerrada.
-    }
+    closeQuietly(database)
   }
 }
 
@@ -258,22 +307,32 @@ export const clearAnonDatabase = async (name: string = ANON_DB_NAME): Promise<vo
     if (!database) return
     const stores = Array.from(database.objectStoreNames)
     if (stores.length === 0) return
-    await withTimeout(
-      new Promise<void>((resolve, reject) => {
-        const tx = database!.transaction(stores, 'readwrite')
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let tx: IDBTransaction
+        try {
+          tx = database!.transaction(stores, 'readwrite')
+        } catch (error) {
+          reject(error)
+          return
+        }
         tx.oncomplete = () => resolve()
         tx.onerror = () => reject(tx.error ?? new Error('anon-clear-error'))
         tx.onabort = () => reject(tx.error ?? new Error('anon-clear-abort'))
-        for (const store of stores) tx.objectStore(store).clear()
-      }),
-      TIMEOUT_MS,
-      'anon-clear-timeout',
-    )
-  } finally {
-    try {
-      database?.close()
-    } catch {
-      // Ya cerrada.
+        try {
+          for (const store of stores) tx.objectStore(store).clear()
+        } catch (error) {
+          reject(error)
+        }
+      })
+    } catch (error) {
+      throw new LegacyLinkStorageError({
+        code: 'clear-failed',
+        operation: `anon-clear:${name}`,
+        cause: error,
+      })
     }
+  } finally {
+    closeQuietly(database)
   }
 }

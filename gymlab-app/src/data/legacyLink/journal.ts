@@ -4,7 +4,10 @@
 // (copia, unión, vinculado, vaciado, subida) no puede vivir en localStorage.
 // Se abre y se cierra por operación: un cierre a la fuerza deja siempre lo último
 // confirmado (cada paso es idempotente).
+// El tiempo límite solo cubre abrir o una conexión bloqueada; leer o escribir el
+// diario espera mientras avanza y un fallo real sale como error tipado con su causa.
 import { withTimeout } from '@/lib/withTimeout'
+import { LegacyLinkStorageError } from './errors'
 import {
   validateJournalStructure,
   type LegacyLinkJournal,
@@ -12,7 +15,7 @@ import {
 
 const DB_NAME = 'GymLabLinkJournal'
 const STORE = 'journal'
-const TIMEOUT_MS = 3000
+const OPEN_TIMEOUT_MS = 3000
 const listeners = new Set<() => void>()
 
 const notify = (): void => {
@@ -37,19 +40,21 @@ const factory = (): IdbWithList | undefined => globalThis.indexedDB as IdbWithLi
 
 const supported = (): boolean => Boolean(factory())
 
+// Abrir es lo único que puede agotar el tiempo o quedar bloqueado.
 const open = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
     let settled = false
+    const operation = 'link-journal-open'
     const timer = setTimeout(() => {
       settled = true
-      reject(new Error('link-journal-open-timeout'))
-    }, TIMEOUT_MS)
+      reject(new LegacyLinkStorageError({ code: 'open-timeout', operation }))
+    }, OPEN_TIMEOUT_MS)
     let request: IDBOpenDBRequest
     try {
       request = factory()!.open(DB_NAME, 1)
     } catch (error) {
       clearTimeout(timer)
-      reject(error)
+      reject(new LegacyLinkStorageError({ code: 'open-failed', operation, cause: error }))
       return
     }
     request.onupgradeneeded = () => {
@@ -63,11 +68,21 @@ const open = (): Promise<IDBDatabase> =>
     }
     request.onerror = () => {
       clearTimeout(timer)
-      reject(request.error ?? new Error('link-journal-open-error'))
+      if (settled) return
+      settled = true
+      reject(
+        new LegacyLinkStorageError({
+          code: 'open-failed',
+          operation,
+          cause: request.error ?? undefined,
+        }),
+      )
     }
     request.onblocked = () => {
       clearTimeout(timer)
-      reject(new Error('link-journal-blocked'))
+      if (settled) return
+      settled = true
+      reject(new LegacyLinkStorageError({ code: 'open-blocked', operation }))
     }
   })
 
@@ -76,18 +91,28 @@ const withStore = async <T>(
   run: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> => {
   const database = await open()
+  const operation = mode === 'readonly' ? 'link-journal-read' : 'link-journal-write'
+  const failure = (cause: unknown): LegacyLinkStorageError =>
+    new LegacyLinkStorageError({
+      code: mode === 'readonly' ? 'read-failed' : 'write-failed',
+      operation,
+      cause,
+    })
   try {
-    return await withTimeout(
-      new Promise<T>((resolve, reject) => {
-        const tx = database.transaction(STORE, mode)
-        const request = run(tx.objectStore(STORE))
-        tx.oncomplete = () => resolve(request.result)
-        tx.onerror = () => reject(tx.error ?? new Error('link-journal-tx-error'))
-        tx.onabort = () => reject(tx.error ?? new Error('link-journal-tx-abort'))
-      }),
-      TIMEOUT_MS,
-      'link-journal-timeout',
-    )
+    return await new Promise<T>((resolve, reject) => {
+      let request: IDBRequest<T>
+      let tx: IDBTransaction
+      try {
+        tx = database.transaction(STORE, mode)
+        request = run(tx.objectStore(STORE))
+      } catch (error) {
+        reject(failure(error))
+        return
+      }
+      tx.oncomplete = () => resolve(request.result)
+      tx.onerror = () => reject(failure(tx.error ?? new Error('link-journal-tx-error')))
+      tx.onabort = () => reject(failure(tx.error ?? new Error('link-journal-tx-abort')))
+    })
   } finally {
     try {
       database.close()
@@ -101,29 +126,21 @@ export const readLegacyLinkJournal = async (
   accountId: string,
 ): Promise<LegacyLinkJournal | null> => {
   if (!supported() || !accountId) return null
-  try {
-    const raw = await withStore('readonly', (store) =>
-      store.get(accountId.toLowerCase()) as IDBRequest<unknown>,
-    )
-    return validateJournalStructure(raw)
-  } catch {
-    return null
-  }
+  const raw = await withStore('readonly', (store) =>
+    store.get(accountId.toLowerCase()) as IDBRequest<unknown>,
+  )
+  return validateJournalStructure(raw)
 }
 
 export const listLegacyLinkJournals = async (): Promise<LegacyLinkJournal[]> => {
   if (!supported()) return []
-  try {
-    const raw = await withStore('readonly', (store) =>
-      store.getAll() as IDBRequest<unknown[]>,
-    )
-    if (!Array.isArray(raw)) return []
-    return raw
-      .map(validateJournalStructure)
-      .filter((entry): entry is LegacyLinkJournal => entry !== null)
-  } catch {
-    return []
-  }
+  const raw = await withStore('readonly', (store) =>
+    store.getAll() as IDBRequest<unknown[]>,
+  )
+  if (!Array.isArray(raw)) return []
+  return raw
+    .map(validateJournalStructure)
+    .filter((entry): entry is LegacyLinkJournal => entry !== null)
 }
 
 export const writeLegacyLinkJournal = async (journal: LegacyLinkJournal): Promise<void> => {
@@ -154,7 +171,7 @@ export const deleteLegacyLinkJournalDatabase = async (): Promise<void> => {
         request.onsuccess = () => resolve()
         request.onerror = () => reject(request.error ?? new Error('link-journal-delete-error'))
       }),
-      TIMEOUT_MS,
+      OPEN_TIMEOUT_MS,
       'link-journal-delete-timeout',
     )
   } catch {

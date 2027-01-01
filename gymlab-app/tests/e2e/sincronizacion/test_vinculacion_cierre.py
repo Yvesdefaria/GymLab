@@ -184,8 +184,23 @@ def crash_mid_upload(pw, browser, rep):
             lock = next((r for r in rows if r.get("key") == "lock"), None)
             progress = next((r for r in rows if r.get("key") == "bootstrapProgress"), None)
             state = next((r for r in rows if r.get("key") == "state"), None)
+            try:
+                diag = page.evaluate("""async () => {
+                  const { getSyncControllerSnapshot } = await import('/src/data/sync/statusBus.ts');
+                  return {
+                    controller: getSyncControllerSnapshot(),
+                    active: localStorage.getItem('gymlab.activeAccountId'),
+                    session: Object.keys(localStorage).filter((k) => k.startsWith('sb-') && k.includes('auth-token')).length,
+                    vis: document.visibilityState,
+                    online: navigator.onLine,
+                    body: document.body.innerText.slice(0, 180),
+                  };
+                }""")
+            except Exception as diag_exc:
+                diag = f"diag-error:{diag_exc}"
             raise AssertionError(
                 f"{exc} | journal={json.dumps(j, ensure_ascii=False)[:1400]} "
+                f"diag={json.dumps(diag, ensure_ascii=False)} "
                 f"lock={json.dumps(lock, ensure_ascii=False)} "
                 f"state={json.dumps(state, ensure_ascii=False)[:600]} "
                 f"progress={json.dumps(progress, ensure_ascii=False)[:400]} "

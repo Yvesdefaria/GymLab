@@ -217,7 +217,14 @@ const mergeStep = async (
   }
   let plan = await readLegacyLinkUploadPlan(deps.db)
   if (!plan) {
-    const source = await readSourceRows(deps)
+    let source: TableRows | null = null
+    try {
+      source = await readSourceRows(deps)
+    } catch {
+      // Error tipado de la base anónima (con su causa): no se une nada y se explica.
+      const failed = await fail(deps, journal, 'merging', 'merge_failed')
+      return { journal: failed, settled: true }
+    }
     if (!source) {
       const failed = await fail(deps, journal, 'merging', 'merge_failed')
       return { journal: failed, settled: true }

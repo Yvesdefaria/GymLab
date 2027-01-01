@@ -1,5 +1,5 @@
-# Propósito: vinculación de los datos del teléfono a la cuenta en navegador real contra Supabase local (F150 U7 T3): cuenta vacía guardada con subida real y progreso, ajustes con la copia previa al vínculo, teléfono nuevo «Descargando tus datos» sin celebrar historial, cerrar sesión / volver a entrar sin repetir / segunda cuenta sin datos, unir dos teléfonos con datos distintos y el mismo día hasta converger, «Ahora no» sin tocar nada y reintentable, sin conexión al decidir, 503 al sondear y al subir, entreno activo antes de iniciar sesión.
-# Cubre: F150 U7 T3 (S1–S12, L1–L2) · Ejecutar: export PLAYWRIGHT_BROWSERS_PATH='C:\Users\Yves De Faria\AppData\Local\ms-playwright'; python tests/e2e/sincronizacion/test_vinculacion_datos.py (se saltea si el stack local no está corriendo)
+# Propósito: vinculación de los datos del teléfono a la cuenta en navegador real contra Supabase local (F150 U7 T3): cuenta vacía guardada con subida real y progreso, ajustes con la copia previa al vínculo, teléfono nuevo «Descargando tus datos» sin celebrar historial, cerrar sesión / volver a entrar sin repetir / segunda cuenta sin datos, unir dos teléfonos con datos distintos y el mismo día hasta converger, «Ahora no» sin tocar nada y reintentable, sin conexión al decidir, 503 al sondear y al subir, entreno activo antes de iniciar sesión y logros al vincular (S13: sin celebrar el pasado y una celebración al ganar el siguiente).
+# Cubre: F150 U7 T3 (S1–S13, L1–L2) · Ejecutar: export PLAYWRIGHT_BROWSERS_PATH='C:\Users\Yves De Faria\AppData\Local\ms-playwright'; python tests/e2e/sincronizacion/test_vinculacion_datos.py (se saltea si el stack local no está corriendo)
 """Prueba de navegador real del vínculo de datos del teléfono con la cuenta (parte 1: flujo principal).
 
 Requisitos (solo local; nunca el proyecto real):
@@ -26,6 +26,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     BASE_PORT,
     SHOTS,
     Reporter,
+    add_weight_via_repo,
     compare_tables,
     download_link_copy,
     dump,
@@ -58,6 +59,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     sync_snapshot,
     wait_account,
     wait_http,
+    wait_link_finished,
     wait_outbox_empty,
     wait_page,
     wait_sheet,
@@ -522,6 +524,87 @@ def scenario_active_workout(rep, pw, browser):
     dev["ctx"].close()
 
 
+def scenario_achievements_s13(rep, pw, browser):
+    """S13: al vincular no se celebra nada del pasado; el siguiente logro se celebra una vez."""
+    dev = make_device(pw, browser, "s13")
+    page = dev["page"]
+    email = new_email()
+    # 2 entrenos (logros del pasado) y sin pesos: el primer peso será el logro nuevo.
+    seed(dev, workouts=2, weight_rows=[], meals=0, photos=0, routines=1, language="es")
+    phone_meta = {
+        r.get("key"): r.get("value")
+        for r in read_store(page, "GymLabDB", "meta")
+        if str(r.get("key", "")).startswith("achievement")
+    }
+    phone_claims = read_store(page, "GymLabDB", "achievementClaims")
+    rep.scenario(
+        "S13 el teléfono ya tiene logros del pasado guardados y sus contadores en meta",
+        len(phone_claims) >= 1
+        and "achievementCumulativeBase" in phone_meta
+        and "achievementPrBase" in phone_meta
+        and "achievementPolicyActivation" in phone_meta
+        and "achievementClaimsActivatedAt" in phone_meta,
+        f"claims={len(phone_claims)} claves={sorted(phone_meta)}",
+    )
+    login(page, email, True, True)
+    wait_sheet(page, "¿Guardar los datos de este teléfono en tu cuenta?")
+    page.get_by_role("button", name="Guardar en mi cuenta").click()
+    acct, db_name = after_link_reload(page)
+    wait_link_finished(page, acct)
+    wait_status(page, "Sincronizado", timeout_s=30)
+    page.wait_for_timeout(2500)
+    modal = page.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]')
+    rep.scenario("S13 tras vincular no se celebra nada del pasado", modal.count() == 0, f"modal={modal.count()}")
+    account_meta = {
+        r.get("key"): r.get("value")
+        for r in read_store(page, db_name, "meta")
+        if str(r.get("key", "")).startswith("achievement")
+    }
+    account_claims = read_store(page, db_name, "achievementClaims")
+
+    def parse_counter(value):
+        if isinstance(value, str):
+            try:
+                return json.loads(value)
+            except Exception:
+                return value
+        return value
+
+    phone_counters = {k: parse_counter(v) for k, v in phone_meta.items()}
+    account_counters = {k: parse_counter(v) for k, v in account_meta.items()}
+    phone_keys = {r.get("claimKey") for r in phone_claims}
+    account_keys = {r.get("claimKey") for r in account_claims}
+    rep.scenario(
+        "S13 cuenta vacía: los contadores y premios del pasado pasan tal cual a la cuenta",
+        all(account_counters.get(k) == phone_counters.get(k) for k in phone_counters)
+        and phone_keys <= account_keys,
+        f"telefono={sorted(phone_counters)} cuenta={sorted(account_counters)} claims={len(phone_claims)}->{len(account_claims)}",
+    )
+    # Siguiente logro ganado de verdad: primer registro de peso con el repositorio.
+    claims_before_weight = len(account_claims)
+    add_weight_via_repo(page, date.today().isoformat(), 82.0)
+    wait_until(
+        lambda: page.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]').count() == 1,
+        timeout_s=25,
+        label="celebración del logro nuevo",
+    )
+    after_claims = read_store(page, db_name, "achievementClaims")
+    new_ids = [r.get("achievementId") for r in after_claims if r.get("claimKey") not in account_keys]
+    rep.scenario(
+        "S13 el siguiente logro se celebra una sola vez",
+        len(after_claims) == claims_before_weight + 1 and new_ids == ["cuerpo-primer-peso"],
+        f"claims={claims_before_weight}->{len(after_claims)} nuevos={new_ids}",
+    )
+    dismiss_achievements(page)
+    page.wait_for_timeout(2000)
+    rep.scenario(
+        "S13 la celebración no se repite",
+        page.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]').count() == 0,
+        "",
+    )
+    dev["ctx"].close()
+
+
 def main():
     if not stack_up():
         log("SKIP: Supabase local no está corriendo en 127.0.0.1:54321.")
@@ -540,6 +623,7 @@ def main():
         ("merge", "unir dos teléfonos + mismo día + converger", scenario_merge),
         ("now", "«Ahora no» + sin conexión al decidir + 503 sonda y subida", scenario_now_errors),
         ("workout", "entreno iniciado antes de iniciar sesión", scenario_active_workout),
+        ("s13", "logros al vincular: sin celebrar el pasado y una celebración al ganar el siguiente", scenario_achievements_s13),
     ]
     try:
         proc, log_fh = start_dev_server(supabase_url, anon_key, tmpdir / "vite.log")

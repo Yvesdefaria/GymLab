@@ -1,5 +1,5 @@
-// Propósito: Repetir la semilla 1433 del modelo de convergencia contra el SQL real registrando el reloj del servidor frente al del host: cada corrida debe converger (30 operaciones) y, si el reloj de Docker/WSL retrocede, se reporta como entorno con su evidencia y no como divergencia aleatoria (el modelo envuelve cualquier fallo con el reloj retrocedido e incluye el fallo original).
-// Cubre: F150 U5/U7 (S2, S8, S9, T3c) · Ejecutar: CONVERGENCE_REPEAT=30 npx vitest run tests/integracion/sincronizacion/convergenceClockLocal.test.ts (se saltea si el stack local no está arriba)
+// Propósito: Repetir la semilla 1433 del modelo de convergencia contra el SQL real registrando el reloj del servidor frente al del host: cada corrida debe converger (30 operaciones) y, si el reloj de Docker/WSL retrocede, se reporta como entorno con su evidencia y no como divergencia aleatoria (el modelo envuelve cualquier fallo con el reloj retrocedido e incluye el fallo original). Solo corre con CONVERGENCE_REPEAT definido: la suite normal no depende del reloj del stack local.
+// Cubre: F150 U5/U7 (S2, S8, S9, T3c) · Ejecutar: CONVERGENCE_REPEAT=30 npx vitest run tests/integracion/sincronizacion/convergenceClockLocal.test.ts (se saltea si el stack local no está arriba o si falta CONVERGENCE_REPEAT)
 import 'fake-indexeddb/auto'
 import { randomUUID } from 'node:crypto'
 import { createClient, type Session } from '@supabase/supabase-js'
@@ -11,8 +11,9 @@ import { runConvergenceModel } from '../../helpers/sincronizacion/convergenceMod
 import { readLocalStack, readServerClock } from '../../helpers/sincronizacion/localStack'
 
 const stack = await readLocalStack()
-const localIt = stack ? describe : describe.skip
-const REPEAT = Math.max(1, Number(process.env.CONVERGENCE_REPEAT ?? '1') || 1)
+const REPEAT_ENV = (process.env.CONVERGENCE_REPEAT ?? '').trim()
+const localIt = stack && REPEAT_ENV !== '' ? describe : describe.skip
+const REPEAT = Math.max(1, Number(REPEAT_ENV || '1') || 1)
 const SEED = Number(process.env.CONVERGENCE_SEED ?? '1433') || 1433
 
 const memoryStorage = (initial: { key: string; value: string }) => {
