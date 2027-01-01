@@ -5,6 +5,7 @@
 import { db } from '@/data/repositories/dexie/db'
 import type { GymLabDB } from '@/data/repositories/dexie/schema'
 import { ORIGIN_PREFIX, originKeyOf } from '@/domain/syncOrigin'
+import { syncTimestampsEqual } from '@/domain/syncTimestamps'
 
 export { ORIGIN_PREFIX, originKeyOf }
 
@@ -53,8 +54,9 @@ export const isRemoteOriginated = (
   const marker = origins.get(encoded)
   if (marker === undefined) return false
   // Sin updatedAt en el snapshot (fila vieja): la marca manda; si hay timestamp,
-  // una edición local lo movió y la fila ya es local.
-  return typeof updatedAt !== 'string' || marker === updatedAt
+  // una edición local lo movió y la fila ya es local. La comparación es por instante
+  // (misma hora con distinta escritura = misma fila remota).
+  return typeof updatedAt !== 'string' || syncTimestampsEqual(marker, updatedAt)
 }
 
 export const filterLocalOriginated = <T>(

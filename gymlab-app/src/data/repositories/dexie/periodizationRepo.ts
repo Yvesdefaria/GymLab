@@ -1,4 +1,5 @@
 import { db } from './db'
+import { compareOptionalSyncTimestamps } from '@/domain/syncTimestamps'
 import { nextId } from './base'
 import { PERIODIZATION_ACTIVE_UID_META_KEY } from '@/domain/metaKeys'
 import type { PeriodizationPlanRow } from '@/domain/types'
@@ -41,9 +42,21 @@ const deriveActive = (
   // reciente, igual que la migración v25.
   const actives = plans.filter((plan) => Boolean(plan.isActive))
   if (actives.length <= 1) return plans
-  const winner = actives.reduce((a, b) =>
-    String(b.updatedAt ?? b.createdAt ?? '') > String(a.updatedAt ?? a.createdAt ?? '') ? b : a,
-  )
+  const winner = actives.reduce((a, b) => {
+    const bTime =
+      typeof b.updatedAt === 'string' && b.updatedAt !== ''
+        ? b.updatedAt
+        : typeof b.createdAt === 'string'
+          ? b.createdAt
+          : undefined
+    const aTime =
+      typeof a.updatedAt === 'string' && a.updatedAt !== ''
+        ? a.updatedAt
+        : typeof a.createdAt === 'string'
+          ? a.createdAt
+          : undefined
+    return compareOptionalSyncTimestamps(bTime, aTime) > 0 ? b : a
+  })
   return plans.map((plan) => ({ ...plan, isActive: plan === winner }))
 }
 

@@ -1,5 +1,7 @@
 // F150 U3: estado local del motor de sync (outbox, tombstones, cursores, estado),
 // reintentos con backoff acotado y reglas puras de captura. Sin Dexie ni red.
+import { DEVICE_ONLY_FIELDS } from './syncDeviceFields'
+export { DEVICE_ONLY_FIELDS, isDeviceOnlyField } from './syncDeviceFields'
 import { CUSTOM_ID_BASE } from './catalogRefs'
 import { isSyncedMetaKey } from './metaKeys'
 import { identityKindOf, supplementSeedKey } from './recordIdentity'
@@ -650,23 +652,7 @@ export const stripNonSyncableFields = (
   const sanitized = sanitizeSyncValue(row)
   const copy = { ...asRecord(sanitized) }
   delete copy.id
-  switch (table) {
-    case 'profile':
-      delete copy.userId
-      delete copy.uid
-      break
-    case 'workouts':
-      delete copy.totalVolume
-      break
-    case 'dailySteps':
-      delete copy.syncedAt
-      break
-    case 'periodizationPlans':
-      delete copy.isActive
-      break
-    default:
-      break
-  }
+  for (const field of DEVICE_ONLY_FIELDS[table] ?? []) delete copy[field]
   delete copy.exerciseSlug
   delete copy.snapshotExerciseSlugs
   delete copy.routineUid

@@ -35,6 +35,7 @@ import {
   type SyncWireReference,
 } from '@/domain/sync'
 import type { SyncEngineBaseDeps } from './runtime'
+import { syncOptionalTimestampsEqual } from '@/domain/syncTimestamps'
 import { countLiveOutbox, markPullResetTables, startSyncCycle, stateTable } from './runtime'
 import { incrementBootstrapAckInTx } from '@/data/legacyLink/firstUpload'
 import { normalizeSyncTransportError } from './transportError'
@@ -121,8 +122,8 @@ const sameOutboxSnapshot = (snapshot: OutboxSnapshot, current: SyncOutboxRow): b
   snapshot.recordKey === current.recordKey &&
   (snapshot.uid ?? null) === (current.uid ?? null) &&
   snapshot.op === current.op &&
-  snapshot.clientUpdatedAt === current.clientUpdatedAt &&
-  (snapshot.deletedAt ?? null) === (current.deletedAt ?? null) &&
+  syncOptionalTimestampsEqual(snapshot.clientUpdatedAt, current.clientUpdatedAt) &&
+  syncOptionalTimestampsEqual(snapshot.deletedAt, current.deletedAt) &&
   snapshot.status === current.status &&
   snapshot.attempts === current.attempts &&
   (snapshot.nextAttemptAt ?? null) === (current.nextAttemptAt ?? null) &&

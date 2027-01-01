@@ -23,6 +23,7 @@ import {
 } from '@/domain/sync'
 import { originKeyOf } from '@/domain/syncOrigin'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
+import { DEVICE_ONLY_FIELDS } from '@/domain/syncDeviceFields'
 import { syncCaptureEnabled } from '@/data/sync/gate'
 import { isSyncSuppressed } from './syncMarks'
 
@@ -44,14 +45,21 @@ const normalize = (value: unknown): unknown => {
   return value
 }
 
-const withoutUpdatedAt = (row: Record<string, unknown>): Record<string, unknown> => {
+// `updatedAt` y los campos de dispositivo/caché de la tabla no son contenido que viaje:
+// escribir solo eso (p. ej. profile.userId al abrir la cuenta) no encola nada.
+const withoutIgnored = (table: string, row: Record<string, unknown>): Record<string, unknown> => {
   const { updatedAt: _updatedAt, ...rest } = row
+  for (const field of DEVICE_ONLY_FIELDS[table] ?? []) delete rest[field]
   return rest
 }
 
-const sameContent = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
-  JSON.stringify(normalize(withoutUpdatedAt(a))) ===
-  JSON.stringify(normalize(withoutUpdatedAt(b)))
+const sameContent = (
+  table: string,
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): boolean =>
+  JSON.stringify(normalize(withoutIgnored(table, a))) ===
+  JSON.stringify(normalize(withoutIgnored(table, b)))
 
 const rawRequest = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise<T>((resolve, reject) => {
@@ -585,7 +593,7 @@ export const installSyncCapture = (db: GymLabDB): void => {
                     if (typeof old.id === 'number') touched.add(`${tableName}:${old.id}`)
                     if (typeof row.id === 'number') touched.add(`${tableName}:${row.id}`)
                   }
-                  if (old && sameContent(old, row)) continue
+                  if (old && sameContent(tableName, old, row)) continue
                   if (old) {
                     const oldKey = recordIdentity(tableName, old)
                     const newKey = recordIdentity(tableName, row)

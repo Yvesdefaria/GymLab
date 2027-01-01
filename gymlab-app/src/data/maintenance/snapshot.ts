@@ -6,6 +6,7 @@
 // No importa el singleton `db` para no abrirlo (ni migrarlo) por accidente.
 import Dexie, { type Table } from 'dexie'
 import type { BackupFile } from './backupFormat'
+import { compareSyncTimestamps } from '@/domain/syncTimestamps'
 import { bootAccountId } from '@/data/activeAccount'
 import { ANON_BACKUP_DB_NAME, ANON_DB_NAME, backupDbNameFor, dbNameFor } from '@/domain/accountDb'
 
@@ -87,7 +88,7 @@ const fingerprintFromTables = (
       const record = row as Record<string, unknown>
       if (
         typeof record.updatedAt === 'string' &&
-        (maxUpdatedAt === undefined || record.updatedAt > maxUpdatedAt)
+        (maxUpdatedAt === undefined || compareSyncTimestamps(record.updatedAt, maxUpdatedAt) > 0)
       ) {
         maxUpdatedAt = record.updatedAt
       }

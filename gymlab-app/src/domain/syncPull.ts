@@ -4,6 +4,7 @@
 // de snapshots por slug. Sin Dexie ni red.
 import { SYNC_PUSH_ORDER, type SyncPushCycleStatus, type SyncPushDeferredReason } from './sync'
 import { identityKindOf } from './recordIdentity'
+import { normalizeSyncTimestamp, normalizeSyncPullData, parseSyncTimestampMicros } from './syncTimestamps'
 
 export interface SyncPullRow {
   table_name: string
@@ -33,56 +34,15 @@ export type SyncPullNormalizeResult =
   | { ok: true; row: NormalizedSyncPullRow }
   | { ok: false; reason: 'invalid_fields' | 'invalid_data' | 'unknown_table' }
 
-const ISO_RE =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)?$/i
-
-// Timestamp de Postgres (timestamptz, microsegundos) a microsegundos desde epoch.
-// Devuelve null si no es una fecha ISO válida.
-export const parseSyncTimestampMicros = (value: unknown): number | null => {
-  if (typeof value !== 'string') return null
-  const match = ISO_RE.exec(value.trim())
-  if (!match) return null
-  const [, y, mo, d, h, mi, s, frac = '', zone = 'Z'] = match
-  const year = Number(y)
-  const month = Number(mo)
-  const day = Number(d)
-  const hour = Number(h)
-  const minute = Number(mi)
-  const second = Number(s)
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) {
-    return null
-  }
-  const baseMs = Date.UTC(year, month - 1, day, hour, minute, Math.min(second, 59))
-  if (!Number.isFinite(baseMs)) return null
-  const date = new Date(baseMs)
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null
-  }
-  const micros = Number((frac + '000000').slice(0, 6)) || 0
-  let offsetMinutes = 0
-  if (zone !== 'Z' && zone !== 'z') {
-    const sign = zone.startsWith('-') ? -1 : 1
-    const digits = zone.slice(1).replace(':', '')
-    const zh = Number(digits.slice(0, 2))
-    const zm = digits.length > 2 ? Number(digits.slice(2, 4)) : 0
-    if (zh > 23 || zm > 59) {
-      return null
-    }
-    offsetMinutes = sign * (zh * 60 + zm)
-  }
-  return baseMs * 1000 + micros - offsetMinutes * 60 * 1_000_000
-}
-
-export const compareSyncTimestamps = (a: string, b: string): number => {
-  const left = parseSyncTimestampMicros(a)
-  const right = parseSyncTimestampMicros(b)
-  if (left === null || right === null) return 0
-  return left === right ? 0 : left < right ? -1 : 1
-}
+export {
+  parseSyncTimestampMicros,
+  compareSyncTimestamps,
+  normalizeSyncTimestamp,
+  syncTimestampsEqual,
+  syncOptionalTimestampsEqual,
+  compareOptionalSyncTimestamps,
+  normalizeSyncPullData,
+} from './syncTimestamps'
 
 export interface SyncPullLocalConflict {
   deleted: boolean
@@ -144,7 +104,7 @@ export const normalizeSyncPullRow = (raw: unknown): SyncPullNormalizeResult => {
     if (parseSyncTimestampMicros(raw.deleted_at) === null) {
       return { ok: false, reason: 'invalid_fields' }
     }
-    deletedAt = raw.deleted_at as string
+    deletedAt = normalizeSyncTimestamp(raw.deleted_at as string)
   } else if (raw.deleted_at !== null && raw.deleted_at !== undefined) {
     return { ok: false, reason: 'invalid_fields' }
   }
@@ -163,12 +123,14 @@ export const normalizeSyncPullRow = (raw: unknown): SyncPullNormalizeResult => {
       tableName,
       recordKey,
       ...(typeof raw.uid === 'string' && raw.uid !== '' ? { uid: raw.uid } : {}),
-      data: raw.data,
+      data: normalizeSyncPullData(raw.data),
       deleted,
       deletedAt,
-      clientUpdatedAt: raw.client_updated_at as string,
+      clientUpdatedAt: normalizeSyncTimestamp(raw.client_updated_at as string),
       serverUpdatedAt:
-        typeof raw.server_updated_at === 'string' ? raw.server_updated_at : null,
+        typeof raw.server_updated_at === 'string'
+          ? normalizeSyncTimestamp(raw.server_updated_at)
+          : null,
       revision,
     },
   }

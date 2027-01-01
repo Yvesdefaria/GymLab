@@ -2,6 +2,7 @@
 // Cubre: F150 U5 T4b (S2, S8, S9, L7–L8, diseño §4.4) · Ejecutar: helper de tests de sincronizacion
 import type { SyncPushResponse, SyncPushRow } from '@/domain/sync'
 import type { SyncPullRow } from '@/domain/syncPull'
+import { normalizeSyncTimestamp } from '@/domain/syncTimestamps'
 
 type Row = Record<string, unknown>
 
@@ -296,8 +297,10 @@ export class ConvergenceLedger {
       if (!Number.isFinite(revision) || revision <= 0) continue
       if (record.pullRevision !== undefined && revision < record.pullRevision) continue
       const deleted = row.deleted === true
-      const effective = deleted ? row.deleted_at : row.client_updated_at
-      if (typeof effective !== 'string') continue
+      const rawEffective = deleted ? row.deleted_at : row.client_updated_at
+      if (typeof rawEffective !== 'string') continue
+      // El teléfono normaliza la hora efectiva del servidor a UTC con Z (L9).
+      const effective = normalizeSyncTimestamp(rawEffective)
       record.pullRevision = revision
       if (deleted) {
         if (record.current.deleted) record.current.ts = effective
@@ -343,9 +346,10 @@ export class ConvergenceLedger {
       const deleted = row.deleted === true
       const data = clone(row.data ?? {})
       const rawUpdatedAt = typeof data.updatedAt === 'string' ? data.updatedAt : undefined
-      const ts = deleted
+      const rawTs = deleted
         ? (row.deleted_at ?? row.client_updated_at)
         : (rawUpdatedAt ?? row.client_updated_at)
+      const ts = typeof rawTs === 'string' ? normalizeSyncTimestamp(rawTs) : rawTs
       const version: ServerVersion = {
         table,
         key,

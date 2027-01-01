@@ -4,6 +4,7 @@
 // cuenta con la UI de cuentas encendida, antes de abrir la base.
 import type { GymLabDB } from './schema'
 import { SYNCABLE_TABLES } from '@/domain/syncableTables'
+import { isDeviceOnlyField } from '@/domain/syncDeviceFields'
 import { isSyncedMetaKey } from '@/domain/metaKeys'
 import { newUid } from './uid'
 import { accountsUiEnabled } from '@/contracts/featureFlags'
@@ -63,21 +64,23 @@ export const installSyncHooks = (db: GymLabDB): void => {
     tx: unknown,
     applies = true,
     previous?: Record<string, unknown>,
+    table?: string,
   ): Partial<Record<string, unknown>> | undefined => {
     // Migraciones, restauración y aplicación remota nunca re-estampan (la fila trae su
     // `updatedAt` o conserva el que ya tenía; Dexie pasa solo el diff).
     if (!applies || isSyncSuppressed(tx)) return undefined
+    // `uid`, `updatedAt` y los campos de dispositivo/caché de la tabla no son ediciones
+    // del usuario: asignarlos (p. ej. profile.userId al abrir la cuenta) no re-estampa.
+    const ignored = (key: string): boolean =>
+      key === 'uid' || key === 'updatedAt' || (table !== undefined && isDeviceOnlyField(table, key))
     const keys = Object.keys(mods)
-    if (keys.length === 0 || keys.every((key) => key === 'uid' || key === 'updatedAt')) {
+    if (keys.length === 0 || keys.every(ignored)) {
       return undefined
     }
     if (
       previous &&
       keys.every(
-        (key) =>
-          key === 'uid' ||
-          key === 'updatedAt' ||
-          JSON.stringify(mods[key]) === JSON.stringify(previous[key]),
+        (key) => ignored(key) || JSON.stringify(mods[key]) === JSON.stringify(previous[key]),
       )
     ) {
       return undefined
@@ -97,6 +100,7 @@ export const installSyncHooks = (db: GymLabDB): void => {
         tx,
         true,
         obj as Record<string, unknown>,
+        name,
       ),
     )
   }

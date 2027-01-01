@@ -5,6 +5,7 @@
 // de cuenta, reset/restauración o desmontaje); un ciclo que termina después de
 // stop() no escribe estado ni programa nada.
 import { accountsUiEnabled } from '@/contracts/featureFlags'
+import { compareSyncTimestamps, normalizeSyncTimestamp } from '@/domain/syncTimestamps'
 import type { AuthSession } from '@/domain/auth'
 import { isAccountDbName } from '@/domain/accountDb'
 import { accountIdFromDbName } from './runtime'
@@ -94,7 +95,10 @@ const userSignatures = (rows: SyncOutboxRow[]): Map<string, string> => {
     // pero es trabajo pendiente real: dispara el debounce para que la cola se
     // vacíe en el siguiente ciclo acotado y no espere al periódico de 10 min.
     const key = `${row.tableName}\u0000${row.recordKey}`
-    map.set(key, [row.version ?? 0, row.clientUpdatedAt, row.op, row.deletedAt ?? ''].join('|'))
+    // Horas canónicas en la firma: la misma hora con otra escritura no es un cambio.
+    const updated = normalizeSyncTimestamp(row.clientUpdatedAt)
+    const deleted = row.deletedAt ? normalizeSyncTimestamp(row.deletedAt) : ''
+    map.set(key, [row.version ?? 0, updated, row.op, deleted].join('|'))
   }
   return map
 }
@@ -225,7 +229,8 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       return rows.some(
         (row) =>
           row.status === 'pending' &&
-          (row.nextAttemptAt === undefined || row.nextAttemptAt <= nowIso),
+          (row.nextAttemptAt === undefined ||
+            compareSyncTimestamps(row.nextAttemptAt, nowIso) <= 0),
       )
     } catch {
       return false

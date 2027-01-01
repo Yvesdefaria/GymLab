@@ -131,18 +131,12 @@ JS_DUMP = r"""async ({ dbName }) => {
     const customRoutineIds = new Set(customRoutines.map((r) => r.id));
     const customDays = (all.routineDays || []).filter((d) => customRoutineIds.has(d.routineId));
     const customDayIds = new Set(customDays.map((d) => d.id));
-    const isoRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
     const canon = (value) => {
       if (Array.isArray(value)) return value.map(canon);
       if (value && typeof value === 'object') {
         const out = {};
         for (const k of Object.keys(value).sort()) if (value[k] !== undefined) out[k] = canon(value[k]);
         return out;
-      }
-      // La misma hora puede volver del servidor como '+00:00' y sin milisegundos: se compara por instante.
-      if (typeof value === 'string' && isoRe.test(value)) {
-        const ms = Date.parse(value);
-        if (Number.isFinite(ms)) return new Date(ms).toISOString();
       }
       return value;
     };
@@ -173,9 +167,6 @@ JS_DUMP = r"""async ({ dbName }) => {
         if (name === 'progressPhotos') { delete copy.uid; delete copy.updatedAt; }
         // meta se compara por clave/valor (la unión normaliza updatedAt ausente).
         if (name === 'meta') { delete copy.updatedAt; delete copy.createdAt; }
-        // El perfil recién unido sin userId se completa al abrir la cuenta: la hora
-        // de esa escritura no es un dato del teléfono.
-        if (name === 'profile') { delete copy.updatedAt; }
         for (const k of ['routineId','routineDayId','workoutId','exerciseId','foodId']) delete copy[k];
         return JSON.stringify(canon(copy));
       });

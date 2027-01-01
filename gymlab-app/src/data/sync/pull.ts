@@ -54,6 +54,12 @@ import {
   endRemoteApplyActivity,
 } from './activity'
 import { startSyncCycle, type SyncEngineBaseDeps } from './runtime'
+import {
+  normalizeSyncPullData,
+  normalizeSyncTimestamp,
+  syncOptionalTimestampsEqual,
+  syncTimestampsEqual,
+} from '@/domain/syncPull'
 import { normalizeSyncTransportError } from './transportError'
 import {
   readInitialPullHold,
@@ -204,11 +210,11 @@ const normalizedFromRetry = (retry: SyncPullRetryState): NormalizedSyncPullRow |
     tableName: retry.tableName,
     recordKey: retry.recordKey,
     ...(retry.uid ? { uid: retry.uid } : {}),
-    data: retry.data,
+    data: normalizeSyncPullData(retry.data),
     deleted: retry.deleted,
-    deletedAt: retry.deletedAt ?? null,
-    clientUpdatedAt: retry.clientUpdatedAt,
-    serverUpdatedAt: retry.serverUpdatedAt ?? null,
+    deletedAt: retry.deletedAt ? normalizeSyncTimestamp(retry.deletedAt) : null,
+    clientUpdatedAt: normalizeSyncTimestamp(retry.clientUpdatedAt),
+    serverUpdatedAt: retry.serverUpdatedAt ? normalizeSyncTimestamp(retry.serverUpdatedAt) : null,
     revision: retry.revision,
   }
 }
@@ -249,11 +255,15 @@ const retryFromRaw = (raw: unknown, reason: string, nowIso: string): SyncPullRet
     tableName: rawTable,
     recordKey: rawKey,
     ...(typeof rec.uid === 'string' && rec.uid !== '' ? { uid: rec.uid } : {}),
-    ...(isRecord(rec.data) ? { data: rec.data } : {}),
+    ...(isRecord(rec.data) ? { data: normalizeSyncPullData(rec.data) } : {}),
     deleted: rec.deleted === true,
-    deletedAt: typeof rec.deleted_at === 'string' ? rec.deleted_at : null,
-    ...(typeof rec.client_updated_at === 'string' ? { clientUpdatedAt: rec.client_updated_at } : {}),
-    ...(typeof rec.server_updated_at === 'string' ? { serverUpdatedAt: rec.server_updated_at } : {}),
+    deletedAt: typeof rec.deleted_at === 'string' ? normalizeSyncTimestamp(rec.deleted_at) : null,
+    ...(typeof rec.client_updated_at === 'string'
+      ? { clientUpdatedAt: normalizeSyncTimestamp(rec.client_updated_at) }
+      : {}),
+    ...(typeof rec.server_updated_at === 'string'
+      ? { serverUpdatedAt: normalizeSyncTimestamp(rec.server_updated_at) }
+      : {}),
     revision,
     reason,
     kind: 'blocked',
@@ -445,13 +455,17 @@ const adoptServerTimeForHidden = async (
   effectiveAt: string,
 ): Promise<void> => {
   const local = await findLocalByRecordKey(h.tx, tableName, recordKey)
-  if (local && typeof local.id !== 'undefined' && local.updatedAt !== effectiveAt) {
+  if (
+    local &&
+    typeof local.id !== 'undefined' &&
+    (typeof local.updatedAt !== 'string' || !syncTimestampsEqual(local.updatedAt, effectiveAt))
+  ) {
     await tbl(h.tx, tableName).put({ ...local, updatedAt: effectiveAt })
   }
   const parkedKey = parkedLocalKey(tableName, recordKey)
   const state = (await tbl(h.tx, 'syncState').get(parkedKey)) as SyncStateRow | undefined
   const parked = state?.parkedLocal
-  if (parked && parked.updatedAt !== effectiveAt) {
+  if (parked && !syncTimestampsEqual(parked.updatedAt, effectiveAt)) {
     await tbl(h.tx, 'syncState').put({
       ...state,
       key: parkedKey,
@@ -487,7 +501,10 @@ const storeTombstone = async (
   const existing = (await table.get([tableName, recordKey])) as SyncTombstoneRow | undefined
   const identityData = buildSyncTombstoneData(tableName, recordKey, data)
   const previousPushedAt =
-    existing && typeof existing.pushedAt === 'string' && existing.deletedAt === deletedAt
+    existing &&
+    typeof existing.pushedAt === 'string' &&
+    typeof existing.deletedAt === 'string' &&
+    syncTimestampsEqual(existing.deletedAt, deletedAt)
       ? existing.pushedAt
       : undefined
   const content = options.content ?? existing?.content
@@ -495,7 +512,9 @@ const storeTombstone = async (
     typeof options.localId === 'number' ? options.localId : existing?.localId
   const detachedWorkouts =
     options.detachedWorkouts ??
-    (existing && existing.deletedAt === deletedAt ? existing.detachedWorkouts : undefined)
+    (existing && syncOptionalTimestampsEqual(existing.deletedAt, deletedAt)
+      ? existing.detachedWorkouts
+      : undefined)
   const parentTable = options.parentTable ?? existing?.parentTable
   const parentRecordKey = options.parentRecordKey ?? existing?.parentRecordKey
   const routineKey = options.routineKey ?? existing?.routineKey
@@ -1572,7 +1591,10 @@ const reconcileCascade = async (
     const existingParked = (await tbl(h.tx, 'syncState').get(
       parkedLocalKey(node.record.tableName, node.record.recordKey),
     )) as SyncStateRow | undefined
-    if (existingParked?.parkedLocal && existingParked.parkedLocal.updatedAt >= node.record.timestamp) {
+    if (
+      existingParked?.parkedLocal &&
+      compareSyncTimestamps(existingParked.parkedLocal.updatedAt, node.record.timestamp) >= 0
+    ) {
       await deleteLocalRow(h.tx, node.record.tableName, current, node.record.recordKey)
       continue
     }

@@ -1,6 +1,7 @@
 // Migraciones versionadas de IndexedDB (F144.7). Se aplican antes de abrir la base;
 // cada versión nueva se agrega al final sin modificar las anteriores.
 import type { GymLabDB } from './schema'
+import { compareOptionalSyncTimestamps } from '@/domain/syncTimestamps'
 import { SYNC_TABLES } from './schema'
 import { META_KEYS, PERIODIZATION_ACTIVE_UID_META_KEY, SYNCED_META_KEYS } from '@/domain/metaKeys'
 import { NEW_SYNCABLE_TABLES } from '@/domain/syncableTables'
@@ -625,11 +626,21 @@ db.version(25)
         (plan) => Boolean(plan.isActive) && typeof plan.uid === 'string' && plan.uid !== '',
       )
       if (actives.length > 0) {
-        const winner = actives.reduce((a, b) =>
-          String(b.updatedAt ?? b.createdAt ?? '') > String(a.updatedAt ?? a.createdAt ?? '')
-            ? b
-            : a,
-        )
+        const winner = actives.reduce((a, b) => {
+          const bTime =
+            typeof b.updatedAt === 'string' && b.updatedAt !== ''
+              ? b.updatedAt
+              : typeof b.createdAt === 'string'
+                ? b.createdAt
+                : undefined
+          const aTime =
+            typeof a.updatedAt === 'string' && a.updatedAt !== ''
+              ? a.updatedAt
+              : typeof a.createdAt === 'string'
+                ? a.createdAt
+                : undefined
+          return compareOptionalSyncTimestamps(bTime, aTime) > 0 ? b : a
+        })
         winnerUid = winner.uid as string
       }
     }
