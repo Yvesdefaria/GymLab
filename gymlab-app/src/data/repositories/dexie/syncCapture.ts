@@ -12,6 +12,7 @@ import {
   buildTombstoneRow,
   buildUpsertOutboxRow,
   detachedWorkoutKey,
+  nextSyncTimestamp,
   parkedLocalKey,
   shouldSyncRow,
   tombstoneIdentityData,
@@ -20,7 +21,7 @@ import {
   type SyncStateRow,
   type SyncTombstoneRow,
 } from '@/domain/sync'
-import { originKeyOf, cascadeClippedKeyOf } from '@/domain/syncOrigin'
+import { originKeyOf } from '@/domain/syncOrigin'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
 import { syncCaptureEnabled } from '@/data/sync/gate'
 import { isSyncSuppressed } from './syncMarks'
@@ -250,20 +251,11 @@ const clearOriginMarker = async (
   await rawRequest(store.delete(originKeyOf(tableName, key)))
 }
 
-const clearClippedMarker = async (
-  idb: IDBTransaction,
-  tableName: string,
-  recordKey: string,
-): Promise<void> => {
-  const store = idb.objectStore('syncState')
-  if (!store) return
-  await rawRequest(store.delete(cascadeClippedKeyOf(tableName, recordKey)))
-}
-
 const writeUpsert = async (
   idb: IDBTransaction,
   tableName: string,
   row: Record<string, unknown>,
+  previous?: Record<string, unknown>,
 ): Promise<void> => {
   if (!shouldSyncRow(tableName, row)) return
   const recordKey = recordIdentity(tableName, row)
@@ -272,12 +264,13 @@ const writeUpsert = async (
   const existing = (await rawRequest(
     outbox.index('[tableName+recordKey]').get([tableName, recordKey]),
   )) as SyncOutboxRow | undefined
+  const captured =
+    typeof row.updatedAt === 'string' ? row.updatedAt : new Date().toISOString()
   const entry = buildUpsertOutboxRow(existing, {
     tableName,
     recordKey,
     uid: typeof row.uid === 'string' ? row.uid : undefined,
-    clientUpdatedAt:
-      typeof row.updatedAt === 'string' ? row.updatedAt : new Date().toISOString(),
+    clientUpdatedAt: nextSyncTimestamp(captured, previous?.updatedAt),
   })
   await rawRequest(outbox.put(entry))
   await rawRequest(idb.objectStore('syncTombstones').delete([tableName, recordKey]))
@@ -287,7 +280,6 @@ const writeUpsert = async (
       .delete(`pendingChild:${encodeURIComponent(tableName)}:${encodeURIComponent(recordKey)}`),
   )
   await clearOriginMarker(idb, tableName, row)
-  await clearClippedMarker(idb, tableName, recordKey)
 }
 
 interface OriginalDeleteState {
@@ -599,7 +591,7 @@ export const installSyncCapture = (db: GymLabDB): void => {
                     const newKey = recordIdentity(tableName, row)
                     if (oldKey && oldKey !== newKey) await writeDelete(idb, tableName, old)
                   }
-                  await writeUpsert(idb, tableName, row)
+                  await writeUpsert(idb, tableName, row, old)
                   const newKey = recordIdentity(tableName, row)
                   if (newKey) {
                     await rawRequest(
@@ -611,7 +603,12 @@ export const installSyncCapture = (db: GymLabDB): void => {
                 const entries = entriesOf(idb)
                 for (const old of oldRows) {
                   if (!old) continue
-                  const written = await writeDelete(idb, tableName, old)
+                  const written = await writeDelete(
+                    idb,
+                    tableName,
+                    old,
+                    nextSyncTimestamp(new Date().toISOString(), old.updatedAt),
+                  )
                   if (!written) continue
                   entries.push({
                     tableName,

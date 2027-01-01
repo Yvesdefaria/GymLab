@@ -91,6 +91,10 @@ describe('S11 modelo con repositorios reales (servidor falso)', () => {
     240_000,
   )
 
+  it('semilla 12878: un día recreado con reloj adelantado converge con la hora efectiva del servidor', async () => {
+    await expect(runSeed(12878, 1)).resolves.toBeDefined()
+  }, 40_000)
+
   it('semilla 20261270: una comida con alimento propio borrado aplica sin bloquearse y sin apuntar a otro alimento', async () => {
     await expect(runSeed(20261270, 500)).resolves.toBeDefined()
   }, 30_000)

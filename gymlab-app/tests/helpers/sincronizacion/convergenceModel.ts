@@ -221,10 +221,19 @@ const seedCatalog = async (db: GymLabDB, customExerciseId?: number): Promise<voi
   await db.table('syncTombstones').clear()
 }
 
-const DEVICE_SEEDS: Record<'A' | 'B' | 'C', { rng: number; net: number; skewMs: number }> = {
-  A: { rng: 0x51a7c0de, net: 0x0badf00d, skewMs: 7 * 60_000 },
-  B: { rng: 0x9e3779b9, net: 0xfeedface, skewMs: -5 * 60_000 },
-  C: { rng: 0x2545f491, net: 0x1badb002, skewMs: 2 * 60_000 },
+const DEVICE_SEEDS: Record<'A' | 'B' | 'C', { rng: number; net: number; clock: number }> = {
+  A: { rng: 0x51a7c0de, net: 0x0badf00d, clock: 0x13579bdf },
+  B: { rng: 0x9e3779b9, net: 0xfeedface, clock: 0x2468ace1 },
+  C: { rng: 0x2545f491, net: 0x1badb002, clock: 0x31415927 },
+}
+
+const MAX_CLOCK_SKEW_MS = 86_400_000
+
+// F150 T4h (S10): cada teléfono arranca con un reloj propio hasta un día adelante o
+// atrás (por semilla y por teléfono), no solo unos minutos.
+const clockSkewFor = (seed: number, id: 'A' | 'B' | 'C'): number => {
+  const rng = mulberry32(seed ^ DEVICE_SEEDS[id].clock)
+  return Math.round((rng() * 2 - 1) * MAX_CLOCK_SKEW_MS)
 }
 
 const makeDevice = async (
@@ -246,7 +255,7 @@ const makeDevice = async (
     dbName,
     rng: mulberry32(seed ^ constants.rng),
     netRng: mulberry32(seed ^ constants.net),
-    clockMs: baseClockMs + constants.skewMs,
+    clockMs: baseClockMs + clockSkewFor(seed, id),
     online: true,
     networkCuts: true,
     closed: false,
@@ -2070,9 +2079,11 @@ export const runConvergenceModel = async (
             const killOnPage = device.networkCuts && device.rng() < 0.08
             await syncDevice(device, server, accountId, pageSize, { killOnPage })
             tickDevice(device, 5000)
-            if (device.rng() < 0.08) {
-              // Corrige el reloj hacia atrás de vez en cuando (skew real).
-              device.clockMs -= 180_000
+            if (device.rng() < 0.1) {
+              // Salto de reloj (corrección o desajuste en vivo) dentro de ±1 día
+              // respecto de la hora base, distinto en cada teléfono y momento.
+              device.clockMs =
+                baseClockMs + Math.round((device.rng() * 2 - 1) * MAX_CLOCK_SKEW_MS)
               setTime(device)
             }
           }
@@ -2096,7 +2107,10 @@ export const runConvergenceModel = async (
       let allQuiet = true
       for (const device of devices) {
         const { pushResult, pullResult } = await syncDevice(device, server, accountId, pageSize)
-        tickDevice(device, 15 * 60_000)
+        // Un reloj que se corrigió hacia atrás pudo dejar un backoff (tope 15 min) o un
+        // reintento en el futuro hasta ~2 días (salto máximo de ±1 día); el teléfono
+        // sigue vivo y el tiempo avanza lo suficiente para que venza en pocos ciclos.
+        tickDevice(device, 25 * 60 * 60_000)
         const live = await liveOutboxCount(device)
         const retries = await retryCount(device)
         if (

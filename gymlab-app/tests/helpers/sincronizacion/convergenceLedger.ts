@@ -238,6 +238,7 @@ interface OracleRecord {
   current: ServerVersion
   lastAlive?: Row
   relation?: { parentTable: string; parentKey: string }
+  pullRevision?: number
 }
 
 export class ConvergenceLedger {
@@ -280,6 +281,32 @@ export class ConvergenceLedger {
         })
       }
       this.serverClockHighWater.set(user, { revision, serverUpdatedAt, serverUpdatedAtMs })
+    }
+    // F150 T4h (S10): la única hora válida de una fila es la efectiva del servidor
+    // (client_updated_at de la fila viva, deleted_at del tombstone), no el updatedAt
+    // crudo que viajaba en data. El ledger aprende esa hora de las filas bajadas.
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue
+      const table = row.table_name
+      const key = row.record_key
+      if (typeof table !== 'string' || typeof key !== 'string') continue
+      const record = this.records.get(this.idOf(table, key))
+      if (!record) continue
+      const revision = Number(row.revision)
+      if (!Number.isFinite(revision) || revision <= 0) continue
+      if (record.pullRevision !== undefined && revision < record.pullRevision) continue
+      const deleted = row.deleted === true
+      const effective = deleted ? row.deleted_at : row.client_updated_at
+      if (typeof effective !== 'string') continue
+      record.pullRevision = revision
+      if (deleted) {
+        if (record.current.deleted) record.current.ts = effective
+        continue
+      }
+      if (record.current.deleted) continue
+      record.current.ts = effective
+      record.current.data = { ...record.current.data, updatedAt: effective }
+      if (record.lastAlive) record.lastAlive = { ...record.lastAlive, updatedAt: effective }
     }
   }
 

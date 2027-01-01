@@ -689,9 +689,13 @@ const runPush = async (deps: PushEngineDeps): Promise<SyncPushCycleResult> => {
               // S10 regla 9: un renacimiento deducido que el servidor ya tiene
               // (mismo contenido u hora, o ganado por otro teléfono en la misma
               // hora) se asienta sin reiniciar el cursor; el pull normal trae al
-              // ganador si su revisión es posterior.
+              // ganador si su revisión es posterior. Excepción T4h: si el envío ya
+              // se reintentó (un intento anterior pudo aplicarse recortado y perder
+              // la respuesta), hay que releer la tabla para tomar la hora efectiva.
               const deducedRevival =
-                current?.revival === true && current.op === 'upsert'
+                current?.revival === true &&
+                current.op === 'upsert' &&
+                (item.snapshot.attempts ?? 0) === 0
               if (!deducedRevival) staleTables.add(item.snapshot.tableName)
               if (deps.onConflict) {
                 deps.onConflict({

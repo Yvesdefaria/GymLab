@@ -41,7 +41,7 @@ import {
   validatePullRowIdentity,
   validateSyncPullData,
 } from '@/domain/syncPullValidation'
-import { originKeyOf, CASCADE_CLIPPED_PREFIX } from '@/domain/syncOrigin'
+import { originKeyOf } from '@/domain/syncOrigin'
 import { cascadeIdOf, resolveSyncCascade, type SyncCascadeParent, type SyncCascadeRecord } from '@/domain/syncParentChild'
 import { rebuildPrsAndVolumes } from '@/data/migrations/rebuildPrsAndVolumes'
 import { newUid } from '@/data/repositories/dexie/uid'
@@ -421,6 +421,49 @@ const supersedeOutbox = async (h: ApplyHelpers, tableName: string, recordKey: st
   await tbl(h.tx, 'syncOutbox').put(next)
 }
 
+// F150 T4h (S10): la única hora aceptada de un registro es la efectiva del servidor.
+// Si la outbox recordaba una hora cruda recortada (reloj adelantado), se reemplaza
+// por la efectiva para que una edición local posterior no herede un piso futuro.
+const noteServerTime = async (
+  h: ApplyHelpers,
+  tableName: string,
+  recordKey: string,
+  effectiveAt: string,
+): Promise<void> => {
+  const entry = await getOutboxEntry(h, tableName, recordKey)
+  if (!entry || entry.lastAckedAt === effectiveAt) return
+  await tbl(h.tx, 'syncOutbox').put({ ...entry, lastAckedAt: effectiveAt } as SyncOutboxRow)
+}
+
+// F150 T4h (S10): una fila remota recordada (pendingChild, padre borrado/ausente)
+// manda sobre la copia local que reemplaza; su hora efectiva es la del servidor y la
+// copia viva o apartada toma esa hora (el updatedAt crudo puede venir adelantado).
+const adoptServerTimeForHidden = async (
+  h: ApplyHelpers,
+  tableName: string,
+  recordKey: string,
+  effectiveAt: string,
+): Promise<void> => {
+  const local = await findLocalByRecordKey(h.tx, tableName, recordKey)
+  if (local && typeof local.id !== 'undefined' && local.updatedAt !== effectiveAt) {
+    await tbl(h.tx, tableName).put({ ...local, updatedAt: effectiveAt })
+  }
+  const parkedKey = parkedLocalKey(tableName, recordKey)
+  const state = (await tbl(h.tx, 'syncState').get(parkedKey)) as SyncStateRow | undefined
+  const parked = state?.parkedLocal
+  if (parked && parked.updatedAt !== effectiveAt) {
+    await tbl(h.tx, 'syncState').put({
+      ...state,
+      key: parkedKey,
+      parkedLocal: {
+        ...parked,
+        updatedAt: effectiveAt,
+        row: { ...parked.row, updatedAt: effectiveAt },
+      },
+    } as SyncStateRow)
+  }
+}
+
 interface StoreTombstoneOptions {
   content?: Row
   localId?: number
@@ -443,16 +486,8 @@ const storeTombstone = async (
   const table = tbl(h.tx, 'syncTombstones')
   const existing = (await table.get([tableName, recordKey])) as SyncTombstoneRow | undefined
   const identityData = buildSyncTombstoneData(tableName, recordKey, data)
-  // C7: si el servidor recorta un borrado propio a una hora anterior a la que ya
-  // tenía el tombstone local, se conserva la más nueva para que un hijo con reloj
-  // adelantado no resucite el padre al bajar el borrado recortado.
-  const effectiveDeletedAt =
-    existing && compareSyncTimestamps(existing.deletedAt, deletedAt) > 0
-      ? existing.deletedAt
-      : deletedAt
-  const sameDeletedAt = existing !== undefined && existing.deletedAt === effectiveDeletedAt
   const previousPushedAt =
-    existing && typeof existing.pushedAt === 'string' && sameDeletedAt
+    existing && typeof existing.pushedAt === 'string' && existing.deletedAt === deletedAt
       ? existing.pushedAt
       : undefined
   const content = options.content ?? existing?.content
@@ -460,7 +495,7 @@ const storeTombstone = async (
     typeof options.localId === 'number' ? options.localId : existing?.localId
   const detachedWorkouts =
     options.detachedWorkouts ??
-    (sameDeletedAt ? existing?.detachedWorkouts : undefined)
+    (existing && existing.deletedAt === deletedAt ? existing.detachedWorkouts : undefined)
   const parentTable = options.parentTable ?? existing?.parentTable
   const parentRecordKey = options.parentRecordKey ?? existing?.parentRecordKey
   const routineKey = options.routineKey ?? existing?.routineKey
@@ -469,7 +504,7 @@ const storeTombstone = async (
     tableName,
     recordKey,
     ...(uid ? { uid } : {}),
-    deletedAt: effectiveDeletedAt,
+    deletedAt,
     ...(Object.keys(identityData).length > 0 ? { data: identityData } : {}),
     pushedAt: previousPushedAt ?? h.nowIso,
     ...(content ? { content: cloneData(content) } : {}),
@@ -668,17 +703,19 @@ const prepareUpsert = async (
   delete data.routineDayUid
   delete data.workoutUid
   delete data.id
+  // F150 T4h (S10): la única hora que queda en el teléfono tras aplicar una fila
+  // remota es la efectiva del servidor (client_updated_at); el updatedAt crudo que
+  // viajaba dentro de data pudo venir de un reloj adelantado y no se conserva.
+  data.updatedAt = row.clientUpdatedAt
 
   if (tableName === 'meta') {
     if (!isSyncedMetaKey(row.recordKey)) return { ok: false, reason: 'unknown_meta_key' }
     data.key = row.recordKey
-    if (typeof data.updatedAt !== 'string' || data.updatedAt === '') data.updatedAt = row.clientUpdatedAt
     return { ok: true, prepared: { data } }
   }
   if (tableName === 'profile') {
     delete data.userId
     delete data.uid
-    if (typeof data.updatedAt !== 'string' || data.updatedAt === '') data.updatedAt = row.clientUpdatedAt
     return { ok: true, prepared: { data } }
   }
   if (tableName === 'activeProgram') {
@@ -705,7 +742,6 @@ const prepareUpsert = async (
       const routine = await tbl(tx, 'routines').get(data.routineId)
       if (!routine) return { ok: false, reason: 'missing_parent' }
     }
-    if (typeof data.updatedAt !== 'string' || data.updatedAt === '') data.updatedAt = row.clientUpdatedAt
     return { ok: true, prepared: { data } }
   }
 
@@ -1005,9 +1041,6 @@ const prepareUpsert = async (
       break
   }
 
-  if (typeof data.updatedAt !== 'string' || data.updatedAt === '') {
-    data.updatedAt = row.clientUpdatedAt
-  }
   return { ok: true, prepared: { data } }
 }
 
@@ -1244,25 +1277,6 @@ const reconcileCascade = async (
 
   let changed = false
   const stateRows = (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]
-  const clippedTs = new Map<string, { clipped: string; raw: string }>()
-  for (const state of stateRows) {
-    if (!state.key.startsWith(CASCADE_CLIPPED_PREFIX)) continue
-    const rest = state.key.slice(CASCADE_CLIPPED_PREFIX.length)
-    const sep = rest.indexOf(':')
-    if (
-      sep < 0 ||
-      typeof state.remoteClippedUpdatedAt !== 'string' ||
-      typeof state.remoteRawUpdatedAt !== 'string'
-    ) {
-      continue
-    }
-    const table = decodeURIComponent(rest.slice(0, sep))
-    const key = decodeURIComponent(rest.slice(sep + 1))
-    clippedTs.set(`${table}\u0000${key}`, {
-      clipped: state.remoteClippedUpdatedAt,
-      raw: state.remoteRawUpdatedAt,
-    })
-  }
   const outboxRows = (await tbl(h.tx, 'syncOutbox').toArray()) as SyncOutboxRow[]
   const liveUpsertTs = new Map<string, string>()
   for (const entry of outboxRows) {
@@ -1283,9 +1297,7 @@ const reconcileCascade = async (
       liveKeys.add(`${tableName}\u0000${key}`)
       const rowTs = typeof row.updatedAt === 'string' && row.updatedAt !== '' ? row.updatedAt : h.nowIso
       const outTs = liveUpsertTs.get(`${tableName}\u0000${key}`)
-      const clip = clippedTs.get(`${tableName}\u0000${key}`)
-      const effectiveBase = clip && clip.raw === rowTs ? clip.clipped : rowTs
-      const ts = outTs ? (maxIsoTimestamp(effectiveBase, outTs) ?? effectiveBase) : effectiveBase
+      const ts = outTs ? (maxIsoTimestamp(rowTs, outTs) ?? rowTs) : rowTs
       const parent = await localParentOfRow(h, tableName, row)
       insert({
         record: {
@@ -1332,14 +1344,12 @@ const reconcileCascade = async (
       parked.parentTable && parked.parentRecordKey
         ? { tableName: parked.parentTable, recordKey: parked.parentRecordKey }
         : null
-    const clip = clippedTs.get(`${parked.tableName}\u0000${parked.recordKey}`)
-    const parkedRaw = typeof parked.row.updatedAt === 'string' ? parked.row.updatedAt : parked.updatedAt
     insert({
       record: {
         tableName: parked.tableName,
         recordKey: parked.recordKey,
         deleted: false,
-        timestamp: clip && clip.raw === parkedRaw ? clip.clipped : parked.updatedAt,
+        timestamp: parked.updatedAt,
         parent,
       },
       parked,
@@ -1353,7 +1363,7 @@ const reconcileCascade = async (
     const parent = wireParent
       ? { tableName: wireParent.parentTable, recordKey: wireParent.parentKey }
       : null
-    insert({
+    const node: ReconcileNode = {
       record: {
         tableName: entry.tableName,
         recordKey: entry.recordKey,
@@ -1362,7 +1372,13 @@ const reconcileCascade = async (
         parent,
       },
       pendingKey,
-    })
+    }
+    // F150 T4h (S10): una copia apartada es la versión local anterior; la fila
+    // remota recordada (pendiente) trae la hora efectiva del servidor y manda.
+    const id = cascadeIdOf(entry.tableName, entry.recordKey)
+    const existing = nodes.get(id)
+    if (!existing || existing.parkedKey) nodes.set(id, node)
+    else insert(node)
   }
 
   const resolution = resolveSyncCascade([...nodes.values()].map((node) => node.record))
@@ -1888,6 +1904,7 @@ const processRow = async (
     const deletedAt = row.deletedAt ?? row.clientUpdatedAt
     await applyOwnDelete(h, tableName, recordKey, existing, row.data, deletedAt)
     await tbl(tx, 'syncState').delete(parkedLocalKey(tableName, recordKey))
+    await noteServerTime(h, tableName, recordKey, deletedAt)
     h.pending?.delete(pendingKeyOf(tableName, recordKey))
     return { kind: 'applied' }
   }
@@ -1916,6 +1933,7 @@ const processRow = async (
           ),
         )
       if (parentTombstone || parentHidden || parentPending) {
+        await adoptServerTimeForHidden(h, tableName, recordKey, row.clientUpdatedAt)
         return { kind: 'pending', reason: 'parent_deleted' }
       }
       return { kind: 'blocked', reason: 'missing_parent' }
@@ -1924,6 +1942,7 @@ const processRow = async (
   const preparedResult = await prepareUpsert(h, row)
   if (!preparedResult.ok) {
     if (preparedResult.reason === 'parent_deleted') {
+      await adoptServerTimeForHidden(h, tableName, recordKey, row.clientUpdatedAt)
       return { kind: 'pending', reason: 'parent_deleted' }
     }
     return { kind: 'blocked', reason: preparedResult.reason }
@@ -1951,6 +1970,7 @@ const processRow = async (
     await tbl(tx, 'profile').put(saved)
     await tbl(tx, 'syncTombstones').delete([tableName, recordKey])
     await supersedeOutbox(h, tableName, recordKey)
+    await noteServerTime(h, tableName, recordKey, row.clientUpdatedAt)
     return { kind: 'applied' }
   }
 
@@ -1963,6 +1983,7 @@ const processRow = async (
     await tbl(tx, 'syncTombstones').delete([tableName, recordKey])
     await tbl(tx, 'syncState').delete(parkedLocalKey(tableName, recordKey))
     await supersedeOutbox(h, tableName, recordKey)
+    await noteServerTime(h, tableName, recordKey, row.clientUpdatedAt)
     return { kind: 'applied' }
   }
 
@@ -1972,6 +1993,7 @@ const processRow = async (
     await tbl(tx, 'meta').put({ ...metaData, key: recordKey })
     await tbl(tx, 'syncTombstones').delete([tableName, recordKey])
     await supersedeOutbox(h, tableName, recordKey)
+    await noteServerTime(h, tableName, recordKey, row.clientUpdatedAt)
     return { kind: 'applied' }
   }
 
@@ -1983,6 +2005,7 @@ const processRow = async (
       await tbl(tx, 'syncTombstones').delete([tableName, `ex:${exerciseId}`])
     }
     await supersedeOutbox(h, tableName, recordKey)
+    await noteServerTime(h, tableName, recordKey, row.clientUpdatedAt)
     return {
       kind: 'applied',
       ...(prepared.unknownExercise ? { remap: { reason: 'unknown_exercise' } } : {}),
@@ -2059,6 +2082,7 @@ const processRow = async (
   const savedUpdatedAt =
     typeof next.updatedAt === 'string' ? next.updatedAt : row.clientUpdatedAt
   await markRemoteOrigin(h, tableName, recordKey, savedUpdatedAt)
+  await noteServerTime(h, tableName, recordKey, row.clientUpdatedAt)
   const remapReason = prepared.unknownExercise
     ? 'unknown_exercise'
     : prepared.unknownRoutine

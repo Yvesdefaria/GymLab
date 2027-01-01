@@ -169,12 +169,6 @@ export interface SyncStateRow {
   // F150 U7 T3a (S13): fin de la primera descarga/vínculo; la evaluación guarda
   // en silencio lo que corresponda a actividad anterior a esta hora.
   achievementSilentBefore?: string
-  // C7: hora efectiva recortada por el servidor para resolver la cascada de una
-  // fila remota cuyo updatedAt crudo venía del futuro (nunca se sincroniza).
-  remoteClippedUpdatedAt?: string
-  // updatedAt crudo de la fila remota a la que corresponde el recorte; si la fila
-  // local cambia (restauración/mezcla sin captura), la marca deja de aplicar.
-  remoteRawUpdatedAt?: string
   // F150 U7: valores de localStorage movidos a la base de la cuenta al vincular.
   clientStorageValue?: string
   // F150 U7: identidades que escribió la unión y hay que subir en la primera subida.
@@ -968,6 +962,18 @@ const parseIsoMs = (value: unknown): number | null => {
   if (typeof value !== 'string' || value === '') return null
   const ms = Date.parse(value)
   return Number.isFinite(ms) ? ms : null
+}
+
+// F150 T4h (S10): piso de hora para una edición/borrado local. Tras aplicar una fila
+// remota su updatedAt es la hora efectiva del servidor; si el reloj del teléfono está
+// atrás, la acción nueva del usuario tiene que quedar 1 ms por encima de esa hora
+// para ganar en el servidor. Con el reloj adelantado o igual, no cambia nada.
+export const nextSyncTimestamp = (nowIso: string, floor: unknown): string => {
+  const nowMs = parseIsoMs(nowIso)
+  const floorMs = parseIsoMs(floor)
+  if (nowMs === null) return nowIso
+  if (floorMs === null || nowMs > floorMs) return nowIso
+  return new Date(floorMs + 1).toISOString()
 }
 
 // Horas del sobre: la de la outbox tal cual, salvo que el reloj haya retrocedido

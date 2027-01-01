@@ -997,9 +997,11 @@ describe('regresiones minimizadas del modelo de convergencia S10', () => {
     setClock(a, 250)
     await pullAll(a, server)
     const pulledSet = (await rows(a, 'workoutSets')).find((row) => row.setNumber === 2)
-    // La fila conserva su hora cruda de data (no se pisa el dato), pero la cascada
-    // usa la hora recortada por el servidor (200 s), no el futuro de 1000 s.
-    expect(pulledSet?.updatedAt).toBe(at(1000))
+    // T4h (S10): la única hora local tras aplicar la fila es la efectiva del servidor
+    // (200 s); el updatedAt crudo de 1000 s que viajaba en data no se conserva.
+    expect(pulledSet?.updatedAt).not.toBe(at(1000))
+    expect(Date.parse(pulledSet?.updatedAt as string)).toBeGreaterThanOrEqual(Date.parse(at(200)))
+    expect(Date.parse(pulledSet?.updatedAt as string)).toBeLessThan(Date.parse(at(201)))
 
     // A borra el entreno; el servidor recorta el borrado a 300 s (después del hijo
     // recortado a 200 s): el borrado debe ganar y no renacer el padre.
