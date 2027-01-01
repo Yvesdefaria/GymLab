@@ -736,15 +736,26 @@ def main():
 
             # Asentar el ciclo inicial de cada uno: si el seed dejó una fila (perfil) en la cola,
             # se empuja tras el mínimo de 5 min o no habría forma de vaciarla en el test.
-            for pg, dbn in ((page_a, db_a), (page_b, db_b)):
-                snap = sync_snapshot(pg, dbn)
-                if any(r.get("status") in ("pending", "failed") for r in snap["outbox"]):
+            # Asentar el ciclo inicial de cada uno: al primer arranque la evaluación de
+            # logros crea una sola vez sus cuatro bases (meta sincronizada) después del
+            # debounce, así que se espera a que aparezcan y se avanza el mínimo de 5 min
+            # para que el ciclo automático vacíe la cola. Sin ediciones del usuario.
+            def settle_initial_outbox(pg, dbn):
+                pg.wait_for_timeout(2500)
+                for _ in range(4):
+                    snap = sync_snapshot(pg, dbn)
+                    if not any(r.get("status") in ("pending", "failed") for r in snap["outbox"]):
+                        return
                     pg.clock.fast_forward(5 * 60_000 + 15_000)
+                    pg.wait_for_timeout(500)
                     try:
-                        wait_outbox_empty(pg, dbn, timeout_s=20)
+                        wait_outbox_empty(pg, dbn, timeout_s=8)
+                        return
                     except AssertionError:
-                        pass
-                pg.wait_for_timeout(800)
+                        continue
+
+            for pg, dbn in ((page_a, db_a), (page_b, db_b)):
+                settle_initial_outbox(pg, dbn)
 
             # ── S5: estado sincronizado + idiomas ──
             goto_mas(page_a)
@@ -1408,8 +1419,31 @@ def main():
             prepare_account(page_b, f"GymLabDB__{acct_b2}", "es")
             db_b2 = account_db_name(page_b)
             rep.scenario("S3 reingreso abre la misma base de cuenta", acct_b2 == acct_b and db_b2 == db_b, db_b2)
+            # Reinicio simple con la cuenta y nada editado: la cola queda vacía.
+            page_b.reload(wait_until="domcontentloaded")
+            wait_page(page_b, db_b2)
+            page_b.wait_for_timeout(2500)
+            snap_restart = sync_snapshot(page_b, db_b2)
+            live_restart = [
+                r for r in snap_restart["outbox"] if r.get("status") in ("pending", "failed")
+            ]
+            rep.scenario(
+                "S3 reinicio con la cuenta y nada editado no encola cambios",
+                not live_restart,
+                str([(r.get("tableName"), r.get("recordKey"), r.get("status"), r.get("clientUpdatedAt")) for r in live_restart]),
+            )
+            snap_s3 = sync_snapshot(page_b, db_b2)
+            log("S3 OUTBOX justo tras reingresar: " + json.dumps(
+                [{k: r.get(k) for k in ("tableName", "recordKey", "op", "status", "createdAt", "clientUpdatedAt", "attempts", "lastError")} for r in snap_s3["outbox"]],
+                ensure_ascii=False,
+            ))
             # datos siguen ahí sin re-descargar todo
             goto_mas(page_b)
+            snap_s3b = sync_snapshot(page_b, db_b2)
+            log("S3 OUTBOX en /mas: " + json.dumps(
+                [{k: r.get(k) for k in ("tableName", "recordKey", "op", "status", "createdAt", "clientUpdatedAt", "attempts", "lastError")} for r in snap_s3b["outbox"]],
+                ensure_ascii=False,
+            ))
             st = wait_status(page_b, SYNCED_ES, timeout_s=25)
             rep.scenario("S3 reingreso retoma el estado", SYNCED_ES in st, st)
             rep.scenario("S3 reingreso conserva los datos locales", any(w.get("uid") == workout_uid for w in read_store(page_b, db_b, "workouts")), f"workouts={len(read_store(page_b, db_b, 'workouts'))}")

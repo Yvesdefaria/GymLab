@@ -152,6 +152,24 @@ const latestContributingActivityMs = (snapshot: ClaimEvaluationSnapshot): number
   return latest
 }
 
+// F150 T4i (S13): solo se escribe una base cuando su contenido cambia de verdad.
+// Compara valores normalizados (orden de claves indiferente), no solo el número
+// de claves: reevaluar al abrir la app no puede encolar cambios.
+const normalizeValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(normalizeValue)
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      out[key] = normalizeValue((value as Record<string, unknown>)[key])
+    }
+    return out
+  }
+  return value
+}
+
+const sameValue = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(normalizeValue(a)) === JSON.stringify(normalizeValue(b))
+
 export const evaluateAchievementClaims = async (
   snapshot: ClaimEvaluationSnapshot,
 ): Promise<ClaimEvaluationOutcome> => {
@@ -175,7 +193,7 @@ export const evaluateAchievementClaims = async (
     null,
   )
   const cumulativeBase = { ...currentBase, ...(storedBase ?? {}) }
-  if (!storedBase || Object.keys(cumulativeBase).length !== Object.keys(storedBase).length) {
+  if (!storedBase || !sameValue(cumulativeBase, storedBase)) {
     await metaRepo.setJson(ACHIEVEMENT_CUMULATIVE_BASE_KEY, cumulativeBase)
   }
 
@@ -187,10 +205,7 @@ export const evaluateAchievementClaims = async (
     null,
   )
   const policyActivation = policyActivationDates(storedActivation, todayLocalDate)
-  if (
-    !storedActivation ||
-    Object.keys(policyActivation).length !== Object.keys(storedActivation).length
-  ) {
+  if (!storedActivation || !sameValue(policyActivation, storedActivation)) {
     await metaRepo.setJson(ACHIEVEMENT_POLICY_ACTIVATION_KEY, policyActivation)
   }
 
@@ -201,7 +216,7 @@ export const evaluateAchievementClaims = async (
     null,
   )
   const prBase = prBaseFrom(storedPrBase, completedSets)
-  if (!storedPrBase || Object.keys(prBase).length !== Object.keys(storedPrBase).length) {
+  if (!storedPrBase || !sameValue(prBase, storedPrBase)) {
     await metaRepo.setJson(ACHIEVEMENT_PR_BASE_KEY, prBase)
   }
 

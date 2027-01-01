@@ -7,9 +7,38 @@ import { logger } from '@/lib/logger'
 
 export type { MetaRepository }
 
+// F150 T4i (S13): escribir dos veces el mismo valor no es un cambio. Sin esta
+// guarda, reevaluar logros al abrir/reiniciar la app re-estampa `updatedAt` y la
+// captura encola 4 subidas (bases y activación) que nadie pidió.
+const stableJson = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value ?? null)
+}
+
+const sameJsonText = (stored: string, next: string): boolean => {
+  if (stored === next) return true
+  try {
+    return stableJson(JSON.parse(stored)) === stableJson(JSON.parse(next))
+  } catch {
+    return false
+  }
+}
+
 export const metaRepo: MetaRepository = {
   get: (key) => db.meta.get(key),
-  set: (key, value) => db.meta.put({ key, value }),
+  set: async (key, value) => {
+    const existing = await db.meta.get(key)
+    if (existing && Object.is(existing.value, value)) return
+    await db.meta.put({ key, value })
+    return
+  },
   getJson: async <T>(key: MetaKey, fallback: T): Promise<T> => {
     const row = await db.meta.get(key)
     if (!row) return fallback
@@ -20,5 +49,13 @@ export const metaRepo: MetaRepository = {
       return fallback
     }
   },
-  setJson: <T>(key: MetaKey, value: T) => db.meta.put({ key, value: JSON.stringify(value) }),
+  setJson: async <T>(key: MetaKey, value: T) => {
+    const next = JSON.stringify(value)
+    const existing = await db.meta.get(key)
+    if (existing && typeof existing.value === 'string' && sameJsonText(existing.value, next)) {
+      return
+    }
+    await db.meta.put({ key, value: next })
+    return
+  },
 }

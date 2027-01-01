@@ -26,8 +26,8 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 - [x] T1 motor: sonda, copia, unión, marcado, primera subida y reanudación (S1, S4–S12) · worker
 - [x] T2 hoja, progreso y copia en Ajustes (S2–S6, S10–S12) · worker
 - [x] T3a contadores de logros (S13) · worker
-- [ ] T3c cierre de la app durante la unión (S8) y semilla 1433 · worker
-- [ ] T3b navegador real con Supabase local, dos veces en verde · worker
+- [x] T3c cierre de la app durante la unión (S8) y semilla 1433 · worker
+- [x] T3b navegador real con Supabase local, dos veces en verde · worker
 - [ ] T4 verificación independiente (45 min de límite)
 - [ ] T5 Android: vincular, cerrar a la fuerza y primera subida · padre
 
@@ -39,3 +39,4 @@ Diseño: `docs/specs/2026-12-22-sync-supabase-design.md` §5; motor de unión: `
 - **L5** (2026-12-31): T3c. Causa del cierre a mitad: al reabrir, el programador perdía los avisos que llegaban mientras su ciclo chocaba con el turno de 60 s de la app muerta, y la subida se quedaba en 0; corregido con prueba en `data/sync/scheduler.ts`. Semilla 1433: el reloj de Postgres en Docker/WSL retrocede hasta ~7,5 s; 60 repeticiones, 60 convergen; el modelo lo detecta y lo informa como entorno. Pendiente: la copia de seguridad se rinde a los 3 s en equipos lentos; repetir el navegador completo dos veces.
 - **L6** (2026-12-31, revisión de capturas): (1) detrás de «Guardando», «Descargando» y de los fallos se ve la bienvenida de usuario nuevo o la cuenta vacía: parece que se perdió todo, y contradice «igual que antes» (S1, S6). Regla: hasta que la unión esté comprobada, lo que se ve detrás son los datos de siempre o un fondo neutro, nunca una cuenta vacía ni la bienvenida; en un teléfono nuevo con cuenta con datos, la bienvenida espera a la primera descarga y solo sale si la cuenta no la tenía hecha. (2) «0 de 1028» → «0 de 1.028».
 - **L7** (2026-12-31): L6 corregido: hasta que la unión está comprobada, detrás de la hoja hay un fondo neutro (`LegacyLinkCover`) sin nada de la app montado; si falla, se vuelve a los datos de siempre. En un teléfono nuevo, la bienvenida y el tour esperan a la primera descarga. Miles agrupados («1.028»).
+- **L8** (2027-01-01): pasada completa en `40a4ac14`: 4 fallos. Corregidos: (1) la primera subida no se reanudaba tras cerrar la app porque el programador se quedaba sin despertador; ahora siempre hay uno mientras haya trabajo; (2) con la hora del teléfono adelantada se comparaban dos horas distintas por registro; ahora cada registro descargado tiene **una sola hora, la del servidor** (diseño §3.4 y §4.4), probado con relojes desfasados hasta un día; (3) hoja en inglés sin título al reabrir; (4) una prueba que comparaba texto del código. Además, abrir la app reescribía ajustes iguales y generaba subidas: ya no. 4360 pruebas; dos navegadores 3 veces seguidas; cierre a mitad de subida 3 de 3.
