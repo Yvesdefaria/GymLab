@@ -786,6 +786,108 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
     h.stop()
   })
 
+  it('reabrir con la primera subida pendiente y el lease de una app muerta vencido no pierde el pendiente: corre al vencer el lease', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 60_000).toISOString(),
+    })
+    // Sin `lastSyncAt` en syncState, como al reabrir una primera subida a medias.
+    const h = await makeHarness({ accountDb: db })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(0)
+    expect(getSyncControllerSnapshot()).toMatchObject({ available: true, running: false })
+    await advance(50_000)
+    expect(h.push.calls).toHaveLength(0)
+    await advance(11_000)
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0].rows.some((row) => row.table === 'workouts')).toBe(true)
+    h.stop()
+  })
+
+  it('invariante: mientras hay trabajo pendiente y el ciclo puede correr hay exactamente un despertar armado (secuencias aleatorias)', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    let timers = new Map<unknown, ReturnType<typeof setTimeout>>()
+    let timerSeq = 0
+    const h = await makeHarness({
+      accountDb: db,
+      overrides: {
+        setTimer: (fn, ms) => {
+          const id = `timer-${(timerSeq += 1)}`
+          const handle = globalThis.setTimeout(() => {
+            timers.delete(id)
+            fn()
+          }, ms)
+          timers.set(id, handle)
+          return id
+        },
+        clearTimer: (id) => {
+          const handle = timers.get(id)
+          if (handle !== undefined) {
+            timers.delete(id)
+            globalThis.clearTimeout(handle)
+          }
+        },
+      },
+    })
+    let seed = 0x5eed1234
+    const rand = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 0x100000000
+    }
+    const pick = <T,>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!
+    const assertWakeInvariant = async (label: string): Promise<void> => {
+      await flush()
+      const outbox = (await db.table('syncOutbox').toArray()) as SyncOutboxRow[]
+      const pending = outbox.some((row) => row.status === 'pending')
+      const canRun =
+        online && visible && h.sessionValid.value && !h.activeWorkout.value && !h.scheduler.isRunning()
+      if (pending && canRun) {
+        expect(timers.size, label).toBe(1)
+      }
+    }
+    let workoutId = 1
+    await addWorkout(db, workoutId)
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 45_000).toISOString(),
+    })
+    await h.boot()
+    await assertWakeInvariant('arranque')
+    for (let step = 0; step < 70; step += 1) {
+      const action = pick(['write', 'manual', 'network', 'workout', 'lock', 'foreground', 'wait'] as const)
+      if (action === 'write') {
+        workoutId += 1
+        await addWorkout(db, workoutId)
+        await h.syncOutbox()
+      } else if (action === 'manual') {
+        h.scheduler.syncNow()
+      } else if (action === 'network') {
+        online = !online
+        window.dispatchEvent(new Event(online ? 'online' : 'offline'))
+      } else if (action === 'workout') {
+        h.activeWorkout.value = !h.activeWorkout.value
+        h.scheduler.setActiveWorkout(h.activeWorkout.value)
+      } else if (action === 'lock') {
+        const expiresIn = 5_000 + Math.floor(rand() * 90_000)
+        await db.table('syncState').put({
+          key: 'lock',
+          lockOwner: 'dead-tab',
+          lockExpiresAt: new Date(Date.now() + expiresIn).toISOString(),
+        })
+      } else if (action === 'foreground') {
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+      const ms = pick([0, 250, 1_000, 5_000, 15_000, 60_000, 90_000] as const)
+      await advance(ms)
+      await assertWakeInvariant(`paso ${step} ${action} +${ms}ms`)
+    }
+    h.stop()
+  })
+
   it('la base anónima no arranca el programador', async () => {
     const anon = createDb('GymLabDB')
     const scheduler = createSyncScheduler({

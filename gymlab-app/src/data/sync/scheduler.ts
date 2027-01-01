@@ -324,7 +324,15 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     // estado previo y se despierta al vencer el lease. El estado visible queda sin
     // «Sincronizando…» colgado (running=false) y con los cambios pendientes a la vista.
     if (result && result.push.status === 'in_progress') {
-      schedule = carryOver(previous)
+      const carried = carryOver(previous)
+      const queuedPending = carried.pendingAtMs
+      schedule = {
+        ...carried,
+        // El ciclo no llegó a ejecutarse: no consume el mínimo ni el trabajo pendiente.
+        lastCycleAtMs: previous.lastCycleAtMs,
+        pendingAtMs:
+          queuedPending === null ? startedAtMs : Math.min(queuedPending, startedAtMs),
+      }
       retryAtRef = await readRetryAt()
       if (gen !== generation || !started) return
       running = false
@@ -349,7 +357,11 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       })
       schedule = restored.state
       updateBridge()
-      if (deferredReason === 'restore_in_progress' || deferredReason === 'reset_in_progress') {
+      if (
+        deferredReason === 'restore_in_progress' ||
+        deferredReason === 'reset_in_progress' ||
+        deferredReason === 'lock_lost'
+      ) {
         // Aplazamiento transitorio: se reintenta en unos segundos.
         arm(nowMs() + SYNC_DEFERRED_RETRY_MS)
         return

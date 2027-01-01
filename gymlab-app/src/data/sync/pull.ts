@@ -41,7 +41,7 @@ import {
   validatePullRowIdentity,
   validateSyncPullData,
 } from '@/domain/syncPullValidation'
-import { originKeyOf } from '@/domain/syncOrigin'
+import { originKeyOf, CASCADE_CLIPPED_PREFIX } from '@/domain/syncOrigin'
 import { cascadeIdOf, resolveSyncCascade, type SyncCascadeParent, type SyncCascadeRecord } from '@/domain/syncParentChild'
 import { rebuildPrsAndVolumes } from '@/data/migrations/rebuildPrsAndVolumes'
 import { newUid } from '@/data/repositories/dexie/uid'
@@ -443,8 +443,16 @@ const storeTombstone = async (
   const table = tbl(h.tx, 'syncTombstones')
   const existing = (await table.get([tableName, recordKey])) as SyncTombstoneRow | undefined
   const identityData = buildSyncTombstoneData(tableName, recordKey, data)
+  // C7: si el servidor recorta un borrado propio a una hora anterior a la que ya
+  // tenía el tombstone local, se conserva la más nueva para que un hijo con reloj
+  // adelantado no resucite el padre al bajar el borrado recortado.
+  const effectiveDeletedAt =
+    existing && compareSyncTimestamps(existing.deletedAt, deletedAt) > 0
+      ? existing.deletedAt
+      : deletedAt
+  const sameDeletedAt = existing !== undefined && existing.deletedAt === effectiveDeletedAt
   const previousPushedAt =
-    existing && typeof existing.pushedAt === 'string' && existing.deletedAt === deletedAt
+    existing && typeof existing.pushedAt === 'string' && sameDeletedAt
       ? existing.pushedAt
       : undefined
   const content = options.content ?? existing?.content
@@ -452,7 +460,7 @@ const storeTombstone = async (
     typeof options.localId === 'number' ? options.localId : existing?.localId
   const detachedWorkouts =
     options.detachedWorkouts ??
-    (existing && existing.deletedAt === deletedAt ? existing.detachedWorkouts : undefined)
+    (sameDeletedAt ? existing?.detachedWorkouts : undefined)
   const parentTable = options.parentTable ?? existing?.parentTable
   const parentRecordKey = options.parentRecordKey ?? existing?.parentRecordKey
   const routineKey = options.routineKey ?? existing?.routineKey
@@ -461,7 +469,7 @@ const storeTombstone = async (
     tableName,
     recordKey,
     ...(uid ? { uid } : {}),
-    deletedAt,
+    deletedAt: effectiveDeletedAt,
     ...(Object.keys(identityData).length > 0 ? { data: identityData } : {}),
     pushedAt: previousPushedAt ?? h.nowIso,
     ...(content ? { content: cloneData(content) } : {}),
@@ -1236,6 +1244,25 @@ const reconcileCascade = async (
 
   let changed = false
   const stateRows = (await tbl(h.tx, 'syncState').toArray()) as SyncStateRow[]
+  const clippedTs = new Map<string, { clipped: string; raw: string }>()
+  for (const state of stateRows) {
+    if (!state.key.startsWith(CASCADE_CLIPPED_PREFIX)) continue
+    const rest = state.key.slice(CASCADE_CLIPPED_PREFIX.length)
+    const sep = rest.indexOf(':')
+    if (
+      sep < 0 ||
+      typeof state.remoteClippedUpdatedAt !== 'string' ||
+      typeof state.remoteRawUpdatedAt !== 'string'
+    ) {
+      continue
+    }
+    const table = decodeURIComponent(rest.slice(0, sep))
+    const key = decodeURIComponent(rest.slice(sep + 1))
+    clippedTs.set(`${table}\u0000${key}`, {
+      clipped: state.remoteClippedUpdatedAt,
+      raw: state.remoteRawUpdatedAt,
+    })
+  }
   const outboxRows = (await tbl(h.tx, 'syncOutbox').toArray()) as SyncOutboxRow[]
   const liveUpsertTs = new Map<string, string>()
   for (const entry of outboxRows) {
@@ -1256,7 +1283,9 @@ const reconcileCascade = async (
       liveKeys.add(`${tableName}\u0000${key}`)
       const rowTs = typeof row.updatedAt === 'string' && row.updatedAt !== '' ? row.updatedAt : h.nowIso
       const outTs = liveUpsertTs.get(`${tableName}\u0000${key}`)
-      const ts = outTs ? (maxIsoTimestamp(rowTs, outTs) ?? rowTs) : rowTs
+      const clip = clippedTs.get(`${tableName}\u0000${key}`)
+      const effectiveBase = clip && clip.raw === rowTs ? clip.clipped : rowTs
+      const ts = outTs ? (maxIsoTimestamp(effectiveBase, outTs) ?? effectiveBase) : effectiveBase
       const parent = await localParentOfRow(h, tableName, row)
       insert({
         record: {
@@ -1303,12 +1332,14 @@ const reconcileCascade = async (
       parked.parentTable && parked.parentRecordKey
         ? { tableName: parked.parentTable, recordKey: parked.parentRecordKey }
         : null
+    const clip = clippedTs.get(`${parked.tableName}\u0000${parked.recordKey}`)
+    const parkedRaw = typeof parked.row.updatedAt === 'string' ? parked.row.updatedAt : parked.updatedAt
     insert({
       record: {
         tableName: parked.tableName,
         recordKey: parked.recordKey,
         deleted: false,
-        timestamp: parked.updatedAt,
+        timestamp: clip && clip.raw === parkedRaw ? clip.clipped : parked.updatedAt,
         parent,
       },
       parked,

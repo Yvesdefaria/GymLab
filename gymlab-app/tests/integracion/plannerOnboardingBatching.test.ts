@@ -1,17 +1,41 @@
+// @vitest-environment jsdom
 /// <reference types="node" />
 // Propósito: Invariantes de los fixes del lote planificador/onboarding (PLAN-1, PLAN-2, ONB-1, ONB-2).
 // Cubre: F120/W4
 // F120/W4 — invariantes de los fixes del lote planificador/onboarding (PLAN-1,
 // PLAN-2, ONB-1, ONB-2). Mismo patrón que f120w2Regression / f120w3Regression: el
-// entorno de vitest es node (sin jsdom), así que se auditan los módulos FUENTE. Si
-// un arreglo se revierte (fan-out por rutina, equipamiento reconstruido por rutina,
-// wizard suscrito estando oculto o lógica duplicada en dos consumidores), lo caza.
-import { describe, expect, it } from 'vitest'
+// entorno de vitest es jsdom, así que PLAN-1/PLAN-2 auditan el código FUENTE y
+// ONB-1 monta el gate real con hooks y wizard sustituidos. Si un arreglo se revierte
+// (fan-out por rutina, equipamiento reconstruido por rutina, wizard montado estando
+// oculto o lógica duplicada en dos consumidores), lo caza.
+import { createElement } from 'react'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const SRC = fileURLToPath(new URL('../../src', import.meta.url))
+const hoisted = vi.hoisted(() => ({
+  status: { done: false as boolean | undefined, workoutCount: 0 },
+  held: false as boolean | undefined,
+  wizardMounts: 0,
+}))
+
+vi.mock('@/hooks/useOnboardingStatus', () => ({
+  useOnboardingStatus: () => hoisted.status,
+}))
+vi.mock('@/hooks/useInitialPullHoldActive', () => ({
+  useInitialPullHoldActive: () => hoisted.held,
+}))
+vi.mock('@/components/onboarding/OnboardingWizard', () => ({
+  OnboardingWizard: () => {
+    hoisted.wizardMounts += 1
+    return createElement('div', { 'data-testid': 'onboarding-wizard' })
+  },
+}))
+
+import { Onboarding } from '@/components/onboarding/Onboarding'
+
+const SRC = path.resolve(process.cwd(), 'src')
 
 // Quita comentarios para auditar CÓDIGO: la prosa nombra las queries y daría falsos positivos.
 const stripComments = (source: string): string =>
@@ -19,6 +43,13 @@ const stripComments = (source: string): string =>
 
 const readSource = (relative: string) =>
   stripComments(readFileSync(path.join(SRC, relative), 'utf8'))
+
+afterEach(() => {
+  cleanup()
+  hoisted.status = { done: false, workoutCount: 0 }
+  hoisted.held = false
+  hoisted.wizardMounts = 0
+})
 
 const CONSUMERS = ['pages/PlanificadorPage.tsx', 'components/onboarding/OnboardingWizard.tsx']
 
@@ -60,19 +91,31 @@ describe('F120/W4 — planificador y onboarding', () => {
     }
   })
 
-  it('ONB-1: el gate liviano no monta ni suscribe el wizard si el onboarding ya está hecho', () => {
-    const gate = readSource('components/onboarding/Onboarding.tsx')
-    expect(gate).toContain('useOnboardingStatus')
-    expect(gate).toMatch(/done === undefined \|\| done \|\| workoutCount > 0/)
-    expect(gate).toContain('OnboardingWizard')
-    // Los hooks pesados viven en el wizard: el gate solo corre las lecturas baratas del status.
-    for (const heavy of ['useRoutines', 'useExerciseCatalog', 'useRoutineSlugs', 'useSettings', 'usePlanNaming']) {
-      expect(gate).not.toContain(heavy)
-    }
+  it('ONB-1: el gate no monta el wizard si el onboarding ya está hecho, hay entrenos o la primera descarga sigue en espera', () => {
+    hoisted.status = { done: true, workoutCount: 0 }
+    render(createElement(Onboarding))
+    expect(screen.queryByTestId('onboarding-wizard')).toBeNull()
+    expect(hoisted.wizardMounts).toBe(0)
+    cleanup()
 
-    const wizard = readSource('components/onboarding/OnboardingWizard.tsx')
-    expect(wizard).toContain('useRoutinePlan')
-    expect(wizard).not.toMatch(/useRoutineSlugs/)
+    hoisted.status = { done: false, workoutCount: 3 }
+    render(createElement(Onboarding))
+    expect(screen.queryByTestId('onboarding-wizard')).toBeNull()
+    expect(hoisted.wizardMounts).toBe(0)
+    cleanup()
+
+    hoisted.status = { done: false, workoutCount: 0 }
+    hoisted.held = true
+    render(createElement(Onboarding))
+    expect(screen.queryByTestId('onboarding-wizard')).toBeNull()
+    expect(hoisted.wizardMounts).toBe(0)
+    cleanup()
+
+    // Sin datos y con la primera descarga terminada, el wizard sí se monta una vez.
+    hoisted.held = false
+    render(createElement(Onboarding))
+    expect(screen.getByTestId('onboarding-wizard')).toBeTruthy()
+    expect(hoisted.wizardMounts).toBe(1)
   })
 
   it('ONB-2: planificador y onboarding comparten useRoutinePlan y no duplican el armado del plan', () => {

@@ -3,3 +3,8 @@ export const ORIGIN_PREFIX = 'origin:'
 
 export const originKeyOf = (table: string, recordKey: string): string =>
   `${ORIGIN_PREFIX}${encodeURIComponent(table)}:${encodeURIComponent(recordKey)}`
+
+export const CASCADE_CLIPPED_PREFIX = 'cascadeClipped:'
+
+export const cascadeClippedKeyOf = (table: string, recordKey: string): string =>
+  `${CASCADE_CLIPPED_PREFIX}${encodeURIComponent(table)}:${encodeURIComponent(recordKey)}`

@@ -2,6 +2,7 @@
 // dependen de datos esperan a que el seed termine (F103/T3).
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { i18n } from '@/i18n'
 import { useLocation, Outlet } from 'react-router-dom'
 import { useSeedingStatus } from '@/app/seeding'
 import { accountsUiEnabled } from '@/contracts/featureFlags'
@@ -36,9 +37,15 @@ const LegacyLinkGate = lazy(() =>
 )
 
 // F150 U7 L6: pantalla neutra sobre la base de la cuenta antes de `linked`.
-const LegacyLinkCover = lazy(() =>
-  import('@/components/account/LegacyLinkCover').then((m) => ({ default: m.LegacyLinkCover })),
-)
+// El copy EN del vínculo se carga con el chunk, antes del primer paint de la hoja.
+const LegacyLinkCover = lazy(async () => {
+  const [m, copy] = await Promise.all([
+    import('@/components/account/LegacyLinkCover'),
+    import('@/i18n/linkCopy'),
+  ])
+  if (i18n.language === 'en') await copy.ensureEnLinkCopy()
+  return { default: m.LegacyLinkCover }
+})
 
 const Onboarding = lazy(() =>
   import('@/components/onboarding/Onboarding').then((m) => ({ default: m.Onboarding }))

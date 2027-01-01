@@ -972,4 +972,45 @@ describe('regresiones minimizadas del modelo de convergencia S10', () => {
     expect(bState?.pullResetTables ?? []).toEqual([])
     expect(await b.db.table('syncCursors').toArray()).toEqual(cursorsBefore)
   }, 30_000)
+
+  it('regresión S10: un hijo con reloj futuro recortado por el servidor no revive al padre borrado al bajar el borrado propio', async () => {
+    const serverNow = { ms: START + 200_000 }
+    const server = new FakeSyncServer({ now: () => new Date(serverNow.ms) })
+    const a = await openDevice('futurea')
+    const b = await openDevice('futureb')
+    const { workout } = await addWorkoutWithSets(a, '901')
+    const wuid = workout.uid as string
+    setClock(a, 1)
+    await sync(a, server)
+
+    // B edita una serie con su reloj 800 s en el futuro; el servidor recorta la hora
+    // del envío a 200 s pero conserva el updatedAt crudo dentro de data.
+    setClock(b, 1000)
+    await pullAll(b, server)
+    await b.db.table('workoutSets').put({
+      ...(await rows(b, 'workoutSets')).find((row) => row.setNumber === 2)!,
+      weightKg: 90,
+      updatedAt: at(1000),
+    })
+    await sync(b, server)
+
+    setClock(a, 250)
+    await pullAll(a, server)
+    const pulledSet = (await rows(a, 'workoutSets')).find((row) => row.setNumber === 2)
+    // La fila conserva su hora cruda de data (no se pisa el dato), pero la cascada
+    // usa la hora recortada por el servidor (200 s), no el futuro de 1000 s.
+    expect(pulledSet?.updatedAt).toBe(at(1000))
+
+    // A borra el entreno; el servidor recorta el borrado a 300 s (después del hijo
+    // recortado a 200 s): el borrado debe ganar y no renacer el padre.
+    await deleteWorkoutLocally(a, 1100)
+    serverNow.ms = START + 300_000
+    await sync(a, server)
+    expect(await rows(a, 'workouts')).toHaveLength(0)
+    const revived = ((await a.db.table('syncOutbox').toArray()) as SyncOutboxRow[]).find(
+      (entry) => entry.tableName === 'workouts' && entry.revival === true,
+    )
+    expect(revived).toBeUndefined()
+    expect((await server.record(ACCOUNT_A, 'workouts', wuid))?.deleted).toBe(true)
+  }, 30_000)
 })

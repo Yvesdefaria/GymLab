@@ -7,6 +7,7 @@ import { SCHEMA_VERSION, SEED_VERSION } from '@/data/schemaInfo'
 import { RESET_IN_PROGRESS_STORAGE_KEY } from '@/contracts/storage'
 import { META_KEYS } from '@/domain/metaKeys'
 import { SETTINGS_META_KEY, type AppSettings } from '@/domain/settings'
+import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { applyLanguage } from '@/i18n'
 import { logger } from '@/lib/logger'
 import { SnapshotFailedGate } from '@/components/layout/SnapshotFailedGate'
@@ -58,7 +59,18 @@ const defaultDeps: SeedingDeps = {
     await carryDeviceMetaToActiveDb()
   },
   loadSettings: () => metaRepo.getJson<Partial<AppSettings>>(SETTINGS_META_KEY, {}),
-  applyLanguage: (lang) => applyLanguage(lang),
+  applyLanguage: async (lang) => {
+    // El copy EN del vínculo viaja fuera del locale EN; se descarga en paralelo con
+    // el idioma para que la hoja de guardado esté completa al primer paint.
+    if (lang === 'en' && accountsUiEnabled()) {
+      const linkCopy = import('@/i18n/linkCopy')
+        .then((m) => m.ensureEnLinkCopy())
+        .catch(() => undefined)
+      await Promise.all([applyLanguage(lang), linkCopy])
+      return
+    }
+    await applyLanguage(lang)
+  },
   isSeedCurrent: async () => (await metaRepo.get(META_KEYS.seedVersion))?.value === SEED_VERSION,
   ensureProfile: async () => {
     await profileRepo.ensure()

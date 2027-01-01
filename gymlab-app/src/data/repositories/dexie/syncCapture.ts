@@ -20,7 +20,7 @@ import {
   type SyncStateRow,
   type SyncTombstoneRow,
 } from '@/domain/sync'
-import { originKeyOf } from '@/domain/syncOrigin'
+import { originKeyOf, cascadeClippedKeyOf } from '@/domain/syncOrigin'
 import { CUSTOM_ID_BASE } from '@/domain/catalogRefs'
 import { syncCaptureEnabled } from '@/data/sync/gate'
 import { isSyncSuppressed } from './syncMarks'
@@ -250,6 +250,16 @@ const clearOriginMarker = async (
   await rawRequest(store.delete(originKeyOf(tableName, key)))
 }
 
+const clearClippedMarker = async (
+  idb: IDBTransaction,
+  tableName: string,
+  recordKey: string,
+): Promise<void> => {
+  const store = idb.objectStore('syncState')
+  if (!store) return
+  await rawRequest(store.delete(cascadeClippedKeyOf(tableName, recordKey)))
+}
+
 const writeUpsert = async (
   idb: IDBTransaction,
   tableName: string,
@@ -277,6 +287,7 @@ const writeUpsert = async (
       .delete(`pendingChild:${encodeURIComponent(tableName)}:${encodeURIComponent(recordKey)}`),
   )
   await clearOriginMarker(idb, tableName, row)
+  await clearClippedMarker(idb, tableName, recordKey)
 }
 
 interface OriginalDeleteState {
