@@ -306,10 +306,10 @@ export const applyIdentityMerge = async (
             const merged = new Map<string, unknown>()
             for (const change of existing.changes ?? []) {
               const c = change as { tableName?: string; recordKey?: string }
-              merged.set(`${String(c.tableName)} ${String(c.recordKey)}`, change)
+              merged.set(`${String(c.tableName)}\u0000${String(c.recordKey)}`, change)
             }
             for (const change of changes) {
-              merged.set(`${change.tableName} ${change.recordKey}`, change)
+              merged.set(`${change.tableName}\u0000${change.recordKey}`, change)
             }
             changes = [...merged.values()] as typeof changes
             expected = { ...(existing.expectedCounts ?? {}), ...expectedCounts }
