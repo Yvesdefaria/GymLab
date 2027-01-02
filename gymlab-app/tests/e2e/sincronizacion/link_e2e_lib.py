@@ -304,6 +304,7 @@ def make_device(pw, browser, label, persistent_dir=None, probe="pass", push="pas
     # y no una nueva en blanco, que no tiene la app cargada.
     page = (ctx.pages[0] if ctx.pages else ctx.new_page()) if persistent_dir else ctx.new_page()
     page.on("pageerror", lambda e: state["errors"].append(str(e)))
+    page.on("console", lambda m: state.setdefault("console", []).append(f"{m.type}: {m.text}"[:300]))
     return {"ctx": ctx, "page": page, "state": state, "label": label}
 
 
@@ -341,6 +342,53 @@ def journal_put(page, account_id, journal):
 
 def dump(page, db_name):
     return page.evaluate(JS_DUMP, {"dbName": db_name})
+
+
+def dump_hang(page, dev, acct, db_name, label):
+    """Evidencia al colgarse: diario, syncState, cola, programador, controlador y consola."""
+    journal = journal_get(page, acct) or {}
+    state_rows = read_store(page, db_name, "syncState")
+    state = next((r for r in state_rows if r.get("key") == "state"), None)
+    lock = next((r for r in state_rows if r.get("key") == "lock"), None)
+    progress = next((r.get("bootstrapProgress") for r in state_rows if r.get("key") == "bootstrapProgress"), None)
+    outbox = read_store(page, db_name, "syncOutbox")
+    by_status = {}
+    boot_by = {}
+    for row in outbox:
+        st = str(row.get("status"))
+        by_status[st] = by_status.get(st, 0) + 1
+        if row.get("bootstrap"):
+            k = f"{st}:next={row.get('nextAttemptAt')}:att={row.get('attempts')}"
+            boot_by[k] = boot_by.get(k, 0) + 1
+    try:
+        diag = page.evaluate("""async () => {
+          const sb = await import('/src/data/sync/statusBus.ts');
+          const dbg = globalThis.__gymlabSyncSchedulerDebug ? globalThis.__gymlabSyncSchedulerDebug() : null;
+          return {
+            controller: sb.getSyncControllerSnapshot(),
+            scheduler: dbg,
+            syncNowCalls: globalThis.__gymlabSyncNowCalls || [],
+            active: localStorage.getItem('gymlab.activeAccountId'),
+            vis: document.visibilityState,
+            online: navigator.onLine,
+          };
+        }""")
+    except Exception as exc:
+        diag = {"error": str(exc)}
+    log(
+        f"DIAG {label}: clock={page.evaluate('() => Date.now()')} "
+        f"journal={json.dumps({k: journal.get(k) for k in ('phase', 'decision', 'attemptId', 'retryAt', 'retryCount', 'errorCode', 'upload', 'linkedAt', 'emptiedAt')}, ensure_ascii=False, sort_keys=True)} "
+        f"state={json.dumps(state, ensure_ascii=False, sort_keys=True)} "
+        f"lock={json.dumps(lock, ensure_ascii=False, sort_keys=True)} "
+        f"progress={json.dumps(progress, ensure_ascii=False, sort_keys=True)} "
+        f"outbox={len(outbox)} by_status={json.dumps(by_status, sort_keys=True)} "
+        f"bootstrap={json.dumps(boot_by, sort_keys=True, default=str)} "
+        f"diag={json.dumps(diag, ensure_ascii=False, default=str)[:2500]} "
+        f"held={json.dumps({k: len(v) for k, v in dev['state'].get('held', {}).items()})} "
+        f"rpcs={len(dev['state'].get('rpcs', []))} "
+        f"console={json.dumps(dev['state'].get('console', [])[-20:], ensure_ascii=False)[:1500]} "
+        f"status={status_text(page)!r}"
+    )
 
 
 def dialogs(page):
@@ -438,7 +486,7 @@ def seed(device, workouts=0, weight_rows=None, meals=0, photos=0, wearable_days=
     }
     last = None
     for _ in range(4):
-        page.goto(BASE + "/", wait_until="domcontentloaded", timeout=90000)
+        page.goto(BASE + "/", wait_until="domcontentloaded", timeout=240000)
         page.wait_for_timeout(700)
         try:
             page.evaluate(JS_SEED, payload)
@@ -448,8 +496,8 @@ def seed(device, workouts=0, weight_rows=None, meals=0, photos=0, wearable_days=
             page.wait_for_timeout(500)
     else:
         raise last if last else RuntimeError("seed falló")
-    page.goto(BASE + "/", wait_until="domcontentloaded", timeout=90000)
-    wait_page(page, "GymLabDB", timeout_ms=90000)
+    page.goto(BASE + "/", wait_until="domcontentloaded", timeout=240000)
+    wait_page(page, "GymLabDB", timeout_ms=240000)
     page.wait_for_timeout(400)
     # Un usuario real ya tiene sus logros evaluados: se deja que la app evalúe y se
     # cierran las celebraciones del historial sembrado para que no tapen la hoja.
@@ -623,6 +671,21 @@ def wait_status(page, needle, timeout_s=30, db_name=None):
             pass
         page.wait_for_timeout(200)
     raise AssertionError(f"estado no contiene {needle!r}; último: {last!r}; body={page.inner_text('body')[:240]!r}")
+
+
+def wait_held(page, dev, kind, timeout_s=45, label=None, ready=None):
+    """Espera una petición retenida por la ruta. Cada vuelta bombea Playwright
+    (`page.wait_for_timeout`): con `time.sleep` a secas el manejador de la ruta no se
+    despacha y la petición retenida nunca aparece en `dev["state"]["held"]`."""
+    def check():
+        page.wait_for_timeout(50)
+        if not dev["state"]["held"][kind]:
+            return False
+        if ready is None:
+            return True
+        return bool(ready())
+
+    return wait_until(check, timeout_s=timeout_s, interval=0.01, label=label or f"{kind} retenido")
 
 
 def wait_until(fn, timeout_s=30, interval=0.2, label="condición"):

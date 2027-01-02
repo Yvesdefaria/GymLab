@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { applyMigrations } from '@/data/repositories/dexie/migrations'
 import { installSyncHooks, markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
-import { applyIdentityMerge as applyMerge, readMergeSource } from '@/data/identityMergeApply'
+import { applyIdentityMerge as applyMerge, readMergeSource, type ApplyMergeOptions } from '@/data/identityMergeApply'
 import { createDexieMaintenance } from '@/data/repositories/dexie/maintenanceDexie'
 import { EXCLUDED_TABLES, MERGED_TABLES, type TableRows } from '@/domain/identityMerge'
 import { ALL_TABLES } from '@/data/backup'
@@ -18,7 +18,7 @@ import { SYNC_STATE_TABLES } from '@/domain/sync'
 const applyIdentityMerge = (
   target: GymLabDB,
   source: TableRows,
-  options?: { afterTableWritten?: (table: string) => void },
+  options?: ApplyMergeOptions,
 ) => applyMerge(createDexieMaintenance(target), source, options)
 
 const OLD = '2026-01-01T00:00:00.000Z'
@@ -166,6 +166,55 @@ describe('applyIdentityMerge', () => {
     const items = await target.table('routineItems').toArray()
     expect(items.map(({ uid, routineDayId }) => [uid, routineDayId])).toEqual([['i-gen2', days[0].id]])
   })
+
+  it('al ampliar el plan del mismo intento, dos cambios del mismo registro se funden y los distintos se conservan', async () => {
+    const target = await openDb('merge-plan-append')
+    const NEW = '2026-06-01T00:00:00.000Z'
+    const planKey = 'legacyLinkUploadPlanTest'
+    const barrier = (appendPlan: boolean) => ({
+      legacyLinkBarrier: { attemptId: 'attempt-1', appendPlan },
+      persistSyncPlanKey: planKey,
+      skipSyncEnqueue: true,
+      collectSyncChanges: true,
+    })
+    const weight = (id: number, localDate: string, updatedAt: string) => ({
+      id,
+      uid: `bw-${localDate}`,
+      localDate,
+      weightKg: 80,
+      createdAt: updatedAt,
+      updatedAt,
+    })
+    const first = await applyIdentityMerge(
+      target,
+      { workouts: [workout(1, 'w-1')], bodyWeight: [weight(1, '2026-01-01', OLD)] },
+      barrier(false),
+    )
+    expect(first).toMatchObject({ status: 'merged' })
+    const second = await applyIdentityMerge(
+      target,
+      {
+        workouts: [{ ...workout(1, 'w-1'), updatedAt: NEW }],
+        bodyWeight: [weight(2, '2026-01-02', NEW)],
+      },
+      barrier(true),
+    )
+    expect(second).toMatchObject({ status: 'merged' })
+    const row = (await target.table('syncState').get(planKey)) as
+      | { legacyLinkUploadPlan?: { attemptId?: string; changes?: Array<{ tableName?: string; recordKey?: string; clientUpdatedAt?: string }> } }
+      | undefined
+    const plan = row?.legacyLinkUploadPlan
+    expect(plan?.attemptId).toBe('attempt-1')
+    const changes = plan?.changes ?? []
+    expect(changes.map((c) => `${c.tableName}:${c.recordKey}`).sort()).toEqual([
+      'bodyWeight:2026-01-01',
+      'bodyWeight:2026-01-02',
+      'workouts:w-1',
+    ])
+    expect(changes.find((c) => c.recordKey === 'w-1')?.clientUpdatedAt).toBe(NEW)
+  })
+
+
 })
 
 describe('cobertura del motor', () => {

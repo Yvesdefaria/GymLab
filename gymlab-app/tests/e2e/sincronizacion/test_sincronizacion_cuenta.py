@@ -111,7 +111,14 @@ def read_stack_env():
     return DEFAULT_SUPABASE_URL, DEFAULT_ANON_KEY
 
 
+def reuse_server():
+    """run_all.py deja un solo Vite ya caliente para todas las pruebas."""
+    return os.environ.get("E2E_REUSE_VITE") == "1"
+
+
 def port_free(port):
+    if reuse_server():
+        return True
     # Se prueba si hay alguien escuchando (conectar) en vez de hacer bind: en Windows
     # las conexiones en TIME_WAIT del servidor recién detenido hacen fallar el bind
     # sin que el puerto esté ocupado.
@@ -138,7 +145,9 @@ def wait_http(url, timeout=120):
     return False
 
 
-def start_dev_server(url, anon_key, log_path):
+def start_dev_server(url, anon_key, log_path, force=False):
+    if reuse_server() and not force:
+        return None, None
     env = {
         **os.environ,
         "BROWSER": "none",
@@ -444,6 +453,31 @@ def status_text(page):
     return normalize(loc.first.inner_text())
 
 
+def sync_state_summary(page, db_name):
+    snap = sync_snapshot(page, db_name)
+    state = snap.get("state") or {}
+    outbox = snap.get("outbox") or []
+    by_status = {}
+    for row in outbox:
+        key = str(row.get("status"))
+        by_status[key] = by_status.get(key, 0) + 1
+    return {
+        "state": {k: state.get(k) for k in sorted(state) if k != "key"},
+        "outbox": by_status,
+    }
+
+
+def log_sync_diagnostic(page, db_name, label):
+    buttons = []
+    loc = page.locator('[data-testid="sync-status-line"] button')
+    for i in range(loc.count()):
+        buttons.append(normalize(loc.nth(i).inner_text()))
+    log(
+        f"{label}: estado={status_text(page)!r} botones={buttons!r} "
+        f"sync={json.dumps(sync_state_summary(page, db_name), ensure_ascii=False)}"
+    )
+
+
 def wait_status(page, needle, timeout_s=25):
     deadline = time.time() + timeout_s
     last = ""
@@ -471,6 +505,29 @@ def click_text(page, pattern, timeout=8000):
     loc = page.get_by_role("button", name=re.compile(pattern, re.I)).first
     loc.wait_for(state="visible", timeout=timeout)
     loc.click()
+
+
+def sync_now_when_ready(page, db_name, timeout_s=60):
+    """Espera a que termine un ciclo automático en curso (p. ej. al abrir Más) y luego
+    pulsa «Sincronizar ahora». Registra el estado y el syncState en cada cambio."""
+    deadline = time.time() + timeout_s
+    last = None
+    pattern = re.compile(rf"({SYNC_NOW_ES}|{SYNC_NOW_EN})", re.I)
+    while time.time() < deadline:
+        txt = status_text(page)
+        if txt != last:
+            log_sync_diagnostic(page, db_name, "sincronizar ahora: estado")
+            last = txt
+        btn = page.get_by_role("button", name=pattern).first
+        try:
+            if btn.is_visible():
+                btn.click()
+                return
+        except Exception:
+            pass
+        page.wait_for_timeout(250)
+    log_sync_diagnostic(page, db_name, "sincronizar ahora: vencido sin botón")
+    raise AssertionError(f"no apareció Sincronizar ahora en {timeout_s}s; estado={status_text(page)!r}")
 
 
 
@@ -881,7 +938,7 @@ def main():
             # ── B descarga todo y no celebra logros ajenos ──
             log("== B: sincronizar y ver datos de A ==")
             goto_mas(page_b)
-            click_text(page_b, rf"({SYNC_NOW_ES}|{SYNC_NOW_EN})")
+            sync_now_when_ready(page_b, db_b)
             wait_status(page_b, SYNCED_ES, timeout_s=30)
             wait_outbox_empty(page_b, db_b)
             page_b.wait_for_timeout(1500)

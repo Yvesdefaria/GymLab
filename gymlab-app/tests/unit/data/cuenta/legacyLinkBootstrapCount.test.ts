@@ -6,7 +6,7 @@ import Dexie from 'dexie'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { applyMigrations } from '@/data/repositories/dexie/migrations'
-import { installSyncHooks } from '@/data/repositories/dexie/syncHooks'
+import { installSyncHooks, markRestoreTransaction } from '@/data/repositories/dexie/syncHooks'
 import { setAccountsUiEnabledForTests } from '@/contracts/featureFlags'
 import { dbNameFor } from '@/domain/accountDb'
 import type { SyncOutboxRow } from '@/domain/sync'
@@ -84,5 +84,41 @@ describe('F150 U7 · total de la primera subida', () => {
     expect((await countBootstrapOutbox(db)).totalBootstrap).toBe(2)
     const effective = Math.max(second.total, (await countBootstrapOutbox(db)).totalBootstrap)
     expect(effective).toBe(2)
+  })
+
+  it('conserva la hora original de la fila aunque la captura previa ya tuviera una entrada pendiente más nueva', async () => {
+    const { db } = await openAccount()
+    const OLD = '2026-12-01T08:00:00.000Z'
+    const NEW = '2026-12-01T08:05:00.000Z'
+    await db.transaction('rw', ['profile'], async (tx) => {
+      markRestoreTransaction(tx)
+      await db.table('profile').put({
+        id: 1,
+        uid: '0190a000-0000-7000-8000-000000000010',
+        displayName: 'Yves',
+        weeklyGoal: 5,
+        createdAt: OLD,
+        userId: '0190a000-0000-7000-8000-000000000011',
+        updatedAt: OLD,
+      })
+    })
+    const outbox = db.table('syncOutbox')
+    await outbox.clear()
+    await outbox.put({
+      tableName: 'profile',
+      recordKey: '1',
+      op: 'upsert',
+      status: 'pending',
+      clientUpdatedAt: NEW,
+      attempts: 0,
+      createdAt: NEW,
+    } as SyncOutboxRow)
+    const result = await enqueueAllSyncableRows(db, { nowIso: NEW })
+    expect(result.total).toBe(1)
+    const rows = (await outbox.toArray()) as SyncOutboxRow[]
+    const profileRow = rows.find((row) => row.tableName === 'profile' && row.recordKey === '1')
+    expect(profileRow?.clientUpdatedAt).toBe(OLD)
+    expect(profileRow?.bootstrap).toBe(true)
+    expect(rows).toHaveLength(1)
   })
 })

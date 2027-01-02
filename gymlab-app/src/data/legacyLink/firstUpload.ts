@@ -139,17 +139,6 @@ const defaultYield = (): Promise<void> =>
 
 const outboxKey = (tableName: string, recordKey: string): string => `${tableName}\u0000${recordKey}`
 
-const markExistingBootstrap = async (
-  tx: { table: (name: string) => unknown },
-  existing: SyncOutboxRow,
-): Promise<SyncOutboxRow | null> => {
-  if (existing.bootstrap) return existing
-  if (existing.status !== 'pending' && existing.status !== 'failed') return null
-  const next: SyncOutboxRow = { ...existing, bootstrap: true }
-  await (tx.table('syncOutbox') as { put(row: unknown): Promise<unknown> }).put(next)
-  return next
-}
-
 const putUpsert = async (
   tx: { table: (name: string) => unknown },
   input: {
@@ -170,8 +159,21 @@ const putUpsert = async (
     .first()) as SyncOutboxRow | undefined
   if (existing) {
     if (existing.bootstrap) return 'skipped'
-    const marked = await markExistingBootstrap(tx, existing)
-    return marked ? 'updated' : 'skipped'
+    if (existing.status !== 'pending' && existing.status !== 'failed') return 'skipped'
+    // F150 U7 (S6/S7): la primera subida manda con la hora original de la fila
+    // actual; una entrada previa de la captura (p. ej. el perfil por defecto al
+    // abrir la cuenta vacía) no puede conservar su hora más nueva.
+    await outbox.put({
+      ...buildUpsertOutboxRow(existing, {
+        tableName: input.tableName,
+        recordKey: input.recordKey,
+        ...(input.uid ? { uid: input.uid } : {}),
+        clientUpdatedAt: input.clientUpdatedAt,
+        createdAt: input.createdAt,
+      }),
+      bootstrap: true,
+    })
+    return 'updated'
   }
   const row: SyncOutboxRow = {
     ...buildUpsertOutboxRow(undefined, {
@@ -185,6 +187,17 @@ const putUpsert = async (
   }
   await outbox.put(row)
   return 'new'
+}
+
+const markExistingBootstrap = async (
+  tx: { table: (name: string) => unknown },
+  existing: SyncOutboxRow,
+): Promise<SyncOutboxRow | null> => {
+  if (existing.bootstrap) return existing
+  if (existing.status !== 'pending' && existing.status !== 'failed') return null
+  const next: SyncOutboxRow = { ...existing, bootstrap: true }
+  await (tx.table('syncOutbox') as { put(row: unknown): Promise<unknown> }).put(next)
+  return next
 }
 
 const putDelete = async (

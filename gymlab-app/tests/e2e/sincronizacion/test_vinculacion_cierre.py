@@ -26,6 +26,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     assert_no_onboarding,
     blank_page,
     dump,
+    dump_hang,
     journal_get,
     journal_list,
     log,
@@ -46,6 +47,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     wait_link_finished,
     wait_page,
     wait_sheet,
+    wait_held,
     wait_until,
 )
 
@@ -171,48 +173,33 @@ def crash_mid_upload(pw, browser, rep):
         db_name = f"GymLabDB__{acct}"
         wait_page(page, db_name, timeout_ms=120000)
         wait_until(lambda: "Subiendo tus datos" in status_text(page), timeout_s=45, label="subiendo")
-        wait_until(lambda: dev["state"]["held"]["push"] and (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"), timeout_s=45, label="primer envío retenido")
+        try:
+            wait_held(page, dev, "push", timeout_s=45, label="primer envío retenido", ready=lambda: (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"))
+        except AssertionError:
+            dump_hang(page, dev, acct, db_name, "al vencer 45s sin envío")
+            raise
         before_close = dump(page, db_name)
         rep.scenario("a mitad de subida: la cuenta ya tiene los datos y la cola está pendiente", before_close["counts"].get("workouts") == 6 and len([r for r in read_store(page, db_name, "syncOutbox") if r.get("status") == "pending"]) > 0, "")
+        log("cruce: cerrando contexto con envío retenido")
         dev["ctx"].close()
+        log("cruce: contexto cerrado; reabriendo")
         # Reabrir con el servidor sano: el programador despierta al vencer el lease del
         # ciclo muerto (<=60 s) y la subida se reanuda sola.
         dev = make_device(pw, browser, "crash-upload-reopen", persistent_dir=str(profile), push="pass")
         page = dev["page"]
+        log("cruce: goto")
         page.goto(BASE + "/", wait_until="domcontentloaded", timeout=60000)
+        log("cruce: esperando base")
         wait_page(page, db_name, timeout_ms=90000)
+        log("cruce: base lista; esperando fin")
         assert_no_onboarding(page, "reabrir a mitad de subida")
         try:
             wait_link_finished(page, acct, timeout_s=95)
         except AssertionError as exc:
-            j = journal_get(page, acct)
-            snap = sync_snapshot(page, db_name)
-            rows = read_store(page, db_name, "syncState")
-            lock = next((r for r in rows if r.get("key") == "lock"), None)
-            progress = next((r for r in rows if r.get("key") == "bootstrapProgress"), None)
-            state = next((r for r in rows if r.get("key") == "state"), None)
-            try:
-                diag = page.evaluate("""async () => {
-                  const { getSyncControllerSnapshot } = await import('/src/data/sync/statusBus.ts');
-                  return {
-                    controller: getSyncControllerSnapshot(),
-                    active: localStorage.getItem('gymlab.activeAccountId'),
-                    session: Object.keys(localStorage).filter((k) => k.startsWith('sb-') && k.includes('auth-token')).length,
-                    vis: document.visibilityState,
-                    online: navigator.onLine,
-                    body: document.body.innerText.slice(0, 180),
-                  };
-                }""")
-            except Exception as diag_exc:
-                diag = f"diag-error:{diag_exc}"
+            dump_hang(page, dev, acct, db_name, "reabrir a mitad de subida")
             raise AssertionError(
-                f"{exc} | journal={json.dumps(j, ensure_ascii=False)[:1400]} "
-                f"diag={json.dumps(diag, ensure_ascii=False)} "
-                f"lock={json.dumps(lock, ensure_ascii=False)} "
-                f"state={json.dumps(state, ensure_ascii=False)[:600]} "
-                f"progress={json.dumps(progress, ensure_ascii=False)[:400]} "
-                f"outbox={len(snap.get('outbox') or [])} pending={len([r for r in (snap.get('outbox') or []) if r.get('status') in ('pending', 'failed')])} "
-                f"pageerrors={dev['state']['errors'][:4]} url={page.url} status={status_text(page)!r} "
+                f"{exc} | journal={json.dumps(journal_get(page, acct), ensure_ascii=False)[:1200]} "
+                f"pageerrors={dev['state']['errors'][:4]} url={page.url} "
                 f"rpcs={len(dev['state']['rpcs'])}"
             ) from exc
         check_final(rep, "cierre a mitad de subida", page, acct)

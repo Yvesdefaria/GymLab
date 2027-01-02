@@ -67,6 +67,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     wait_page,
     wait_sheet,
     wait_status,
+    wait_held,
     wait_until,
 )
 
@@ -104,6 +105,45 @@ def realistic_seed(device, language="es"):
 
 def strip_derived_meta(rows):
     return [r for r in rows if "achievement" not in r.lower()]
+
+
+def log_profile_row(page, db_name, label):
+    for row in read_store(page, db_name, "profile"):
+        log(f"PERFIL {label}: {json.dumps(row, ensure_ascii=False, sort_keys=True)}")
+
+
+def log_now_hang(page, dev, acct, db_name, label):
+    journal = journal_get(page, acct)
+    state_rows = read_store(page, db_name, "syncState")
+    state = next((r for r in state_rows if r.get("key") == "state"), None)
+    progress = next((r.get("bootstrapProgress") for r in state_rows if r.get("key") == "bootstrapProgress"), None)
+    lock = next((r for r in state_rows if r.get("key") == "lock"), None)
+    plan = next((r.get("legacyLinkUploadPlan") for r in state_rows if r.get("key") == "legacyLinkUploadPlan"), None)
+    outbox = read_store(page, db_name, "syncOutbox")
+    by_status = {}
+    bootstrap_by_status = {}
+    samples = []
+    for row in outbox:
+        st = str(row.get("status"))
+        by_status[st] = by_status.get(st, 0) + 1
+        if row.get("bootstrap"):
+            key = f"{st}:{row.get('bootstrapCounted') is True}"
+            bootstrap_by_status[key] = bootstrap_by_status.get(key, 0) + 1
+        if len(samples) < 8 and (row.get("tableName") == "profile" or row.get("nextAttemptAt") or row.get("attempts", 0) > 0):
+            samples.append({k: row.get(k) for k in ("tableName", "recordKey", "status", "attempts", "nextAttemptAt", "bootstrap", "bootstrapCounted", "version", "sendId", "clientUpdatedAt")})
+    rpcs = dev["state"].get("rpcs", [])
+    log(
+        f"DIAG {label}: clock={page.evaluate('() => Date.now()')} "
+        f"journal={json.dumps({k: journal.get(k) for k in ('phase','attemptId','retryAt','retryCount','errorCode','upload') if journal and k in journal}, ensure_ascii=False, sort_keys=True)} "
+        f"state={json.dumps(state, ensure_ascii=False, sort_keys=True)} "
+        f"progress={json.dumps(progress, ensure_ascii=False, sort_keys=True)} "
+        f"lock={json.dumps(lock, ensure_ascii=False, sort_keys=True)} "
+        f"plan={json.dumps(({'attemptId': plan.get('attemptId'), 'changes': len(plan.get('changes', [])), 'written': plan.get('written'), 'deleted': plan.get('deleted')} if plan else None), ensure_ascii=False)} "
+        f"outbox_by_status={json.dumps(by_status, sort_keys=True)} "
+        f"bootstrap_by_status={json.dumps(bootstrap_by_status, sort_keys=True)} "
+        f"samples={json.dumps(samples, ensure_ascii=False)} "
+        f"rpcs={len(rpcs)} held_push={len(dev['state']['held']['push'])} status={status_text(page)!r}"
+    )
 
 
 def assert_dump_equal(a, b, exclude=(), meta_derived=False, label="dump"):
@@ -154,12 +194,13 @@ def scenario_empty_account(rep, pw, browser):
     switch_language(page, "GymLabDB", "es")
     wait_sheet(page, "¿Guardar los datos de este teléfono en tu cuenta?")
     # Guardar en mi cuenta
+    log_profile_row(page, "GymLabDB", "antes de elegir (anónima)")
     page.get_by_role("button", name="Guardar en mi cuenta").click()
     acct, db_name = after_link_reload(page)
     assert_no_onboarding(page, "subiendo tus datos")
     st = wait_status(page, "Subiendo tus datos", timeout_s=45)
     rep.scenario("S10 primera subida muestra «Subiendo tus datos»", "Subiendo tus datos" in st, st)
-    wait_until(lambda: dev["state"]["held"]["push"], timeout_s=45, label="push retenido")
+    wait_held(page, dev, "push", timeout_s=45, label="push retenido")
     bar = page.locator('[role="progressbar"]').first
     wait_until(lambda: int(bar.get_attribute("aria-valuemax") or 0) > 1000, timeout_s=30, interval=0.05, label="total del encolado completo")
     count_txt = page.locator('[data-testid="link-upload-count"]').first.inner_text()
@@ -188,6 +229,7 @@ def scenario_empty_account(rep, pw, browser):
     wait_status(page, "Sincronizado", timeout_s=30)
     # Datos completos en la cuenta y claves de navegador movidas
     after = dump(page, db_name)
+    log_profile_row(page, db_name, "después de vincular (cuenta)")
     bad = assert_dump_equal(before, after, meta_derived=True)
     bad = [t for t in bad if t != "achievementClaims"]
     rep.scenario("S2/S7 todo el teléfono pasó a la cuenta sin pérdidas (todas las tablas)", bad == [] and after["counts"].get("workouts") == 150 and after["counts"].get("workoutSets") == 450 and after["counts"].get("progressPhotos") == 1 and after["counts"].get("wearableDays") == 30, f"diff={bad} counts={after['counts']}")
@@ -219,7 +261,7 @@ def scenario_empty_account(rep, pw, browser):
     open_mas_via_tab(fpage)
     dl = wait_status(fpage, "Descargando tus datos", timeout_s=20)
     rep.scenario("S11 teléfono nuevo muestra «Descargando tus datos»", "Descargando tus datos" in dl, dl)
-    wait_until(lambda: fresh["state"]["held"]["pull"], timeout_s=15, label="pull retenido")
+    wait_held(fresh["page"], fresh, "pull", timeout_s=15, label="pull retenido")
     fpage.wait_for_timeout(300)
     fpage.screenshot(path=str(SHOTS / "11-descargando-linea-es.png"))
     meta_before = read_store(fpage, db_f, "meta")
@@ -431,7 +473,7 @@ def scenario_now_errors(rep, pw, browser):
     acct, db_name = after_link_reload(page)
     wait_status(page, "Subiendo tus datos", timeout_s=45)
     assert_no_onboarding(page, "subiendo tras 503")
-    wait_until(lambda: dev["state"]["held"]["push"] and (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"), timeout_s=45, label="primer envío retenido")
+    wait_held(page, dev, "push", timeout_s=45, label="primer envío retenido", ready=lambda: (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"))
     page.clock.install()
     route = dev["state"]["held"]["push"].pop(0)
     route.fulfill(status=503, content_type="application/json", body='{"message":"unavailable"}')
@@ -449,8 +491,14 @@ def scenario_now_errors(rep, pw, browser):
     page.screenshot(path=str(SHOTS / "15-subiendo-503-es.png"))
     # Volver el servidor: el programador reintenta solo al vencer el mínimo/backoff (5 min)
     dev["state"]["push"] = "pass"
+    log_now_hang(page, dev, acct, db_name, "antes de fast_forward")
     page.clock.fast_forward(6 * 60_000)
-    wait_until(lambda: (journal_get(page, acct) or {}).get("phase") == "done", timeout_s=45, label="subida completa tras 503")
+    log_now_hang(page, dev, acct, db_name, "tras fast_forward")
+    try:
+        wait_until(lambda: (journal_get(page, acct) or {}).get("phase") == "done", timeout_s=45, label="subida completa tras 503")
+    except AssertionError:
+        log_now_hang(page, dev, acct, db_name, "al vencer 45s")
+        raise
     page.wait_for_timeout(1500)
     _out = read_store(page, db_name, "syncOutbox")
     _boot_pending = [r for r in _out if r.get("bootstrap") and r.get("status") in ("pending", "failed")]

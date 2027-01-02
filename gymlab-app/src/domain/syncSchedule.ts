@@ -20,6 +20,7 @@ export type SyncScheduleTrigger =
   | 'retry'
   | 'workout_finished'
   | 'session_resumed'
+  | 'link_finished'
   | 'manual'
 
 export interface SyncScheduleState {
@@ -164,6 +165,9 @@ export const scheduleSyncTrigger = (
   if (!cond.sessionValid) return evaluate({ ...state, manualPending: false }, cond)
   switch (trigger) {
     case 'manual':
+    case 'link_finished':
+      // La primera subida (journal en `uploading`) corre ya, igual que un manual:
+      // no espera el mínimo de 5 min de los ciclos automáticos.
       return evaluate({ ...state, manualPending: true }, cond)
     case 'write':
       // Debounce con arrastre: cada escritura de la ráfaga reinicia el plazo.

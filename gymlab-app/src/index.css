@@ -1,6 +1,7 @@
 ﻿/* Design system global de GymLab: fuentes, tokens de color por paleta×tema,
    sistema de superficies industrial-premium y animaciones base. */
-@import 'tailwindcss';
+/* Solo src/: sin esto lee también pruebas, capturas y catálogo, y es mucho más lento. */
+@import 'tailwindcss' source('./');
 
 /* Tipografías self-hosted (subset latin, woff2 locales): la app es offline-first
    (PWA + Capacitor), así que no se depende de Google Fonts en runtime. */

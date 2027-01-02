@@ -63,6 +63,7 @@ from sincronizacion.link_e2e_lib import (  # noqa: E402
     wait_page,
     wait_sheet,
     wait_status,
+    wait_held,
     wait_until,
 )
 
@@ -153,7 +154,7 @@ def scenario_edit_during_upload(pw, browser, rep):
     acct, db_name = after_link_reload(page)
     wait_status(page, "Uploading your data", timeout_s=45)
     assert_no_onboarding(page, "subiendo en inglés")
-    wait_until(lambda: dev["state"]["held"]["push"] and (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"), timeout_s=45, label="primer envío retenido")
+    wait_held(page, dev, "push", timeout_s=45, label="primer envío retenido", ready=lambda: (journal_get(page, acct).get("upload") or {}).get("enqueuedAt"))
     total_upload = (journal_get(page, acct).get("upload") or {}).get("total")
     dismiss_achievements(page)
     page.wait_for_timeout(300)

@@ -8,7 +8,9 @@ import { setAccountsUiEnabledForTests } from '@/contracts/featureFlags'
 import { dbNameFor } from '@/domain/accountDb'
 import { SyncPushTransportError, type SyncOutboxRow, type SyncPushRow, type SyncStateRow } from '@/domain/sync'
 import { createSyncScheduler, type SyncSchedulerDeps } from '@/data/sync/scheduler'
-import { getSyncControllerSnapshot, setSyncController } from '@/data/sync/statusBus'
+import { getSyncControllerSnapshot, requestSyncNow, setSyncController } from '@/data/sync/statusBus'
+import { deleteLegacyLinkJournalDatabase, writeLegacyLinkJournal } from '@/data/legacyLink/journal'
+import { enqueueAllSyncableRows } from '@/data/legacyLink/firstUpload'
 import { computeSyncStatus } from '@/domain/syncStatus'
 import { createDb, type GymLabDB } from '@/data/repositories/dexie/schema'
 import { beginRestoreActivity, endRestoreActivity } from '@/data/repositories/dexie/syncMarks'
@@ -66,6 +68,7 @@ interface Harness {
   syncOutbox: () => Promise<void>
   boot: () => Promise<void>
   stop: () => void
+  newScheduler: () => ReturnType<typeof createSyncScheduler>
 }
 
 const makeHarness = async (
@@ -109,20 +112,22 @@ const makeHarness = async (
       if (emitter === cb) emitter = null
     }
   }
-  const scheduler = createSyncScheduler({
-    db,
-    getSession: async () => session,
-    accountsEnabled: () => true,
-    isOnline: () => online,
-    isVisible: () => visible,
-    isActiveWorkout: () => activeWorkout.value,
-    isSessionValid: () => sessionValid.value,
-    now: () => new Date(Date.now()),
-    ...(opts.liveWatch ? {} : { watchOutbox: manualWatch }),
-    pushTransport: push,
-    pullTransport,
-    ...opts.overrides,
-  })
+  const buildScheduler = () =>
+    createSyncScheduler({
+      db,
+      getSession: async () => session,
+      accountsEnabled: () => true,
+      isOnline: () => online,
+      isVisible: () => visible,
+      isActiveWorkout: () => activeWorkout.value,
+      isSessionValid: () => sessionValid.value,
+      now: () => new Date(Date.now()),
+      ...(opts.liveWatch ? {} : { watchOutbox: manualWatch }),
+      pushTransport: push,
+      pullTransport,
+      ...opts.overrides,
+    })
+  const scheduler = buildScheduler()
   const syncOutbox = async (): Promise<void> => {
     if (!emitter) return
     emitter((await db.table('syncOutbox').toArray()) as SyncOutboxRow[])
@@ -144,6 +149,7 @@ const makeHarness = async (
     syncOutbox,
     boot,
     stop: () => scheduler.stop(),
+    newScheduler: buildScheduler,
   }
 }
 
@@ -159,6 +165,7 @@ afterEach(async () => {
   setSyncController(null)
   vi.useRealTimers()
   setAccountsUiEnabledForTests(false)
+  await deleteLegacyLinkJournalDatabase()
   await closeOpened()
 })
 
@@ -644,22 +651,36 @@ describe('S1 · disparadores', () => {
         },
       },
     })
+    const waitUntil = async (cond: () => boolean, timeoutMs = 3_000): Promise<boolean> => {
+      const deadline = Date.now() + timeoutMs
+      while (!cond()) {
+        if (Date.now() > deadline) return false
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      }
+      return true
+    }
+    const debounceArmed = (): boolean =>
+      [...timers.values()].some((timer) => timer.at === clockMs + 5_000)
     h.scheduler.start()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(timers.size).toBe(1)
-    await addWorkout(h.db, 1)
-    // liveQuery (real) avisa del cambio de la outbox y arma el debounce.
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(await waitUntil(() => timers.size === 1)).toBe(true)
+    // La primera emisión del liveQuery real es la línea base (no dispara nada). Si
+    // la escritura se cuela en esa primera emisión, se repite: la segunda ya compara
+    // contra la línea base. Nada depende de un plazo fijo de reloj real.
+    let wrote = false
+    for (let attempt = 1; attempt <= 3 && !wrote; attempt += 1) {
+      await addWorkout(h.db, attempt)
+      wrote = await waitUntil(debounceArmed, 500)
+    }
+    // liveQuery (real) avisó del cambio de la outbox y armó el debounce de 5 s.
+    expect(wrote).toBe(true)
     expect(h.push.calls).toHaveLength(0)
     runTimersUntil(4_000)
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(h.push.calls).toHaveLength(0)
     runTimersUntil(1_100)
-    await new Promise((resolve) => setTimeout(resolve, 60))
-    expect(h.push.calls).toHaveLength(1)
+    expect(await waitUntil(() => h.push.calls.length === 1)).toBe(true)
     // El paso a sent de la outbox (cambio del propio sync) no programa otro ciclo.
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(timers.size).toBe(1)
+    expect(await waitUntil(() => timers.size === 1)).toBe(true)
     expect([...timers.values()][0].at).toBeGreaterThanOrEqual(clockMs + 9 * MIN)
     h.stop()
   })
@@ -807,6 +828,101 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
     h.stop()
   })
 
+  it('orden encontrado: el pedido de reanudar la primera subida no se pierde si el programador se remonta y corre al vencer el lease', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await enqueueAllSyncableRows(db, { nowIso: new Date(Date.now()).toISOString(), yieldFn: async () => {} })
+    await db.table('syncState').put({
+      key: 'state',
+      bootstrap: { done: true, total: 1, source: 'save' },
+      lastSyncAt: new Date(Date.now() - 1_000).toISOString(),
+      status: 'idle',
+    })
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'dead-tab',
+      lockExpiresAt: new Date(START + 60_000).toISOString(),
+    })
+    await writeLegacyLinkJournal({
+      accountId: ACCOUNT_A,
+      phase: 'uploading',
+      decision: 'save',
+      attemptId: 'a1',
+      createdAt: new Date(START).toISOString(),
+      updatedAt: new Date(START).toISOString(),
+      probe: { status: 'ok', hasData: false, totalCount: 0, liveCount: 0, tableCounts: {}, probedAt: new Date(START).toISOString() },
+      linkedAt: new Date(START).toISOString(),
+      emptiedAt: new Date(START).toISOString(),
+      upload: { total: 1, uploaded: 0, enqueuedAt: new Date(START).toISOString() },
+    })
+    const h = await makeHarness({ accountDb: db })
+    // El proveedor pide reanudar antes de que el programador esté listo.
+    requestSyncNow()
+    // StrictMode: la primera instancia se detiene antes de sembrar.
+    const first = h.newScheduler()
+    first.start()
+    first.stop()
+    const second = h.newScheduler()
+    second.start()
+    await flush()
+    expect(h.push.calls).toHaveLength(0)
+    await advance(61_000)
+    expect(h.push.calls.length).toBeGreaterThanOrEqual(1)
+    expect(h.push.calls[0]!.rows.some((row) => row.table === 'workouts')).toBe(true)
+    second.stop()
+  })
+
+  it('arranca con el diario en uploading: la primera subida corre ya aunque el último ciclo sea reciente', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await enqueueAllSyncableRows(db, { nowIso: new Date(Date.now()).toISOString(), yieldFn: async () => {} })
+    await db.table('syncState').put({
+      key: 'state',
+      bootstrap: { done: true, total: 1, source: 'save' },
+      lastSyncAt: new Date(Date.now() - 1_000).toISOString(),
+      status: 'idle',
+    })
+    await writeLegacyLinkJournal({
+      accountId: ACCOUNT_A,
+      phase: 'uploading',
+      decision: 'save',
+      attemptId: 'a1',
+      createdAt: new Date(START).toISOString(),
+      updatedAt: new Date(START).toISOString(),
+      probe: { status: 'ok', hasData: false, totalCount: 0, liveCount: 0, tableCounts: {}, probedAt: new Date(START).toISOString() },
+      linkedAt: new Date(START).toISOString(),
+      emptiedAt: new Date(START).toISOString(),
+      upload: { total: 1, uploaded: 0, enqueuedAt: new Date(START).toISOString() },
+    })
+    const h = await makeHarness({ accountDb: db })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0]!.rows.some((row) => row.table === 'workouts')).toBe(true)
+    h.stop()
+  })
+
+  it('la primera subida encolada durante el vínculo dispara ya, sin esperar el mínimo de 5 min', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'state',
+      lastSyncAt: new Date(Date.now() - 1_000).toISOString(),
+      status: 'idle',
+    })
+    const h = await makeHarness({
+      accountDb: db,
+      overrides: {
+        // Sin liveQuery: la firma de la outbox se empuja a mano en cada paso.
+      },
+    })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(0)
+    await enqueueAllSyncableRows(db, { nowIso: new Date(Date.now()).toISOString(), yieldFn: async () => {} })
+    await h.syncOutbox()
+    expect(h.push.calls).toHaveLength(1)
+    h.stop()
+  })
+
   it('invariante: mientras hay trabajo pendiente y el ciclo puede correr hay exactamente un despertar armado (secuencias aleatorias)', async () => {
     const db = await openAccount(ACCOUNT_A)
     let timers = new Map<unknown, ReturnType<typeof setTimeout>>()
@@ -849,6 +965,25 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
       }
     }
     let workoutId = 1
+    let linkAttempt = 0
+    const writeLinkPhase = async (phase: 'copying' | 'uploading'): Promise<void> => {
+      linkAttempt += 1
+      const nowIso = new Date(Date.now()).toISOString()
+      await writeLegacyLinkJournal({
+        accountId: ACCOUNT_A,
+        phase,
+        decision: 'save',
+        attemptId: `att-${linkAttempt}`,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        probe: { status: 'ok', hasData: false, totalCount: 0, liveCount: 0, tableCounts: {}, probedAt: nowIso },
+        linkedAt: nowIso,
+        emptiedAt: nowIso,
+        ...(phase === 'uploading'
+          ? { upload: { total: 1, uploaded: 0, enqueuedAt: nowIso } }
+          : {}),
+      })
+    }
     await addWorkout(db, workoutId)
     await db.table('syncState').put({
       key: 'lock',
@@ -858,7 +993,7 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
     await h.boot()
     await assertWakeInvariant('arranque')
     for (let step = 0; step < 70; step += 1) {
-      const action = pick(['write', 'manual', 'network', 'workout', 'lock', 'foreground', 'wait'] as const)
+      const action = pick(['write', 'manual', 'network', 'workout', 'lock', 'foreground', 'link_copying', 'link_uploading', 'wait'] as const)
       if (action === 'write') {
         workoutId += 1
         await addWorkout(db, workoutId)
@@ -880,6 +1015,10 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
         })
       } else if (action === 'foreground') {
         document.dispatchEvent(new Event('visibilitychange'))
+      } else if (action === 'link_copying') {
+        await writeLinkPhase('copying')
+      } else if (action === 'link_uploading') {
+        await writeLinkPhase('uploading')
       }
       const ms = pick([0, 250, 1_000, 5_000, 15_000, 60_000, 90_000] as const)
       await advance(ms)

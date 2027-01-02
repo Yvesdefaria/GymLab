@@ -27,6 +27,8 @@ import { earliestRetryAtMs, lastSyncAtMsOf } from '@/domain/syncStatus'
 import type { GymLabDB } from '@/data/repositories/dexie/schema'
 import { currentSessionValidity } from '@/data/sessionRevalidation'
 import { isNative, onAppStateChange } from '@/platform'
+import { readLegacyLinkJournal } from '@/data/legacyLink/journal'
+import { isBeforePointOfNoReturn } from '@/domain/legacyLink'
 import { runSyncCycle, type SyncCycleResult } from './cycle'
 import { watchOutboxLive } from './outboxWatch'
 import { requeueFailedSyncRows } from './retryFailed'
@@ -98,7 +100,7 @@ const userSignatures = (rows: SyncOutboxRow[]): Map<string, string> => {
     // Horas canónicas en la firma: la misma hora con otra escritura no es un cambio.
     const updated = normalizeSyncTimestamp(row.clientUpdatedAt)
     const deleted = row.deletedAt ? normalizeSyncTimestamp(row.deletedAt) : ''
-    map.set(key, [row.version ?? 0, updated, row.op, deleted].join('|'))
+    map.set(key, [row.version ?? 0, updated, row.op, deleted, row.bootstrap ? 1 : 0].join('|'))
   }
   return map
 }
@@ -109,6 +111,22 @@ const isUserOutboxChange = (
 ): boolean => {
   for (const [key, signature] of next) {
     if (previous.get(key) !== signature) return true
+  }
+  return false
+}
+
+// F150 U7 (S10): una entrada bootstrap nueva o marcada es la primera subida de la
+// cuenta: dispara ya (no espera el mínimo automático de 5 min ni el debounce).
+const isBootstrapOutboxChange = (
+  previous: Map<string, string>,
+  next: Map<string, string>,
+  rows: SyncOutboxRow[],
+): boolean => {
+  for (const row of rows) {
+    if (!row.bootstrap) continue
+    if (row.status !== 'pending' && row.status !== 'failed') continue
+    const key = `${row.tableName}\u0000${row.recordKey}`
+    if (previous.get(key) !== next.get(key)) return true
   }
   return false
 }
@@ -362,11 +380,28 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       })
       schedule = restored.state
       updateBridge()
+      if (deferredReason === 'legacy_link') {
+        // La fase del vínculo cambió mientras el ciclo estaba en curso: se reevalúa
+        // en el acto (la primera subida corre ya al llegar a `uploading`). Si sigue
+        // antes del punto sin retorno, el despertador de siempre la reintenta.
+        let stillBefore = true
+        try {
+          stillBefore = isBeforePointOfNoReturn(await readLegacyLinkJournal(accountId))
+        } catch {
+          stillBefore = false
+        }
+        if (gen !== generation || !started) return
+        if (!stillBefore) {
+          applyDecision(scheduleSyncTrigger(schedule, { ...env(), running: false }, 'link_finished'))
+          return
+        }
+        arm(nowMs() + SYNC_DEFERRED_RETRY_MS)
+        return
+      }
       if (
         deferredReason === 'restore_in_progress' ||
         deferredReason === 'reset_in_progress' ||
-        deferredReason === 'lock_lost' ||
-        deferredReason === 'legacy_link'
+        deferredReason === 'lock_lost'
       ) {
         // Aplazamiento transitorio: se reintenta en unos segundos.
         arm(nowMs() + SYNC_DEFERRED_RETRY_MS)
@@ -409,8 +444,9 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       if (seeded) reEvaluate()
       return
     }
-    if (isUserOutboxChange(previous, next)) handleTrigger('write')
-    else reEvaluate()
+    if (isUserOutboxChange(previous, next)) {
+      handleTrigger(isBootstrapOutboxChange(previous, next, rows) ? 'link_finished' : 'write')
+    } else reEvaluate()
   }
 
   // F150 U7 L6: una primera descarga que no puede empezar (sin conexión o sesión
@@ -508,8 +544,6 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     retryAtRef = null
     schedule = initialSyncSchedule(null)
     attachListeners()
-    setSyncController(bridge)
-    releaseHoldIfBlocked('offline')
     void (async () => {
       let lastCycleAtMs: number | null = null
       try {
@@ -521,10 +555,31 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       if (!started || gen !== generation) return
       schedule = initialSyncSchedule(lastCycleAtMs)
       seeded = true
+      // El controlador se registra ya sembrado: un `requestSyncNow` que llega durante
+      // el arranque no lo consume una instancia que se desmonta sin haber sembrado
+      // (StrictMode / remontaje); queda pendiente en el puente y llega acá a tiempo.
+      setSyncController(bridge)
+      if (!started || gen !== generation) return
+      releaseHoldIfBlocked('offline')
+      if (running) return
       const trigger = queuedTrigger
       queuedTrigger = null
       if (trigger) {
         handleTrigger(trigger)
+        return
+      }
+      let linkUploading = false
+      try {
+        const journal = await readLegacyLinkJournal(accountId)
+        linkUploading = journal?.phase === 'uploading'
+      } catch {
+        linkUploading = false
+      }
+      if (!started || gen !== generation) return
+      if (linkUploading) {
+        // La app arranca con la primera subida ya decidida: corre ya, sin esperar el
+        // mínimo automático de 5 min.
+        handleTrigger('link_finished')
       } else if (await hasFreshPending()) {
         if (!started || gen !== generation) return
         // Cambios escritos antes de recargar/volver a entrar: se programan ya y el
