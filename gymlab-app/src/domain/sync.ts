@@ -133,6 +133,9 @@ export interface SyncStateRow {
   // Fila separada `key: 'lock'` del lock de runner único entre pestañas.
   lockOwner?: string
   lockExpiresAt?: string
+  // Pestaña que tomó el lock: una recarga de la misma pestaña puede retomarlo
+  // sin esperar el lease de 60 s, pero otra pestaña sigue frenada.
+  lockTabId?: string
   // F150 U5: cursor de lectura ya procesado por tabla (incluye filas bloqueadas
   // en reintento) para no quedar trabado repitiendo la misma página.
   pullTraversal?: Record<string, number>

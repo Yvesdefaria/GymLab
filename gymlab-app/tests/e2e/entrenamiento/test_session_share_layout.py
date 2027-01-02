@@ -148,10 +148,27 @@ def main():
 
             page.locator("button", has_text="Finalizar entreno").first.click()
             page.wait_for_timeout(1000)
-            # Los modales de logros y bitácora tapan el resumen; cerrarlos primero
-            # deja visible el bloque de compartir.
-            close_achievements(page)
-            dismiss_journal_sheet(page)
+            # Los modales de logros y bitácora tapan el resumen. La celebración del
+            # primer entreno llega tras el debounce/bootstap de logros: se espera a
+            # que aparezca y se cierran ambos hasta que no quede ninguno.
+            ach = page.locator('[role="dialog"][aria-labelledby="achievement-modal-title"]')
+            try:
+                ach.first.wait_for(state="visible", timeout=6000)
+            except Exception:
+                pass
+            for _ in range(10):
+                close_achievements(page)
+                dismiss_journal_sheet(page)
+                if (
+                    ach.count() == 0
+                    and page.locator('[role="dialog"][aria-label="Bitácora"]').count() == 0
+                ):
+                    page.wait_for_timeout(500)
+                    if (
+                        ach.count() == 0
+                        and page.locator('[role="dialog"][aria-label="Bitácora"]').count() == 0
+                    ):
+                        break
             # El bloque de compartir vive colapsado tras «Compartir como imagen».
             page.locator("button", has_text="Compartir como imagen").first.click()
             page.wait_for_selector("[data-photo-pr]", state="visible", timeout=15000)

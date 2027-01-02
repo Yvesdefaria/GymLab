@@ -8,7 +8,7 @@ import { accountsUiEnabled } from '@/contracts/featureFlags'
 import { compareSyncTimestamps, normalizeSyncTimestamp } from '@/domain/syncTimestamps'
 import type { AuthSession } from '@/domain/auth'
 import { isAccountDbName } from '@/domain/accountDb'
-import { accountIdFromDbName } from './runtime'
+import { accountIdFromDbName, currentSyncTabId } from './runtime'
 import type { SyncOutboxRow, SyncPushTransport, SyncStateRow } from '@/domain/sync'
 import type { SyncPullTransport as PullTransport } from '@/domain/syncPull'
 import {
@@ -32,7 +32,7 @@ import { isBeforePointOfNoReturn } from '@/domain/legacyLink'
 import { runSyncCycle, type SyncCycleResult } from './cycle'
 import { watchOutboxLive } from './outboxWatch'
 import { requeueFailedSyncRows } from './retryFailed'
-import { releaseInitialPullHold } from './initialPullHold'
+import { readInitialPullHold, releaseInitialPullHold } from './initialPullHold'
 import {
   clearSyncController,
   setSyncController,
@@ -55,6 +55,8 @@ export interface SyncSchedulerDeps {
   watchOutbox?: (onRows: (rows: SyncOutboxRow[]) => void) => () => void
   pushTransport?: SyncPushTransport
   pullTransport?: PullTransport
+  // Solo pruebas: identifica la pestaña para retomar el lock de una recarga propia.
+  tabId?: string
 }
 
 export interface SyncScheduler {
@@ -133,6 +135,7 @@ const isBootstrapOutboxChange = (
 
 export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
   const { db } = deps
+  const tabId = deps.tabId ?? currentSyncTabId()
   const accountsEnabled = deps.accountsEnabled ?? accountsUiEnabled
   const isOnline = deps.isOnline ?? defaultOnline
   const isVisible = deps.isVisible ?? defaultVisible
@@ -240,6 +243,24 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
     applyDecision(scheduleCycleFinished(schedule, env()))
   }
 
+  // F150 U7 (S11): primera descarga pendiente = espera abierta o base de cuenta que
+  // nunca sincronizó (sin lastSyncAt, sin bootstrap y sin cursores). Con sesión y en
+  // línea el primer ciclo corre ya, igual que la primera subida.
+  const hasFirstPullPending = async (): Promise<boolean> => {
+    try {
+      const hold = await readInitialPullHold(db)
+      if (hold?.pending) return true
+      const state = (await db.table('syncState').get('state')) as SyncStateRow | undefined
+      const b = state?.bootstrap
+      const bootstrapped =
+        Boolean(b) && b !== false && b !== null && b !== 0 && b !== 'false' && b !== 'pending'
+      if (state?.lastSyncAt || bootstrapped) return false
+      return (await db.table('syncCursors').count()) === 0
+    } catch {
+      return false
+    }
+  }
+
   const hasFreshPending = async (): Promise<boolean> => {
     try {
       const rows = (await db.table('syncOutbox').toArray()) as SyncOutboxRow[]
@@ -335,6 +356,7 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
         isActiveWorkout: () => activeWorkoutRef,
         accountsEnabled,
         ...(deps.now ? { now: deps.now } : {}),
+        tabId,
         ...(deps.pushTransport ? { pushTransport: deps.pushTransport } : {}),
         ...(deps.pullTransport ? { pullTransport: deps.pullTransport } : {}),
       })
@@ -575,10 +597,16 @@ export const createSyncScheduler = (deps: SyncSchedulerDeps): SyncScheduler => {
       } catch {
         linkUploading = false
       }
+      let firstPullPending = false
+      try {
+        firstPullPending = await hasFirstPullPending()
+      } catch {
+        firstPullPending = false
+      }
       if (!started || gen !== generation) return
-      if (linkUploading) {
-        // La app arranca con la primera subida ya decidida: corre ya, sin esperar el
-        // mínimo automático de 5 min.
+      if (linkUploading || (firstPullPending && isOnline() && sessionValidRef)) {
+        // La app arranca con la primera subida decidida o con una primera descarga
+        // pendiente: corre ya, sin esperar el mínimo automático de 5 min.
         handleTrigger('link_finished')
       } else if (await hasFreshPending()) {
         if (!started || gen !== generation) return

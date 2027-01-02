@@ -30,6 +30,8 @@ export const STORAGE_KEYS = {
   liveHeartRateCapture: 'gymlab.liveHeartRateCapture',
   // F148.7: día del primer fallo con el servidor de cuentas en solo lectura (gracia única).
   legacyGraceFirstFailure: 'gymlab.legacyGraceFirstFailure',
+  // F150 U7: pestaña estable durante la recarga para retomar su propio lock de sync.
+  syncTabId: 'gymlab.syncTabId',
 } as const
 
 // F148.8: marcador transitorio de wipe interrumpido; no es una preferencia ni viaja
@@ -87,6 +89,8 @@ export const STORAGE_KEY_POLICY = {
   liveHeartRateCapture: { area: 'local', onReset: true },
   // F148.7: el reset vuelve a decidir la cohorte desde cero, igual que legacyLinked.
   legacyGraceFirstFailure: { area: 'local', onReset: true },
+  // Identificador efímero de pestaña; el reset no lo necesita (se regenera).
+  syncTabId: { area: 'session', onReset: false },
 } as const satisfies Record<StorageKey, StorageKeyPolicy>
 
 const STORAGE_KEY_NAMES = Object.keys(STORAGE_KEY_POLICY) as StorageKey[]

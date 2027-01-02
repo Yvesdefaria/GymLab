@@ -82,7 +82,7 @@ CONTENT = {
     "/mas": "Más",
     "/pasos": "Pasos",
     "/ajustes": "Ajustes",
-    "/wearables": "Wearables",
+    "/wearables": "Reloj",
     "/perfil/historial": "Historial",
     "/perfil": "Perfil",
     "/peso-corporal": "Peso corporal",

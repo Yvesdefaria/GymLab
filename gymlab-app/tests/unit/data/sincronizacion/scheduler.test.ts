@@ -694,11 +694,16 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
     })
     const h1 = await makeHarness({
       lastSyncOffsetMs: 0,
+      overrides: { tabId: 'tab-1' },
       beforeCall: async () => {
         await gate
       },
     })
-    const h2 = await makeHarness({ lastSyncOffsetMs: 0, accountDb: h1.db })
+    const h2 = await makeHarness({
+      lastSyncOffsetMs: 0,
+      accountDb: h1.db,
+      overrides: { tabId: 'tab-2' },
+    })
     await h1.boot()
     await h2.boot()
     await addWorkout(h1.db, 1)
@@ -870,6 +875,55 @@ describe('S3/S4 · pestañas, cambio de cuenta y limpieza', () => {
     expect(h.push.calls.length).toBeGreaterThanOrEqual(1)
     expect(h.push.calls[0]!.rows.some((row) => row.table === 'workouts')).toBe(true)
     second.stop()
+  })
+
+  it('con sesión, en línea y la primera descarga pendiente, el primer ciclo corre en el acto aunque el último sea reciente', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'state',
+      lastSyncAt: new Date(Date.now() - 1_000).toISOString(),
+      status: 'idle',
+    })
+    await db.table('syncState').put({
+      key: 'initialPullHold',
+      initialPullHold: {
+        pending: true,
+        startedAt: new Date(Date.now()).toISOString(),
+        reason: 'first_sync',
+      },
+    })
+    const h = await makeHarness({ accountDb: db })
+    await h.boot()
+    expect(h.push.calls).toHaveLength(1)
+    const hold = (await db.table('syncState').get('initialPullHold')) as
+      | { initialPullHold?: { pending?: boolean } }
+      | undefined
+    expect(hold?.initialPullHold?.pending).toBe(false)
+    h.stop()
+  })
+
+  it('reabrir la misma pestaña con el lock de su carga anterior no espera el lease de 60 s', async () => {
+    const db = await openAccount(ACCOUNT_A)
+    await addWorkout(db, 1)
+    await db.table('syncState').put({
+      key: 'state',
+      lastSyncAt: new Date(Date.now() - 1_000).toISOString(),
+      status: 'idle',
+    })
+    await db.table('syncState').put({
+      key: 'lock',
+      lockOwner: 'previous-load',
+      lockExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+      lockTabId: 'tab-A',
+    })
+    const h = await makeHarness({ accountDb: db, overrides: { tabId: 'tab-A' } })
+    await h.boot()
+    h.scheduler.syncNow()
+    await flush()
+    expect(h.push.calls).toHaveLength(1)
+    expect(h.push.calls[0]!.rows.some((row) => row.table === 'workouts')).toBe(true)
+    h.stop()
   })
 
   it('arranca con el diario en uploading: la primera subida corre ya aunque el último ciclo sea reciente', async () => {

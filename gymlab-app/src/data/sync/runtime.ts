@@ -17,6 +17,7 @@ import { readResetInProgress } from '@/data/maintenance/resetStorage'
 import { isRestoreInProgress } from '@/data/repositories/dexie/syncMarks'
 import { currentSessionValidity } from '@/data/sessionRevalidation'
 import { readLegacyLinkJournal } from '@/data/legacyLink/journal'
+import { STORAGE_KEYS } from '@/contracts/storage'
 import { isBeforePointOfNoReturn } from '@/domain/legacyLink'
 
 export interface SyncEngineBaseDeps {
@@ -40,6 +41,8 @@ export interface SyncEngineBaseDeps {
   // base de la cuenta aunque el diario esté antes del punto sin retorno; el
   // programador normal no.
   legacyLinkOwnDownload?: boolean
+  // Identificador de pestaña (persiste en sessionStorage durante la recarga).
+  tabId?: string
 }
 
 export const ACCOUNT_DB_PREFIX = 'GymLabDB__'
@@ -61,6 +64,23 @@ export const newDeviceId = (): string => {
 
 export const newOwnerId = (): string =>
   'owner-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
+
+const TAB_STORAGE_KEY = STORAGE_KEYS.syncTabId
+let fallbackTabId: string | null = null
+
+export const currentSyncTabId = (): string => {
+  try {
+    const storage = globalThis.sessionStorage
+    const existing = storage?.getItem(TAB_STORAGE_KEY)
+    if (existing) return existing
+    const id = newOwnerId()
+    storage?.setItem(TAB_STORAGE_KEY, id)
+    return id
+  } catch {
+    fallbackTabId ??= newOwnerId()
+    return fallbackTabId
+  }
+}
 
 const defaultGetSession = async (): Promise<AuthSession | null> => {
   const { authRepo } = await import('@/data/repositories/authRepo')
@@ -123,6 +143,7 @@ const acquireSyncLock = async (
   ownerId: string,
   leaseMs: number,
   rawNowMs: number,
+  tabId: string,
 ): Promise<{ acquired: boolean; nowMs: number; deviceId: string }> =>
   db.transaction('rw', stateTable(db), async () => {
     const state = (await stateTable(db).get(STATE_ROW)) as SyncStateRow | undefined
@@ -141,6 +162,7 @@ const acquireSyncLock = async (
     if (
       lock?.lockOwner &&
       lock.lockOwner !== ownerId &&
+      lock.lockTabId !== tabId &&
       Number.isFinite(expiresMs) &&
       expiresMs > effective
     ) {
@@ -150,6 +172,7 @@ const acquireSyncLock = async (
     await stateTable(db).put({
       key: LOCK_ROW,
       lockOwner: ownerId,
+      lockTabId: tabId,
       lockExpiresAt: new Date(effective + leaseMs).toISOString(),
     } as SyncStateRow)
     return { acquired: true, nowMs: effective, deviceId }
@@ -307,7 +330,9 @@ export const startSyncCycle = async (
 
   const ownerId = deps.ownerId ?? newOwnerId()
   const leaseMs = deps.lockLeaseMs ?? DEFAULT_LOCK_LEASE_MS
-  const acquired = await acquireSyncLock(db, ownerId, leaseMs, initialRaw)
+  // Sin tabId explícito (motores sueltos/pruebas), cada ejecución es su propia pestaña.
+  const tabId = deps.tabId ?? ownerId
+  const acquired = await acquireSyncLock(db, ownerId, leaseMs, initialRaw, tabId)
   if (!acquired.acquired) {
     return {
       ok: false,
